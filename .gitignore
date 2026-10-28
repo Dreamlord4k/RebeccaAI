@@ -1,0 +1,35 @@
+# Node / tooling
+node_modules/
+.npm/
+.cache/
+.vite/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Electron builds / local native helper
+out/
+dist/
+release/
+build/native/
+*.dmg
+*.app/
+*.dSYM/
+
+# Local settings / secrets / diagnostics
+.env
+.env.*
+!.env.example
+.local/
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Private character art (never force-add)
+characters/*/sprites/
