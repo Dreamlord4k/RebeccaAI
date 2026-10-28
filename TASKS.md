@@ -33,7 +33,7 @@
 
 ## Этап 1 — каркас (10 задач)
 
-- [ ] **T1.01 — Подготовить установку (30 мин).**
+- [x] **T1.01 — Подготовить установку (30 мин).**
   Файлы: `DECISIONS.md`, `docs/validation.md`, `README.md`.
   Действие: повторить node/npm/arch проверки; через `npm view <package> version engines peerDependencies --json` получить версии electron, electron-vite, vite, react, react-dom, typescript, vitest, @vitejs/plugin-react, @types/node, @types/react, @types/react-dom; zod — последняя 4.x. Выбрать stable latest, @types/react/DOM совпадают major runtime, @types/node=24.x; при несовместимых engines/peers остановиться с конкретной ошибкой, не подбирать другой стек самостоятельно.
   Проверка: таблица точных версий и совместимости Node 24, будущие команды `npm install --save-exact` (react/react-dom/zod) и `npm install -D --save-exact` (остальные) записаны. Дать простую инструкцию, дождаться подтверждения установки; пока ничего не ставить. Ollama не нужна.
