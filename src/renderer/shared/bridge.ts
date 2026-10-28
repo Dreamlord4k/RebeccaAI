@@ -1,3 +1,3 @@
 export function hasDesktopBridge(): boolean {
-  return window.assistant?.runtime === 'electron';
+  return typeof window.assistant?.getVersion === 'function';
 }

@@ -1,6 +1,11 @@
 import { hasDesktopBridge } from '../shared/bridge';
+import { useEffect, useState } from 'react';
 
 export default function App() {
+  const [version, setVersion] = useState<string | null>(null);
+  useEffect(() => {
+    void window.assistant?.getVersion().then(setVersion).catch(() => setVersion(null));
+  }, []);
   return (
     <main className="shell">
       <header className="topbar">
@@ -13,7 +18,9 @@ export default function App() {
         <p>Каркас помощника запущен. Настройки и функции появятся на следующих этапах.</p>
         <div className="status" role="status">
           <span className="status-dot" />
-          {hasDesktopBridge() ? 'Окно подключено' : 'Связь с приложением недоступна'}
+          {hasDesktopBridge()
+            ? `Окно подключено${version ? ` · v${version}` : ''}`
+            : 'Связь с приложением недоступна'}
         </div>
       </div>
       <footer>Локальное приложение · macOS</footer>

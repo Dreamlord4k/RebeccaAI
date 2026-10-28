@@ -1,7 +1,7 @@
-export {};
+import type { AssistantApi } from '../shared/contracts';
 
 declare global {
   interface Window {
-    assistant?: { runtime: 'electron' };
+    assistant?: AssistantApi;
   }
 }

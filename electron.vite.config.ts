@@ -1,6 +1,28 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+import { contentSecurityPolicy } from './src/main/security';
+
+function cspPlugin(): Plugin {
+  let production = false;
+  return {
+    name: 'local-renderer-csp',
+    configResolved(config) {
+      production = config.isProduction;
+    },
+    transformIndexHtml() {
+      return [{
+        tag: 'meta',
+        attrs: {
+          'http-equiv': 'Content-Security-Policy',
+          content: contentSecurityPolicy(production),
+        },
+        injectTo: 'head-prepend',
+      }];
+    },
+  };
+}
 
 export default defineConfig({
   main: {
@@ -29,7 +51,7 @@ export default defineConfig({
       port: 5173,
       strictPort: true,
     },
-    plugins: [react()],
+    plugins: [react(), cspPlugin()],
     build: {
       rollupOptions: {
         input: {

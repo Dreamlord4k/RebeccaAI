@@ -44,3 +44,18 @@
 - NOT TESTED: точный click-through на пустотах, drag, Spaces и второй монитор — задачи
   T1.06–T1.09. Нативный vibrancy оценён по внешнему виду, системный режим Reduce Transparency
   отдельно не проверялся.
+
+## T1.04 — Узкий IPC и защита renderer
+
+- Дата: 2026-10-29 (Asia/Yekaterinburg).
+- PASS: `npm run typecheck`, `npm test -- tests/ipc.test.ts` (4 теста) и `npm run build`.
+  Тесты проверяют точный URL, зарегистрированный webContents, main frame, и отклонение
+  лишних/слишком больших аргументов; production CSP содержит `connect-src 'none'`.
+- PASS: `npm run dev` и `npm run start` открыли control; текст `v0.1.0` получен через IPC.
+  В DevTools команда `typeof require` дала `undefined`. Собранный preload экспортирует
+  только getVersion и openControl, без общего send/invoke.
+- PASS по исходному коду: popup и последующие navigation отклоняются, запросы permission
+  отклоняются. Открытие внешнего адреса намеренно появится только в tool с подтверждением.
+- NOT TESTED: фактическая попытка внешнего popup/iframe и ручной вызов openControl из mascot;
+  нет соответствующих кнопок до T2.06. Это не основание утверждать защиту от всех видов
+  вредоносного контента.

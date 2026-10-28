@@ -20,3 +20,8 @@ export type ErrorCode =
 export type Result<T> =
   | { ok: true; data: T }
   | { ok: false; error: { code: ErrorCode; message: string; detail?: string } };
+
+export interface AssistantApi {
+  getVersion(): Promise<string>;
+  openControl(): Promise<void>;
+}
