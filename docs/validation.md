@@ -26,3 +26,21 @@
 - PASS: `node -p 'process.arch'` → `arm64`; корневая запись package-lock.json содержит точные
   версии без caret/tilde. `git diff --check` не нашёл ошибок пробелов.
 - NOT TESTED: `npm run build` и запуск приложения — точек входа ещё нет, они создаются в T1.03.
+
+## T1.03 — Два окна с минимальным React
+
+- Дата: 2026-10-29 (Asia/Yekaterinburg).
+- PASS: `npm run typecheck` и `npm run build`, включая отдельные main/preload bundles и два
+  `out/renderer/{control,mascot}/index.html`.
+- PASS: `npm run dev` запускает локальный Vite на `127.0.0.1:5173` и Electron; macOS Window
+  menu перечисляет оба окна. Через UI проверены текст и оформление control, силуэт mascot.
+- PASS: после остановки Vite `npm run start` загружает оба окна через `file://`; через UI
+  проверены видимый силуэт и читаемый control. Screenshot mascot показывает только форму без
+  непрозрачной заливки фона. `impeccable detect --json` для двух renderer-папок → `[]`.
+- Сбой и исправление: бинарный файл Electron не скачался стандартным Node-загрузчиком; архив
+  официального релиза скачан напрямую, SHA-256 совпал с checksums.json установленного пакета.
+  Первый production mascot не был виден при `ready-to-show`; показ перенесён на
+  `did-finish-load`, повторный production screenshot успешен.
+- NOT TESTED: точный click-through на пустотах, drag, Spaces и второй монитор — задачи
+  T1.06–T1.09. Нативный vibrancy оценён по внешнему виду, системный режим Reduce Transparency
+  отдельно не проверялся.

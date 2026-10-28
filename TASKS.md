@@ -41,7 +41,7 @@
   Файлы: `package.json`, `package-lock.json`, `electron.vite.config.ts`, `tsconfig.json`, `tsconfig.node.json`, `tsconfig.web.json`, `vitest.config.ts`.
   Действие: после подтверждения установить только список T1.01; scripts и output paths строго PLAN; strict TS, renderer без node types; preload один CJS bundle без external imports кроме electron. Для main включить vite/client types ради glob.
   Проверка: `npm ls --depth=0` без invalid/missing; `node -p "process.arch"` = arm64; package-lock содержит точные версии. Build пока не запускать: entry создаются следующей задачей.
-- [ ] **T1.03 — Два окна с минимальным React (50 мин).**
+- [x] **T1.03 — Два окна с минимальным React (50 мин).**
   Файлы: `src/main/index.ts`, `src/main/bootstrap.ts`, `src/main/preload.ts`, `src/main/windows/control.ts`, `src/main/windows/mascot.ts`, `src/shared/contracts.ts`, `src/renderer/global.d.ts`, `src/renderer/shared/bridge.ts`, `src/renderer/control/index.html`, `src/renderer/control/main.tsx`, `src/renderer/control/App.tsx`, `src/renderer/control/styles.css`, `src/renderer/mascot/index.html`, `src/renderer/mascot/main.tsx`, `src/renderer/mascot/App.tsx`, `src/renderer/mascot/styles.css`.
   Действие: control 960×680 min 720×480, vibrancy sidebar + тёмный fallback; mascot 160×200 transparent/frame:false/resizable:false/shadow:false/floating/showInactive. Временный нейтральный силуэт, никакой логики конкретного персонажа. Без nodeIntegration; sandbox/contextIsolation включить сразу.
   Проверка: `npm run typecheck`, `npm run build`, `npm run dev`: ровно 2 окна, фон маскота прозрачен, control читабелен; `npm run start` после закрытия dev открывает те же 2 окна без Vite сервера.

@@ -1,0 +1,16 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; width: 160px; height: 200px; background: transparent !important; overflow: hidden; }
+.mascot-stage { width: 160px; height: 200px; position: relative; background: transparent; }
+.silhouette { position: absolute; left: 28px; top: 10px; width: 104px; height: 181px; filter: drop-shadow(2px 5px 9px rgba(40, 193, 211, .24)); }
+.silhouette span { position: absolute; display: block; }
+.head { z-index: 5; left: 19px; top: 0; width: 65px; height: 69px; background: #143346; border: 2px solid #60d5df; border-radius: 42% 42% 45% 45%; }
+.neck { z-index: 3; left: 42px; top: 60px; width: 22px; height: 19px; background: #143346; }
+.body { z-index: 2; left: 22px; top: 73px; width: 61px; height: 60px; background: #19384b; border: 2px solid #5dcedb; border-radius: 32% 32% 23% 23%; }
+.left-arm, .right-arm { z-index: 1; top: 78px; width: 21px; height: 63px; background: #143346; border: 2px solid #57c5d4; border-radius: 13px; }
+.left-arm { left: 7px; transform: rotate(13deg); }
+.right-arm { right: 5px; transform: rotate(-13deg); }
+.left-leg, .right-leg { top: 125px; width: 24px; height: 53px; background: #143346; border: 2px solid #57c5d4; border-radius: 8px 8px 10px 10px; }
+.left-leg { left: 28px; } .right-leg { right: 27px; }
+.eye { z-index: 6; top: 33px; width: 8px; height: 4px; background: #f094c6; border-radius: 50%; }
+.eye-left { left: 39px; } .eye-right { right: 37px; }
