@@ -1,0 +1,37 @@
+import { resolve } from 'node:path';
+import { defineConfig } from 'electron-vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  main: {
+    build: {
+      rollupOptions: {
+        input: resolve('src/main/index.ts'),
+      },
+    },
+  },
+  preload: {
+    build: {
+      rollupOptions: {
+        input: resolve('src/main/preload.ts'),
+        output: {
+          format: 'cjs',
+          entryFileNames: 'index.cjs',
+        },
+      },
+    },
+  },
+  renderer: {
+    root: resolve('src/renderer'),
+    base: './',
+    plugins: [react()],
+    build: {
+      rollupOptions: {
+        input: {
+          control: resolve('src/renderer/control/index.html'),
+          mascot: resolve('src/renderer/mascot/index.html'),
+        },
+      },
+    },
+  },
+});

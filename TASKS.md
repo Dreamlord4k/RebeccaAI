@@ -37,7 +37,7 @@
   Файлы: `DECISIONS.md`, `docs/validation.md`, `README.md`.
   Действие: повторить node/npm/arch проверки; через `npm view <package> version engines peerDependencies --json` получить версии electron, electron-vite, vite, react, react-dom, typescript, vitest, @vitejs/plugin-react, @types/node, @types/react, @types/react-dom; zod — последняя 4.x. Выбрать stable latest, @types/react/DOM совпадают major runtime, @types/node=24.x; при несовместимых engines/peers остановиться с конкретной ошибкой, не подбирать другой стек самостоятельно.
   Проверка: таблица точных версий и совместимости Node 24, будущие команды `npm install --save-exact` (react/react-dom/zod) и `npm install -D --save-exact` (остальные) записаны. Дать простую инструкцию, дождаться подтверждения установки; пока ничего не ставить. Ollama не нужна.
-- [ ] **T1.02 — Пакеты и конфигурация (45 мин).**
+- [x] **T1.02 — Пакеты и конфигурация (45 мин).**
   Файлы: `package.json`, `package-lock.json`, `electron.vite.config.ts`, `tsconfig.json`, `tsconfig.node.json`, `tsconfig.web.json`, `vitest.config.ts`.
   Действие: после подтверждения установить только список T1.01; scripts и output paths строго PLAN; strict TS, renderer без node types; preload один CJS bundle без external imports кроме electron. Для main включить vite/client types ради glob.
   Проверка: `npm ls --depth=0` без invalid/missing; `node -p "process.arch"` = arm64; package-lock содержит точные версии. Build пока не запускать: entry создаются следующей задачей.
