@@ -49,7 +49,7 @@
   Файлы: `src/shared/ipc.ts`, `src/main/ipc.ts`, `src/main/security.ts`, `src/main/preload.ts`, `src/main/bootstrap.ts`, `src/shared/contracts.ts`, `src/renderer/global.d.ts`, оба `index.html`, `tests/ipc.test.ts`.
   Действие: ввести только getVersion/openControl, C1 sender-role/schema/size checks и CSP. Блокировать навигацию и popup. Dev HMR разрешить только точному локальному origin; production remote connect запрещён.
   Проверка: `npm test -- tests/ipc.test.ts`: чужой sender/subframe/канал/большой payload отклонены; доверенный getVersion принят. В DevTools `typeof require` = undefined; `window.assistant` не содержит generic send/invoke. Dev и build/start проходят.
-- [ ] **T1.05 — Жизненный цикл и трей (40 мин).**
+- [x] **T1.05 — Жизненный цикл и трей (40 мин).**
   Файлы: `src/main/index.ts`, `src/main/bootstrap.ts`, `src/main/tray.ts`, `src/main/windows/control.ts`, `resources/trayTemplate.svg`.
   Действие: single-instance lock, меню «Открыть центр», «Вернуть маскота», «Выход»; nativeImage из собственного SVG, template=true. close control → hide, activate → show, explicit quitting flag; завершение процессов/timers через disposer list.
   Проверка: закрыть control — mascot остаётся; открыть из трея; второй запуск не создаёт дубликат; Tray→Выход завершает все окна и процесс. При app.quit close-handler не отменяет выход.
