@@ -1,16 +1,23 @@
 import { BrowserWindow, screen } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Position } from '../../shared/contracts';
+import { clampPosition } from './position';
 
 const outputDir = dirname(fileURLToPath(import.meta.url));
 
-export function createMascotWindow(): BrowserWindow {
-  const { workArea } = screen.getPrimaryDisplay();
+export function createMascotWindow(savedPosition: Position | null = null): BrowserWindow {
   const width = 160;
   const height = 200;
+  const position = clampPosition(
+    savedPosition,
+    screen.getAllDisplays(),
+    screen.getPrimaryDisplay().id,
+    { width, height },
+  );
   const window = new BrowserWindow({
-    x: workArea.x + workArea.width - width - 16,
-    y: workArea.y + workArea.height - height - 16,
+    x: position.x,
+    y: position.y,
     width,
     height,
     transparent: true,

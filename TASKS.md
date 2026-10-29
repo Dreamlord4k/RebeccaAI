@@ -53,8 +53,8 @@
   Файлы: `src/main/index.ts`, `src/main/bootstrap.ts`, `src/main/tray.ts`, `src/main/windows/control.ts`, `resources/trayTemplate.svg`.
   Действие: single-instance lock, меню «Открыть центр», «Вернуть маскота», «Выход»; nativeImage из собственного SVG, template=true. close control → hide, activate → show, explicit quitting flag; завершение процессов/timers через disposer list.
   Проверка: закрыть control — mascot остаётся; открыть из трея; второй запуск не создаёт дубликат; Tray→Выход завершает все окна и процесс. При app.quit close-handler не отменяет выход.
-- [ ] **T1.06 — Позиция и мониторы (55 мин).**
-  Файлы: `src/core/settings/window-state.ts`, `src/main/windows/position.ts`, `src/main/windows/mascot.ts`, `src/main/bootstrap.ts`, `src/main/tray.ts`, `tests/position.test.ts`, `tests/window-state.test.ts`.
+- [x] **T1.06 — Позиция и мониторы (55 мин).**
+  Файлы: `src/core/settings/window-state.ts`, `src/main/windows/position.ts`, `src/main/windows/mascot.ts`, `src/main/bootstrap.ts`, `src/main/index.ts`, `src/main/tray.ts`, `tests/position.test.ts`, `tests/window-state.test.ts`.
   Действие: сохранить x/y/displayId в userData/window-state.json atomic debounce 300ms; старт нижний правый угол primary workArea. При пропаже display выбрать ближайший к старому центру, затем primary при отсутствии кандидатов; clamp весь mascot в workArea. Изменение display metrics, removed/added → повторный clamp, все величины DIP.
   Проверка: `npm test -- tests/position.test.ts tests/window-state.test.ts`: отрицательный x, экран меньше ожидаемого, повреждённый JSON, смена scaleFactor, removed display. Перезапуск сохраняет позицию; «Вернуть маскота» сбрасывает на primary. Реальный disconnect при наличии монитора; иначе NOT TESTED.
 - [ ] **T1.07 — Различить клик и drag (45 мин).**
