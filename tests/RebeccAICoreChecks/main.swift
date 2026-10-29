@@ -118,7 +118,7 @@ let cases: [(String, Bool)] = [
 
 let allCases = cases + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
     + (await runnerChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks())
-    + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await shellChecks()) + (await shellPolicyChecks())
+    + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks())
 for (name, passed) in allCases {
     guard passed else {
         fputs("FAIL: \(name)\n", stderr)

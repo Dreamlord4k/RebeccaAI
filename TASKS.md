@@ -105,7 +105,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.11 — Read-only allowlist.** System/ShellPolicy.swift:
   обход по умолчанию отключён; строгая grammar и тесты
   shell-metacharacters без исполнения shell.
-- [ ] **S3.12 — Приёмка tools.** docs/validation.md:
+- [x] **S3.12 — Приёмка tools.** docs/validation.md:
   все 11 tools через UI/runner, логи, отказ разрешения и ошибки;
   внешние действия проверять только на заранее согласованных целях.
 
