@@ -63,6 +63,7 @@ public struct ToolRunner: Sendable {
         let validated: ToolArguments
         do { validated = try tool.definition.validate(arguments) }
         catch let error as ToolValidationError { throw ToolRunnerError.invalidArguments(error.field) }
+        let action = try tool.prepare(validated, context)
         if tool.definition.risk != .read {
             if tool.definition.risk == .shell {
                 guard case let .string(explanation)? = validated.values["explanation"],
@@ -70,7 +71,7 @@ public struct ToolRunner: Sendable {
                     throw ToolRunnerError.invalidArguments("explanation")
                 }
             }
-            guard let preview = try tool.preview(validated, context),
+            guard let preview = action.preview,
                   !preview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ToolRunnerError.missingPreview
             }
@@ -81,7 +82,7 @@ public struct ToolRunner: Sendable {
             guard approved else { throw ToolRunnerError.denied }
         }
         try Task.checkCancellation()
-        return try await withTimeout { try await tool.run(validated, context) }
+        return try await withTimeout { try await action.execute() }
     }
 
     private func withTimeout<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {

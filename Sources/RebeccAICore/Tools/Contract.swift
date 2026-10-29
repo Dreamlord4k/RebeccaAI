@@ -81,8 +81,10 @@ public struct ToolArguments: Sendable {
 public struct ToolContext: Sendable {
     public let system: (any SystemPort)?
     public let files: (any FileSearchPort)?
-    public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil) {
-        self.system = system; self.files = files
+    public let desktopFiles: (any DesktopFilePort)?
+    public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
+                desktopFiles: (any DesktopFilePort)? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles
     }
 }
 
@@ -90,19 +92,35 @@ public protocol Tool: Sendable {
     static var definition: ToolDefinition { get }
     static func preview(arguments: ToolArguments, context: ToolContext) throws -> String?
     static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue
+    static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction
 }
 
 public extension Tool {
     static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { nil }
+    static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
+        PreparedToolAction(preview: try preview(arguments: arguments, context: context)) {
+            try await run(arguments: arguments, context: context)
+        }
+    }
+}
+
+public struct PreparedToolAction: Sendable {
+    public let preview: String?
+    public let execute: @Sendable () async throws -> ToolValue
+    public init(preview: String?, execute: @escaping @Sendable () async throws -> ToolValue) {
+        self.preview = preview; self.execute = execute
+    }
 }
 
 public struct RegisteredTool: Sendable {
     public let definition: ToolDefinition
     public let preview: @Sendable (ToolArguments, ToolContext) throws -> String?
     public let run: @Sendable (ToolArguments, ToolContext) async throws -> ToolValue
+    public let prepare: @Sendable (ToolArguments, ToolContext) throws -> PreparedToolAction
 
     public init<T: Tool>(_ type: T.Type) {
         definition = T.definition
+        prepare = { try T.prepare(arguments: $0, context: $1) }
         preview = { try T.preview(arguments: $0, context: $1) }
         run = { try await T.run(arguments: $0, context: $1) }
     }

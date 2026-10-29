@@ -87,7 +87,7 @@ conventional commit. Делать по одной задаче в порядке
   состояния unavailable, виджет только по клику.
 - [x] **S3.05 — Поиск файлов.** Tools/find_files, Adapters/Spotlight*:
   literal mdfind, limit, кириллица и пробелы; тест пустых/недоступных результатов.
-- [ ] **S3.06 — Открыть файл и Finder.** Tools/open_file,
+- [x] **S3.06 — Открыть файл и Finder.** Tools/open_file,
   Tools/reveal_in_finder: realpath и повторная проверка цели; тест preview,
   conflict и отмены без открытия.
 - [ ] **S3.07 — Приложения и URL.** Tools/open_app, Tools/open_url,
