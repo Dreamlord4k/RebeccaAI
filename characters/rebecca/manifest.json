@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "rebecca",
+  "displayName": "Ребекка",
+  "palette": { "primary": "#5FFFD0", "secondary": "#FF4FCB", "danger": "#FF243E", "background": "#101421" },
+  "speechStyle": "Коротко, по делу, с умеренной сухой иронией.",
+  "sprites": {
+    "idle": { "file": "sprites/idle.png", "frameWidth": 1080, "frameHeight": 1080, "frames": 1, "fps": 1 },
+    "thinking": { "file": "sprites/thinking.png", "frameWidth": 1080, "frameHeight": 1080, "frames": 1, "fps": 1 },
+    "speaking": { "file": "sprites/speaking.png", "frameWidth": 1080, "frameHeight": 1080, "frames": 1, "fps": 1 },
+    "pleased": { "file": "sprites/pleased.png", "frameWidth": 1080, "frameHeight": 1080, "frames": 1, "fps": 1 },
+    "error": { "file": "sprites/error.png", "frameWidth": 1080, "frameHeight": 1080, "frames": 1, "fps": 1 },
+    "breakdown": { "file": "sprites/breakdown.png", "frameWidth": 1080, "frameHeight": 1080, "frames": 1, "fps": 1 }
+  }
+}

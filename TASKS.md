@@ -111,7 +111,7 @@ conventional commit. Делать по одной задаче в порядке
 
 ## S4 — персонаж и стресс
 
-- [ ] **S4.01 — Схема паков.** Character/*, characters/<id>:
+- [x] **S4.01 — Схема паков.** Character/*, characters/<id>:
   manifest/palette/phrases, выбор без имени персонажа в коде; тест
   другого fixture-пака и повреждённых данных.
 - [ ] **S4.02 — Спрайты и fallback.** Views/Mascot*:

@@ -1,0 +1,6 @@
+{
+  "greeting": { "neutral": ["На связи."] },
+  "tool_success": { "pleased": ["Готово."] },
+  "tool_error": { "irritated": ["Не вышло. Посмотрим, что случилось."] },
+  "stress_high": { "irritated": ["Система заметно напряглась."] }
+}
