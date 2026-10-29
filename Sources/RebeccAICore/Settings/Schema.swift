@@ -1,0 +1,81 @@
+import Foundation
+
+public struct Settings: Codable, Equatable, Sendable {
+    public static let currentVersion = 1
+    public var schemaVersion = currentVersion
+    public var liveliness = 2
+    public var showOverFullscreen = false
+    public var quiet = QuietSettings()
+    public var obsidian = ObsidianSettings()
+    public var model = ModelSettings()
+    public var hotkeys = HotkeySettings()
+    public var energy = EnergySettings()
+    public var allowReadOnlyShellWithoutConfirmation = false
+    public var generatedPhrases = false
+    public var characterId: String? = nil
+
+    public init() {}
+
+    public func validationErrors() -> [String] {
+        var errors: [String] = []
+        if schemaVersion != Self.currentVersion { errors.append("schemaVersion") }
+        if !(0...4).contains(liveliness) { errors.append("liveliness") }
+        if quiet.bundleIds.count > 100 || quiet.bundleIds.contains(where: { $0.isEmpty || $0.count > 200 }) {
+            errors.append("quiet.bundleIds")
+        }
+        if !obsidian.vaultPath.isEmpty && !obsidian.vaultPath.hasPrefix("/") { errors.append("obsidian.vaultPath") }
+        if obsidian.vaultName.count > 200 { errors.append("obsidian.vaultName") }
+        if model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.name.count > 100 {
+            errors.append("model.name")
+        }
+        if !model.temperature.isFinite || !(0...2).contains(model.temperature) { errors.append("model.temperature") }
+        if !(2048...32768).contains(model.contextTokens) { errors.append("model.contextTokens") }
+        if !(30...3600).contains(model.idleSeconds) { errors.append("model.idleSeconds") }
+        if hotkeys.clipboard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hotkeys.clipboard.count > 100 {
+            errors.append("hotkeys.clipboard")
+        }
+        return errors
+    }
+
+    public func normalized() -> Settings {
+        var result = self
+        var seen = Set<String>()
+        result.quiet.bundleIds = quiet.bundleIds.filter { seen.insert($0).inserted }
+        return result
+    }
+}
+
+public struct QuietSettings: Codable, Equatable, Sendable {
+    public var enabled = true
+    public var fullscreen = true
+    public var bundleIds = [
+        "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.microsoft.edgemac",
+        "com.brave.Browser", "com.operasoftware.Opera", "com.vivaldi.Vivaldi",
+        "org.videolan.vlc", "com.apple.QuickTimePlayerX", "com.colliderli.iina", "com.valvesoftware.steam",
+    ]
+    public init() {}
+}
+
+public struct ObsidianSettings: Codable, Equatable, Sendable {
+    public var vaultPath = ""
+    public var vaultName = ""
+    public init() {}
+}
+
+public struct ModelSettings: Codable, Equatable, Sendable {
+    public var name = "qwen3:8b"
+    public var temperature = 0.4
+    public var contextTokens = 8192
+    public var idleSeconds = 300
+    public init() {}
+}
+
+public struct HotkeySettings: Codable, Equatable, Sendable {
+    public var clipboard = "CommandOrControl+Shift+Space"
+    public init() {}
+}
+
+public struct EnergySettings: Codable, Equatable, Sendable {
+    public var enabled = true
+    public init() {}
+}

@@ -102,10 +102,11 @@ let cases: [(String, Bool)] = [
     ),
 ]
 
-for (name, passed) in cases {
+let allCases = cases + settingsChecks()
+for (name, passed) in allCases {
     guard passed else {
         fputs("FAIL: \(name)\n", stderr)
         exit(EXIT_FAILURE)
     }
 }
-print("PASS: \(cases.count) core checks")
+print("PASS: \(allCases.count) core checks")

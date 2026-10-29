@@ -56,7 +56,7 @@ conventional commit. Делать по одной задаче в порядке
 
 ## S2 — меню и настройки
 
-- [ ] **S2.01 — Схема настроек.** Settings/Schema.swift, tests/RebeccAICoreChecks/*:
+- [x] **S2.01 — Схема настроек.** Settings/Schema.swift, tests/RebeccAICoreChecks/*:
   поля и defaults из PLAN, строгие границы и версия; тест valid/invalid.
 - [ ] **S2.02 — Store и миграции.** Settings/Store.swift, tests/RebeccAICoreChecks/*:
   атомарная очередь записи, corrupt backup, future version read-only;
