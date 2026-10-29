@@ -85,7 +85,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.04 — Метрики и процессы.** System/*, Tools/system_stats,
   Tools/top_processes: CPU/RAM/disk/battery, sort/limit; тест парсеров и
   состояния unavailable, виджет только по клику.
-- [ ] **S3.05 — Поиск файлов.** Tools/find_files, Adapters/Spotlight*:
+- [x] **S3.05 — Поиск файлов.** Tools/find_files, Adapters/Spotlight*:
   literal mdfind, limit, кириллица и пробелы; тест пустых/недоступных результатов.
 - [ ] **S3.06 — Открыть файл и Finder.** Tools/open_file,
   Tools/reveal_in_finder: realpath и повторная проверка цели; тест preview,

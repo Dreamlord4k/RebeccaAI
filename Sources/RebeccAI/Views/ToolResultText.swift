@@ -19,6 +19,14 @@ enum ToolResultText {
                 return "\(process) (\(pid)) · CPU \(percent(fields["cpu_percent"])) · RAM \(bytes(fields["memory_bytes"]))"
             }.joined(separator: "\n")
         }
+        if name == "find_files", case let .object(fields) = value, case let .array(items)? = fields["paths"] {
+            let paths = items.compactMap { item -> String? in
+                if case let .string(path) = item { return path }; return nil
+            }
+            guard !paths.isEmpty else { return "Ничего не найдено." }
+            let suffix = fields["truncated"] == .boolean(true) ? "\nПоказаны не все результаты." : ""
+            return paths.joined(separator: "\n") + suffix
+        }
         guard let data = try? JSONEncoder().encode(value) else { return "Не удалось показать результат." }
         return String(decoding: data, as: UTF8.self)
     }
