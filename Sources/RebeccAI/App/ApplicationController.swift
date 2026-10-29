@@ -7,16 +7,28 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var mascot: NSPanel?
     private var mascotInteraction: MascotInteraction?
     private var statusItem: NSStatusItem?
+    private let positionStore = WindowPositionStore()
+    private var lastPosition: MascotPosition?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let control = WindowFactory.control()
         control.delegate = self
         self.control = control
 
-        let mascot = WindowFactory.mascot()
+        let primary = NSScreen.screens.first
+        let saved = positionStore.load(primaryTopY: Double(primary?.frame.maxY ?? 0), windowHeight: 200)
+        let initial = MascotPositioning.restored(
+            saved,
+            on: displayAreas(),
+            primaryID: primary.map(screenID) ?? 0,
+            size: NSSize(width: 160, height: 200)
+        )
+        lastPosition = initial
+        let mascot = WindowFactory.mascot(origin: initial?.origin)
         self.mascot = mascot
         if let view = mascot.contentView as? MascotView {
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
+            mascotInteraction?.onPositionChanged = { [weak self] in self?.saveMascotPosition() }
         }
         mascot.orderFrontRegardless()
 
@@ -44,9 +56,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     @objc private func restoreMascot() {
         guard let mascot else { return }
-        let area = NSScreen.main?.visibleFrame ?? mascot.frame
+        let area = NSScreen.screens.first?.visibleFrame ?? mascot.frame
         mascot.setFrameOrigin(WindowPlacement.mascotOrigin(in: area, size: mascot.frame.size))
         mascot.orderFrontRegardless()
+        saveMascotPosition()
     }
 
     @objc private func quit() {
@@ -63,5 +76,40 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     func applicationWillTerminate(_ notification: Notification) {
         mascotInteraction?.stop()
+    }
+
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        guard let mascot else { return }
+        let restored = MascotPositioning.restored(
+            lastPosition,
+            on: displayAreas(),
+            primaryID: NSScreen.screens.first.map(screenID) ?? 0,
+            size: mascot.frame.size
+        )
+        if let restored {
+            mascot.setFrameOrigin(restored.origin)
+            lastPosition = restored
+            positionStore.save(restored)
+        }
+    }
+
+    private func saveMascotPosition() {
+        guard let mascot else { return }
+        let screen = mascot.screen ?? NSScreen.screens.first
+        let position = MascotPosition(
+            displayID: screen.map(screenID) ?? 0,
+            x: mascot.frame.minX,
+            y: mascot.frame.minY
+        )
+        lastPosition = position
+        positionStore.save(position)
+    }
+
+    private func displayAreas() -> [DisplayArea] {
+        NSScreen.screens.map { DisplayArea(id: screenID($0), workArea: $0.visibleFrame) }
+    }
+
+    private func screenID(_ screen: NSScreen) -> UInt32 {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
     }
 }

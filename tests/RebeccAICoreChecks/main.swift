@@ -23,6 +23,46 @@ let cases: [(String, Bool)] = [
         "drag starts at threshold",
         MascotDrag.hasStarted(from: .zero, to: CGPoint(x: -3.6, y: 4.8))
     ),
+    (
+        "restore on negative-coordinate display",
+        MascotPositioning.restored(
+            MascotPosition(displayID: 2, x: -1800, y: 50),
+            on: [
+                DisplayArea(id: 1, workArea: CGRect(x: 0, y: 0, width: 1440, height: 900)),
+                DisplayArea(id: 2, workArea: CGRect(x: -1920, y: 0, width: 1920, height: 1080)),
+            ], primaryID: 1, size: CGSize(width: 160, height: 200)
+        ) == MascotPosition(displayID: 2, x: -1800, y: 50)
+    ),
+    (
+        "removed display returns to primary work area",
+        MascotPositioning.restored(
+            MascotPosition(displayID: 2, x: -1800, y: 50),
+            on: [DisplayArea(id: 1, workArea: CGRect(x: 0, y: 0, width: 1440, height: 900))],
+            primaryID: 1, size: CGSize(width: 160, height: 200)
+        ) == MascotPosition(displayID: 1, x: 0, y: 50)
+    ),
+    (
+        "Retina position remains in points",
+        MascotPositioning.restored(
+            MascotPosition(displayID: 3, x: 2500, y: 400),
+            on: [DisplayArea(id: 3, workArea: CGRect(x: 2000, y: 0, width: 1440, height: 900))],
+            primaryID: 3, size: CGSize(width: 160, height: 200)
+        ) == MascotPosition(displayID: 3, x: 2500, y: 400)
+    ),
+    (
+        "legacy top-left coordinate converts to native bottom-left",
+        MascotPositioning.fromLegacy(
+            displayID: 2, x: 2400, topY: 477, primaryTopY: 1800, windowHeight: 200
+        ) == MascotPosition(displayID: 2, x: 2400, y: 1123)
+    ),
+    (
+        "small work area clamps to its origin",
+        MascotPositioning.clamped(
+            CGPoint(x: 500, y: 500),
+            in: CGRect(x: -20, y: 40, width: 100, height: 100),
+            size: CGSize(width: 160, height: 200)
+        ) == CGPoint(x: -20, y: 40)
+    ),
 ]
 
 for (name, passed) in cases {

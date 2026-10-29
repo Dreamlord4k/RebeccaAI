@@ -1,7 +1,9 @@
 import AppKit
+import RebeccAICore
 
 @MainActor
 final class MascotInteraction {
+    var onPositionChanged: (() -> Void)?
     private let panel: NSPanel
     private let view: MascotView
     private var localMonitor: Any?
@@ -12,7 +14,10 @@ final class MascotInteraction {
         self.view = view
         panel.acceptsMouseMovedEvents = true
         view.onPointerMove = { [weak self] in self?.updateClickThrough() }
-        view.onRelease = { [weak self] in self?.clampToScreen() }
+        view.onRelease = { [weak self] in
+            self?.clampToScreen()
+            self?.onPositionChanged?()
+        }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
             self?.updateClickThrough()
             return event
@@ -41,8 +46,6 @@ final class MascotInteraction {
 
     private func clampToScreen() {
         let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
-        let x = min(max(panel.frame.minX, area.minX), area.maxX - panel.frame.width)
-        let y = min(max(panel.frame.minY, area.minY), area.maxY - panel.frame.height)
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        panel.setFrameOrigin(MascotPositioning.clamped(panel.frame.origin, in: area, size: panel.frame.size))
     }
 }

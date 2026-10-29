@@ -30,10 +30,10 @@ enum WindowFactory {
         return window
     }
 
-    static func mascot() -> NSPanel {
+    static func mascot(origin: NSPoint? = nil) -> NSPanel {
         let size = NSSize(width: 160, height: 200)
         let area = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-        let origin = WindowPlacement.mascotOrigin(in: area, size: size)
+        let origin = origin ?? WindowPlacement.mascotOrigin(in: area, size: size)
         let panel = NSPanel(
             contentRect: NSRect(origin: origin, size: size),
             styleMask: [.borderless, .nonactivatingPanel],
