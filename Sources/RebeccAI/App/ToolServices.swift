@@ -38,7 +38,7 @@ final class ToolServices: ObservableObject {
         defer { busy = false }
         do {
             let result = try await runner.invoke(name: name, arguments: arguments, source: .ui,
-                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), obsidian: settings?.obsidian))
+                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor()))
             status = ToolResultText.render(name: name, value: result)
         } catch ToolRunnerError.denied {
             status = "Действие отменено."

@@ -99,11 +99,11 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.09 — Запись txt.** Tools/write_txt, Adapters/Files*:
   разрешение, размер, overwrite fingerprint и atomic rename; тест
   symlink/special file/conflict и сохранения байтов.
-- [ ] **S3.10 — Произвольный shell.** Tools/run_shell:
-  до P2 задача остановлена. После решения — explanation, preview,
+- [x] **S3.10 — Произвольный shell.** Tools/run_shell:
+  explanation, preview,
   spawn с лимитами/timeout/cancel; тест отсутствия запуска до approval.
 - [ ] **S3.11 — Read-only allowlist.** System/ShellPolicy.swift:
-  до P1 обход отключён; после решения строгая grammar и тесты
+  обход по умолчанию отключён; строгая grammar и тесты
   shell-metacharacters без исполнения shell.
 - [ ] **S3.12 — Приёмка tools.** docs/validation.md:
   все 11 tools через UI/runner, логи, отказ разрешения и ошибки;
