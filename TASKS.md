@@ -93,7 +93,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.07 — Приложения и URL.** Tools/open_app, Tools/open_url,
   Tools/youtube_search: валидация bundleId/http(s), подтверждение; тест
   опасных URL и точного сформированного адреса.
-- [ ] **S3.08 — Obsidian.** Tools/obsidian_open:
+- [x] **S3.08 — Obsidian.** Tools/obsidian_open:
   vault path/name из настроек, realpath containment, encoded URL;
   тест обхода через .. и symlink, пустого vault.
 - [ ] **S3.09 — Запись txt.** Tools/write_txt, Adapters/Files*:

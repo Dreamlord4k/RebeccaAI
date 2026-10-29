@@ -83,9 +83,10 @@ public struct ToolContext: Sendable {
     public let files: (any FileSearchPort)?
     public let desktopFiles: (any DesktopFilePort)?
     public let desktopLinks: (any DesktopLinkPort)?
+    public let obsidian: ObsidianSettings?
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, obsidian: ObsidianSettings? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.obsidian = obsidian
     }
 }
 

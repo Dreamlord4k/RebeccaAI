@@ -29,7 +29,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         lastPosition = initial
         let mascot = WindowFactory.mascot(origin: initial?.origin)
         self.mascot = mascot
-        settings.onApplied = { [weak self] settings in self?.applyWindowSettings(settings) }
+        settings.onApplied = { [weak self] settings in
+            self?.tools.settings = settings
+            self?.applyWindowSettings(settings)
+        }
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, openCenter: { [weak self] in self?.openControl() })
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }

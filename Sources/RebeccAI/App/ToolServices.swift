@@ -10,6 +10,7 @@ final class ToolServices: ObservableObject {
     private let log: ToolLog
     private let runner: ToolRunner
     private var task: Task<Void, Never>?
+    var settings: Settings?
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -37,7 +38,7 @@ final class ToolServices: ObservableObject {
         defer { busy = false }
         do {
             let result = try await runner.invoke(name: name, arguments: arguments, source: .ui,
-                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter()))
+                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), obsidian: settings?.obsidian))
             status = ToolResultText.render(name: name, value: result)
         } catch ToolRunnerError.denied {
             status = "Действие отменено."
