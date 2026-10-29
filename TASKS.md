@@ -96,7 +96,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.08 — Obsidian.** Tools/obsidian_open:
   vault path/name из настроек, realpath containment, encoded URL;
   тест обхода через .. и symlink, пустого vault.
-- [ ] **S3.09 — Запись txt.** Tools/write_txt, Adapters/Files*:
+- [x] **S3.09 — Запись txt.** Tools/write_txt, Adapters/Files*:
   разрешение, размер, overwrite fingerprint и atomic rename; тест
   symlink/special file/conflict и сохранения байтов.
 - [ ] **S3.10 — Произвольный shell.** Tools/run_shell:
