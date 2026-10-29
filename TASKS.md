@@ -29,20 +29,20 @@ conventional commit. Делать по одной задаче в порядке
   Проверка: SwiftPM build и scripts/check.sh, локальная .app запускается с двумя окнами;
   закрытие центра сохраняет маскота; меню открывает центр и завершает процесс.
 - [x] **S1.02 — Клик, drag и click-through.** Файлы: Windows/Mascot*,
-  Views/Mascot*, Tests/*.
+  Views/Mascot*, tests/RebeccAICoreChecks/*.
   Действие: перенести проверенный AppKit hit-test и порог 6 pt в одно окно;
   пустота отдаёт клики приложению под ней. Без постоянного опроса курсора.
   Проверка: Finder под пустотой получает клик; голова принимает клик и drag;
   первый drag после Finder плавен; выход курсора и возврат сохраняют доступность.
 - [x] **S1.03 — Позиция и дисплеи.** Файлы: Windows/Position*, Settings/WindowState*,
-  Tests/*.
+  tests/RebeccAICoreChecks/*.
   Действие: атомарное сохранение x/y/displayId, восстановление и clamp целого
   окна в workArea, сброс из трея, реакция на смену дисплеев.
   Проверка: unit отрицательных координат/исчезновения экрана/Retina; drag,
   перезапуск и «Вернуть маскота». Физический второй монитор — NOT TESTED,
   если его нет.
 - [x] **S1.04 — Spaces, focus и лёгкая инерция.** Файлы: Windows/Mascot*,
-  Windows/Control*, Tests/*.
+  Windows/Control*, tests/RebeccAICoreChecks/*.
   Действие: обычные Spaces, default не поверх fullscreen, no focus steal;
   мягкая инерция после release до 180 мс/30 pt, остановка у края и при Reduce
   Motion. Клик не запускает инерцию.
@@ -56,9 +56,9 @@ conventional commit. Делать по одной задаче в порядке
 
 ## S2 — меню и настройки
 
-- [ ] **S2.01 — Схема настроек.** Settings/Schema.swift, Tests/*:
+- [ ] **S2.01 — Схема настроек.** Settings/Schema.swift, tests/RebeccAICoreChecks/*:
   поля и defaults из PLAN, строгие границы и версия; тест valid/invalid.
-- [ ] **S2.02 — Store и миграции.** Settings/Store.swift, Tests/*:
+- [ ] **S2.02 — Store и миграции.** Settings/Store.swift, tests/RebeccAICoreChecks/*:
   атомарная очередь записи, corrupt backup, future version read-only;
   тест быстрых save, ошибка записи, перезапуск.
 - [ ] **S2.03 — UI центра.** Views/Settings*:
@@ -76,7 +76,7 @@ conventional commit. Делать по одной задаче в порядке
 - [ ] **S3.01 — Tool protocol и генератор реестра.** Tools/Contract.swift,
   ToolRegistryGenerator/*: одна папка → registry/LLM schema/UI;
   fixture-folder обнаруживается после сборки без правок другого исходника.
-- [ ] **S3.02 — Риски и runner.** Tools/Runner.swift, Tests/*:
+- [ ] **S3.02 — Риски и runner.** Tools/Runner.swift, tests/RebeccAICoreChecks/*:
   read сразу, write/shell через одноразовое разрешение, отмена/timeout/queue;
   тест запрета handler до approval и смены аргументов.
 - [ ] **S3.03 — Подтверждение и журнал UI.** Views/Approval*, Logging/*:
