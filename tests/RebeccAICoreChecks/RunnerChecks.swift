@@ -1,0 +1,144 @@
+import Foundation
+import RebeccAICore
+
+private actor RunnerProbe {
+    static let shared = RunnerProbe()
+    private(set) var values: [ToolValue] = []
+    func record(_ value: ToolValue) { values.append(value) }
+    func reset() { values = [] }
+}
+
+private enum WriteFixture: Tool {
+    static let definition = ToolDefinition(name: "write_fixture", description: "Record a value.",
+        fields: [ToolField(name: "value", description: "Value to record.", type: .string, minLength: 1)], risk: .write)
+    static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { "Record the supplied value" }
+    static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
+        let value = arguments.values["value"] ?? .null
+        await RunnerProbe.shared.record(value)
+        return value
+    }
+}
+
+private enum SlowFixture: Tool {
+    static let definition = ToolDefinition(name: "slow_fixture", description: "Wait briefly.", fields: [], risk: .read)
+    static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
+        await RunnerProbe.shared.record(.string("started"))
+        try await Task.sleep(nanoseconds: 150_000_000)
+        return .boolean(true)
+    }
+}
+
+private actor TestApprover: ToolApprover {
+    var requests: [ApprovalRequest] = []
+    let answer: Bool
+    let delay: UInt64
+    init(answer: Bool, delay: UInt64 = 0) { self.answer = answer; self.delay = delay }
+    func approve(_ request: ApprovalRequest) async throws -> Bool {
+        requests.append(request)
+        if delay > 0 { try await Task.sleep(nanoseconds: delay) }
+        return answer
+    }
+}
+
+private actor TestAudit: ToolAudit {
+    var begun = 0
+    var finished = 0
+    let fail: Bool
+    init(fail: Bool = false) { self.fail = fail }
+    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {
+        if fail { throw TestFailure.audit }
+        begun += 1
+    }
+    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws { finished += 1 }
+}
+private enum TestFailure: Error { case audit }
+
+private func waitUntil(_ predicate: @escaping () async -> Bool) async -> Bool {
+    for _ in 0..<200 {
+        if await predicate() { return true }
+        try? await Task.sleep(nanoseconds: 1_000_000)
+    }
+    return false
+}
+
+func runnerChecks() async -> [(String, Bool)] {
+    let registry = ToolRegistry([RegisteredTool(WriteFixture.self), RegisteredTool(SlowFixture.self)])
+    let approval = TestApprover(answer: true, delay: 100_000_000)
+    let audit = TestAudit()
+    let runner = ToolRunner(registry: registry, approver: approval, audit: audit)
+    await RunnerProbe.shared.reset()
+    let original: [String: ToolValue] = ["value": .string("first")]
+    let invocation = Task { try await runner.invoke(name: "write_fixture", arguments: original, source: .ui) }
+    let requested = await waitUntil { await approval.requests.count == 1 }
+    let beforeApproval = await RunnerProbe.shared.values.isEmpty
+    var changed = original
+    changed["value"] = .string("second")
+    let outcome = try? await invocation.value
+    let approvedArgs = await approval.requests.first?.arguments
+    let recorded = await RunnerProbe.shared.values
+    let secondOutcome = try? await runner.invoke(name: "write_fixture", arguments: changed, source: .text)
+    let approvalCount = await approval.requests.count
+
+    let denied = ToolRunner(registry: registry, approver: TestApprover(answer: false), audit: TestAudit())
+    await RunnerProbe.shared.reset()
+    var deniedCorrectly = false
+    do { _ = try await denied.invoke(name: "write_fixture", arguments: changed, source: .llm) }
+    catch ToolRunnerError.denied { deniedCorrectly = true } catch {}
+    let noneAfterDenial = await RunnerProbe.shared.values.isEmpty
+    let failAudit = ToolRunner(registry: registry, approver: TestApprover(answer: true), audit: TestAudit(fail: true))
+    do { _ = try await failAudit.invoke(name: "write_fixture", arguments: changed, source: .ui) } catch {}
+    let noneAfterAuditFailure = await RunnerProbe.shared.values.isEmpty
+
+    let timed = ToolRunner(registry: registry, approver: TestApprover(answer: true, delay: 200_000_000),
+                           audit: TestAudit(), timeoutNanoseconds: 20_000_000)
+    var timeout = false
+    do { _ = try await timed.invoke(name: "write_fixture", arguments: changed, source: .ui) }
+    catch ToolRunnerError.timeout { timeout = true } catch {}
+    let noneAfterTimeout = await RunnerProbe.shared.values.isEmpty
+
+    let cancelApproval = TestApprover(answer: true, delay: 200_000_000)
+    let cancelDuringApproval = ToolRunner(registry: registry, approver: cancelApproval, audit: TestAudit())
+    let approvalTask = Task { try await cancelDuringApproval.invoke(name: "write_fixture", arguments: changed, source: .ui) }
+    let approvalStarted = await waitUntil { await cancelApproval.requests.count == 1 }
+    approvalTask.cancel()
+    var approvalCancelled = false
+    do { _ = try await approvalTask.value } catch is CancellationError { approvalCancelled = true } catch {}
+    let noneAfterCancel = await RunnerProbe.shared.values.isEmpty
+
+    let queued = ToolRunner(registry: registry, approver: TestApprover(answer: true), audit: TestAudit(), queueLimit: 0)
+    let slow = Task { try await queued.invoke(name: "slow_fixture", arguments: [:], source: .ui) }
+    let started = await waitUntil { await RunnerProbe.shared.values.contains(.string("started")) }
+    var overflow = false
+    do { _ = try await queued.invoke(name: "write_fixture", arguments: changed, source: .ui) }
+    catch ToolRunnerError.queueFull { overflow = true } catch {}
+    _ = try? await slow.value
+    await RunnerProbe.shared.reset()
+    let cancelAudit = TestAudit()
+    let cancelRunner = ToolRunner(registry: registry, approver: TestApprover(answer: true), audit: cancelAudit, queueLimit: 1)
+    let occupying = Task { try await cancelRunner.invoke(name: "slow_fixture", arguments: [:], source: .ui) }
+    let occupyingStarted = await waitUntil { await RunnerProbe.shared.values.contains(.string("started")) }
+    let pending = Task { try await cancelRunner.invoke(name: "write_fixture", arguments: changed, source: .ui) }
+    let enqueued = await waitUntil { await cancelAudit.begun == 2 }
+    pending.cancel()
+    let cancelled: Bool
+    do { _ = try await pending.value; cancelled = false } catch is CancellationError { cancelled = true } catch { cancelled = false }
+    _ = try? await occupying.value
+    let cancelledValues = await RunnerProbe.shared.values
+    let afterCancel = try? await cancelRunner.invoke(name: "write_fixture", arguments: changed, source: .ui)
+    let begun = await audit.begun
+    let finished = await audit.finished
+    let logsComplete = begun == 2 && finished == 2
+    return [
+        ("write waits for approval and binds snapshot", requested && beforeApproval && outcome == .string("first")
+            && approvedArgs == original && recorded == [.string("first")]),
+        ("changed arguments require another approval", secondOutcome == .string("second") && approvalCount == 2),
+        ("denied write does not run", deniedCorrectly && noneAfterDenial),
+        ("audit failure prevents action", noneAfterAuditFailure),
+        ("approval timeout prevents action", timeout && noneAfterTimeout),
+        ("cancelled approval prevents action", approvalStarted && approvalCancelled && noneAfterCancel),
+        ("full queue rejects another call", started && overflow),
+        ("queued cancellation does not execute and releases queue", occupyingStarted && enqueued && cancelled
+            && cancelledValues == [.string("started")] && afterCancel == .string("second")),
+        ("successful invocation is audited", logsComplete),
+    ]
+}

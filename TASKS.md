@@ -76,7 +76,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.01 — Tool protocol и генератор реестра.** Tools/Contract.swift,
   ToolRegistryGenerator/*: одна папка → registry/LLM schema/UI;
   fixture-folder обнаруживается после сборки без правок другого исходника.
-- [ ] **S3.02 — Риски и runner.** Tools/Runner.swift, tests/RebeccAICoreChecks/*:
+- [x] **S3.02 — Риски и runner.** Tools/Runner.swift, tests/RebeccAICoreChecks/*:
   read сразу, write/shell через одноразовое разрешение, отмена/timeout/queue;
   тест запрета handler до approval и смены аргументов.
 - [ ] **S3.03 — Подтверждение и журнал UI.** Views/Approval*, Logging/*:

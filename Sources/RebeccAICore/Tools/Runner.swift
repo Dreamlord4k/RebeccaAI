@@ -1,0 +1,99 @@
+import Foundation
+
+public enum ToolSource: String, Sendable { case ui, text, llm }
+public enum ToolRunnerError: Error, Equatable, Sendable {
+    case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull
+}
+
+public struct ApprovalRequest: Sendable {
+    public let id: UUID
+    public let name: String
+    public let risk: ToolRisk
+    public let arguments: [String: ToolValue]
+    public let preview: String
+}
+
+public protocol ToolApprover: Sendable {
+    func approve(_ request: ApprovalRequest) async throws -> Bool
+}
+
+public protocol ToolAudit: Sendable {
+    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws
+    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws
+}
+
+public struct ToolRunner: Sendable {
+    private let registry: ToolRegistry
+    private let approver: any ToolApprover
+    private let audit: any ToolAudit
+    private let gate: InvocationGate
+    private let timeoutNanoseconds: UInt64
+
+    public init(registry: ToolRegistry, approver: any ToolApprover, audit: any ToolAudit,
+                timeoutNanoseconds: UInt64 = 120_000_000_000, queueLimit: Int = 10) {
+        self.registry = registry; self.approver = approver; self.audit = audit
+        self.timeoutNanoseconds = timeoutNanoseconds; self.gate = InvocationGate(limit: max(0, queueLimit))
+    }
+
+    public func invoke(name: String, arguments: [String: ToolValue], source: ToolSource,
+                       context: ToolContext = ToolContext()) async throws -> ToolValue {
+        let id = UUID()
+        try await audit.begin(id: id, name: name, source: source, arguments: arguments)
+        let outcome: Result<ToolValue, any Error>
+        do {
+            try await gate.acquire()
+            do {
+                try Task.checkCancellation()
+                let result = try await perform(name: name, arguments: arguments, context: context)
+                await gate.release()
+                outcome = .success(result)
+            } catch {
+                await gate.release()
+                throw error
+            }
+        } catch {
+            outcome = .failure(error)
+        }
+        try await audit.finish(id: id, result: outcome)
+        return try outcome.get()
+    }
+
+    private func perform(name: String, arguments: [String: ToolValue], context: ToolContext) async throws -> ToolValue {
+        guard let tool = registry.tools[name] else { throw ToolRunnerError.unknownTool }
+        let validated: ToolArguments
+        do { validated = try tool.definition.validate(arguments) }
+        catch let error as ToolValidationError { throw ToolRunnerError.invalidArguments(error.field) }
+        if tool.definition.risk != .read {
+            if tool.definition.risk == .shell {
+                guard case let .string(explanation)? = validated.values["explanation"],
+                      !explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw ToolRunnerError.invalidArguments("explanation")
+                }
+            }
+            guard let preview = try tool.preview(validated, context),
+                  !preview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw ToolRunnerError.missingPreview
+            }
+            let request = ApprovalRequest(id: UUID(), name: name, risk: tool.definition.risk,
+                                          arguments: validated.values, preview: preview)
+            let approved = try await withTimeout { try await approver.approve(request) }
+            try Task.checkCancellation()
+            guard approved else { throw ToolRunnerError.denied }
+        }
+        try Task.checkCancellation()
+        return try await withTimeout { try await tool.run(validated, context) }
+    }
+
+    private func withTimeout<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask { try await operation() }
+            group.addTask {
+                try await Task.sleep(nanoseconds: timeoutNanoseconds)
+                throw ToolRunnerError.timeout
+            }
+            defer { group.cancelAll() }
+            guard let result = try await group.next() else { throw CancellationError() }
+            return result
+        }
+    }
+}
