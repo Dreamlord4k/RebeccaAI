@@ -61,7 +61,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S2.02 — Store и миграции.** Settings/Store.swift, tests/RebeccAICoreChecks/*:
   атомарная очередь записи, corrupt backup, future version read-only;
   тест быстрых save, ошибка записи, перезапуск.
-- [ ] **S2.03 — UI центра.** Views/Settings*:
+- [x] **S2.03 — UI центра.** Views/Settings*:
   русские формы и явные Save/Cancel, ошибки возле полей; ручная проверка
   всех настроек и сохранения после перезапуска.
 - [ ] **S2.04 — Компактное меню маскота.** Views/MascotMenu*,

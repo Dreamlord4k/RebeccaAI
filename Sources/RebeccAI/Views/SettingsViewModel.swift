@@ -1,0 +1,91 @@
+import Foundation
+import RebeccAICore
+
+@MainActor
+final class SettingsViewModel: ObservableObject {
+    @Published var draft = Settings()
+    @Published var temperature = "0.4"
+    @Published var contextTokens = "8192"
+    @Published var idleSeconds = "300"
+    @Published var bundleIDs = ""
+    @Published var characterID = ""
+    @Published var errors: [String] = []
+    @Published var message = ""
+    @Published var busy = true
+    @Published var readOnly = false
+
+    private let store: SettingsStore
+    private var saved = Settings()
+
+    init() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        store = SettingsStore(file: support.appending(path: "RebeccAI/Native/settings.json"))
+        Task { await load() }
+    }
+
+    func load() async {
+        busy = true
+        defer { busy = false }
+        do {
+            switch try await store.load() {
+            case .ready(let settings):
+                saved = settings
+                message = ""
+                readOnly = false
+                reset()
+            case .recovered(let settings, let backup):
+                saved = settings
+                readOnly = false
+                reset()
+                message = "Не удалось прочитать настройки. Копия сохранена: \(backup.lastPathComponent). Проверьте значения и сохраните их."
+            case .unsupportedVersion(let version):
+                readOnly = true
+                message = "Версия настроек \(version) не поддерживается. Файл сохранён без изменений."
+            }
+        } catch {
+            readOnly = true
+            message = "Не удалось открыть настройки: \(error.localizedDescription)"
+        }
+    }
+
+    func reset() {
+        draft = saved
+        temperature = String(saved.model.temperature)
+        contextTokens = String(saved.model.contextTokens)
+        idleSeconds = String(saved.model.idleSeconds)
+        bundleIDs = saved.quiet.bundleIds.joined(separator: "\n")
+        characterID = saved.characterId ?? ""
+        errors = []
+    }
+
+    func save() async {
+        guard !readOnly && !busy else { return }
+        var candidate = draft
+        errors = []
+        if let value = Double(temperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.temperature = value }
+        else { errors.append("model.temperature") }
+        if let value = Int(contextTokens) { candidate.model.contextTokens = value }
+        else { errors.append("model.contextTokens") }
+        if let value = Int(idleSeconds) { candidate.model.idleSeconds = value }
+        else { errors.append("model.idleSeconds") }
+        candidate.quiet.bundleIds = bundleIDs.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        candidate.characterId = characterID.isEmpty ? nil : characterID
+        candidate = candidate.normalized()
+        errors += candidate.validationErrors()
+        guard errors.isEmpty else { message = "Исправьте выделенные поля."; return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await store.save(candidate)
+            saved = candidate
+            reset()
+            message = "Настройки сохранены."
+        } catch SettingsStoreError.changedOnDisk {
+            message = "Файл изменился вне приложения. Загрузите настройки заново, чтобы не перезаписать изменения."
+            readOnly = true
+        } catch {
+            message = "Не удалось сохранить настройки: \(error.localizedDescription)"
+        }
+    }
+}

@@ -1,33 +1,40 @@
 import SwiftUI
 
 struct ControlView: View {
+    @StateObject private var model = SettingsViewModel()
+
     var body: some View {
-        ZStack {
-            Color(red: 0.03, green: 0.10, blue: 0.15).opacity(0.36)
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 12) {
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 24, weight: .light))
-                        .foregroundStyle(.cyan)
-                    Text("RebeccAI")
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                }
-                Text("Центр управления")
-                    .font(.headline)
-                    .foregroundStyle(.cyan)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Image(systemName: "sparkle").foregroundStyle(.cyan)
+                Text("RebeccAI").font(.title2.weight(.semibold))
                 Spacer()
-                Text("Пока тихо.")
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text("Каркас помощника запущен. Настройки и функции появятся на следующих этапах.")
-                    .foregroundStyle(.white.opacity(0.8))
-                Text("Локальное приложение · macOS")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
+                Text("Центр управления").foregroundStyle(.secondary)
             }
-            .padding(32)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(20)
+            Divider()
+            SettingsForm(model: model)
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                if !model.message.isEmpty {
+                    Text(model.message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                HStack {
+                    Text("Некоторые функции появятся на следующих этапах.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    if model.readOnly {
+                        Button("Загрузить заново") { Task { await model.load() } }
+                    }
+                    Button("Отмена") { model.reset(); model.message = "Изменения отменены." }
+                        .disabled(model.busy || model.readOnly)
+                    Button("Сохранить") { Task { await model.save() } }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(model.busy || model.readOnly)
+                }
+            }
+            .padding(16)
         }
+        .frame(minWidth: 660, minHeight: 480)
     }
 }
