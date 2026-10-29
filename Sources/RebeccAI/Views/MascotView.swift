@@ -10,10 +10,28 @@ final class MascotView: NSView {
 
     private var sprites: [CharacterPose: MascotSprite] = [:]
     private var pose: CharacterPose = .idle
+    private var motion = MascotMotion.frame(liveliness: 0, quiet: false, reduceMotion: false, time: 0)
+    private var glowColor = NSColor.clear
+
+    func setMotion(_ frame: MascotMotionFrame) {
+        motion = frame
+        needsDisplay = true
+    }
+
+    private var animatedBounds: NSRect {
+        bounds.insetBy(dx: 2, dy: 3).offsetBy(dx: motion.glitchOffset, dy: motion.verticalOffset)
+    }
+
 
     func setPack(_ pack: CharacterPack?) {
         sprites = [:]
         if let pack {
+            let hex = String(pack.manifest.palette.primary.dropFirst())
+            if let rgb = UInt32(hex, radix: 16) {
+                glowColor = NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255,
+                                    green: CGFloat((rgb >> 8) & 255) / 255,
+                                    blue: CGFloat(rgb & 255) / 255, alpha: 1)
+            }
             for pose in CharacterPose.allCases { sprites[pose] = MascotSprite(pack: pack, pose: pose) }
             if let first = sprites.values.first, sprites.values.allSatisfy({ $0.width == first.width && $0.height == first.height }) {
                 let union = sprites.values.reduce(CGRect.null) { $0.union($1.visibleBounds) }
@@ -57,7 +75,7 @@ final class MascotView: NSView {
     }
 
     func containsMascot(_ point: NSPoint) -> Bool {
-        if let sprite = currentSprite { return sprite.contains(point, in: bounds) }
+        if let sprite = currentSprite { return sprite.contains(point, in: animatedBounds) }
         return bounds.contains(point) && silhouette().contains(point)
     }
 
@@ -69,7 +87,31 @@ final class MascotView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         if let sprite = currentSprite {
             NSGraphicsContext.current?.imageInterpolation = .none
-            sprite.image.draw(in: sprite.destination(in: bounds), from: .zero, operation: .sourceOver, fraction: 1)
+            NSGraphicsContext.saveGraphicsState()
+            if motion.glowOpacity > 0 {
+                let shadow = NSShadow()
+                shadow.shadowColor = glowColor.withAlphaComponent(motion.glowOpacity)
+                shadow.shadowBlurRadius = 5
+                shadow.shadowOffset = .zero
+                shadow.set()
+            }
+            let rect = sprite.destination(in: animatedBounds)
+            sprite.image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+            NSGraphicsContext.restoreGraphicsState()
+            if let context = NSGraphicsContext.current?.cgContext {
+                context.saveGState()
+                context.clip(to: rect, mask: sprite.frame)
+                context.setStrokeColor(glowColor.withAlphaComponent(0.05).cgColor)
+                context.setLineWidth(0.5)
+                var y = rect.minY + 3
+                while y < rect.maxY {
+                    context.move(to: CGPoint(x: rect.minX, y: y))
+                    context.addLine(to: CGPoint(x: rect.maxX, y: y))
+                    y += 5
+                }
+                context.strokePath()
+                context.restoreGState()
+            }
             return
         }
         let path = silhouette()

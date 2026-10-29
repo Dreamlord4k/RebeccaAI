@@ -11,6 +11,7 @@ final class ToolServices: ObservableObject {
     private let runner: ToolRunner
     private var task: Task<Void, Never>?
     var settings: Settings?
+    var onPoseChange: ((CharacterPose) -> Void)?
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -27,6 +28,7 @@ final class ToolServices: ObservableObject {
 
     func start(name: String, arguments: [String: ToolValue]) {
         guard !busy, task == nil else { return }
+        onPoseChange?(.thinking)
         task = Task { await invoke(name: name, arguments: arguments); task = nil }
     }
 
@@ -40,12 +42,16 @@ final class ToolServices: ObservableObject {
             let result = try await runner.invoke(name: name, arguments: arguments, source: .ui,
                                                  context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false))
             status = ToolResultText.render(name: name, value: result)
+            onPoseChange?(.pleased)
         } catch ToolRunnerError.denied {
             status = "Действие отменено."
+            onPoseChange?(.idle)
         } catch is CancellationError {
             status = "Действие отменено."
+            onPoseChange?(.idle)
         } catch {
             status = "Не удалось выполнить действие: \(error.localizedDescription)"
+            onPoseChange?(.error)
         }
         await refresh()
     }

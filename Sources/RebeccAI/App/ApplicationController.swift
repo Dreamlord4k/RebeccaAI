@@ -6,6 +6,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var control: NSWindow?
     private var mascot: NSPanel?
     private var mascotInteraction: MascotInteraction?
+    private var mascotMotion: MascotMotionController?
+    private var poseReset: Task<Void, Never>?
     private var mascotMenu: MascotMenuController?
     private var statusItem: NSStatusItem?
     private let settings = SettingsViewModel()
@@ -38,6 +40,19 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
             view.onDragStart = { [weak self] in self?.mascotMenu?.dismiss() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
+            mascotMotion = MascotMotionController(view: view)
+            tools.onPoseChange = { [weak self, weak view] pose in
+                guard let self, let view else { return }
+                self.poseReset?.cancel()
+                view.setPose(pose)
+                if pose == .pleased || pose == .error {
+                    self.poseReset = Task { @MainActor [weak view] in
+                        try? await Task.sleep(nanoseconds: pose == .error ? 3_000_000_000 : 2_000_000_000)
+                        guard !Task.isCancelled else { return }
+                        view?.setPose(.idle)
+                    }
+                }
+            }
             mascotInteraction?.onPositionChanged = { [weak self] in self?.saveMascotPosition() }
         }
         mascot.orderFrontRegardless()
@@ -87,6 +102,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     func applicationWillTerminate(_ notification: Notification) {
         mascotInteraction?.stop()
+        mascotMotion?.stop()
+        poseReset?.cancel()
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
@@ -124,6 +141,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         if let view = mascot.contentView as? MascotView, let root {
             view.setPack(CharacterPackLoader.select(root: root, preferredID: settings.characterId))
         }
+        mascotMotion?.apply(settings)
         mascotMenu?.dismiss()
         mascot.collectionBehavior = settings.showOverFullscreen
             ? [.canJoinAllSpaces, .fullScreenAuxiliary]

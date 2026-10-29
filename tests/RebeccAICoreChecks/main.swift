@@ -122,7 +122,7 @@ let spriteCases: [(String, Bool)] = [
     ("sprite point outside image does not hit", SpriteHitTesting.pixel(at: .zero, in: CGRect(x: 10, y: 10, width: 20, height: 20), width: 100, height: 100) == nil),
 ]
 
-let allCases = cases + spriteCases + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
+let allCases = cases + spriteCases + mascotMotionChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
     + (await runnerChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks())
     + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks())
 for (name, passed) in allCases {
