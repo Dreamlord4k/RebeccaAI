@@ -114,7 +114,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S4.01 — Схема паков.** Character/*, characters/<id>:
   manifest/palette/phrases, выбор без имени персонажа в коде; тест
   другого fixture-пака и повреждённых данных.
-- [ ] **S4.02 — Спрайты и fallback.** Views/Mascot*:
+- [x] **S4.02 — Спрайты и fallback.** Views/Mascot*:
   шесть поз, alpha hit-test PNG и нейтральный силуэт; тест пропусков,
   прозрачности и отсутствия приватных PNG в Git.
 - [ ] **S4.03 — Голограмма и живость.** Views/*:

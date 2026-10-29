@@ -116,7 +116,13 @@ let cases: [(String, Bool)] = [
     ),
 ]
 
-let allCases = cases + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
+let spriteCases: [(String, Bool)] = [
+    ("sprite alpha threshold excludes transparent pixels", !SpriteHitTesting.isInteractive(alpha: 16.0 / 255.0) && SpriteHitTesting.isInteractive(alpha: 17.0 / 255.0)),
+    ("sprite point maps to image pixel", SpriteHitTesting.pixel(at: CGPoint(x: 20, y: 30), in: CGRect(x: 10, y: 10, width: 20, height: 40), width: 100, height: 200).map { $0.x == 50 && $0.y == 100 } == true),
+    ("sprite point outside image does not hit", SpriteHitTesting.pixel(at: .zero, in: CGRect(x: 10, y: 10, width: 20, height: 20), width: 100, height: 100) == nil),
+]
+
+let allCases = cases + spriteCases + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
     + (await runnerChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks())
     + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks())
 for (name, passed) in allCases {

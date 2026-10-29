@@ -1,0 +1,65 @@
+import AppKit
+import ImageIO
+import RebeccAICore
+
+struct MascotSprite {
+    let frame: CGImage
+    let image: NSImage
+    let bitmap: NSBitmapImageRep
+    let width: Int
+    let height: Int
+
+    init?(pack: CharacterPack, pose: CharacterPose) {
+        guard let sprite = pack.manifest.sprites[pose.rawValue], let url = pack.spriteURL(for: pose),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let metadata = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = metadata[kCGImagePropertyPixelWidth] as? Int, let h = metadata[kCGImagePropertyPixelHeight] as? Int,
+              (1...4096).contains(w), (1...4096).contains(h),
+              w == sprite.frameWidth * sprite.frames, h == sprite.frameHeight,
+              let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let frame = sheet.cropping(to: CGRect(x: 0, y: 0, width: sprite.frameWidth, height: sprite.frameHeight)) else { return nil }
+        self.init(frame: frame)
+    }
+
+    private init(frame: CGImage) {
+        self.frame = frame
+        width = frame.width; height = frame.height
+        bitmap = NSBitmapImageRep(cgImage: frame)
+        image = NSImage(cgImage: frame, size: NSSize(width: width, height: height))
+    }
+
+    var visibleBounds: CGRect {
+        guard bitmap.hasAlpha, bitmap.bitsPerSample == 8, !bitmap.isPlanar, let data = bitmap.bitmapData else {
+            return CGRect(x: 0, y: 0, width: width, height: height)
+        }
+        let samples = bitmap.samplesPerPixel
+        let alphaOffset = bitmap.bitmapFormat.contains(.alphaFirst) ? 0 : samples - 1
+        var minX = width, minY = height, maxX = -1, maxY = -1
+        for y in 0..<height {
+            let row = y * bitmap.bytesPerRow
+            for x in 0..<width where data[row + x * samples + alphaOffset] > 16 {
+                minX = min(minX, x); minY = min(minY, y); maxX = max(maxX, x); maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= minX, maxY >= minY else { return .null }
+        return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+    }
+
+    func cropped(to rect: CGRect) -> MascotSprite? {
+        guard let cropped = frame.cropping(to: rect) else { return nil }
+        return MascotSprite(frame: cropped)
+    }
+
+    func destination(in bounds: NSRect) -> NSRect {
+        let scale = min(bounds.width / CGFloat(width), bounds.height / CGFloat(height))
+        let size = NSSize(width: CGFloat(width) * scale, height: CGFloat(height) * scale)
+        return NSRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
+                      width: size.width, height: size.height)
+    }
+
+    func contains(_ point: NSPoint, in bounds: NSRect) -> Bool {
+        guard let pixel = SpriteHitTesting.pixel(at: point, in: destination(in: bounds), width: width, height: height),
+              let color = bitmap.colorAt(x: pixel.x, y: pixel.y) else { return false }
+        return SpriteHitTesting.isInteractive(alpha: color.alphaComponent)
+    }
+}

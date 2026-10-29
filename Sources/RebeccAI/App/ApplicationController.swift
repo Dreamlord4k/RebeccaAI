@@ -120,6 +120,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     private func applyWindowSettings(_ settings: Settings) {
         guard let mascot else { return }
+        let root = Bundle.main.resourceURL?.appendingPathComponent("characters", isDirectory: true)
+        if let view = mascot.contentView as? MascotView, let root {
+            view.setPack(CharacterPackLoader.select(root: root, preferredID: settings.characterId))
+        }
         mascotMenu?.dismiss()
         mascot.collectionBehavior = settings.showOverFullscreen
             ? [.canJoinAllSpaces, .fullScreenAuxiliary]

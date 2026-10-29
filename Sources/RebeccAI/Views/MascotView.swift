@@ -8,6 +8,34 @@ final class MascotView: NSView {
     var onRelease: ((CGPoint) -> Void)?
     var onPointerMove: (() -> Void)?
 
+    private var sprites: [CharacterPose: MascotSprite] = [:]
+    private var pose: CharacterPose = .idle
+
+    func setPack(_ pack: CharacterPack?) {
+        sprites = [:]
+        if let pack {
+            for pose in CharacterPose.allCases { sprites[pose] = MascotSprite(pack: pack, pose: pose) }
+            if let first = sprites.values.first, sprites.values.allSatisfy({ $0.width == first.width && $0.height == first.height }) {
+                let union = sprites.values.reduce(CGRect.null) { $0.union($1.visibleBounds) }
+                if !union.isNull {
+                    let frame = CGRect(x: 0, y: 0, width: first.width, height: first.height)
+                    let padded = union.insetBy(dx: -8, dy: -8).intersection(frame).integral
+                    for (pose, sprite) in sprites { sprites[pose] = sprite.cropped(to: padded) }
+                }
+            }
+        }
+        needsDisplay = true
+        onPointerMove?()
+    }
+
+    func setPose(_ pose: CharacterPose) {
+        self.pose = pose
+        needsDisplay = true
+        onPointerMove?()
+    }
+
+    private var currentSprite: MascotSprite? { sprites[pose] ?? sprites[.idle] }
+
     private var pressedAt: NSPoint?
     private var windowOrigin: NSPoint = .zero
     private var moved = false
@@ -29,7 +57,8 @@ final class MascotView: NSView {
     }
 
     func containsMascot(_ point: NSPoint) -> Bool {
-        bounds.contains(point) && silhouette().contains(point)
+        if let sprite = currentSprite { return sprite.contains(point, in: bounds) }
+        return bounds.contains(point) && silhouette().contains(point)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -38,6 +67,11 @@ final class MascotView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        if let sprite = currentSprite {
+            NSGraphicsContext.current?.imageInterpolation = .none
+            sprite.image.draw(in: sprite.destination(in: bounds), from: .zero, operation: .sourceOver, fraction: 1)
+            return
+        }
         let path = silhouette()
         NSColor(calibratedRed: 0.07, green: 0.20, blue: 0.26, alpha: 0.95).setFill()
         path.fill()
