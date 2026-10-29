@@ -21,12 +21,12 @@ conventional commit. Делать по одной задаче в порядке
 
 ## S1 — нативный каркас
 
-- [ ] **S1.01 — SwiftPM и два окна.** Файлы: Package.swift, Sources/RebeccAI/App,
+- [x] **S1.01 — SwiftPM и два окна.** Файлы: Package.swift, Sources/RebeccAI/App,
   Sources/RebeccAI/Windows, Sources/RebeccAI/Views, Sources/RebeccAICore,
   scripts/build-app.sh, scripts/run-app.sh, Info.plist.
   Действие: SwiftUI центр в NSWindow, AppKit маскот в NSPanel, статус-меню;
   close центра скрывает его, «Открыть центр» и «Выход» действуют.
-  Проверка: swift build/test, локальная .app запускается с двумя окнами;
+  Проверка: SwiftPM build и scripts/check.sh, локальная .app запускается с двумя окнами;
   закрытие центра сохраняет маскота; меню открывает центр и завершает процесс.
 - [ ] **S1.02 — Клик, drag и click-through.** Файлы: Windows/Mascot*,
   Views/Mascot*, Tests/*.

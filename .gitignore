@@ -17,6 +17,7 @@ release/
 build/native/
 native/build/
 spikes/*/.build/
+.build/
 *.dmg
 *.app/
 *.dSYM/

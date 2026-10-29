@@ -20,10 +20,11 @@ Electron сохранён в [архиве](docs/archive/PLAN-electron.md) и Gi
 
 - Swift 6.4; SwiftUI для центра, форм и меню; AppKit для окон, трея, маскота,
   системных событий, hit-test и drag. Foundation/URLSession для JSON и Ollama.
-- Swift Package Manager: библиотека RebeccAICore, исполняемый RebeccAI и тесты.
+- Swift Package Manager: библиотека RebeccAICore, исполняемый RebeccAI и
+  отдельный исполняемый набор проверок Core.
   Локальный скрипт собирает неподписанную .app в .build/; Xcode, DMG и notarization
   не требуются для разработки. Пакетов извне в каркасе нет.
-- Команды после S1.01: scripts/build-app.sh, scripts/run-app.sh и swift test
+- Команды после S1.01: scripts/build-app.sh, scripts/run-app.sh и scripts/check.sh
   с локальными cache/scratch paths. Сборка должна работать на имеющся CLT.
 - Сборка с UI проходит на реальной macOS; чистая логика тестируется отдельно.
   Наличие одного дисплея не считается проверкой физического отключения второго.

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+sh "$ROOT/scripts/build-app.sh"
+exec "$ROOT/.build/RebeccAI.app/Contents/MacOS/RebeccAI"
