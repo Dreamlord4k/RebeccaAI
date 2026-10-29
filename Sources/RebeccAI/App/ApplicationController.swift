@@ -8,11 +8,12 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var mascotInteraction: MascotInteraction?
     private var mascotMenu: MascotMenuController?
     private var statusItem: NSStatusItem?
+    private let settings = SettingsViewModel()
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let control = WindowFactory.control()
+        let control = WindowFactory.control(model: settings)
         control.delegate = self
         self.control = control
 
@@ -27,6 +28,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         lastPosition = initial
         let mascot = WindowFactory.mascot(origin: initial?.origin)
         self.mascot = mascot
+        settings.onApplied = { [weak self] settings in self?.applyWindowSettings(settings) }
         mascotMenu = MascotMenuController(mascot: mascot, openCenter: { [weak self] in self?.openControl() })
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
@@ -48,7 +50,6 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         item.menu = menu
         statusItem = item
 
-        openControl()
     }
 
     @objc private func openControl() {
@@ -111,6 +112,14 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         )
         lastPosition = position
         positionStore.save(position)
+    }
+
+    private func applyWindowSettings(_ settings: Settings) {
+        guard let mascot else { return }
+        mascotMenu?.dismiss()
+        mascot.collectionBehavior = settings.showOverFullscreen
+            ? [.canJoinAllSpaces, .fullScreenAuxiliary]
+            : [.canJoinAllSpaces, .fullScreenNone]
     }
 
     private func displayAreas() -> [DisplayArea] {

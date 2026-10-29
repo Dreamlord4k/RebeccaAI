@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ControlView: View {
-    @StateObject private var model = SettingsViewModel()
+    @ObservedObject var model: SettingsViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -3,6 +3,7 @@ import RebeccAICore
 
 @MainActor
 final class SettingsViewModel: ObservableObject {
+    var onApplied: ((Settings) -> Void)?
     @Published var draft = Settings()
     @Published var temperature = "0.4"
     @Published var contextTokens = "8192"
@@ -33,10 +34,12 @@ final class SettingsViewModel: ObservableObject {
                 message = ""
                 readOnly = false
                 reset()
+                onApplied?(settings)
             case .recovered(let settings, let backup):
                 saved = settings
                 readOnly = false
                 reset()
+                onApplied?(settings)
                 message = "Не удалось прочитать настройки. Копия сохранена: \(backup.lastPathComponent). Проверьте значения и сохраните их."
             case .unsupportedVersion(let version):
                 readOnly = true
@@ -80,6 +83,7 @@ final class SettingsViewModel: ObservableObject {
             try await store.save(candidate)
             saved = candidate
             reset()
+            onApplied?(candidate)
             message = "Настройки сохранены."
         } catch SettingsStoreError.changedOnDisk {
             message = "Файл изменился вне приложения. Загрузите настройки заново, чтобы не перезаписать изменения."

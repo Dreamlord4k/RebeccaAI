@@ -23,7 +23,7 @@ final class MascotMenuController {
         window.isReleasedWhenClosed = false
         window.level = .floating
         window.hidesOnDeactivate = false
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone]
+        window.collectionBehavior = mascot.collectionBehavior
         window.onDismiss = { [weak self] in self?.dismiss() }
         window.contentView = NSHostingView(rootView: MascotMenuView(
             openCenter: { [weak self] in self?.dismiss(); self?.openCenter() },
