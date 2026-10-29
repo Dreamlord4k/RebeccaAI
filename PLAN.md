@@ -48,7 +48,7 @@ Sources/
     Character/    # pack loader, phrases, state
     Logging/      # bounded local tool log
   ToolRegistryGenerator/ # build-time source generation
-Tests/RebeccAICoreTests/
+tests/RebeccAICoreChecks/
 characters/<id>/  # manifest.json, phrases.json, palette, private sprites/
 scripts/
 ```
