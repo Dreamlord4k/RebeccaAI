@@ -1,4 +1,5 @@
 import SwiftUI
+import RebeccAICore
 
 private final class MascotMenuInput: ObservableObject {
     @Published var text = ""
@@ -18,8 +19,16 @@ struct MascotMenuView: View {
                     .buttonStyle(.plain).accessibilityLabel("Закрыть меню")
             }
             Divider()
-            Text("Быстрые функции появятся здесь на следующем этапе.")
-                .foregroundStyle(.secondary)
+            if !ToolRegistry.builtins.diagnostics.isEmpty {
+                Text("Некоторые функции недоступны: ошибка описания или повторяющееся имя.")
+                    .font(.caption).foregroundStyle(.red)
+            }
+            if ToolRegistry.builtins.menuItems.isEmpty {
+                Text("Быстрые функции появятся здесь на следующем этапе.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ScrollView { ToolCatalogView(forms: ToolRegistry.builtins.menuItems) }
+            }
             Button("Открыть центр управления", action: openCenter)
             Spacer(minLength: 0)
             TextField("Напишите сообщение", text: $input.text)

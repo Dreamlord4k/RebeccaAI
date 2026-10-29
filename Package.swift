@@ -10,7 +10,9 @@ let package = Package(
         .executable(name: "RebeccAICoreChecks", targets: ["RebeccAICoreChecks"]),
     ],
     targets: [
-        .target(name: "RebeccAICore", path: "Sources/RebeccAICore"),
+        .target(name: "RebeccAICore", path: "Sources/RebeccAICore", plugins: ["ToolRegistryPlugin"]),
+        .executableTarget(name: "ToolRegistryGenerator", path: "Sources/ToolRegistryGenerator"),
+        .plugin(name: "ToolRegistryPlugin", capability: .buildTool(), dependencies: ["ToolRegistryGenerator"]),
         .executableTarget(
             name: "RebeccAI",
             dependencies: ["RebeccAICore"],
@@ -19,7 +21,8 @@ let package = Package(
         .executableTarget(
             name: "RebeccAICoreChecks",
             dependencies: ["RebeccAICore"],
-            path: "Tests/RebeccAICoreChecks"
+            path: "Tests/RebeccAICoreChecks",
+            plugins: ["ToolRegistryPlugin"]
         ),
     ]
 )

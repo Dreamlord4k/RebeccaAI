@@ -33,6 +33,12 @@ spikes/swift-mascot/.build/MascotSpike.app/Contents/MacOS/MascotSpike
 Swift Command Line Tools и создаёт неподписанную .app только внутри проекта.
 Ollama для каркаса не требуется. Приватные арты персонажа в Git не входят.
 
+Новая функция размещается в `Sources/RebeccAICore/Tools/<name>/Tool.swift` и
+реализует `Tool`. Строка `// rebeccai-tool: TypeName` сообщает генератору её
+тип; SwiftPM обновляет реестр при сборке. Пример контракта — проверочная функция
+в `tests/RebeccAICoreChecks/Tools/fixture/Tool.swift`. Выполнение через runner
+и подтверждения добавляются в следующих задачах S3.
+
 - [Активный план](PLAN.md)
 - [Задачи и критерии](TASKS.md)
 - [Решения и открытые вопросы](DECISIONS.md)

@@ -1,0 +1,100 @@
+import Foundation
+
+public enum ToolRisk: String, Codable, Sendable { case read, write, shell }
+public enum ToolFieldType: String, Codable, Sendable { case string, integer, number, boolean }
+
+public enum ToolValue: Codable, Equatable, Sendable {
+    case string(String), integer(Int), number(Double), boolean(Bool), null
+    case object([String: ToolValue]), array([ToolValue])
+
+    public init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if value.decodeNil() { self = .null }
+        else if let v = try? value.decode(Bool.self) { self = .boolean(v) }
+        else if let v = try? value.decode(Int.self) { self = .integer(v) }
+        else if let v = try? value.decode(Double.self), v.isFinite { self = .number(v) }
+        else if let v = try? value.decode(String.self) { self = .string(v) }
+        else if let v = try? value.decode([String: ToolValue].self) { self = .object(v) }
+        else if let v = try? value.decode([ToolValue].self) { self = .array(v) }
+        else { throw DecodingError.dataCorruptedError(in: value, debugDescription: "Unsupported JSON value") }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        switch self {
+        case .string(let v): try value.encode(v)
+        case .integer(let v): try value.encode(v)
+        case .number(let v): try value.encode(v)
+        case .boolean(let v): try value.encode(v)
+        case .null: try value.encodeNil()
+        case .object(let v): try value.encode(v)
+        case .array(let v): try value.encode(v)
+        }
+    }
+}
+
+public struct ToolField: Sendable {
+    public let name: String
+    public let description: String
+    public let type: ToolFieldType
+    public let required: Bool
+    public let minimum: Double?
+    public let maximum: Double?
+    public let minLength: Int?
+    public let maxLength: Int?
+
+    public init(name: String, description: String, type: ToolFieldType, required: Bool = true,
+                minimum: Double? = nil, maximum: Double? = nil, minLength: Int? = nil, maxLength: Int? = nil) {
+        self.name = name; self.description = description; self.type = type; self.required = required
+        self.minimum = minimum; self.maximum = maximum; self.minLength = minLength; self.maxLength = maxLength
+    }
+}
+
+public struct ToolUI: Sendable {
+    public let title: String
+    public let fieldLabels: [String: String]
+    public init(title: String, fieldLabels: [String: String] = [:]) {
+        self.title = title; self.fieldLabels = fieldLabels
+    }
+}
+
+public struct ToolDefinition: Sendable {
+    public let name: String
+    public let description: String
+    public let fields: [ToolField]
+    public let risk: ToolRisk
+    public let ui: ToolUI?
+
+    public init(name: String, description: String, fields: [ToolField], risk: ToolRisk, ui: ToolUI? = nil) {
+        self.name = name; self.description = description; self.fields = fields; self.risk = risk; self.ui = ui
+    }
+}
+
+public struct ToolArguments: Sendable {
+    public let values: [String: ToolValue]
+    init(_ values: [String: ToolValue]) { self.values = values }
+}
+
+public struct ToolContext: Sendable { public init() {} }
+
+public protocol Tool: Sendable {
+    static var definition: ToolDefinition { get }
+    static func preview(arguments: ToolArguments, context: ToolContext) throws -> String?
+    static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue
+}
+
+public extension Tool {
+    static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { nil }
+}
+
+public struct RegisteredTool: Sendable {
+    public let definition: ToolDefinition
+    public let preview: @Sendable (ToolArguments, ToolContext) throws -> String?
+    public let run: @Sendable (ToolArguments, ToolContext) async throws -> ToolValue
+
+    public init<T: Tool>(_ type: T.Type) {
+        definition = T.definition
+        preview = { try T.preview(arguments: $0, context: $1) }
+        run = { try await T.run(arguments: $0, context: $1) }
+    }
+}

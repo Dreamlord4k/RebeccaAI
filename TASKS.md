@@ -73,7 +73,7 @@ conventional commit. Делать по одной задаче в порядке
 
 ## S3 — tools, подтверждения и журнал
 
-- [ ] **S3.01 — Tool protocol и генератор реестра.** Tools/Contract.swift,
+- [x] **S3.01 — Tool protocol и генератор реестра.** Tools/Contract.swift,
   ToolRegistryGenerator/*: одна папка → registry/LLM schema/UI;
   fixture-folder обнаруживается после сборки без правок другого исходника.
 - [ ] **S3.02 — Риски и runner.** Tools/Runner.swift, tests/RebeccAICoreChecks/*:

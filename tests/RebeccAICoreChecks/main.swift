@@ -116,7 +116,7 @@ let cases: [(String, Bool)] = [
     ),
 ]
 
-let allCases = cases + settingsChecks() + (await settingsStoreChecks())
+let allCases = cases + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
 for (name, passed) in allCases {
     guard passed else {
         fputs("FAIL: \(name)\n", stderr)
