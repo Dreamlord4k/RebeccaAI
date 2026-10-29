@@ -100,6 +100,20 @@ let cases: [(String, Bool)] = [
             size: CGSize(width: 160, height: 200), reduceMotion: false
         ) == CGPoint(x: 840, y: 600)
     ),
+    (
+        "menu stays within work area at both screen edges",
+        [CGRect(x: -1000, y: 0, width: 160, height: 200), CGRect(x: -160, y: 600, width: 160, height: 200)].allSatisfy { mascot in
+            let area = CGRect(x: -1000, y: 0, width: 1000, height: 800)
+            let frame = MenuPlacement.frame(mascot: mascot, area: area, size: CGSize(width: 320, height: 260))
+            return area.contains(frame) && !frame.intersects(mascot)
+        }
+    ),
+    (
+        "menu fits a small work area",
+        MenuPlacement.frame(mascot: CGRect(x: 0, y: 0, width: 160, height: 200),
+                            area: CGRect(x: 0, y: 0, width: 200, height: 180),
+                            size: CGSize(width: 320, height: 260)) == CGRect(x: 0, y: 0, width: 200, height: 180)
+    ),
 ]
 
 let allCases = cases + settingsChecks() + (await settingsStoreChecks())

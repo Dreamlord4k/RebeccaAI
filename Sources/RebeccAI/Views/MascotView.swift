@@ -3,13 +3,14 @@ import RebeccAICore
 
 final class MascotView: NSView {
     var onPress: (() -> Void)?
+    var onClick: (() -> Void)?
+    var onDragStart: (() -> Void)?
     var onRelease: ((CGPoint) -> Void)?
     var onPointerMove: (() -> Void)?
 
     private var pressedAt: NSPoint?
     private var windowOrigin: NSPoint = .zero
     private var moved = false
-    private var menuVisible = false
     private var lastDragSample: (point: NSPoint, time: TimeInterval)?
     private var releaseVelocity: CGPoint = .zero
 
@@ -48,19 +49,6 @@ final class MascotView: NSView {
         NSBezierPath(ovalIn: NSRect(x: 66, y: 154, width: 7, height: 5)).fill()
         NSBezierPath(ovalIn: NSRect(x: 88, y: 154, width: 7, height: 5)).fill()
 
-        if menuVisible {
-            let badge = NSBezierPath(roundedRect: NSRect(x: 105, y: 4, width: 53, height: 22),
-                                     xRadius: 6, yRadius: 6)
-            NSColor(calibratedRed: 0.07, green: 0.20, blue: 0.26, alpha: 0.96).setFill()
-            badge.fill()
-            NSColor.systemTeal.setStroke()
-            badge.stroke()
-            ("Меню" as NSString).draw(
-                in: NSRect(x: 113, y: 7, width: 45, height: 16),
-                withAttributes: [.foregroundColor: NSColor.white,
-                                 .font: NSFont.systemFont(ofSize: 12)]
-            )
-        }
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -80,6 +68,7 @@ final class MascotView: NSView {
         guard let start = pressedAt, let window else { return }
         let current = NSEvent.mouseLocation
         if !moved && !MascotDrag.hasStarted(from: start, to: current) { return }
+        if !moved { onDragStart?() }
         moved = true
         if let previous = lastDragSample {
             let elapsed = event.timestamp - previous.time
@@ -106,8 +95,7 @@ final class MascotView: NSView {
             let recent = lastDragSample.map { event.timestamp - $0.time <= 0.08 } ?? false
             onRelease?(recent ? releaseVelocity : .zero)
         } else {
-            menuVisible.toggle()
-            needsDisplay = true
+            onClick?()
         }
         lastDragSample = nil
         onPointerMove?()

@@ -6,6 +6,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var control: NSWindow?
     private var mascot: NSPanel?
     private var mascotInteraction: MascotInteraction?
+    private var mascotMenu: MascotMenuController?
     private var statusItem: NSStatusItem?
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
@@ -26,7 +27,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         lastPosition = initial
         let mascot = WindowFactory.mascot(origin: initial?.origin)
         self.mascot = mascot
+        mascotMenu = MascotMenuController(mascot: mascot, openCenter: { [weak self] in self?.openControl() })
         if let view = mascot.contentView as? MascotView {
+            view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
+            view.onDragStart = { [weak self] in self?.mascotMenu?.dismiss() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
             mascotInteraction?.onPositionChanged = { [weak self] in self?.saveMascotPosition() }
         }
@@ -56,6 +60,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     @objc private func restoreMascot() {
         guard let mascot else { return }
+        mascotMenu?.dismiss()
         mascotInteraction?.cancelInertia()
         let area = NSScreen.screens.first?.visibleFrame ?? mascot.frame
         mascot.setFrameOrigin(WindowPlacement.mascotOrigin(in: area, size: mascot.frame.size))
@@ -81,6 +86,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         guard let mascot else { return }
+        mascotMenu?.dismiss()
         mascotInteraction?.cancelInertia()
         let restored = MascotPositioning.restored(
             lastPosition,
