@@ -13,7 +13,7 @@ extension ToolDefinition {
         if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { errors.append("empty description") }
         if Set(fields.map(\.name)).count != fields.count { errors.append("duplicate parameter") }
         for field in fields {
-            if !isIdentifier(field.name) || field.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if !isParameterIdentifier(field.name) || field.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 errors.append("invalid parameter: \(field.name)")
             }
             if field.minimum?.isFinite == false || field.maximum?.isFinite == false ||
@@ -78,4 +78,8 @@ extension ToolDefinition {
 
 private func isIdentifier(_ text: String) -> Bool {
     text.range(of: "^[a-z][a-z0-9_]{0,63}$", options: .regularExpression) != nil
+}
+
+private func isParameterIdentifier(_ text: String) -> Bool {
+    text.range(of: "^[a-z][A-Za-z0-9_]{0,63}$", options: .regularExpression) != nil
 }

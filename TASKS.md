@@ -90,7 +90,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.06 — Открыть файл и Finder.** Tools/open_file,
   Tools/reveal_in_finder: realpath и повторная проверка цели; тест preview,
   conflict и отмены без открытия.
-- [ ] **S3.07 — Приложения и URL.** Tools/open_app, Tools/open_url,
+- [x] **S3.07 — Приложения и URL.** Tools/open_app, Tools/open_url,
   Tools/youtube_search: валидация bundleId/http(s), подтверждение; тест
   опасных URL и точного сформированного адреса.
 - [ ] **S3.08 — Obsidian.** Tools/obsidian_open:

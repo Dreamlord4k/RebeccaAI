@@ -82,9 +82,10 @@ public struct ToolContext: Sendable {
     public let system: (any SystemPort)?
     public let files: (any FileSearchPort)?
     public let desktopFiles: (any DesktopFilePort)?
+    public let desktopLinks: (any DesktopLinkPort)?
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks
     }
 }
 

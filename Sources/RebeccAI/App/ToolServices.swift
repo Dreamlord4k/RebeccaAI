@@ -37,7 +37,7 @@ final class ToolServices: ObservableObject {
         defer { busy = false }
         do {
             let result = try await runner.invoke(name: name, arguments: arguments, source: .ui,
-                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter()))
+                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter()))
             status = ToolResultText.render(name: name, value: result)
         } catch ToolRunnerError.denied {
             status = "Действие отменено."
