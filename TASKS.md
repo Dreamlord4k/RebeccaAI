@@ -41,7 +41,7 @@ conventional commit. Делать по одной задаче в порядке
   Проверка: unit отрицательных координат/исчезновения экрана/Retina; drag,
   перезапуск и «Вернуть маскота». Физический второй монитор — NOT TESTED,
   если его нет.
-- [ ] **S1.04 — Spaces, focus и лёгкая инерция.** Файлы: Windows/Mascot*,
+- [x] **S1.04 — Spaces, focus и лёгкая инерция.** Файлы: Windows/Mascot*,
   Windows/Control*, Tests/*.
   Действие: обычные Spaces, default не поверх fullscreen, no focus steal;
   мягкая инерция после release до 180 мс/30 pt, остановка у края и при Reduce

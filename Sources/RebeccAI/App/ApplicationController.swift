@@ -56,6 +56,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     @objc private func restoreMascot() {
         guard let mascot else { return }
+        mascotInteraction?.cancelInertia()
         let area = NSScreen.screens.first?.visibleFrame ?? mascot.frame
         mascot.setFrameOrigin(WindowPlacement.mascotOrigin(in: area, size: mascot.frame.size))
         mascot.orderFrontRegardless()
@@ -80,6 +81,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         guard let mascot else { return }
+        mascotInteraction?.cancelInertia()
         let restored = MascotPositioning.restored(
             lastPosition,
             on: displayAreas(),

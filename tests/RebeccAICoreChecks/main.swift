@@ -63,6 +63,43 @@ let cases: [(String, Bool)] = [
             size: CGSize(width: 160, height: 200)
         ) == CGPoint(x: -20, y: 40)
     ),
+    (
+        "inertia moves no farther than 30 points",
+        MascotInertia.target(
+            from: CGPoint(x: 200, y: 200), velocity: CGPoint(x: 1000, y: 0),
+            in: CGRect(x: 0, y: 0, width: 1000, height: 800),
+            size: CGSize(width: 160, height: 200), reduceMotion: false
+        ) == CGPoint(x: 230, y: 200)
+    ),
+    (
+        "inertia stops at screen edge",
+        MascotInertia.target(
+            from: CGPoint(x: 835, y: 200), velocity: CGPoint(x: 1000, y: 0),
+            in: CGRect(x: 0, y: 0, width: 1000, height: 800),
+            size: CGSize(width: 160, height: 200), reduceMotion: false
+        ) == CGPoint(x: 840, y: 200)
+    ),
+    (
+        "Reduce Motion disables inertia",
+        MascotInertia.target(
+            from: CGPoint(x: 200, y: 200), velocity: CGPoint(x: 1000, y: 0),
+            in: CGRect(x: 0, y: 0, width: 1000, height: 800),
+            size: CGSize(width: 160, height: 200), reduceMotion: true
+        ) == CGPoint(x: 200, y: 200)
+    ),
+    (
+        "faster release lasts longer within the limit",
+        MascotInertia.duration(for: CGPoint(x: 1000, y: 0)) > MascotInertia.duration(for: CGPoint(x: 200, y: 0))
+            && MascotInertia.duration(for: CGPoint(x: 10000, y: 0)) <= 0.18
+    ),
+    (
+        "throw toward nearby corner snaps within distance limit",
+        MascotInertia.target(
+            from: CGPoint(x: 820, y: 580), velocity: CGPoint(x: 400, y: 400),
+            in: CGRect(x: 0, y: 0, width: 1000, height: 800),
+            size: CGSize(width: 160, height: 200), reduceMotion: false
+        ) == CGPoint(x: 840, y: 600)
+    ),
 ]
 
 for (name, passed) in cases {

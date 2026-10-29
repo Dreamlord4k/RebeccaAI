@@ -2,13 +2,16 @@ import AppKit
 import RebeccAICore
 
 final class MascotView: NSView {
-    var onRelease: (() -> Void)?
+    var onPress: (() -> Void)?
+    var onRelease: ((CGPoint) -> Void)?
     var onPointerMove: (() -> Void)?
 
     private var pressedAt: NSPoint?
     private var windowOrigin: NSPoint = .zero
     private var moved = false
     private var menuVisible = false
+    private var lastDragSample: (point: NSPoint, time: TimeInterval)?
+    private var releaseVelocity: CGPoint = .zero
 
     override var isOpaque: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -65,9 +68,12 @@ final class MascotView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        onPress?()
         pressedAt = NSEvent.mouseLocation
         windowOrigin = window?.frame.origin ?? .zero
         moved = false
+        lastDragSample = (NSEvent.mouseLocation, event.timestamp)
+        releaseVelocity = .zero
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -75,6 +81,18 @@ final class MascotView: NSView {
         let current = NSEvent.mouseLocation
         if !moved && !MascotDrag.hasStarted(from: start, to: current) { return }
         moved = true
+        if let previous = lastDragSample {
+            let elapsed = event.timestamp - previous.time
+            if elapsed > 0.005 && elapsed < 0.08 {
+                releaseVelocity = CGPoint(
+                    x: (current.x - previous.point.x) / elapsed,
+                    y: (current.y - previous.point.y) / elapsed
+                )
+            } else {
+                releaseVelocity = .zero
+            }
+        }
+        lastDragSample = (current, event.timestamp)
         window.setFrameOrigin(NSPoint(
             x: windowOrigin.x + current.x - start.x,
             y: windowOrigin.y + current.y - start.y
@@ -85,11 +103,13 @@ final class MascotView: NSView {
         guard pressedAt != nil else { return }
         pressedAt = nil
         if moved {
-            onRelease?()
+            let recent = lastDragSample.map { event.timestamp - $0.time <= 0.08 } ?? false
+            onRelease?(recent ? releaseVelocity : .zero)
         } else {
             menuVisible.toggle()
             needsDisplay = true
         }
+        lastDragSample = nil
         onPointerMove?()
     }
 }
