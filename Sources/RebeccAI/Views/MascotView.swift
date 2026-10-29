@@ -10,6 +10,8 @@ final class MascotView: NSView {
 
     private var sprites: [CharacterPose: MascotSprite] = [:]
     private var pose: CharacterPose = .idle
+    private var stressLevel = 0
+    private var dangerColor = NSColor.clear
     private var motion = MascotMotion.frame(liveliness: 0, quiet: false, reduceMotion: false, time: 0)
     private var glowColor = NSColor.clear
 
@@ -26,6 +28,12 @@ final class MascotView: NSView {
     func setPack(_ pack: CharacterPack?) {
         sprites = [:]
         if let pack {
+            let danger = String(pack.manifest.palette.danger.dropFirst())
+            if let rgb = UInt32(danger, radix: 16) {
+                dangerColor = NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255,
+                                      green: CGFloat((rgb >> 8) & 255) / 255,
+                                      blue: CGFloat(rgb & 255) / 255, alpha: 1)
+            }
             let hex = String(pack.manifest.palette.primary.dropFirst())
             if let rgb = UInt32(hex, radix: 16) {
                 glowColor = NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255,
@@ -52,7 +60,18 @@ final class MascotView: NSView {
         onPointerMove?()
     }
 
-    private var currentSprite: MascotSprite? { sprites[pose] ?? sprites[.idle] }
+    func setStress(_ level: Int) {
+        let value = max(0, min(4, level))
+        guard value != stressLevel else { return }
+        stressLevel = value
+        needsDisplay = true
+        onPointerMove?()
+    }
+
+    private var currentSprite: MascotSprite? {
+        let displayed = pose == .idle && stressLevel >= 3 ? CharacterPose.breakdown : pose
+        return sprites[displayed] ?? sprites[.idle]
+    }
 
     private var pressedAt: NSPoint?
     private var windowOrigin: NSPoint = .zero
@@ -101,6 +120,10 @@ final class MascotView: NSView {
             if let context = NSGraphicsContext.current?.cgContext {
                 context.saveGState()
                 context.clip(to: rect, mask: sprite.frame)
+                if stressLevel > 0 {
+                    context.setFillColor(dangerColor.withAlphaComponent(CGFloat(stressLevel) * 0.025).cgColor)
+                    context.fill(rect)
+                }
                 context.setStrokeColor(glowColor.withAlphaComponent(0.05).cgColor)
                 context.setLineWidth(0.5)
                 var y = rect.minY + 3

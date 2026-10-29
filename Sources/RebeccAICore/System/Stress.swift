@@ -1,0 +1,77 @@
+import Foundation
+
+public enum ThermalLevel: Sendable { case nominal, fair, serious, critical, unknown }
+
+public struct StressInput: Sendable {
+    public let cpuPercent: Double?
+    public let memoryPressure: Double?
+    public let swapBytes: Double?
+    public let thermal: ThermalLevel
+    public let sampledAt: TimeInterval
+    public init(cpuPercent: Double?, memoryPressure: Double?, swapBytes: Double?, thermal: ThermalLevel, sampledAt: TimeInterval) {
+        self.cpuPercent = cpuPercent; self.memoryPressure = memoryPressure; self.swapBytes = swapBytes
+        self.thermal = thermal; self.sampledAt = sampledAt
+    }
+}
+
+public struct StressState: Equatable, Sendable {
+    public let level: Int
+    public let score: Double?
+    public let stale: Bool
+}
+
+public struct StressTracker: Sendable {
+    private var level = 0
+    private var average: Double?
+    private var lastTime: TimeInterval?
+    private var candidate: Int?
+    private var candidateSince: TimeInterval?
+    private let thresholds = [0.2, 0.4, 0.6, 0.8]
+    public init() {}
+
+    public mutating func update(_ input: StressInput, now: TimeInterval, interval: TimeInterval) -> StressState {
+        guard now.isFinite, input.sampledAt.isFinite, interval.isFinite, interval > 0,
+              now >= input.sampledAt, now - input.sampledAt <= 2 * interval,
+              let current = Self.score(input) else {
+            candidate = nil; candidateSince = nil
+            return StressState(level: level, score: average, stale: true)
+        }
+        if let previous = average, let lastTime {
+            let dt = max(0, now - lastTime)
+            average = previous + (current - previous) * (1 - exp(-dt / 20))
+        } else { average = current }
+        lastTime = now
+        let smoothed = average ?? current
+        let direction: Int?
+        if level < 4 && smoothed >= thresholds[level] + 0.03 { direction = 1 }
+        else if level > 0 && smoothed < thresholds[level - 1] - 0.05 { direction = -1 }
+        else { direction = nil }
+        if direction != candidate { candidate = direction; candidateSince = direction == nil ? nil : now }
+        if let direction, let since = candidateSince, now - since >= (direction > 0 ? 10 : 20) {
+            level = max(0, min(4, level + direction)); candidate = nil; candidateSince = nil
+        }
+        return StressState(level: level, score: average, stale: false)
+    }
+
+    public static func score(_ input: StressInput) -> Double? {
+        func normalized(_ number: Double?, divisor: Double) -> Double? {
+            guard let number, number.isFinite, number >= 0 else { return nil }
+            return min(1, number / divisor)
+        }
+        let thermal: Double?
+        switch input.thermal {
+        case .nominal: thermal = 0
+        case .fair: thermal = 0.35
+        case .serious: thermal = 0.75
+        case .critical: thermal = 1
+        case .unknown: thermal = nil
+        }
+        let values: [(Double?, Double)] = [(normalized(input.cpuPercent, divisor: 100), 0.35),
+                                          (normalized(input.memoryPressure, divisor: 0.6), 0.35),
+                                          (normalized(input.swapBytes, divisor: 4 * 1024 * 1024 * 1024), 0.15),
+                                          (thermal, 0.15)]
+        var total = 0.0, weight = 0.0
+        for (value, importance) in values { if let value { total += value * importance; weight += importance } }
+        return weight > 0 ? total / weight : nil
+    }
+}

@@ -29,7 +29,7 @@ struct SystemAdapter: SystemPort {
         return SystemParsing.processes(output, sort: sort, limit: limit)
     }
 
-    private func cpuTicks() -> [UInt32]? {
+    func cpuTicks() -> [UInt32]? {
         var info = host_cpu_load_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size)
         let status = withUnsafeMutablePointer(to: &info) {
@@ -56,7 +56,7 @@ struct SystemAdapter: SystemPort {
         return overflow ? nil : Int64(exactly: bytes)
     }
 
-    private func batteryInfo() -> (percent: Double?, onBattery: Bool?) {
+    func batteryInfo() -> (percent: Double?, onBattery: Bool?) {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return (nil, nil) }
         for source in sources {

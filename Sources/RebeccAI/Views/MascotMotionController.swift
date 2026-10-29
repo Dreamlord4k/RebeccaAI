@@ -6,6 +6,7 @@ final class MascotMotionController {
     private weak var view: MascotView?
     private var settings = Settings()
     private var timer: Timer?
+    private var stressLevel = 0
     private var observers: [NSObjectProtocol] = []
 
     init(view: MascotView) {
@@ -20,6 +21,7 @@ final class MascotMotionController {
     }
 
     func apply(_ settings: Settings) { self.settings = settings; refresh() }
+    func setStress(_ level: Int) { stressLevel = max(0, min(4, level)) }
 
     func stop() {
         timer?.invalidate(); timer = nil
@@ -39,7 +41,7 @@ final class MascotMotionController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.view?.setMotion(MascotMotion.frame(liveliness: self.settings.liveliness, quiet: false,
-                                                         reduceMotion: false, time: ProcessInfo.processInfo.systemUptime))
+                                                         reduceMotion: false, time: ProcessInfo.processInfo.systemUptime, stress: self.stressLevel))
             }
         }
         self.timer = timer

@@ -120,7 +120,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S4.03 — Голограмма и живость.** Views/*:
   палитра из пака, scanlines/glitch, Reduce Motion и бюджет анимации;
   ручная проверка 0/4 и quiet без навязчивости.
-- [ ] **S4.04 — Индикатор нагрузки.** System/Stress*:
+- [x] **S4.04 — Индикатор нагрузки.** System/Stress*:
   CPU/memory/swap/thermal, smoothing/hysteresis, 0–4 без Ollama;
   тест скачков и unavailable. Температура °C ждёт P3.
 - [ ] **S4.05 — Приёмка персонажа.** Проверить два пака, шесть поз,

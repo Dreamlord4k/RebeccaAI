@@ -7,6 +7,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var mascot: NSPanel?
     private var mascotInteraction: MascotInteraction?
     private var mascotMotion: MascotMotionController?
+    private let stressMonitor = StressMonitor()
     private var poseReset: Task<Void, Never>?
     private var mascotMenu: MascotMenuController?
     private var statusItem: NSStatusItem?
@@ -41,6 +42,13 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             view.onDragStart = { [weak self] in self?.mascotMenu?.dismiss() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
             mascotMotion = MascotMotionController(view: view)
+            stressMonitor.onUpdate = { [weak self, weak view] state in
+                guard let self, let view else { return }
+                self.tools.stressLabel = state.stale ? "Нагрузка: нет данных" : "Нагрузка: \(state.level)/4"
+                view.setStress(state.level)
+                self.mascotMotion?.setStress(state.level)
+            }
+            stressMonitor.start()
             tools.onPoseChange = { [weak self, weak view] pose in
                 guard let self, let view else { return }
                 self.poseReset?.cancel()
@@ -103,6 +111,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     func applicationWillTerminate(_ notification: Notification) {
         mascotInteraction?.stop()
         mascotMotion?.stop()
+        stressMonitor.stop()
         poseReset?.cancel()
     }
 

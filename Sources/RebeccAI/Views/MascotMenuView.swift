@@ -15,6 +15,7 @@ struct MascotMenuView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("Меню").font(.headline)
+                Text(services.stressLabel).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть меню")
