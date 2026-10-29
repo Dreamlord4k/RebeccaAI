@@ -21,7 +21,8 @@ extension ToolDefinition {
                 (field.minLength ?? 0) < 0 || (field.maxLength ?? 0) < 0 ||
                 (field.minLength != nil && field.maxLength != nil && field.minLength! > field.maxLength!) ||
                 ((field.minimum != nil || field.maximum != nil) && ![.integer, .number].contains(field.type)) ||
-                ((field.minLength != nil || field.maxLength != nil) && field.type != .string) {
+                ((field.minLength != nil || field.maxLength != nil) && field.type != .string) ||
+                (field.allowedValues != nil && (field.type != .string || field.allowedValues!.isEmpty || Set(field.allowedValues!).count != field.allowedValues!.count)) {
                 errors.append("invalid constraints: \(field.name)")
             }
         }
@@ -51,6 +52,9 @@ extension ToolDefinition {
                 let count = text.unicodeScalars.count
                 if count < (field.minLength ?? 0) || count > (field.maxLength ?? Int.max) {
                     throw ToolValidationError(field: field.name, reason: "length out of range")
+                }
+                if let allowed = field.allowedValues, !allowed.contains(text) {
+                    throw ToolValidationError(field: field.name, reason: "invalid choice")
                 }
             case (.integer, .integer(let number)):
                 try validateNumber(Double(number), field: field)

@@ -41,7 +41,7 @@ Sources/
     Views/        # SwiftUI center, compact mascot menu, confirmations
     Adapters/     # AppKit, Spotlight, files, processes, activity
   RebeccAICore/
-    Tools/        # Tools/<name>/Tool.swift: описание и handler
+    Tools/        # Tools/<name>/<name>.swift: описание и handler
     LLM/          # Ollama client, history, tool calling
     Settings/     # schema, validation, store, migration
     System/       # metrics, stress, quiet and energy policy
@@ -82,7 +82,7 @@ scripts/
 
 Каждый tool находится в одной папке и объявляет name, английское description,
 типизированные params/валидацию, risk (read/write/shell), handler, необязательные
-ui и preview. Генератор до компиляции сканирует Tools/*/Tool.swift и создаёт
+ui и preview. Генератор до компиляции сканирует Tools/<name>/<name>.swift и создаёт
 реестр; новый tool на существующих системных портах не требует правок других
 исходников. Схема JSON для Ollama и форма меню строятся из того же описания.
 Ошибочный/дублированный tool отключается с видимой диагностикой.

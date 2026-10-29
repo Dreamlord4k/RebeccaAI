@@ -82,7 +82,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.03 — Подтверждение и журнал UI.** Views/Approval*, Logging/*:
   понятный preview, Allow/Cancel, bounded local logs;
   тест cancel/ошибки журнала и ручная проверка окна.
-- [ ] **S3.04 — Метрики и процессы.** System/*, Tools/system_stats,
+- [x] **S3.04 — Метрики и процессы.** System/*, Tools/system_stats,
   Tools/top_processes: CPU/RAM/disk/battery, sort/limit; тест парсеров и
   состояния unavailable, виджет только по клику.
 - [ ] **S3.05 — Поиск файлов.** Tools/find_files, Adapters/Spotlight*:

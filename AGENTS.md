@@ -53,7 +53,7 @@ characters/
 ```
 
 ### Контракт функции (tool)
-Каждый tool в `Sources/RebeccAICore/Tools/<name>/Tool.swift` объявляет `name`,
+Каждый tool в `Sources/RebeccAICore/Tools/<name>/<name>.swift` объявляет `name`,
 английское `description`, типизированные `params` и их валидацию, `risk`
 (`read` | `write` | `shell`), `handler`, необязательные `ui` и `preview`.
 Генератор при сборке обнаруживает tools и строит реестр; из одного описания

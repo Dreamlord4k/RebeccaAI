@@ -36,9 +36,9 @@ final class ToolServices: ObservableObject {
         status = "Выполняется…"
         defer { busy = false }
         do {
-            let result = try await runner.invoke(name: name, arguments: arguments, source: .ui)
-            let data = try JSONEncoder().encode(result)
-            status = String(decoding: data, as: UTF8.self)
+            let result = try await runner.invoke(name: name, arguments: arguments, source: .ui,
+                                                 context: ToolContext(system: SystemAdapter()))
+            status = ToolResultText.render(name: name, value: result)
         } catch ToolRunnerError.denied {
             status = "Действие отменено."
         } catch is CancellationError {

@@ -42,11 +42,14 @@ public struct ToolField: Sendable {
     public let maximum: Double?
     public let minLength: Int?
     public let maxLength: Int?
+    public let allowedValues: [String]?
 
     public init(name: String, description: String, type: ToolFieldType, required: Bool = true,
-                minimum: Double? = nil, maximum: Double? = nil, minLength: Int? = nil, maxLength: Int? = nil) {
+                minimum: Double? = nil, maximum: Double? = nil, minLength: Int? = nil, maxLength: Int? = nil,
+                allowedValues: [String]? = nil) {
         self.name = name; self.description = description; self.type = type; self.required = required
         self.minimum = minimum; self.maximum = maximum; self.minLength = minLength; self.maxLength = maxLength
+        self.allowedValues = allowedValues
     }
 }
 
@@ -75,7 +78,10 @@ public struct ToolArguments: Sendable {
     init(_ values: [String: ToolValue]) { self.values = values }
 }
 
-public struct ToolContext: Sendable { public init() {} }
+public struct ToolContext: Sendable {
+    public let system: (any SystemPort)?
+    public init(system: (any SystemPort)? = nil) { self.system = system }
+}
 
 public protocol Tool: Sendable {
     static var definition: ToolDefinition { get }

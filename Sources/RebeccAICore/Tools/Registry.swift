@@ -62,6 +62,7 @@ extension ToolDefinition {
             if let value = field.maximum { schema["maximum"] = .number(value) }
             if let value = field.minLength { schema["minLength"] = .integer(value) }
             if let value = field.maxLength { schema["maxLength"] = .integer(value) }
+            if let values = field.allowedValues { schema["enum"] = .array(values.map { .string($0) }) }
             properties[field.name] = .object(schema)
         }
         return .object([

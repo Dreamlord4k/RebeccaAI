@@ -32,7 +32,12 @@ struct MascotMenuView: View {
                     .scrollIndicators(.visible)
                     .frame(minHeight: 100, maxHeight: .infinity)
             }
-            if !services.status.isEmpty { Text(services.status).font(.caption).textSelection(.enabled) }
+            if !services.status.isEmpty {
+                ScrollView {
+                    Text(services.status).font(.caption).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: 90).scrollIndicators(.visible)
+            }
             Button("Открыть центр управления", action: openCenter)
             Spacer(minLength: 0)
             TextField("Напишите сообщение", text: $input.text)
