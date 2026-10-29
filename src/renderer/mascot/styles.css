@@ -14,3 +14,5 @@ html, body, #root { margin: 0; width: 160px; height: 200px; background: transpar
 .left-leg { left: 28px; } .right-leg { right: 27px; }
 .eye { z-index: 6; top: 33px; width: 8px; height: 4px; background: #f094c6; border-radius: 50%; }
 .eye-left { left: 39px; } .eye-right { right: 37px; }
+.mascot-stage { touch-action: none; user-select: none; }
+.menu-hint { position: absolute; right: 0; bottom: 0; padding: 3px 7px; border: 1px solid #60d5df; border-radius: 8px; background: #143346; color: #f3e9f6; font: 12px system-ui; }

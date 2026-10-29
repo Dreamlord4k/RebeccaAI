@@ -6,6 +6,7 @@ import { app, ipcMain, screen, session } from 'electron';
 import { createTray } from './tray';
 import { WindowStateStore } from '../core/settings/window-state';
 import { clampPosition } from './windows/position';
+import { DragController } from './windows/drag';
 
 export interface Runtime {
   showControl(): void;
@@ -21,7 +22,6 @@ export async function bootstrap(): Promise<Runtime> {
   const mascot = createMascotWindow(await positions.load());
   secureWindow(control);
   secureWindow(mascot);
-  registerIpc(control, mascot);
 
   let lastPosition = {
     displayId: screen.getDisplayMatching(mascot.getBounds()).id,
@@ -30,6 +30,7 @@ export async function bootstrap(): Promise<Runtime> {
   };
   positions.schedule(lastPosition);
   const savePosition = (): void => {
+    if (drag.isActive()) return;
     const bounds = mascot.getBounds();
     lastPosition = {
       displayId: screen.getDisplayMatching(bounds).id,
@@ -50,6 +51,31 @@ export async function bootstrap(): Promise<Runtime> {
     lastPosition = next;
     positions.schedule(next);
   };
+  const drag = new DragController({
+    cursor: () => screen.getCursorScreenPoint(),
+    position: () => {
+      const bounds = mascot.getBounds();
+      return { x: bounds.x, y: bounds.y };
+    },
+    move: (x, y) => mascot.setPosition(x, y),
+    finish: () => {
+      const bounds = mascot.getBounds();
+      const next = clampPosition(
+        {
+          displayId: screen.getDisplayMatching(bounds).id,
+          x: bounds.x,
+          y: bounds.y,
+        },
+        screen.getAllDisplays(),
+        screen.getPrimaryDisplay().id,
+        { width: bounds.width, height: bounds.height },
+      );
+      mascot.setPosition(next.x, next.y);
+      lastPosition = next;
+      positions.schedule(next);
+    },
+  });
+  registerIpc(control, mascot, drag);
   mascot.on('moved', savePosition);
   screen.on('display-added', reposition);
   screen.on('display-removed', reposition);
@@ -88,6 +114,7 @@ export async function bootstrap(): Promise<Runtime> {
     showControl,
     dispose: async () => {
       quitting = true;
+      drag.cancel();
       screen.removeListener('display-added', reposition);
       screen.removeListener('display-removed', reposition);
       screen.removeListener('display-metrics-changed', reposition);
@@ -96,6 +123,7 @@ export async function bootstrap(): Promise<Runtime> {
       tray.destroy();
       ipcMain.removeHandler('app:version');
       ipcMain.removeHandler('control:open');
+      ipcMain.removeHandler('mascot:drag');
     },
   };
 }

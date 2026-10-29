@@ -57,9 +57,9 @@
   Файлы: `src/core/settings/window-state.ts`, `src/main/windows/position.ts`, `src/main/windows/mascot.ts`, `src/main/bootstrap.ts`, `src/main/index.ts`, `src/main/tray.ts`, `tests/position.test.ts`, `tests/window-state.test.ts`.
   Действие: сохранить x/y/displayId в userData/window-state.json atomic debounce 300ms; старт нижний правый угол primary workArea. При пропаже display выбрать ближайший к старому центру, затем primary при отсутствии кандидатов; clamp весь mascot в workArea. Изменение display metrics, removed/added → повторный clamp, все величины DIP.
   Проверка: `npm test -- tests/position.test.ts tests/window-state.test.ts`: отрицательный x, экран меньше ожидаемого, повреждённый JSON, смена scaleFactor, removed display. Перезапуск сохраняет позицию; «Вернуть маскота» сбрасывает на primary. Реальный disconnect при наличии монитора; иначе NOT TESTED.
-- [ ] **T1.07 — Различить клик и drag (45 мин).**
-  Файлы: `src/main/windows/drag.ts`, `src/main/ipc.ts`, `src/main/bootstrap.ts`, `src/main/preload.ts`, `src/shared/contracts.ts`, `src/renderer/mascot/App.tsx`, `tests/drag.test.ts`.
-  Действие: pointer capture, start/move/end, threshold 6 DIP. Main использует screen.getCursorScreenPoint и исходные bounds; move IPC <=30Hz, при drag не clamp к одному дисплею, при end clamp/save. pointercancel/blur сбрасывают drag. Короткий клик пока меняет локальный текст «Меню».
+- [x] **T1.07 — Различить клик и drag (45 мин).**
+  Файлы: `src/main/windows/drag.ts`, `src/main/ipc.ts`, `src/main/bootstrap.ts`, `src/main/preload.ts`, `src/shared/contracts.ts`, `src/shared/ipc.ts`, `src/renderer/mascot/App.tsx`, `src/renderer/mascot/styles.css`, `tests/drag.test.ts`.
+  Действие: pointer capture, start/end/cancel, threshold 6 DIP. Main использует screen.getCursorScreenPoint и исходные bounds; таймер 16ms работает только во время drag, move IPC отсутствует. При drag не clamp к одному дисплею, при end clamp/save. pointercancel/blur сбрасывают drag. Короткий клик пока меняет локальный текст «Меню».
   Проверка: `npm test -- tests/drag.test.ts`: 5 DIP=click, 6 DIP=drag, отмена не открывает меню. В UI перетащить через край экрана, отпустить — позиция сохраняется; один click не двигает mascot.
 - [ ] **T1.08 — Пропуск кликов (45 мин).**
   Файлы: `src/main/windows/hit-test.ts`, `src/main/ipc.ts`, `src/main/preload.ts`, `src/shared/contracts.ts`, `src/renderer/mascot/App.tsx`, `src/renderer/mascot/styles.css`, `tests/ipc.test.ts`.

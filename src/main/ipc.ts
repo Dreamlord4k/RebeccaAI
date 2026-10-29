@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { IPC_CHANNELS } from '../shared/ipc';
 import type { WindowRole } from '../shared/contracts';
 import { isTrustedSender } from './security';
+import type { DragController } from './windows/drag';
 
 const noArguments = z.tuple([]);
 
@@ -15,7 +16,11 @@ export function validNoArgumentCall(args: unknown[]): boolean {
   }
 }
 
-export function registerIpc(control: BrowserWindow, mascot: BrowserWindow): void {
+export function registerIpc(
+  control: BrowserWindow,
+  mascot: BrowserWindow,
+  drag: DragController,
+): void {
   const windows = { control, mascot };
   const roles: WindowRole[] = ['control', 'mascot'];
 
@@ -37,5 +42,17 @@ export function registerIpc(control: BrowserWindow, mascot: BrowserWindow): void
     validate(event, args);
     control.show();
     control.focus();
+  });
+  ipcMain.handle(IPC_CHANNELS.drag, (event, ...args: unknown[]) => {
+    if (!isTrustedSender(event, 'mascot', windows, process.env.ELECTRON_RENDERER_URL)) {
+      throw new Error('Недоверенный отправитель');
+    }
+    const parsed = z.tuple([z.enum(['start', 'end', 'cancel'])]).safeParse(args);
+    if (!parsed.success) throw new Error('Недопустимые аргументы');
+    switch (parsed.data[0]) {
+      case 'start': drag.start(); return;
+      case 'end': return drag.end();
+      case 'cancel': drag.cancel(); return;
+    }
   });
 }

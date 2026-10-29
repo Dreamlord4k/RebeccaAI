@@ -24,4 +24,5 @@ export type Result<T> =
 export interface AssistantApi {
   getVersion(): Promise<string>;
   openControl(): Promise<void>;
+  drag(action: 'start' | 'end' | 'cancel'): Promise<'click' | 'drag' | 'cancelled' | void>;
 }
