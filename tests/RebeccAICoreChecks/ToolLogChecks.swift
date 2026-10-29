@@ -1,0 +1,30 @@
+import Foundation
+import RebeccAICore
+
+func toolLogChecks() async -> [(String, Bool)] {
+    guard let root = ProcessInfo.processInfo.environment["REBECCAI_CHECK_DIR"] else { return [("log test directory configured", false)] }
+    let dir = URL(fileURLWithPath: root).appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    do {
+        let file = dir.appendingPathComponent("log.json")
+        let log = ToolLog(file: file)
+        let id = UUID()
+        try await log.begin(id: id, name: "write_test", source: .ui,
+                            arguments: ["text": .string(String(repeating: "a", count: 4000))])
+        try await log.finish(id: id, result: .failure(ToolRunnerError.denied))
+        let entries = try await ToolLog(file: file).entries()
+        let truncated = entries.count == 1 && entries[0].arguments.contains("[truncated]")
+            && entries[0].outcome.contains("denied")
+        let broken = Data("broken".utf8)
+        try broken.write(to: file, options: .atomic)
+        var blocked = false
+        do { try await log.begin(id: UUID(), name: "test", source: .ui, arguments: [:]) }
+        catch ToolLogError.invalidLog { blocked = true }
+        let untouched = try Data(contentsOf: file) == broken
+        return [("bounded log survives restart and records denial", truncated),
+                ("corrupt log blocks writes without overwrite", blocked && untouched)]
+    } catch {
+        fputs("Tool log check error: \(error)\n", stderr)
+        return [("tool log checks completed", false)]
+    }
+}

@@ -9,11 +9,12 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var mascotMenu: MascotMenuController?
     private var statusItem: NSStatusItem?
     private let settings = SettingsViewModel()
+    private let tools = ToolServices()
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let control = WindowFactory.control(model: settings)
+        let control = WindowFactory.control(model: settings, tools: tools)
         control.delegate = self
         self.control = control
 
@@ -29,7 +30,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         let mascot = WindowFactory.mascot(origin: initial?.origin)
         self.mascot = mascot
         settings.onApplied = { [weak self] settings in self?.applyWindowSettings(settings) }
-        mascotMenu = MascotMenuController(mascot: mascot, openCenter: { [weak self] in self?.openControl() })
+        mascotMenu = MascotMenuController(mascot: mascot, services: tools, openCenter: { [weak self] in self?.openControl() })
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
             view.onDragStart = { [weak self] in self?.mascotMenu?.dismiss() }

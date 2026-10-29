@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsForm: View {
     @ObservedObject var model: SettingsViewModel
+    @ObservedObject var tools: ToolServices
 
     var body: some View {
         Form {
@@ -50,6 +51,18 @@ struct SettingsForm: View {
                 Text("Исключение для команд чтения пока не согласовано и отключено.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("Журнал функций") {
+                if !tools.logError.isEmpty { Text(tools.logError).foregroundStyle(.red) }
+                if tools.entries.isEmpty { Text("Вызовов пока нет.").foregroundStyle(.secondary) }
+                ForEach(tools.entries) { entry in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(entry.timestamp.formatted()) · \(entry.name)").font(.headline)
+                        Text("Аргументы: \(entry.arguments)").textSelection(.enabled)
+                        Text("Результат: \(outcome(entry.outcome))").textSelection(.enabled)
+                    }
+                }
+                Button("Обновить журнал") { Task { await tools.refresh() } }
+            }
         }
         .formStyle(.grouped)
         .disabled(model.busy || model.readOnly)
@@ -57,5 +70,13 @@ struct SettingsForm: View {
 
     @ViewBuilder private func error(_ field: String, _ text: String) -> some View {
         if model.errors.contains(field) { Text(text).font(.caption).foregroundStyle(.red) }
+    }
+
+    private func outcome(_ value: String) -> String {
+        if value == "pending" { return "Ожидает завершения" }
+        if value == "error: denied" { return "Отменено пользователем" }
+        if value.hasPrefix("success: ") { return "Успешно: " + value.dropFirst("success: ".count) }
+        if value.hasPrefix("error: ") { return "Ошибка: " + value.dropFirst("error: ".count) }
+        return value
     }
 }

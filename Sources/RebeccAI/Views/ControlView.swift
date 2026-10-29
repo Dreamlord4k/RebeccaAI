@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ControlView: View {
     @ObservedObject var model: SettingsViewModel
+    @ObservedObject var tools: ToolServices
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -13,7 +14,7 @@ struct ControlView: View {
             }
             .padding(20)
             Divider()
-            SettingsForm(model: model)
+            SettingsForm(model: model, tools: tools)
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 if !model.message.isEmpty {

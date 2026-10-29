@@ -79,7 +79,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.02 — Риски и runner.** Tools/Runner.swift, tests/RebeccAICoreChecks/*:
   read сразу, write/shell через одноразовое разрешение, отмена/timeout/queue;
   тест запрета handler до approval и смены аргументов.
-- [ ] **S3.03 — Подтверждение и журнал UI.** Views/Approval*, Logging/*:
+- [x] **S3.03 — Подтверждение и журнал UI.** Views/Approval*, Logging/*:
   понятный preview, Allow/Cancel, bounded local logs;
   тест cancel/ошибки журнала и ручная проверка окна.
 - [ ] **S3.04 — Метрики и процессы.** System/*, Tools/system_stats,

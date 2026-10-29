@@ -36,8 +36,8 @@ Ollama для каркаса не требуется. Приватные арт�
 Новая функция размещается в `Sources/RebeccAICore/Tools/<name>/Tool.swift` и
 реализует `Tool`. Строка `// rebeccai-tool: TypeName` сообщает генератору её
 тип; SwiftPM обновляет реестр при сборке. Пример контракта — проверочная функция
-в `tests/RebeccAICoreChecks/Tools/fixture/Tool.swift`. Выполнение через runner
-и подтверждения добавляются в следующих задачах S3.
+в `tests/RebeccAICoreChecks/Tools/fixture/Tool.swift`. Runner, подтверждения и
+журнал подключены; сами функции добавляются в следующих задачах S3.
 
 - [Активный план](PLAN.md)
 - [Задачи и критерии](TASKS.md)

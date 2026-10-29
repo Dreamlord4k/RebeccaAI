@@ -1,0 +1,53 @@
+import AppKit
+import RebeccAICore
+import SwiftUI
+
+@MainActor
+final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate {
+    private var panel: NSPanel?
+    private var pending: (UUID, CheckedContinuation<Bool, Error>)?
+
+    func approve(_ request: ApprovalRequest) async throws -> Bool {
+        try Task.checkCancellation()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                if Task.isCancelled { continuation.resume(throwing: CancellationError()); return }
+                guard pending == nil else { continuation.resume(throwing: ApprovalError.busy); return }
+                pending = (request.id, continuation)
+                let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 400),
+                                     styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                window.title = "Подтверждение действия"
+                window.isReleasedWhenClosed = false
+                window.level = .floating
+                window.hidesOnDeactivate = false
+                window.delegate = self
+                window.contentView = NSHostingView(rootView: ApprovalView(
+                    request: request,
+                    allow: { [weak self] in self?.resolve(id: request.id, result: .success(true)) },
+                    cancel: { [weak self] in self?.resolve(id: request.id, result: .success(false)) }
+                ))
+                panel = window
+                window.center()
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        } onCancel: {
+            Task { @MainActor in self.resolve(id: request.id, result: .failure(CancellationError())) }
+        }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if let pending { resolve(id: pending.0, result: .success(false)) }
+        return false
+    }
+
+    private func resolve(id: UUID, result: Result<Bool, Error>) {
+        guard let pending, pending.0 == id else { return }
+        self.pending = nil
+        panel?.orderOut(nil)
+        panel = nil
+        pending.1.resume(with: result)
+    }
+}
+
+private enum ApprovalError: Error { case busy }

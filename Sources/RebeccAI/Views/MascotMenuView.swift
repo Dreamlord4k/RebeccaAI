@@ -8,6 +8,7 @@ private final class MascotMenuInput: ObservableObject {
 struct MascotMenuView: View {
     let openCenter: () -> Void
     let dismiss: () -> Void
+    @ObservedObject var services: ToolServices
     @StateObject private var input = MascotMenuInput()
 
     var body: some View {
@@ -27,8 +28,11 @@ struct MascotMenuView: View {
                 Text("Быстрые функции появятся здесь на следующем этапе.")
                     .foregroundStyle(.secondary)
             } else {
-                ScrollView { ToolCatalogView(forms: ToolRegistry.builtins.menuItems) }
+                ScrollView { ToolCatalogView(forms: ToolRegistry.builtins.menuItems, services: services) }
+                    .scrollIndicators(.visible)
+                    .frame(minHeight: 100, maxHeight: .infinity)
             }
+            if !services.status.isEmpty { Text(services.status).font(.caption).textSelection(.enabled) }
             Button("Открыть центр управления", action: openCenter)
             Spacer(minLength: 0)
             TextField("Напишите сообщение", text: $input.text)
