@@ -75,9 +75,13 @@ public struct ToolRunner: Sendable {
                   !preview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ToolRunnerError.missingPreview
             }
+            let bypass = name == "run_shell" && context.allowReadOnlyShell && {
+                guard case let .string(command)? = validated.values["command"] else { return false }
+                return ShellPolicy.parse(command) != nil
+            }()
             let request = ApprovalRequest(id: UUID(), name: name, risk: tool.definition.risk,
                                           arguments: validated.values, preview: preview)
-            let approved = try await withTimeout { try await approver.approve(request) }
+            let approved = bypass ? true : try await withTimeout { try await approver.approve(request) }
             try Task.checkCancellation()
             guard approved else { throw ToolRunnerError.denied }
         }

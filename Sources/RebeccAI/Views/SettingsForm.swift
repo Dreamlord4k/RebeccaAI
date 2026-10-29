@@ -47,8 +47,7 @@ struct SettingsForm: View {
                 error("hotkeys.clipboard", "Укажите сочетание длиной до 100 символов.")
                 Toggle("Экономить энергию на батарее", isOn: $model.draft.energy.enabled)
                 Toggle("Разрешать команды чтения без подтверждения", isOn: $model.draft.allowReadOnlyShellWithoutConfirmation)
-                    .disabled(true)
-                Text("Исключение для команд чтения пока не согласовано и отключено.")
+                Text("Только строго ограниченные команды ls, ps, df и mdfind; остальные требуют подтверждения.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Журнал функций") {

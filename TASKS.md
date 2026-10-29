@@ -102,7 +102,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S3.10 — Произвольный shell.** Tools/run_shell:
   explanation, preview,
   spawn с лимитами/timeout/cancel; тест отсутствия запуска до approval.
-- [ ] **S3.11 — Read-only allowlist.** System/ShellPolicy.swift:
+- [x] **S3.11 — Read-only allowlist.** System/ShellPolicy.swift:
   обход по умолчанию отключён; строгая grammar и тесты
   shell-metacharacters без исполнения shell.
 - [ ] **S3.12 — Приёмка tools.** docs/validation.md:

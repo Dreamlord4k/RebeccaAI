@@ -10,6 +10,7 @@ public struct ShellResult: Sendable {
 }
 public protocol ShellPort: Sendable {
     func run(command: String) async throws -> ShellResult
+    func runReadOnly(_ command: ReadOnlyCommand) async throws -> ShellResult
 }
 public enum ShellError: Error, LocalizedError, Sendable {
     case invalidCommand, unavailable, spawn(Int32), timeout

@@ -85,9 +85,10 @@ public struct ToolContext: Sendable {
     public let desktopLinks: (any DesktopLinkPort)?
     public let obsidian: ObsidianSettings?
     public let shell: (any ShellPort)?
+    public let allowReadOnlyShell: Bool
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.obsidian = obsidian; self.shell = shell
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell
     }
 }
 

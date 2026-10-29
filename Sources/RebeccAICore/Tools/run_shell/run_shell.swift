@@ -16,8 +16,11 @@ public enum RunShellTool: Tool {
         guard let shell = context.shell else { throw ShellError.unavailable }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let preview = "Команда:\n\(command)\n\nЧто делает:\n\(explanation)\n\nРабочая папка: \(home)\nКоманда работает с вашими правами и может обращаться к сети."
+        let readOnly = context.allowReadOnlyShell ? ShellPolicy.parse(command) : nil
         return PreparedToolAction(preview: preview) {
-            let result = try await shell.run(command: command)
+            let result: ShellResult
+            if let readOnly { result = try await shell.runReadOnly(readOnly) }
+            else { result = try await shell.run(command: command) }
             return .object(["stdout": .string(result.stdout), "stderr": .string(result.stderr),
                             "exitCode": .integer(result.exitCode), "truncated": .boolean(result.truncated)])
         }

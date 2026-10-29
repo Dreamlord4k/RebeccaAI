@@ -3,6 +3,10 @@ import RebeccAICore
 
 private actor ShellProbe: ShellPort {
     var calls: [String] = []
+    func runReadOnly(_ command: ReadOnlyCommand) async throws -> ShellResult {
+        calls.append(command.executable + " " + command.arguments.joined(separator: " "))
+        return ShellResult(stdout: "ok", stderr: "", exitCode: 0, truncated: false)
+    }
     func run(command: String) async throws -> ShellResult {
         calls.append(command)
         return ShellResult(stdout: "ok", stderr: "", exitCode: 0, truncated: false)

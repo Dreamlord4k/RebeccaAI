@@ -4,7 +4,13 @@ import Foundation
 public struct ShellExecutor: ShellPort {
     public init() {}
     public func run(command: String) async throws -> ShellResult {
-        let job = ShellJob(command: command)
+        try await execute(executable: "/bin/zsh", arguments: ["-f", "-c", command])
+    }
+    public func runReadOnly(_ command: ReadOnlyCommand) async throws -> ShellResult {
+        try await execute(executable: command.executable, arguments: command.arguments)
+    }
+    private func execute(executable: String, arguments: [String]) async throws -> ShellResult {
+        let job = ShellJob(executable: executable, arguments: arguments)
         return try await withTaskCancellationHandler {
             let result = try await Task.detached { try job.execute() }.value
             try Task.checkCancellation()
@@ -16,8 +22,9 @@ public struct ShellExecutor: ShellPort {
 private final class ShellJob: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
-    private let command: String
-    init(command: String) { self.command = command }
+    private let executable: String
+    private let arguments: [String]
+    init(executable: String, arguments: [String]) { self.executable = executable; self.arguments = arguments }
     func cancel() { lock.lock(); cancelled = true; lock.unlock() }
     private func isCancelled() -> Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
 
@@ -47,13 +54,13 @@ private final class ShellJob: @unchecked Sendable {
             posix_spawnattr_setflags(&attrs, Int16(POSIX_SPAWN_SETPGROUP)), posix_spawnattr_setpgroup(&attrs, 0),
         ]
         if let error = setup.first(where: { $0 != 0 }) { close(out[1]); close(err[1]); throw ShellError.spawn(error) }
-        let args = ["/bin/zsh", "-f", "-c", command]
+        let args = [executable] + arguments
         let environment = ["PATH=/usr/bin:/bin:/usr/sbin:/sbin", "HOME=\(home)", "LANG=C", "LC_ALL=C"]
         var argv = args.map { strdup($0) } + [nil]
         var envp = environment.map { strdup($0) } + [nil]
         defer { for item in argv + envp { free(item) } }
         var pid: pid_t = 0
-        let rc = posix_spawn(&pid, "/bin/zsh", &actions, &attrs, &argv, &envp)
+        let rc = posix_spawn(&pid, executable, &actions, &attrs, &argv, &envp)
         close(out[1]); close(err[1])
         guard rc == 0 else { throw ShellError.spawn(rc) }
         _ = fcntl(out[0], F_SETFL, O_NONBLOCK); _ = fcntl(err[0], F_SETFL, O_NONBLOCK)
