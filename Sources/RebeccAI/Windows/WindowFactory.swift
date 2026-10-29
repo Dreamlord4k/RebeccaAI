@@ -47,7 +47,7 @@ enum WindowFactory {
         panel.hasShadow = false
         panel.level = .floating
         panel.hidesOnDeactivate = false
-        panel.contentView = MascotPlaceholderView(frame: NSRect(origin: .zero, size: size))
+        panel.contentView = MascotView(frame: NSRect(origin: .zero, size: size))
         return panel
     }
 }

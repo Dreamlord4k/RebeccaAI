@@ -5,6 +5,7 @@ import RebeccAICore
 final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var control: NSWindow?
     private var mascot: NSPanel?
+    private var mascotInteraction: MascotInteraction?
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -14,6 +15,9 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
         let mascot = WindowFactory.mascot()
         self.mascot = mascot
+        if let view = mascot.contentView as? MascotView {
+            mascotInteraction = MascotInteraction(panel: mascot, view: view)
+        }
         mascot.orderFrontRegardless()
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -55,5 +59,9 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             return false
         }
         return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        mascotInteraction?.stop()
     }
 }

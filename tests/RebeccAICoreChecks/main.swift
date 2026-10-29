@@ -15,6 +15,14 @@ let cases: [(String, Bool)] = [
             in: CGRect(x: 500, y: 40, width: 1000, height: 700)
         ) == CGPoint(x: 1324, y: 56)
     ),
+    (
+        "click remains below drag threshold",
+        !MascotDrag.hasStarted(from: .zero, to: CGPoint(x: 3, y: 4))
+    ),
+    (
+        "drag starts at threshold",
+        MascotDrag.hasStarted(from: .zero, to: CGPoint(x: -3.6, y: 4.8))
+    ),
 ]
 
 for (name, passed) in cases {
