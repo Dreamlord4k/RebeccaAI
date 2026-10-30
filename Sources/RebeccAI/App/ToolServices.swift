@@ -48,7 +48,7 @@ final class ToolServices: ObservableObject {
 
     func chat(text: String, history: ConversationHistory) async throws -> ToolLoopResult {
         let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
-                                  desktopLinks: DesktopLinkAdapter(), obsidian: settings?.obsidian,
+                                  desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
                                   shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false)
         do {
             let options = settings?.model ?? ModelSettings()
@@ -72,7 +72,7 @@ final class ToolServices: ObservableObject {
         defer { busy = false }
         do {
             let result = try await runner.invoke(name: name, arguments: arguments, source: .ui,
-                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false))
+                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false))
             status = ToolResultText.render(name: name, value: result)
             onPoseChange?(.pleased)
         } catch ToolRunnerError.denied {

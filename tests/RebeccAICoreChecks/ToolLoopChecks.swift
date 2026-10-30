@@ -89,6 +89,11 @@ func toolLoopChecks() async -> [(String, Bool)] {
     let shellModel = LoopModel([call("run_shell"), OllamaMessage(role: "assistant", content: "Всё готово")])
     let shellResult = try? await ToolLoop(model: shellModel, runner: FailShellInvoker()).run(text: "выполни", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let shellFailure = shellResult?.reply.contains("кодом 7") == true
+    let guessedURL = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_url", arguments: ["url": .string("https://ulearn.ru")]))])
+    let guessModel = LoopModel([guessedURL])
+    var guessBlocked = false
+    do { _ = try await ToolLoop(model: guessModel, runner: runner, registry: registry).run(text: "открой ulearn", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch ToolLoopError.unverifiedTarget { guessBlocked = true } catch {}
     let repeatModel = LoopModel([call("loop_read")])
     var limited = false
     do { _ = try await ToolLoop(model: repeatModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
@@ -120,6 +125,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("partial failure cannot be reported as success", noFalseSuccess),
         ("nonzero shell exit cannot be reported as success", shellFailure),
         ("Obsidian dispatch does not claim observed window", dispatchAccurate),
+        ("invented website URL is blocked", guessBlocked),
         ("tool loop respects cancellation", cancelled),
     ]
 }

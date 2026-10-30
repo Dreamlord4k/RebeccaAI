@@ -12,7 +12,7 @@ struct ToolCatalogView: View {
     @ObservedObject var services: ToolServices
 
     var body: some View {
-        ForEach(forms, id: \.name) { form in ToolFormView(form: form, services: services) }
+        ForEach(forms.filter { $0.name != "open_app" }, id: \.name) { form in ToolFormView(form: form, services: services) }
     }
 }
 

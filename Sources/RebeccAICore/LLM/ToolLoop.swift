@@ -12,10 +12,11 @@ extension ToolRunner: ToolInvoking {}
 
 public enum ToolLoopError: Error, LocalizedError, Sendable {
     case tooManyRounds, tooManyCalls, repeatedCall, invalidModelReply
-    case declined, repeatedFailure(String)
+    case declined, repeatedFailure(String), unverifiedTarget
     public var errorDescription: String? {
         switch self {
         case .tooManyRounds, .tooManyCalls, .repeatedCall: "Модель превысила ограничение вызовов функций. Некоторые действия могли уже выполниться; проверьте журнал перед повтором."
+        case .unverifiedTarget: "Не удалось достоверно определить цель. Укажите точное название или адрес."
         case .declined: "Действие отменено пользователем. Некоторые предыдущие действия могли уже выполниться; проверьте журнал."
         case .repeatedFailure(let name): "Функция \(name) повторно завершилась ошибкой. Выполнение остановлено; проверьте журнал: предыдущие действия могли уже выполниться."
         case .invalidModelReply: "Модель вернула пустой или некорректный ответ."
@@ -38,8 +39,22 @@ public struct ToolLoop: Sendable {
     private let runner: any ToolInvoking
     private let schemas: [ToolValue]
     public init(model: any OllamaChatting, runner: any ToolInvoking, registry: ToolRegistry = .builtins) {
-        self.model = model; self.runner = runner; self.schemas = registry.ollamaSchemas
+        self.model = model; self.runner = runner
+        let hidden: Set<String> = ["open_url", "open_app", "open_app_choice"]
+        self.schemas = ToolRegistry(registry.tools.values.filter { !hidden.contains($0.definition.name) }).ollamaSchemas
     }
+    private static func userMentioned(_ value: String, in text: String) -> Bool {
+        if value.lowercased().hasPrefix("http://") || value.lowercased().hasPrefix("https://") {
+            let punctuation = CharacterSet(charactersIn: "()[]<>«»\"',")
+            return text.components(separatedBy: .whitespacesAndNewlines).contains {
+                $0.trimmingCharacters(in: punctuation).caseInsensitiveCompare(value) == .orderedSame
+            }
+        }
+        let escaped = NSRegularExpression.escapedPattern(for: value)
+        let pattern = "(?<![\\p{L}\\p{N}_])" + escaped + "(?![\\p{L}\\p{N}_])"
+        return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
                     context: ToolContext, speechStyle: String? = nil, userName: String? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
@@ -49,6 +64,9 @@ public struct ToolLoop: Sendable {
         var failures: [String: Int] = [:]
         var unresolved: [String: String] = [:]
         var obsidianDispatched = false
+        var websiteDispatched = false
+        var applicationStatus: (name: String, active: Bool)?
+        var applicationLookup: (name: String, count: Int, incomplete: Bool)?
         var writtenPaths: [String] = []
         for _ in 0..<8 {
             try Task.checkCancellation()
@@ -63,6 +81,28 @@ public struct ToolLoop: Sendable {
                 if !unresolved.isEmpty {
                     let details = unresolved.keys.sorted().map { "\($0): \(unresolved[$0]!)" }.joined(separator: "; ")
                     let honest = "Не удалось выполнить: \(details). Проверь журнал перед повтором: предыдущие действия могли выполниться."
+                    turn.append(OllamaMessage(role: "assistant", content: honest))
+                    return ToolLoopResult(reply: honest, turn: turn)
+                }
+                if websiteDispatched {
+                    let honest = "Ссылка передана браузеру; загрузка страницы не проверена."
+                    turn.append(OllamaMessage(role: "assistant", content: honest))
+                    return ToolLoopResult(reply: honest, turn: turn)
+                }
+                if let applicationStatus {
+                    let state = applicationStatus.active ? "запущено и активно" : "запущено, активность не подтверждена"
+                    let honest = "Приложение \(applicationStatus.name) \(state)."
+                    turn.append(OllamaMessage(role: "assistant", content: honest))
+                    return ToolLoopResult(reply: honest, turn: turn)
+                }
+                if let applicationLookup {
+                    let result: String
+                    if applicationLookup.count > 0 {
+                        result = "Найдены приложения «\(applicationLookup.name)»: \(applicationLookup.count)."
+                    } else {
+                        result = "Приложение «\(applicationLookup.name)» не найдено в проверенных папках."
+                    }
+                    let honest = result + (applicationLookup.incomplete ? " Часть папок недоступна, поиск неполный." : "")
                     turn.append(OllamaMessage(role: "assistant", content: honest))
                     return ToolLoopResult(reply: honest, turn: turn)
                 }
@@ -85,13 +125,42 @@ public struct ToolLoop: Sendable {
                 counts[identity, default: 0] += 1
                 guard counts[identity, default: 0] <= 2 else { throw ToolLoopError.repeatedCall }
                 callCount += 1
+                if call.function.name == "open_url" { throw ToolLoopError.unverifiedTarget }
+                if call.function.name == "open_site", case let .string(name)? = call.function.arguments["name"],
+                   !Self.userMentioned(name, in: text) { throw ToolLoopError.unverifiedTarget }
+                if call.function.name == "open_app_choice" { throw ToolLoopError.unverifiedTarget }
+                if call.function.name == "open_app" { throw ToolLoopError.unverifiedTarget }
+                if call.function.name == "open_app_named" {
+                    guard case let .string(name)? = call.function.arguments["name"],
+                          Self.userMentioned(name, in: text) else { throw ToolLoopError.unverifiedTarget }
+                    let input = text.lowercased()
+                    let checkOnly = input.contains("установлен") || input.contains("проверь")
+                    let explicitlyOpen = ["открой", "открыть", "запусти", "запустить"].contains { input.contains($0) }
+                    if checkOnly && !explicitlyOpen { throw ToolLoopError.unverifiedTarget }
+                }
+                var invokedName = call.function.name
+                if invokedName == "open_app_named", case let .string(name)? = call.function.arguments["name"],
+                   context.siteAliases.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                    invokedName = "open_site"
+                }
                 let output: String
                 do {
-                    let value = try await runner.invoke(name: call.function.name, arguments: call.function.arguments,
+                    let value = try await runner.invoke(name: invokedName, arguments: call.function.arguments,
                                                         source: .llm, context: context)
                     if call.function.name == "run_shell", case let .object(fields) = value,
                        case let .integer(code)? = fields["exitCode"], code != 0 { throw ShellExitError(code: code) }
+                    if call.function.name == "find_apps", case let .object(fields) = value,
+                       case let .string(name)? = call.function.arguments["name"],
+                       case let .array(apps)? = fields["applications"],
+                       case let .array(unavailable)? = fields["inaccessibleDirectories"] {
+                        applicationLookup = (name, apps.count, !unavailable.isEmpty)
+                    }
                     if call.function.name == "obsidian_open" { obsidianDispatched = true }
+                    if ["open_url", "open_site", "youtube_search"].contains(invokedName) { websiteDispatched = true }
+                    if call.function.name == "open_app_named", case let .object(fields) = value,
+                       case let .string(name)? = fields["name"], case let .string(status)? = fields["status"] {
+                        applicationStatus = (name, status == "active")
+                    }
                     if ["write_text", "write_txt"].contains(call.function.name), case let .object(fields) = value,
                        case let .string(path)? = fields["path"] { writtenPaths.append(path) }
                     failures[call.function.name] = 0
@@ -99,6 +168,8 @@ public struct ToolLoop: Sendable {
                     output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
                 } catch is CancellationError { throw CancellationError() }
                 catch ToolRunnerError.denied { throw ToolLoopError.declined }
+                catch let choice as ApplicationChoiceRequired { throw choice }
+                catch let choice as WebsiteChoiceRequired { throw choice }
                 catch {
                     failures[call.function.name, default: 0] += 1
                     unresolved[call.function.name] = error.localizedDescription

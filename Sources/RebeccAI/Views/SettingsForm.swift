@@ -23,6 +23,11 @@ struct SettingsForm: View {
                 error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
                 TextField("ID пака персонажа (необязательно)", text: $model.characterID)
             }
+            Section("Сайты") {
+                Text("Адреса сайтов — по одному на строку в формате название = https://адрес")
+                TextEditor(text: $model.siteAliases).frame(minHeight: 80)
+                error("siteAliases", "Проверьте названия, повторы и адреса HTTP(S).")
+            }
             Section("Локальная модель") {
                 TextField("Имя модели", text: $model.draft.model.name)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")

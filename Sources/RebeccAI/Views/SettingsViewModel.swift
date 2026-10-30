@@ -11,6 +11,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var bundleIDs = ""
     @Published var characterID = ""
     @Published var userNames = ""
+    @Published var siteAliases = ""
     @Published var fullscreenAccess = FullscreenAccess.isTrusted
     @Published var errors: [String] = []
     @Published var message = ""
@@ -61,7 +62,18 @@ final class SettingsViewModel: ObservableObject {
         bundleIDs = saved.quiet.bundleIds.joined(separator: "\n")
         characterID = saved.characterId ?? ""
         userNames = (saved.userNames ?? []).joined(separator: "\n")
+        siteAliases = saved.effectiveSiteAliases.map { "\($0.name) = \($0.url)" }.joined(separator: "\n")
         errors = []
+    }
+
+    func saveSiteAlias(name: String, url: String) async throws {
+        guard !readOnly && !busy else { throw SettingsStoreError.loadRequired }
+        var candidate = saved
+        try candidate.setSiteAlias(name: name, url: url)
+        try await store.save(candidate)
+        saved = candidate
+        reset()
+        onApplied?(candidate)
     }
 
     func save() async {
@@ -79,6 +91,16 @@ final class SettingsViewModel: ObservableObject {
         candidate.characterId = characterID.isEmpty ? nil : characterID
         candidate.userNames = userNames.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: ",")))
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        var parsedAliases: [SiteAlias] = []
+        for line in siteAliases.components(separatedBy: .newlines) {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty { continue }
+            let parts = trimmed.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2 else { errors.append("siteAliases"); continue }
+            parsedAliases.append(SiteAlias(name: String(parts[0]).trimmingCharacters(in: .whitespaces),
+                                           url: String(parts[1]).trimmingCharacters(in: .whitespaces)))
+        }
+        candidate.siteAliases = parsedAliases
         candidate = candidate.normalized()
         errors += candidate.validationErrors()
         guard errors.isEmpty else { message = "Исправьте выделенные поля."; return }

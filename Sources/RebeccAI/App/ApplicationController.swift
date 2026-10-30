@@ -43,6 +43,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             self?.tools.settings = settings
             self?.applyWindowSettings(settings)
         }
+        chat.saveSiteAlias = { [weak self] name, url in
+            guard let self else { throw SettingsStoreError.loadRequired }
+            try await self.settings.saveSiteAlias(name: name, url: url)
+        }
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, openCenter: { [weak self] in self?.openControl() })
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }

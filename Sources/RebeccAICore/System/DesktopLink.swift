@@ -42,7 +42,7 @@ public enum DesktopLinkAction {
         return PreparedToolAction(preview: "Открыть адрес:\n\(url.absoluteString)") {
             try Task.checkCancellation()
             try await desktop.openURL(url)
-            return .object(["opened": .boolean(true)])
+            return .object(["status": .string("dispatched")])
         }
     }
     public static func prepareApp(_ bundleID: String, context: ToolContext) throws -> PreparedToolAction {
@@ -54,7 +54,7 @@ public enum DesktopLinkAction {
         return PreparedToolAction(preview: "Открыть приложение с идентификатором:\n\(bundleID)") {
             try Task.checkCancellation()
             try await desktop.openApplication(bundleID: bundleID)
-            return .object(["opened": .boolean(true)])
+            return .object(["status": .string("launch_requested")])
         }
     }
 }

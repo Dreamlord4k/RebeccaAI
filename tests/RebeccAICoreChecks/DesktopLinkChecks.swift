@@ -42,7 +42,7 @@ func desktopLinkChecks() async -> [(String, Bool)] {
         ("unsafe URLs rejected", rejectsUnsafe && accepts),
         ("YouTube query encoded exactly", exact),
         ("denied link has no desktop action", denied && noneAfterDeny),
-        ("approved YouTube search uses displayed URL", result == .object(["opened": .boolean(true)]) && calls == [youtube?.absoluteString ?? ""]),
+        ("approved YouTube search uses displayed URL", result == .object(["status": .string("dispatched")]) && calls == [youtube?.absoluteString ?? ""]),
         ("invalid application identifier rejected", invalidID),
     ]
 }

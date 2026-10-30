@@ -72,6 +72,26 @@ struct MascotMenuView: View {
                     }
                 }.frame(height: 65)
             } else { Spacer(minLength: 0) }
+            if chat.websiteChoice != nil {
+                VStack(alignment: .leading) {
+                    TextField("https://адрес сайта", text: $chat.websiteAddress)
+                    Toggle("Запомнить адрес", isOn: $chat.rememberWebsite)
+                    HStack {
+                        Button("Открыть") { chat.submitWebsite() }
+                        Button("Отмена") { chat.cancelWebsite() }
+                    }
+                }
+            }
+            if let choice = chat.applicationChoice {
+                VStack(alignment: .leading) {
+                    ScrollView {
+                        ForEach(choice.candidates) { candidate in
+                            Button("\(candidate.label) — \(candidate.address)") { chat.chooseApplication(candidate) }
+                        }
+                    }.frame(maxHeight: 100)
+                    Button("Отмена") { chat.cancelChoice() }
+                }
+            }
             if !chat.message.isEmpty {
                 Text(chat.message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

@@ -1,0 +1,62 @@
+import Foundation
+import RebeccAICore
+
+func targetResolutionChecks() -> [(String, Bool)] {
+    let aliases = [SiteAlias(name: "ulearn", url: "https://ulearn.me")]
+    let alias = WebsiteResolver.resolve(" ULEARN ", aliases: aliases)
+    let explicit = WebsiteResolver.resolve("https://example.com/a", aliases: aliases)
+    let unknown = WebsiteResolver.resolve("some-unknown-site", aliases: aliases)
+    let badScheme = WebsiteResolver.resolve("file:///tmp/test", aliases: aliases)
+    let ambiguous = WebsiteResolver.resolve("ulearn", aliases: aliases + aliases)
+    let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/catalog-\(UUID().uuidString)")
+    do {
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        for folder in ["one", "two"] {
+            let app = base.appendingPathComponent(folder).appendingPathComponent("Telegram.app/Contents")
+            try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+            let plist: [String: Any] = ["CFBundleIdentifier": "test.telegram.\(folder)", "CFBundleName": "Telegram", "CFBundlePackageType": "APPL"]
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try data.write(to: app.appendingPathComponent("Info.plist"))
+        }
+        let found = ApplicationCatalog.scan(directories: [base.appendingPathComponent("one"), base.appendingPathComponent("two")], matching: "telegram")
+        return [
+            ("site resolver accepts explicit URLs and unique aliases only", alias == .resolved(URL(string: "https://ulearn.me")!) && explicit == .resolved(URL(string: "https://example.com/a")!) && unknown == .needsClarification && badScheme == .needsClarification && ambiguous == .needsClarification),
+            ("application catalog keeps distinct copies", found.candidates.count == 2 && Set(found.candidates.map(\.address)).count == 2 && found.inaccessibleDirectories.isEmpty),
+        ]
+    } catch { return [("target catalog fixture", false)] }
+}
+
+private actor TargetProbe: ApplicationTargetPort {
+    var launchCount = 0
+    let candidates: [TargetCandidate]
+    init(_ candidates: [TargetCandidate]) { self.candidates = candidates }
+    func findApplications(named name: String) async -> ApplicationCatalogResult {
+        ApplicationCatalogResult(candidates: candidates, inaccessibleDirectories: [])
+    }
+    func launchApplication(_ candidate: TargetCandidate) async throws -> ApplicationLaunchStatus {
+        launchCount += 1
+        return ApplicationLaunchStatus(processID: 123, isActive: false)
+    }
+}
+private struct TargetAllow: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { true } }
+private struct TargetAudit: ToolAudit {
+    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {}
+    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
+}
+func targetExecutionChecks() async -> [(String, Bool)] {
+    let first = TargetCandidate(id: "one", label: "Telegram", kind: .application, source: .applicationCatalog, address: "/one/Telegram.app", bundleIdentifier: "test.one")
+    let second = TargetCandidate(id: "two", label: "Telegram", kind: .application, source: .applicationCatalog, address: "/two/Telegram.app", bundleIdentifier: "test.two")
+    let port = TargetProbe([first, second])
+    let runner = ToolRunner(registry: .builtins, approver: TargetAllow(), audit: TargetAudit())
+    let context = ToolContext(applicationTargets: port)
+    let lookup = try? await runner.invoke(name: "find_apps", arguments: ["name": .string("Telegram")], source: .llm, context: context)
+    var ambiguity = false
+    do { _ = try await runner.invoke(name: "open_app_named", arguments: ["name": .string("Telegram")], source: .llm, context: context) }
+    catch let choice as ApplicationChoiceRequired { ambiguity = choice.candidates.count == 2 } catch {}
+    let before = await port.launchCount
+    let chosen = try? await runner.invoke(name: "open_app_choice", arguments: ["name": .string("Telegram"), "path": .string(second.address), "bundleId": .string("test.two"), "candidateId": .string("two")], source: .ui, context: context)
+    let after = await port.launchCount
+    return [("lookup is read-only and ambiguity requires selection", lookup != nil && ambiguity && before == 0),
+            ("selected application launches once with honest status", after == 1 && chosen == .object(["status": .string("launched"), "name": .string("Telegram"), "pid": .integer(123)]))]
+}

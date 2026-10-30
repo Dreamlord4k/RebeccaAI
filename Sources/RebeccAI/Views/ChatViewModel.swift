@@ -13,6 +13,11 @@ final class ChatViewModel: ObservableObject {
     @Published var lines: [ChatLine] = []
     @Published var message = ""
     @Published var busy = false
+    @Published var websiteChoice: WebsiteChoiceRequired?
+    @Published var websiteAddress = ""
+    @Published var rememberWebsite = false
+    var saveSiteAlias: ((String, String) async throws -> Void)?
+    @Published var applicationChoice: ApplicationChoiceRequired?
     private let services: ToolServices
     private var history = ConversationHistory()
     private var task: Task<Void, Never>?
@@ -20,6 +25,8 @@ final class ChatViewModel: ObservableObject {
     init(services: ToolServices) { self.services = services }
     func send() {
         guard !busy else { return }
+        applicationChoice = nil
+        websiteChoice = nil
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
@@ -38,6 +45,16 @@ final class ChatViewModel: ObservableObject {
                 do { try history.append(response.turn); message = services.logError }
                 catch { message = "Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)" }
                 services.onPoseChange?(.speaking)
+            } catch let choice as WebsiteChoiceRequired {
+                websiteChoice = choice
+                websiteAddress = ""
+                rememberWebsite = false
+                message = "Укажите адрес сайта «\(choice.name)»."
+                services.onPoseChange?(.idle)
+            } catch let choice as ApplicationChoiceRequired {
+                applicationChoice = choice
+                message = "Найдено несколько приложений. Выберите нужное или отмените."
+                services.onPoseChange?(.idle)
             } catch is CancellationError {
                 message = "Запрос остановлен. Если были подтверждены действия, проверьте журнал."
                 services.onPoseChange?(.idle)
@@ -48,5 +65,32 @@ final class ChatViewModel: ObservableObject {
             }
         }
     }
+    func submitWebsite() {
+        guard let choice = websiteChoice else { return }
+        let address = websiteAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (try? DesktopLinkAction.validatedURL(address)) != nil else {
+            message = "Укажите полный адрес HTTP или HTTPS."
+            return
+        }
+        websiteChoice = nil
+        Task {
+            do {
+                if rememberWebsite {
+                    guard let saveSiteAlias else { throw SettingsStoreError.loadRequired }
+                    try await saveSiteAlias(choice.name, address)
+                }
+                services.start(name: "open_url", arguments: ["url": .string(address)])
+                message = ""
+            } catch { message = "Не удалось сохранить адрес: \(error.localizedDescription)" }
+        }
+    }
+    func cancelWebsite() { websiteChoice = nil; message = "Выбор отменён." }
+    func chooseApplication(_ candidate: TargetCandidate) {
+        guard let choice = applicationChoice, choice.candidates.contains(candidate), let bundleID = candidate.bundleIdentifier else { return }
+        applicationChoice = nil
+        message = ""
+        services.start(name: "open_app_choice", arguments: ["name": .string(choice.name), "path": .string(candidate.address), "bundleId": .string(bundleID), "candidateId": .string(candidate.id)])
+    }
+    func cancelChoice() { applicationChoice = nil; message = "Выбор отменён." }
     func cancel() { task?.cancel() }
 }
