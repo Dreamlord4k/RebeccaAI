@@ -5,7 +5,7 @@ public enum WriteTextError: Error, LocalizedError, Sendable {
     case invalidPath, tooLarge, exists, unsupported, changed, io(Int32)
     public var errorDescription: String? {
         switch self {
-        case .invalidPath: "Укажите абсолютный путь к файлу .txt в существующей папке."
+        case .invalidPath: "Укажите допустимый абсолютный путь к файлу в существующей папке."
         case .tooLarge: "Текст превышает 64 КиБ."
         case .exists: "Файл уже существует; для перезаписи включите соответствующий параметр."
         case .unsupported: "Нельзя записывать через символьную ссылку или в специальный файл."
@@ -35,9 +35,9 @@ public struct PreparedTextWrite: Sendable {
     private let bytes: Data
     public let preview: String
 
-    public static func prepare(path: String, text: String, overwrite: Bool) throws -> PreparedTextWrite {
+    public static func prepare(path: String, text: String, overwrite: Bool, allowOtherText: Bool = false) throws -> PreparedTextWrite {
         guard path.hasPrefix("/"), !path.utf8.contains(0), path.utf8.count <= 4096,
-              path.lowercased().hasSuffix(".txt") else { throw WriteTextError.invalidPath }
+              (path.lowercased().hasSuffix(".txt") || allowOtherText) else { throw WriteTextError.invalidPath }
         let url = URL(fileURLWithPath: path)
         let name = url.lastPathComponent
         guard !name.isEmpty, name != ".", name != ".." else { throw WriteTextError.invalidPath }

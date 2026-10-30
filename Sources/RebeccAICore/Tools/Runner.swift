@@ -92,7 +92,7 @@ public struct ToolRunner: Sendable {
             let request = ApprovalRequest(id: UUID(), name: name, risk: tool.definition.risk,
                                           arguments: validated.values, preview: preview)
             let modelActions: Set<String> = ["open_file", "reveal_in_finder", "open_app", "open_url",
-                                             "youtube_search", "obsidian_open", "write_txt"]
+                                             "youtube_search", "obsidian_open", "write_txt", "write_text", "create_directory"]
             let directModelAction = source == .llm && tool.definition.risk == .write && modelActions.contains(name)
             let approved = (bypass || directModelAction) ? true : try await withTimeout { try await approver.approve(request) }
             try Task.checkCancellation()

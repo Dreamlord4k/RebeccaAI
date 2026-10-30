@@ -15,7 +15,7 @@ func conversationChecks() -> [(String, Bool)] {
     let clock = Date(timeIntervalSince1970: 0)
     let utc = ConversationPrompt.system(speechStyle: nil, obsidian: vault, now: clock, timeZone: TimeZone(secondsFromGMT: 0)!)
     let shifted = ConversationPrompt.system(speechStyle: nil, now: clock, timeZone: TimeZone(secondsFromGMT: -3600)!)
-    let env = utc.contains("1970-01-01 00:00:00") && utc.contains("/tmp/vault") && shifted.contains("1969-12-31 23:00:00") && shifted.contains("не настроено") && utc.contains("только .txt")
+    let env = utc.contains("1970-01-01 00:00:00") && utc.contains("/tmp/vault") && shifted.contains("1969-12-31 23:00:00") && shifted.contains("не настроено") && utc.contains("write_text") && utc.contains(".md")
     let current = [OllamaMessage(role: "user", content: "new question")]
     let messages = try? history.requestMessages(system: "system", current: current, tools: [], contextTokens: 800)
     let completeGroups = messages?.first?.role == "system" && messages?.last?.content == "new question" && (messages?.count ?? 0) % 2 == 0
