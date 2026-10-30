@@ -14,6 +14,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var generatedPhrases = false
     public var characterId: String? = nil
     public var userNames: [String]? = nil
+    public var siteAliases: [SiteAlias]? = nil
 
     public init() {}
 
@@ -26,6 +27,13 @@ public struct Settings: Codable, Equatable, Sendable {
         }
         if let names = userNames, names.count > 20 || names.contains(where: { $0.isEmpty || $0.count > 80 || $0.contains(where: \.isNewline) }) {
             errors.append("userNames")
+        }
+        if let aliases = siteAliases {
+            let keys = aliases.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            if aliases.count > 100 || Set(keys).count != keys.count || aliases.contains(where: {
+                $0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || $0.name.count > 100 ||
+                (try? DesktopLinkAction.validatedURL($0.url)) == nil
+            }) { errors.append("siteAliases") }
         }
         if !obsidian.vaultPath.isEmpty && !obsidian.vaultPath.hasPrefix("/") { errors.append("obsidian.vaultPath") }
         if obsidian.vaultName.count > 200 { errors.append("obsidian.vaultName") }

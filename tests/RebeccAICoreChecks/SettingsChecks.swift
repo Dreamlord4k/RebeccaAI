@@ -27,7 +27,19 @@ func settingsChecks() -> [(String, Bool)] {
     let savedNames = (try? JSONEncoder().encode(named)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }?.userNames == named.userNames
     var tooMany = defaults; tooMany.userNames = Array(repeating: "x", count: 21)
     let prompt = ConversationPrompt.system(speechStyle: "По делу", userName: "Арсений")
+    var aliases = defaults
+    try? aliases.setSiteAlias(name: " ULearn ", url: "https://example.com")
+    let replaced = aliases.effectiveSiteAliases == [SiteAlias(name: "ULearn", url: "https://example.com")]
+    let saved = (try? JSONEncoder().encode(aliases)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+    aliases.removeSiteAlias(name: "ulearn")
+    var conflict = defaults
+    conflict.siteAliases = [SiteAlias(name: "Test", url: "https://example.com"), SiteAlias(name: "test", url: "https://example.org")]
+    let legacyJSON = (try? JSONEncoder().encode(defaults)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let legacy = legacyJSON.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+    let invalidURL = (try? aliases.setSiteAlias(name: "bad", url: "file:///tmp/a")) == nil
     return [
+        ("site aliases migrate, persist, replace and remove", legacy?.effectiveSiteAliases.first?.url == "https://ulearn.me" && replaced && saved == Optional(aliasesWithSiteAlias()) && aliases.effectiveSiteAliases.isEmpty),
+        ("site aliases reject conflicts and invalid URLs", conflict.validationErrors().contains("siteAliases") && invalidURL),
         ("user names normalize and persist", normalizedNames && savedNames),
         ("user names have a limit and appear in prompt", tooMany.validationErrors().contains("userNames") && prompt.contains("Арсений")),
         ("settings defaults are valid and safe", defaults.validationErrors().isEmpty && !defaults.showOverFullscreen
@@ -41,4 +53,10 @@ func settingsChecks() -> [(String, Bool)] {
         ("bundle identifiers deduplicate case sensitively", boundary.normalized().quiet.bundleIds == ["a", "A"]),
         ("missing fields do not silently become defaults", (try? JSONDecoder().decode(Settings.self, from: Data("{}".utf8))) == nil),
     ]
+}
+
+private func aliasesWithSiteAlias() -> Settings {
+    var settings = Settings()
+    try? settings.setSiteAlias(name: " ULearn ", url: "https://example.com")
+    return settings
 }
