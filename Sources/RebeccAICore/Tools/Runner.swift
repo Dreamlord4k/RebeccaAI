@@ -1,8 +1,18 @@
 import Foundation
 
 public enum ToolSource: String, Sendable { case ui, text, llm }
-public enum ToolRunnerError: Error, Equatable, Sendable {
+public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
     case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull
+    public var errorDescription: String? {
+        switch self {
+        case .unknownTool: "Инструмент не найден."
+        case .invalidArguments(let field): "Недопустимый параметр: \(field)."
+        case .missingPreview: "Не удалось подготовить описание действия."
+        case .denied: "Действие отменено пользователем."
+        case .timeout: "Время ожидания действия истекло; оно могло частично выполниться."
+        case .queueFull: "Очередь действий переполнена."
+        }
+    }
 }
 
 public struct ApprovalRequest: Sendable {

@@ -56,15 +56,25 @@ func toolLoopChecks() async -> [(String, Bool)] {
     let received = await model.received
     let readWorked = result?.reply == "Готово" && received.count == 2 && received[0].first?.content.contains("Syntax") == true && received[1].contains { $0.role == "tool" && $0.content.contains("read result") }
     let denyModel = LoopModel([call("loop_write"), OllamaMessage(role: "assistant", content: "Отменено")])
-    let denial = try? await ToolLoop(model: denyModel, runner: runner, registry: registry).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    var deniedStop = false
+    do { _ = try await ToolLoop(model: denyModel, runner: runner, registry: registry).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch ToolLoopError.declined { deniedStop = true } catch {}
     let denyReceived = await denyModel.received
     let calls = await loopEffects.count
     let approvals = await approval.requests
-    let denied = denial?.reply == "Отменено" && calls == 0 && approvals == 1 && denyReceived.last?.last?.content.contains("отменил") == true
+    let denied = deniedStop && calls == 0 && approvals == 1 && denyReceived.count == 1
     let unknownModel = LoopModel([call("not_a_tool"), OllamaMessage(role: "assistant", content: "Ошибка")])
     let unknownResult = try? await ToolLoop(model: unknownModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let unknownMessages = await unknownModel.received
-    let unknown = unknownResult != nil && unknownMessages.last?.last?.content.contains("Ошибка") == true
+    let unknown = unknownResult?.reply.contains("Не удалось выполнить") == true && unknownMessages.last?.last?.content.contains("Ошибка") == true
+    let altered = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "not_a_tool", arguments: ["path": .string("different")]))])
+    let failingModel = LoopModel([call("not_a_tool"), altered])
+    var failureStopped = false
+    do { _ = try await ToolLoop(model: failingModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch ToolLoopError.repeatedFailure { failureStopped = true } catch {}
+    let partialModel = LoopModel([call("loop_read"), call("not_a_tool"), OllamaMessage(role: "assistant", content: "Всё готово")])
+    let partial = try? await ToolLoop(model: partialModel, runner: runner, registry: registry).run(text: "сделай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let noFalseSuccess = partial?.reply.contains("Не удалось выполнить") == true && partial?.reply.contains("предыдущие действия могли выполниться") == true
     let repeatModel = LoopModel([call("loop_read")])
     var limited = false
     do { _ = try await ToolLoop(model: repeatModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
@@ -92,6 +102,8 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("denied model write performs no action and reports refusal", denied),
         ("unknown model tool returns error to model", unknown),
         ("repeated model tool calls are bounded", limited),
+        ("consecutive tool failures stop the loop", failureStopped),
+        ("partial failure cannot be reported as success", noFalseSuccess),
         ("tool loop respects cancellation", cancelled),
     ]
 }

@@ -12,9 +12,12 @@ extension ToolRunner: ToolInvoking {}
 
 public enum ToolLoopError: Error, LocalizedError, Sendable {
     case tooManyRounds, tooManyCalls, repeatedCall, invalidModelReply
+    case declined, repeatedFailure(String)
     public var errorDescription: String? {
         switch self {
         case .tooManyRounds, .tooManyCalls, .repeatedCall: "Модель превысила ограничение вызовов функций. Некоторые действия могли уже выполниться; проверьте журнал перед повтором."
+        case .declined: "Действие отменено пользователем. Некоторые предыдущие действия могли уже выполниться; проверьте журнал."
+        case .repeatedFailure(let name): "Функция \(name) повторно завершилась ошибкой. Выполнение остановлено; проверьте журнал: предыдущие действия могли уже выполниться."
         case .invalidModelReply: "Модель вернула пустой или некорректный ответ."
         }
     }
@@ -38,6 +41,8 @@ public struct ToolLoop: Sendable {
         var turn = [OllamaMessage(role: "user", content: text)]
         var counts: [String: Int] = [:]
         var callCount = 0
+        var failures: [String: Int] = [:]
+        var unresolved: [String: String] = [:]
         for _ in 0..<4 {
             try Task.checkCancellation()
             let messages = try history.requestMessages(system: ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: context.obsidian),
@@ -48,6 +53,12 @@ public struct ToolLoop: Sendable {
             let calls = reply.toolCalls ?? []
             if calls.isEmpty {
                 guard !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
+                if !unresolved.isEmpty {
+                    let details = unresolved.keys.sorted().map { "\($0): \(unresolved[$0]!)" }.joined(separator: "; ")
+                    let honest = "Не удалось выполнить: \(details). Проверь журнал перед повтором: предыдущие действия могли выполниться."
+                    turn.append(OllamaMessage(role: "assistant", content: honest))
+                    return ToolLoopResult(reply: honest, turn: turn)
+                }
                 turn.append(reply)
                 return ToolLoopResult(reply: reply.content, turn: turn)
             }
@@ -65,10 +76,18 @@ public struct ToolLoop: Sendable {
                 do {
                     let value = try await runner.invoke(name: call.function.name, arguments: call.function.arguments,
                                                         source: .llm, context: context)
+                    failures[call.function.name] = 0
+                    unresolved.removeValue(forKey: call.function.name)
                     output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
                 } catch is CancellationError { throw CancellationError() }
-                catch ToolRunnerError.denied { output = "Ошибка: пользователь отменил действие; оно не выполнено." }
-                catch { output = "Ошибка выполнения функции: \(error.localizedDescription)" }
+                catch ToolRunnerError.denied { throw ToolLoopError.declined }
+                catch {
+                    failures[call.function.name, default: 0] += 1
+                    unresolved[call.function.name] = error.localizedDescription
+                    guard failures[call.function.name, default: 0] < 2 else { throw ToolLoopError.repeatedFailure(call.function.name) }
+                    let failure: ToolValue = .object(["error": .boolean(true), "code": .string(String(describing: type(of: error))), "message": .string("Ошибка выполнения: \(error.localizedDescription)"), "next": .string("Проверь параметры и доступные инструменты; не повторяй без причины.")])
+                    output = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
+                }
                 let bounded = output.count > 8000 ? String(output.prefix(7985)) + "… [сокращено]" : output
                 turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name))
             }
