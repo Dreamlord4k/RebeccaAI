@@ -13,6 +13,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var allowReadOnlyShellWithoutConfirmation = false
     public var generatedPhrases = false
     public var characterId: String? = nil
+    public var userNames: [String]? = nil
 
     public init() {}
 
@@ -22,6 +23,9 @@ public struct Settings: Codable, Equatable, Sendable {
         if !(0...4).contains(liveliness) { errors.append("liveliness") }
         if quiet.bundleIds.count > 100 || quiet.bundleIds.contains(where: { $0.isEmpty || $0.count > 200 }) {
             errors.append("quiet.bundleIds")
+        }
+        if let names = userNames, names.count > 20 || names.contains(where: { $0.isEmpty || $0.count > 80 || $0.contains(where: \.isNewline) }) {
+            errors.append("userNames")
         }
         if !obsidian.vaultPath.isEmpty && !obsidian.vaultPath.hasPrefix("/") { errors.append("obsidian.vaultPath") }
         if obsidian.vaultName.count > 200 { errors.append("obsidian.vaultName") }
@@ -41,6 +45,11 @@ public struct Settings: Codable, Equatable, Sendable {
         var result = self
         var seen = Set<String>()
         result.quiet.bundleIds = quiet.bundleIds.filter { seen.insert($0).inserted }
+        if let names = userNames {
+            var unique = Set<String>()
+            result.userNames = names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && unique.insert($0.lowercased()).inserted }
+        }
         return result
     }
 }

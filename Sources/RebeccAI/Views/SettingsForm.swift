@@ -16,6 +16,11 @@ struct SettingsForm: View {
                     Text("\(model.draft.liveliness)").monospacedDigit()
                 }
                 Toggle("Показывать поверх полноэкранных приложений", isOn: $model.draft.showOverFullscreen)
+                Text("Как к вам обращаться — через запятую или по одному на строку")
+                TextEditor(text: $model.userNames).frame(minHeight: 60)
+                Text("Персонаж будет выбирать обращение по ситуации; поле можно оставить пустым.")
+                    .font(.caption).foregroundStyle(.secondary)
+                error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
                 TextField("ID пака персонажа (необязательно)", text: $model.characterID)
                 Toggle("Генерировать реплики моделью", isOn: $model.draft.generatedPhrases)
             }

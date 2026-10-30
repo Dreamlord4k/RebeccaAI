@@ -33,14 +33,14 @@ public struct ToolLoop: Sendable {
         self.model = model; self.runner = runner; self.schemas = registry.ollamaSchemas
     }
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
-                    context: ToolContext, speechStyle: String? = nil) async throws -> ToolLoopResult {
+                    context: ToolContext, speechStyle: String? = nil, userName: String? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         var turn = [OllamaMessage(role: "user", content: text)]
         var counts: [String: Int] = [:]
         var callCount = 0
         for _ in 0..<4 {
             try Task.checkCancellation()
-            let messages = try history.requestMessages(system: ConversationPrompt.system(speechStyle: speechStyle),
+            let messages = try history.requestMessages(system: ConversationPrompt.system(speechStyle: speechStyle, userName: userName),
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
             let reply = try await model.chat(messages: messages, tools: schemas, settings: settings)
             try Task.checkCancellation()

@@ -54,8 +54,9 @@ final class ToolServices: ObservableObject {
             let options = settings?.model ?? ModelSettings()
             let loop = ToolLoop(model: model, runner: runner)
             let style = speechStyle
+            let userName = settings?.userNames?.randomElement()
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style)
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName)
             }
             await collectAuditWarning()
             return result

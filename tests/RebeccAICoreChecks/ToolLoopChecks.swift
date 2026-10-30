@@ -52,9 +52,9 @@ func toolLoopChecks() async -> [(String, Bool)] {
     let approval = LoopApproval(false)
     let runner = ToolRunner(registry: registry, approver: approval, audit: LoopAudit())
     let model = LoopModel([call("loop_read"), OllamaMessage(role: "assistant", content: "Готово")])
-    let result = try? await ToolLoop(model: model, runner: runner, registry: registry).run(text: "прочитай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let result = try? await ToolLoop(model: model, runner: runner, registry: registry).run(text: "прочитай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(), userName: "Syntax")
     let received = await model.received
-    let readWorked = result?.reply == "Готово" && received.count == 2 && received[1].contains { $0.role == "tool" && $0.content.contains("read result") }
+    let readWorked = result?.reply == "Готово" && received.count == 2 && received[0].first?.content.contains("Syntax") == true && received[1].contains { $0.role == "tool" && $0.content.contains("read result") }
     let denyModel = LoopModel([call("loop_write"), OllamaMessage(role: "assistant", content: "Отменено")])
     let denial = try? await ToolLoop(model: denyModel, runner: runner, registry: registry).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let denyReceived = await denyModel.received

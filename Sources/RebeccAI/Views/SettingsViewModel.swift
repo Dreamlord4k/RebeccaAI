@@ -10,6 +10,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var idleSeconds = "300"
     @Published var bundleIDs = ""
     @Published var characterID = ""
+    @Published var userNames = ""
     @Published var errors: [String] = []
     @Published var message = ""
     @Published var busy = true
@@ -58,6 +59,7 @@ final class SettingsViewModel: ObservableObject {
         idleSeconds = String(saved.model.idleSeconds)
         bundleIDs = saved.quiet.bundleIds.joined(separator: "\n")
         characterID = saved.characterId ?? ""
+        userNames = (saved.userNames ?? []).joined(separator: "\n")
         errors = []
     }
 
@@ -74,6 +76,8 @@ final class SettingsViewModel: ObservableObject {
         candidate.quiet.bundleIds = bundleIDs.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         candidate.characterId = characterID.isEmpty ? nil : characterID
+        candidate.userNames = userNames.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: ",")))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         candidate = candidate.normalized()
         errors += candidate.validationErrors()
         guard errors.isEmpty else { message = "Исправьте выделенные поля."; return }
