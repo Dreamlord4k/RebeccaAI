@@ -1,6 +1,6 @@
 // rebeccai-tool: WriteTextTool
 public enum WriteTextTool: Tool {
-    public static let definition = ToolDefinition(name: "write_txt", description: "Write UTF-8 text to a .txt file after approval.",
+    public static let definition = ToolDefinition(name: "write_txt", description: "Write UTF-8 text to a .txt file.",
         fields: [
             ToolField(name: "path", description: "Absolute .txt file path.", type: .string, minLength: 1, maxLength: 4096),
             ToolField(name: "text", description: "Text content, up to 64 KiB UTF-8.", type: .string, maxLength: 65536),

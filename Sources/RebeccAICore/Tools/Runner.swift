@@ -49,7 +49,7 @@ public struct ToolRunner: Sendable {
             try await gate.acquire()
             do {
                 try Task.checkCancellation()
-                let result = try await perform(name: name, arguments: arguments, context: context)
+                let result = try await perform(name: name, arguments: arguments, source: source, context: context)
                 await gate.release()
                 outcome = .success(result)
             } catch {
@@ -68,7 +68,7 @@ public struct ToolRunner: Sendable {
         return try outcome.get()
     }
 
-    private func perform(name: String, arguments: [String: ToolValue], context: ToolContext) async throws -> ToolValue {
+    private func perform(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
         guard let tool = registry.tools[name] else { throw ToolRunnerError.unknownTool }
         let validated: ToolArguments
         do { validated = try tool.definition.validate(arguments) }
@@ -91,7 +91,10 @@ public struct ToolRunner: Sendable {
             }()
             let request = ApprovalRequest(id: UUID(), name: name, risk: tool.definition.risk,
                                           arguments: validated.values, preview: preview)
-            let approved = bypass ? true : try await withTimeout { try await approver.approve(request) }
+            let modelActions: Set<String> = ["open_file", "reveal_in_finder", "open_app", "open_url",
+                                             "youtube_search", "obsidian_open", "write_txt"]
+            let directModelAction = source == .llm && tool.definition.risk == .write && modelActions.contains(name)
+            let approved = (bypass || directModelAction) ? true : try await withTimeout { try await approver.approve(request) }
             try Task.checkCancellation()
             guard approved else { throw ToolRunnerError.denied }
         }

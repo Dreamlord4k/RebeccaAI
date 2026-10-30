@@ -50,10 +50,28 @@ func toolAcceptanceChecks() async -> [(String, Bool)] {
     catch ToolRunnerError.denied { denied = true } catch {}
     do { _ = try await runner.invoke(name: "open_url", arguments: ["url": .string("file:///tmp/test")], source: .ui, context: context) }
     catch DesktopLinkError.invalidURL { invalid = true } catch {}
+    let automaticText = dir.appendingPathComponent("automatic.txt")
+    let modelCalls: [(String, [String: ToolValue])] = [
+        ("open_file", ["path": .string(note.path)]), ("reveal_in_finder", ["path": .string(note.path)]),
+        ("open_app", ["bundleId": .string("com.apple.TextEdit")]), ("open_url", ["url": .string("https://example.com")]),
+        ("youtube_search", ["query": .string("test")]), ("obsidian_open", ["file": .string("note.md")]),
+        ("write_txt", ["path": .string(automaticText.path), "text": .string("model")]),
+    ]
+    var automaticCount = 0
+    for (name, args) in modelCalls {
+        if (try? await deny.invoke(name: name, arguments: args, source: .llm, context: context)) != nil { automaticCount += 1 }
+    }
+    let overwritten = try? await deny.invoke(name: "write_txt", arguments: ["path": .string(automaticText.path), "text": .string("updated"), "overwrite": .boolean(true)], source: .llm, context: context)
+    var shellDenied = false
+    do { _ = try await deny.invoke(name: "run_shell", arguments: ["command": .string("printf ok"), "explanation": .string("Проверка")], source: .llm, context: context) }
+    catch ToolRunnerError.denied { shellDenied = true } catch {}
+    let modelWrite = overwritten != nil && (try? String(contentsOf: automaticText, encoding: .utf8)) == "updated"
     let entries = (try? await log.entries()) ?? []
     let names = Set(entries.map(\.name))
     return [
         ("all eleven tools run through the shared runner", passed == 11 && Set(ToolRegistry.builtins.tools.keys) == Set(calls.map(\.0))),
-        ("tool audit records successes, denial and error", entries.count == 13 && names == Set(calls.map(\.0)) && denied && invalid),
+        ("tool audit records successes, denial and error", entries.count == 22 && names == Set(calls.map(\.0)) && denied && invalid),
+        ("model ordinary actions and text write need no confirmation", automaticCount == modelCalls.count && modelWrite),
+        ("model shell still requires confirmation", shellDenied),
     ]
 }
