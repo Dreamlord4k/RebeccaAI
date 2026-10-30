@@ -58,6 +58,22 @@ public struct ToolLoop: Sendable {
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
                     context: ToolContext, speechStyle: String? = nil, userName: String? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = "^(открой|открыть|запусти|запустить)\\s+"
+        if let range = input.range(of: pattern, options: [.regularExpression, .caseInsensitive]),
+           let applications = context.applicationTargets {
+            let subject = String(input[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            if !subject.isEmpty, case .needsClarification = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
+                let matches = await applications.findApplications(named: subject)
+                if !matches.candidates.isEmpty {
+                    let value = try await runner.invoke(name: "open_app_named", arguments: ["name": .string(subject)], source: .llm, context: context)
+                    guard case let .object(fields) = value, case let .string(name)? = fields["name"],
+                          case let .string(status)? = fields["status"] else { throw ToolLoopError.invalidModelReply }
+                    let result = "Приложение \(name) " + (status == "active" ? "запущено и активно." : "запущено, активность не подтверждена.")
+                    return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
+                }
+            }
+        }
         var turn = [OllamaMessage(role: "user", content: text)]
         var counts: [String: Int] = [:]
         var callCount = 0
@@ -140,9 +156,13 @@ public struct ToolLoop: Sendable {
                 if call.function.name == "open_app_choice" { throw ToolLoopError.unverifiedTarget }
                 if call.function.name == "open_app" { throw ToolLoopError.unverifiedTarget }
                 if call.function.name == "open_app_named" {
-                    guard case let .string(name)? = call.function.arguments["name"],
-                          Self.userMentioned(name, in: text) else { throw ToolLoopError.unverifiedTarget }
+                    guard case let .string(name)? = call.function.arguments["name"] else { throw ToolLoopError.unverifiedTarget }
                     let input = text.lowercased()
+                    let subject = input.replacingOccurrences(of: "^(открой|открыть|запусти|запустить)\\s+", with: "", options: .regularExpression)
+                        .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+                    guard Self.userMentioned(name, in: text) || ApplicationCatalog.equivalent(name, subject) else {
+                        throw ToolLoopError.unverifiedTarget
+                    }
                     let checkOnly = input.contains("установлен") || input.contains("проверь")
                     let explicitlyOpen = ["открой", "открыть", "запусти", "запустить"].contains { input.contains($0) }
                     if checkOnly && !explicitlyOpen { throw ToolLoopError.unverifiedTarget }
