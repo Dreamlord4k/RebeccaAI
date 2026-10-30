@@ -1,0 +1,97 @@
+import Foundation
+import RebeccAICore
+
+private actor LoopEffects {
+    var count = 0
+    func record() { count += 1 }
+}
+private enum LoopWrite: Tool {
+    static let definition = ToolDefinition(name: "loop_write", description: "Test write.", fields: [], risk: .write)
+    static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { "Test write" }
+    static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
+        await loopEffects.record(); return .string("done")
+    }
+}
+private enum LoopRead: Tool {
+    static let definition = ToolDefinition(name: "loop_read", description: "Test read.", fields: [], risk: .read)
+    static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue { .string("read result") }
+}
+private let loopEffects = LoopEffects()
+private actor LoopModel: OllamaChatting {
+    let replies: [OllamaMessage]
+    var received: [[OllamaMessage]] = []
+    init(_ replies: [OllamaMessage]) { self.replies = replies }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        received.append(messages)
+        return replies[min(received.count - 1, replies.count - 1)]
+    }
+}
+private struct LoopAudit: ToolAudit {
+    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {}
+    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
+}
+private actor LoopApproval: ToolApprover {
+    let allow: Bool
+    var requests = 0
+    init(_ allow: Bool) { self.allow = allow }
+    func approve(_ request: ApprovalRequest) async throws -> Bool { requests += 1; return allow }
+}
+private actor SlowLoopApproval: ToolApprover {
+    var started = false
+    func approve(_ request: ApprovalRequest) async throws -> Bool {
+        started = true
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        return true
+    }
+}
+private func call(_ name: String) -> OllamaMessage {
+    OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: name, arguments: [:]))])
+}
+func toolLoopChecks() async -> [(String, Bool)] {
+    let registry = ToolRegistry([RegisteredTool(LoopRead.self), RegisteredTool(LoopWrite.self)])
+    let approval = LoopApproval(false)
+    let runner = ToolRunner(registry: registry, approver: approval, audit: LoopAudit())
+    let model = LoopModel([call("loop_read"), OllamaMessage(role: "assistant", content: "Готово")])
+    let result = try? await ToolLoop(model: model, runner: runner, registry: registry).run(text: "прочитай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let received = await model.received
+    let readWorked = result?.reply == "Готово" && received.count == 2 && received[1].contains { $0.role == "tool" && $0.content.contains("read result") }
+    let denyModel = LoopModel([call("loop_write"), OllamaMessage(role: "assistant", content: "Отменено")])
+    let denial = try? await ToolLoop(model: denyModel, runner: runner, registry: registry).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let denyReceived = await denyModel.received
+    let calls = await loopEffects.count
+    let approvals = await approval.requests
+    let denied = denial?.reply == "Отменено" && calls == 0 && approvals == 1 && denyReceived.last?.last?.content.contains("отменил") == true
+    let unknownModel = LoopModel([call("not_a_tool"), OllamaMessage(role: "assistant", content: "Ошибка")])
+    let unknownResult = try? await ToolLoop(model: unknownModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let unknownMessages = await unknownModel.received
+    let unknown = unknownResult != nil && unknownMessages.last?.last?.content.contains("Ошибка") == true
+    let repeatModel = LoopModel([call("loop_read")])
+    var limited = false
+    do { _ = try await ToolLoop(model: repeatModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch ToolLoopError.repeatedCall { limited = true } catch {}
+    let stopped = Task { try await ToolLoop(model: model, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    stopped.cancel()
+    var cancelled = false
+    do { _ = try await stopped.value } catch is CancellationError { cancelled = true } catch {}
+    let slowApproval = SlowLoopApproval()
+    let slowRunner = ToolRunner(registry: registry, approver: slowApproval, audit: LoopAudit())
+    let waitingModel = LoopModel([call("loop_write")])
+    let waiting = Task { try await ToolLoop(model: waitingModel, runner: slowRunner, registry: registry).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    for _ in 0..<100 {
+        if await slowApproval.started { break }
+        try? await Task.sleep(nanoseconds: 5_000_000)
+    }
+    let started = await slowApproval.started
+    waiting.cancel()
+    var waitingCancelled = false
+    do { _ = try await waiting.value } catch is CancellationError { waitingCancelled = true } catch {}
+    let effectsAfterCancel = await loopEffects.count
+    return [
+        ("cancel during model tool approval prevents execution", started && waitingCancelled && effectsAfterCancel == 0),
+        ("model read tool uses shared runner and receives output", readWorked),
+        ("denied model write performs no action and reports refusal", denied),
+        ("unknown model tool returns error to model", unknown),
+        ("repeated model tool calls are bounded", limited),
+        ("tool loop respects cancellation", cancelled),
+    ]
+}

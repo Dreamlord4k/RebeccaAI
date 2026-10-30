@@ -133,7 +133,7 @@ conventional commit. Делать по одной задаче в порядке
   тест mock HTTP и отказ внешнему host.
 - [x] **S5.02 — История и промпт.** LLM/History.swift, LLM/Prompts.swift:
   bounded context, русский стиль и полезность; тест ограничения.
-- [ ] **S5.03 — Tool calling.** LLM/ToolLoop.swift:
+- [x] **S5.03 — Tool calling.** LLM/ToolLoop.swift:
   схема из registry, тот же runner, bounded turns/cancel;
   тест read/write/invalid tool и отказа approval.
 - [ ] **S5.04 — Чат UI.** Views/Chat*:
