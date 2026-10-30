@@ -72,6 +72,16 @@ public struct OllamaClient: Sendable {
         } catch let error as OllamaError { throw error }
         catch { throw OllamaError.invalidResponse }
     }
+    public func unload(model: String) async throws {
+        struct UnloadRequest: Encodable {
+            let model: String
+            let messages: [OllamaMessage] = []
+            let keep_alive = 0
+            let stream = false
+        }
+        let body = try JSONEncoder().encode(UnloadRequest(model: model))
+        _ = try await send(path: "api/chat", method: "POST", body: body, timeout: 10)
+    }
     public func readiness() async throws {
         let data = try await send(path: "api/tags", method: "GET", body: nil, timeout: 3)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], json["models"] is [Any] else {

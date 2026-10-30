@@ -138,7 +138,7 @@ conventional commit. Делать по одной задаче в порядке
   тест read/write/invalid tool и отказа approval.
 - [x] **S5.04 — Чат UI.** Views/Chat*:
   ввод, статус модели, ошибки и остановка; ручной сценарий без Ollama.
-- [ ] **S5.05 — Выгрузка модели.** LLM/Coordinator.swift:
+- [x] **S5.05 — Выгрузка модели.** LLM/Coordinator.swift:
   keep_alive idle, явная unload и отсутствие фонового запуска;
   тест таймера и отмены.
 - [ ] **S5.06 — Приёмка Ollama.** С согласованной локальной установкой:

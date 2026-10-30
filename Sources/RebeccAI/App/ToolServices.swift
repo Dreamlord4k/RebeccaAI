@@ -12,12 +12,17 @@ final class ToolServices: ObservableObject {
     private let log: ToolLog
     private let runner: ToolRunner
     private let auditWarnings: AuditWarnings
+    private let model: OllamaClient
+    private let coordinator: OllamaCoordinator
     private var task: Task<Void, Never>?
     var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
     var speechStyle: String?
 
     init() {
+        let model = try! OllamaClient()
+        self.model = model
+        self.coordinator = OllamaCoordinator(model: model)
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let log = ToolLog(file: support.appending(path: "RebeccAI/Native/tool-log.json"))
         self.log = log
@@ -42,13 +47,16 @@ final class ToolServices: ObservableObject {
     func cancel() { task?.cancel() }
 
     func chat(text: String, history: ConversationHistory) async throws -> ToolLoopResult {
-        let model = try OllamaClient()
         let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
                                   desktopLinks: DesktopLinkAdapter(), obsidian: settings?.obsidian,
                                   shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false)
         do {
-            let result = try await ToolLoop(model: model, runner: runner).run(text: text, history: history,
-                settings: settings?.model ?? ModelSettings(), context: context, speechStyle: speechStyle)
+            let options = settings?.model ?? ModelSettings()
+            let loop = ToolLoop(model: model, runner: runner)
+            let style = speechStyle
+            let result = try await coordinator.run(settings: options) {
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style)
+            }
             await collectAuditWarning()
             return result
         } catch {
