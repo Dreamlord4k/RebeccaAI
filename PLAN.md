@@ -108,7 +108,7 @@ preview и действием. Spotlight ищет literal filename, команд
 Настройки versioned и атомарно записываются с миграциями: liveliness 0–4,
 showOverFullscreen, quiet (enabled/fullscreen/bundle IDs), Obsidian vault
 path/name, model (name/temperature/context/idleSeconds), hotkeys, energy,
-read-only shell bypass, generated phrases и characterId. UI показывает
+read-only shell bypass и characterId. Инициативные реплики используют только шаблоны по решению пользователя. UI показывает
 валидацию и сохраняет явно; повреждённые/будущие версии не затираются.
 
 Ollama: URLSession только к 127.0.0.1/localhost; по умолчанию qwen3:8b,
