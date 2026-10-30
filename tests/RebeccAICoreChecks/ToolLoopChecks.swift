@@ -26,6 +26,11 @@ private actor LoopModel: OllamaChatting {
         return replies[min(received.count - 1, replies.count - 1)]
     }
 }
+private struct FailShellInvoker: ToolInvoking {
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        .object(["exitCode": .integer(7), "stdout": .string(""), "stderr": .string("ошибка")])
+    }
+}
 private struct LoopAudit: ToolAudit {
     func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {}
     func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
@@ -75,6 +80,9 @@ func toolLoopChecks() async -> [(String, Bool)] {
     let partialModel = LoopModel([call("loop_read"), call("not_a_tool"), OllamaMessage(role: "assistant", content: "Всё готово")])
     let partial = try? await ToolLoop(model: partialModel, runner: runner, registry: registry).run(text: "сделай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let noFalseSuccess = partial?.reply.contains("Не удалось выполнить") == true && partial?.reply.contains("предыдущие действия могли выполниться") == true
+    let shellModel = LoopModel([call("run_shell"), OllamaMessage(role: "assistant", content: "Всё готово")])
+    let shellResult = try? await ToolLoop(model: shellModel, runner: FailShellInvoker()).run(text: "выполни", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let shellFailure = shellResult?.reply.contains("кодом 7") == true
     let repeatModel = LoopModel([call("loop_read")])
     var limited = false
     do { _ = try await ToolLoop(model: repeatModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
@@ -104,6 +112,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("repeated model tool calls are bounded", limited),
         ("consecutive tool failures stop the loop", failureStopped),
         ("partial failure cannot be reported as success", noFalseSuccess),
+        ("nonzero shell exit cannot be reported as success", shellFailure),
         ("tool loop respects cancellation", cancelled),
     ]
 }

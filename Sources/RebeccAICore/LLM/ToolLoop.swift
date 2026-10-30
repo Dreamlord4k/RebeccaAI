@@ -23,6 +23,11 @@ public enum ToolLoopError: Error, LocalizedError, Sendable {
     }
 }
 
+private struct ShellExitError: Error, LocalizedError {
+    let code: Int
+    var errorDescription: String? { "Команда завершилась с кодом \(code). Она могла частично выполниться; проверь журнал." }
+}
+
 public struct ToolLoopResult: Sendable {
     public let reply: String
     public let turn: [OllamaMessage]
@@ -76,6 +81,8 @@ public struct ToolLoop: Sendable {
                 do {
                     let value = try await runner.invoke(name: call.function.name, arguments: call.function.arguments,
                                                         source: .llm, context: context)
+                    if call.function.name == "run_shell", case let .object(fields) = value,
+                       case let .integer(code)? = fields["exitCode"], code != 0 { throw ShellExitError(code: code) }
                     failures[call.function.name] = 0
                     unresolved.removeValue(forKey: call.function.name)
                     output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
