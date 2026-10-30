@@ -15,12 +15,17 @@ public enum ListDirectoryTool: Tool {
         if case let .integer(value)? = arguments.values["offset"] { offset = value } else { offset = 0 }
         let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
         guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { throw ReadTextError.invalidPath }
-        guard let iterator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsSubdirectoryDescendants]) else { throw ReadTextError.invalidPath }
+        var accessError: (any Error)?
+        guard let iterator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsSubdirectoryDescendants], errorHandler: { _, error in
+            accessError = error
+            return false
+        }) else { throw ReadTextError.invalidPath }
         var entries: [URL] = []
         for case let item as URL in iterator {
             entries.append(item)
             if entries.count > 5000 { throw ReadTextError.unsupported }
         }
+        if let accessError { throw accessError }
         entries.sort { $0.lastPathComponent < $1.lastPathComponent }
         let start = min(offset, entries.count), end = min(start + 100, entries.count)
         let page: [ToolValue] = entries[start..<end].map { item in

@@ -24,7 +24,7 @@ public enum GeneralTextWriteTool: Tool {
                   let original = String(data: data, encoding: .utf8) else { throw WriteTextError.changed }
             if let search {
                 let matches = original.components(separatedBy: search)
-                guard matches.count == 2 else { throw WriteTextError.changed }
+                guard matches.count == 2 else { throw TextEditError.noUniqueMatch }
                 output = matches[0] + text + matches[1]
             }
         }
@@ -33,7 +33,12 @@ public enum GeneralTextWriteTool: Tool {
             let data = try readExisting(path)
             guard SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == version else { throw WriteTextError.changed }
         }
-        return PreparedToolAction(preview: plan.preview) { .object(["path": .string(path), "bytes": .integer(try plan.write())]) }
+        let expected = Data(output.utf8)
+        return PreparedToolAction(preview: plan.preview) {
+            let count = try plan.write()
+            guard try readExisting(path) == expected else { throw WriteTextError.changed }
+            return .object(["path": .string(path), "bytes": .integer(count), "verified": .boolean(true)])
+        }
     }
     private static func readExisting(_ path: String) throws -> Data {
         let fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
@@ -52,4 +57,9 @@ public enum GeneralTextWriteTool: Tool {
         return data
     }
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue { throw DesktopFileError.approvalRequired }
+}
+
+public enum TextEditError: Error, LocalizedError {
+    case noUniqueMatch
+    public var errorDescription: String? { "Текст для замены не найден или встречается больше одного раза; файл не изменён." }
 }

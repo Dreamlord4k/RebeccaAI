@@ -25,14 +25,14 @@ public enum ReadTextTool: Tool {
     }
     private static func boundedRead(_ path: String) throws -> Data {
         let fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
-        guard fd >= 0 else { throw WriteTextError.io(errno) }
+        guard fd >= 0 else { throw ReadTextError.io(errno) }
         defer { close(fd) }
         var info = stat()
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 1_048_576 else { throw ReadTextError.unsupported }
         var data = Data(), buffer = [UInt8](repeating: 0, count: 8192)
         while true {
             let count = Darwin.read(fd, &buffer, buffer.count)
-            if count < 0 { if errno == EINTR { continue }; throw WriteTextError.io(errno) }
+            if count < 0 { if errno == EINTR { continue }; throw ReadTextError.io(errno) }
             if count == 0 { break }
             data.append(contentsOf: buffer.prefix(count))
             guard data.count <= 1_048_576 else { throw ReadTextError.unsupported }
@@ -41,12 +41,16 @@ public enum ReadTextTool: Tool {
     }
 }
 public enum ReadTextError: Error, LocalizedError {
-    case invalidPath, unsupported, invalidOffset
+    case invalidPath, unsupported, invalidOffset, io(Int32)
     public var errorDescription: String? {
         switch self {
-        case .invalidPath: "Укажите абсолютный путь к файлу."
-        case .unsupported: "Файл не является текстом UTF-8 или превышает 1 МиБ."
-        case .invalidOffset: "Смещение не совпадает с границей символа UTF-8."
+        case .io(let code):
+            if code == ENOENT { return "Файл не найден." }
+            if code == EACCES || code == EPERM { return "Нет доступа к файлу." }
+            return "Не удалось прочитать файл (код \(code))."
+        case .invalidPath: return "Укажите абсолютный путь к файлу."
+        case .unsupported: return "Файл не является текстом UTF-8 или превышает 1 МиБ."
+        case .invalidOffset: return "Смещение не совпадает с границей символа UTF-8."
         }
     }
 }
