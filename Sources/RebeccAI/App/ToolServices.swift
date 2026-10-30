@@ -11,6 +11,7 @@ final class ToolServices: ObservableObject {
     @Published var stressDetails = ""
     private let log: ToolLog
     private let runner: ToolRunner
+    private let auditWarnings: AuditWarnings
     private var task: Task<Void, Never>?
     var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
@@ -19,7 +20,10 @@ final class ToolServices: ObservableObject {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let log = ToolLog(file: support.appending(path: "RebeccAI/Native/tool-log.json"))
         self.log = log
-        runner = ToolRunner(registry: .builtins, approver: ApprovalCoordinator(), audit: log)
+        let warnings = AuditWarnings()
+        auditWarnings = warnings
+        runner = ToolRunner(registry: .builtins, approver: ApprovalCoordinator(), audit: log,
+                            auditFailure: { succeeded, error in await warnings.record(succeeded: succeeded, error: error) })
         Task { await refresh() }
     }
 
@@ -56,5 +60,17 @@ final class ToolServices: ObservableObject {
             onPoseChange?(.error)
         }
         await refresh()
+        if let warning = await auditWarnings.take() {
+            let prefix = warning.succeeded ? "Действие выполнено, но" : "Действие завершилось, но"
+            let message = "\(prefix) результат не удалось записать в журнал: \(warning.error)"
+            logError = message
+            status += "\n" + message
+        }
     }
+}
+
+private actor AuditWarnings {
+    private var warning: (succeeded: Bool, error: String)?
+    func record(succeeded: Bool, error: String) { warning = (succeeded, error) }
+    func take() -> (succeeded: Bool, error: String)? { defer { warning = nil }; return warning }
 }

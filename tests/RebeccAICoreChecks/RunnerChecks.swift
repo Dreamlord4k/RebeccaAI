@@ -44,14 +44,22 @@ private actor TestAudit: ToolAudit {
     var begun = 0
     var finished = 0
     let fail: Bool
-    init(fail: Bool = false) { self.fail = fail }
+    let failFinish: Bool
+    init(fail: Bool = false, failFinish: Bool = false) { self.fail = fail; self.failFinish = failFinish }
     func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {
         if fail { throw TestFailure.audit }
         begun += 1
     }
-    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws { finished += 1 }
+    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {
+        if failFinish { throw TestFailure.audit }
+        finished += 1
+    }
 }
 private enum TestFailure: Error { case audit }
+private actor WarningProbe {
+    var succeeded: [Bool] = []
+    func record(_ value: Bool) { succeeded.append(value) }
+}
 
 private func waitUntil(_ predicate: @escaping () async -> Bool) async -> Bool {
     for _ in 0..<200 {
@@ -125,6 +133,18 @@ func runnerChecks() async -> [(String, Bool)] {
     _ = try? await occupying.value
     let cancelledValues = await RunnerProbe.shared.values
     let afterCancel = try? await cancelRunner.invoke(name: "write_fixture", arguments: changed, source: .ui)
+    await RunnerProbe.shared.reset()
+    let warnings = WarningProbe()
+    let lateFailure = ToolRunner(registry: registry, approver: TestApprover(answer: true), audit: TestAudit(failFinish: true),
+                                 auditFailure: { succeeded, _ in await warnings.record(succeeded) })
+    let lateResult = try? await lateFailure.invoke(name: "write_fixture", arguments: original, source: .ui)
+    let lateValues = await RunnerProbe.shared.values
+    let deniedLate = ToolRunner(registry: registry, approver: TestApprover(answer: false), audit: TestAudit(failFinish: true),
+                                auditFailure: { succeeded, _ in await warnings.record(succeeded) })
+    var lateDenial = false
+    do { _ = try await deniedLate.invoke(name: "write_fixture", arguments: original, source: .ui) }
+    catch ToolRunnerError.denied { lateDenial = true } catch {}
+    let reportedWarnings = await warnings.succeeded
     let begun = await audit.begun
     let finished = await audit.finished
     let logsComplete = begun == 2 && finished == 2
@@ -140,5 +160,7 @@ func runnerChecks() async -> [(String, Bool)] {
         ("queued cancellation does not execute and releases queue", occupyingStarted && enqueued && cancelled
             && cancelledValues == [.string("started")] && afterCancel == .string("second")),
         ("successful invocation is audited", logsComplete),
+        ("late audit failure preserves successful action and reports warning", lateResult == .string("first") && lateValues == [.string("first")] && reportedWarnings == [true, false]),
+        ("late audit failure preserves denial", lateDenial),
     ]
 }

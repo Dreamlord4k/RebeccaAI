@@ -28,11 +28,16 @@ public struct ToolRunner: Sendable {
     private let audit: any ToolAudit
     private let gate: InvocationGate
     private let timeoutNanoseconds: UInt64
+    private let auditFailure: @Sendable (Bool, String) async -> Void
 
     public init(registry: ToolRegistry, approver: any ToolApprover, audit: any ToolAudit,
-                timeoutNanoseconds: UInt64 = 120_000_000_000, queueLimit: Int = 10) {
+                timeoutNanoseconds: UInt64 = 120_000_000_000, queueLimit: Int = 10,
+                auditFailure: @escaping @Sendable (Bool, String) async -> Void = { _, message in
+                    NSLog("Tool audit finalization failed: %@", message)
+                }) {
         self.registry = registry; self.approver = approver; self.audit = audit
         self.timeoutNanoseconds = timeoutNanoseconds; self.gate = InvocationGate(limit: max(0, queueLimit))
+        self.auditFailure = auditFailure
     }
 
     public func invoke(name: String, arguments: [String: ToolValue], source: ToolSource,
@@ -54,7 +59,12 @@ public struct ToolRunner: Sendable {
         } catch {
             outcome = .failure(error)
         }
-        try await audit.finish(id: id, result: outcome)
+        do { try await audit.finish(id: id, result: outcome) }
+        catch {
+            let succeeded: Bool
+            switch outcome { case .success: succeeded = true; case .failure: succeeded = false }
+            await auditFailure(succeeded, error.localizedDescription)
+        }
         return try outcome.get()
     }
 
