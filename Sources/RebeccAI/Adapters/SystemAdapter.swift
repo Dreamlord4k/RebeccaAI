@@ -41,7 +41,7 @@ struct SystemAdapter: SystemPort {
         return withUnsafeBytes(of: info.cpu_ticks) { Array($0.bindMemory(to: UInt32.self)) }
     }
 
-    private func memoryUsage() -> Int64? {
+    func memoryUsage() -> Int64? {
         var info = vm_statistics64_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
         let status = withUnsafeMutablePointer(to: &info) {

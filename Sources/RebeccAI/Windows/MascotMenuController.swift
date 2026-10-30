@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 final class MascotMenuController {
     private var panel: NSPanel?
+    private var metrics: MenuMetricsModel?
     private let mascot: NSPanel
     private let openCenter: () -> Void
     private let services: ToolServices
@@ -18,7 +19,7 @@ final class MascotMenuController {
     func toggle() {
         if panel != nil { dismiss(); return }
         let area = (mascot.screen ?? NSScreen.main)?.visibleFrame ?? mascot.frame
-        let frame = MenuPlacement.frame(mascot: mascot.frame, area: area, size: CGSize(width: 320, height: 360))
+        let frame = MenuPlacement.frame(mascot: mascot.frame, area: area, size: CGSize(width: 340, height: 480))
         let window = MenuPanel(contentRect: frame, styleMask: [.titled, .nonactivatingPanel],
                                backing: .buffered, defer: false)
         window.title = "Меню маскота"
@@ -27,16 +28,21 @@ final class MascotMenuController {
         window.hidesOnDeactivate = false
         window.collectionBehavior = mascot.collectionBehavior
         window.onDismiss = { [weak self] in self?.dismiss() }
+        let metrics = MenuMetricsModel()
+        self.metrics = metrics
         window.contentView = NSHostingView(rootView: MascotMenuView(
             openCenter: { [weak self] in self?.dismiss(); self?.openCenter() },
-            dismiss: { [weak self] in self?.dismiss() }, services: services
+            dismiss: { [weak self] in self?.dismiss() }, services: services, metrics: metrics
         ))
         panel = window
+        metrics.start()
         window.makeKeyAndOrderFront(nil)
     }
 
     func dismiss() {
         if panel != nil { services.cancel() }
+        metrics?.stop()
+        metrics = nil
         panel?.close()
         panel = nil
     }
