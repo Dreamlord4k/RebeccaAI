@@ -22,7 +22,6 @@ struct SettingsForm: View {
                     .font(.caption).foregroundStyle(.secondary)
                 error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
                 TextField("ID пака персонажа (необязательно)", text: $model.characterID)
-                Toggle("Генерировать реплики моделью", isOn: $model.draft.generatedPhrases)
             }
             Section("Локальная модель") {
                 TextField("Имя модели", text: $model.draft.model.name)

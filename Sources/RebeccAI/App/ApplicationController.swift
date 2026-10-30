@@ -8,6 +8,12 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var mascotInteraction: MascotInteraction?
     private var mascotMotion: MascotMotionController?
     private let stressMonitor = StressMonitor()
+    private let phrasePanel = PhrasePanel()
+    private var characterPack: CharacterPack?
+    private var initiative = InitiativePolicy()
+    private var lastDeviceSample: TimeInterval = -.infinity
+    private var batterySample: (Double?, Bool?) = (nil, nil)
+    private var diskUsed: Double?
     private var poseReset: Task<Void, Never>?
     private var mascotMenu: MascotMenuController?
     private var statusItem: NSStatusItem?
@@ -43,6 +49,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             view.onDragStart = { [weak self] in self?.mascotMenu?.dismiss() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
             mascotMotion = MascotMotionController(view: view)
+            mascotMotion?.onQuietChange = { [weak self] quiet in if quiet { self?.phrasePanel.dismiss() } }
             stressMonitor.onUpdate = { [weak self, weak view] state, input in
                 guard let self, let view else { return }
                 self.tools.stressLabel = state.stale ? "Нагрузка: нет данных" : "Нагрузка: \(state.level)/4"
@@ -63,6 +70,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 self.tools.stressDetails = "CPU: \(cpu) · память: \(memory) · swap: \(swap) · тепловое состояние: \(thermal)"
                 view.setStress(state.level)
                 self.mascotMotion?.setStress(state.level)
+                self.considerPhrase(cpu: input.cpuPercent)
             }
             stressMonitor.start()
             tools.onPoseChange = { [weak self, weak view] pose in
@@ -128,6 +136,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascotInteraction?.stop()
         mascotMotion?.stop()
         stressMonitor.stop()
+        phrasePanel.dismiss()
         poseReset?.cancel()
     }
 
@@ -165,6 +174,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         let root = Bundle.main.resourceURL?.appendingPathComponent("characters", isDirectory: true)
         if let view = mascot.contentView as? MascotView, let root {
             let pack = CharacterPackLoader.select(root: root, preferredID: settings.characterId)
+            characterPack = pack
             tools.speechStyle = pack?.manifest.speechStyle
             view.setPack(pack)
         }
@@ -173,6 +183,27 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascot.collectionBehavior = settings.showOverFullscreen
             ? [.canJoinAllSpaces, .fullScreenAuxiliary]
             : [.canJoinAllSpaces, .fullScreenNone]
+    }
+
+    private func considerPhrase(cpu: Double?) {
+        guard let mascot, let pack = characterPack, let settings = tools.settings else { return }
+        let quiet = mascotMotion?.quiet ?? true
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastDeviceSample >= 60 {
+            let battery = SystemAdapter().batteryInfo()
+            batterySample = (battery.percent, battery.onBattery)
+            let disk = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeTotalCapacityKey])
+            if let total = disk?.volumeTotalCapacity, let available = disk?.volumeAvailableCapacity, total > 0 {
+                diskUsed = 100 * (1 - Double(available) / Double(total))
+            } else { diskUsed = nil }
+            lastDeviceSample = now
+        }
+        guard let event = initiative.event(cpu: cpu, battery: batterySample.0, onBattery: batterySample.1,
+                                          diskUsed: diskUsed, quiet: quiet, liveliness: settings.liveliness, now: now),
+              let phrase = PhraseSelector.choose(book: pack.phrases, event: event,
+                                                 emotion: event == "cpu_high" ? "irritated" : "neutral",
+                                                 userName: settings.userNames?.randomElement()) else { return }
+        phrasePanel.show(phrase, beside: mascot)
     }
 
     private func displayAreas() -> [DisplayArea] {

@@ -7,7 +7,8 @@ final class MascotMotionController {
     private var settings = Settings()
     private var timer: Timer?
     private var fullscreenTimer: Timer?
-    private var quiet = false
+    private(set) var quiet = false
+    var onQuietChange: ((Bool) -> Void)?
     private var stressLevel = 0
     private var observers: [NSObjectProtocol] = []
     private let activity = ActivityMonitor()
@@ -56,7 +57,9 @@ final class MascotMotionController {
     private func refresh() {
         timer?.invalidate(); timer = nil
         let workspace = NSWorkspace.shared
+        let wasQuiet = quiet
         quiet = currentQuiet()
+        if quiet != wasQuiet { onQuietChange?(quiet) }
         let reduced = workspace.accessibilityDisplayShouldReduceMotion
         view?.setMotion(MascotMotion.frame(liveliness: settings.liveliness, quiet: quiet, reduceMotion: reduced, time: 0))
         guard !quiet, !reduced, settings.liveliness > 0 else { return }

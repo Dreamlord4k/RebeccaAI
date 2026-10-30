@@ -17,7 +17,7 @@ public enum CharacterPackLoader {
         let phrases: PhraseBook
         do { phrases = try JSONDecoder().decode(PhraseBook.self, from: phraseData) }
         catch { throw CharacterPackError.invalidPhrases }
-        let events = Set(["idle", "tool_success", "tool_error", "stress_high", "greeting"])
+        let events = Set(["idle", "tool_success", "tool_error", "stress_high", "greeting", "cpu_high", "battery_low", "disk_full"])
         let emotions = Set(["neutral", "pleased", "irritated"])
         let entries = phrases.values.flatMap { $0.values }.flatMap { $0 }
         guard phrases.keys.allSatisfy(events.contains),
