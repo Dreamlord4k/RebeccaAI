@@ -138,7 +138,7 @@ let menuScreenCases: [(String, Bool)] = {
     ]
 }()
 
-let allCases = cases + conversationChecks() + menuScreenCases + spriteCases + networkRateChecks() + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
+let allCases = cases + targetContractChecks() + conversationChecks() + menuScreenCases + spriteCases + networkRateChecks() + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
     + (await runnerChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks()) + (await readToolsChecks())
     + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await generalWriteChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks()) + (await ollamaClientChecks()) + (await toolLoopChecks()) + (await coordinatorChecks()) + activityChecks() + phraseChecks() + energyChecks()
 for (name, passed) in allCases {
