@@ -53,7 +53,7 @@ func obsidianChecks() async -> [(String, Bool)] {
     return [
         ("Obsidian rejects traversal, absolute paths and symlink escape", traversal && absolute && escaped),
         ("Obsidian requires a configured vault", unconfigured),
-        ("Obsidian displays and opens encoded vault URL", result == .object(["opened": .boolean(true)]) && calls == [expected]),
+        ("Obsidian displays and opens encoded vault URL", result == .object(["urlDispatched": .boolean(true), "message": .string("Запрос передан Obsidian; отображение заметки не проверено.")]) && calls == [expected]),
         ("Obsidian rejects changed note after approval", changed && noExtra),
     ]
 }

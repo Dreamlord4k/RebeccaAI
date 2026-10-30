@@ -43,7 +43,7 @@ public enum ObsidianAction {
             try note.revalidate()
             try Task.checkCancellation()
             try await desktop.openURL(url)
-            return .object(["opened": .boolean(true)])
+            return .object(["urlDispatched": .boolean(true), "message": .string("Запрос передан Obsidian; отображение заметки не проверено.")])
         }
     }
 }

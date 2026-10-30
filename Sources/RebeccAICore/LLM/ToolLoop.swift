@@ -48,7 +48,9 @@ public struct ToolLoop: Sendable {
         var callCount = 0
         var failures: [String: Int] = [:]
         var unresolved: [String: String] = [:]
-        for _ in 0..<4 {
+        var obsidianDispatched = false
+        var writtenPaths: [String] = []
+        for _ in 0..<8 {
             try Task.checkCancellation()
             let messages = try history.requestMessages(system: ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: context.obsidian),
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
@@ -64,10 +66,16 @@ public struct ToolLoop: Sendable {
                     turn.append(OllamaMessage(role: "assistant", content: honest))
                     return ToolLoopResult(reply: honest, turn: turn)
                 }
+                if obsidianDispatched {
+                    let written = writtenPaths.isEmpty ? "" : "Записано: \(writtenPaths.joined(separator: ", ")). "
+                    let honest = written + "Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено."
+                    turn.append(OllamaMessage(role: "assistant", content: honest))
+                    return ToolLoopResult(reply: honest, turn: turn)
+                }
                 turn.append(reply)
                 return ToolLoopResult(reply: reply.content, turn: turn)
             }
-            guard callCount + calls.count <= 8 else { throw ToolLoopError.tooManyCalls }
+            guard callCount + calls.count <= 16 else { throw ToolLoopError.tooManyCalls }
             turn.append(reply)
             for call in calls {
                 try Task.checkCancellation()
@@ -83,6 +91,9 @@ public struct ToolLoop: Sendable {
                                                         source: .llm, context: context)
                     if call.function.name == "run_shell", case let .object(fields) = value,
                        case let .integer(code)? = fields["exitCode"], code != 0 { throw ShellExitError(code: code) }
+                    if call.function.name == "obsidian_open" { obsidianDispatched = true }
+                    if ["write_text", "write_txt"].contains(call.function.name), case let .object(fields) = value,
+                       case let .string(path)? = fields["path"] { writtenPaths.append(path) }
                     failures[call.function.name] = 0
                     unresolved.removeValue(forKey: call.function.name)
                     output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)

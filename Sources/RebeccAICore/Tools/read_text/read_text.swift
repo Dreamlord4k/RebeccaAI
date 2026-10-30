@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import CryptoKit
 
 // rebeccai-tool: ReadTextTool
@@ -12,9 +13,7 @@ public enum ReadTextTool: Tool {
         let offset: Int
         if case let .integer(value)? = arguments.values["offset"] { offset = value } else { offset = 0 }
         let url = URL(fileURLWithPath: path).standardizedFileURL
-        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        guard values.isRegularFile == true, let size = values.fileSize, size <= 1_048_576 else { throw ReadTextError.unsupported }
-        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        let data = try boundedRead(url.path)
         guard data.count <= 1_048_576, let text = String(data: data, encoding: .utf8), !text.contains("\0"), offset <= data.count else { throw ReadTextError.unsupported }
         let bytes = Array(data)
         guard offset == data.count || bytes[offset] & 0xc0 != 0x80 else { throw ReadTextError.invalidOffset }
@@ -23,6 +22,22 @@ public enum ReadTextTool: Tool {
         guard let part = String(data: Data(bytes[offset..<end]), encoding: .utf8) else { throw ReadTextError.invalidOffset }
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         return .object(["path": .string(url.resolvingSymlinksInPath().path), "text": .string(part), "bytes": .integer(data.count), "version": .string(hash), "nextOffset": end < data.count ? .integer(end) : .null])
+    }
+    private static func boundedRead(_ path: String) throws -> Data {
+        let fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { throw WriteTextError.io(errno) }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 1_048_576 else { throw ReadTextError.unsupported }
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 8192)
+        while true {
+            let count = Darwin.read(fd, &buffer, buffer.count)
+            if count < 0 { if errno == EINTR { continue }; throw WriteTextError.io(errno) }
+            if count == 0 { break }
+            data.append(contentsOf: buffer.prefix(count))
+            guard data.count <= 1_048_576 else { throw ReadTextError.unsupported }
+        }
+        return data
     }
 }
 public enum ReadTextError: Error, LocalizedError {
