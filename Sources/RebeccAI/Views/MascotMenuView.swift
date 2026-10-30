@@ -2,7 +2,6 @@ import SwiftUI
 import RebeccAICore
 
 private final class MascotMenuInput: ObservableObject {
-    @Published var text = ""
     @Published var showTools = false
 }
 
@@ -12,6 +11,7 @@ struct MascotMenuView: View {
     @ObservedObject var services: ToolServices
     @StateObject private var input = MascotMenuInput()
     @ObservedObject var metrics: MenuMetricsModel
+    @ObservedObject var chat: ChatViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -48,7 +48,7 @@ struct MascotMenuView: View {
                 }
                 ScrollView { ToolCatalogView(forms: ToolRegistry.builtins.menuItems, services: services) }
                     .scrollIndicators(.visible)
-                    .frame(minHeight: 65, maxHeight: .infinity)
+                    .frame(height: 75)
             }
             if !services.status.isEmpty {
                 ScrollView {
@@ -57,14 +57,29 @@ struct MascotMenuView: View {
                 }.frame(maxHeight: 70).scrollIndicators(.visible)
             }
             Button("Открыть центр управления", action: openCenter)
-            Spacer(minLength: 0)
-            TextField("Напишите сообщение", text: $input.text)
-                .textFieldStyle(.roundedBorder)
+            if !chat.lines.isEmpty {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(chat.lines) { line in
+                                Text("\(line.role): \(line.text)").font(.caption).textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading).id(line.id)
+                            }
+                        }
+                    }.scrollIndicators(.visible)
+                    .onChange(of: chat.lines.count) { _ in
+                        if let last = chat.lines.last { proxy.scrollTo(last.id, anchor: .bottom) }
+                    }
+                }.frame(height: 65)
+            } else { Spacer(minLength: 0) }
+            if !chat.message.isEmpty {
+                Text(chat.message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
-                Text("Чат появится после подключения модели.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Отправить") {}.disabled(true)
+                TextField("Напишите сообщение", text: $chat.input)
+                    .textFieldStyle(.roundedBorder).onSubmit { chat.send() }
+                if chat.busy { Button("Стоп") { chat.cancel() } }
+                else { Button("Отправить") { chat.send() }.disabled(chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
             }
         }
         .padding(16)

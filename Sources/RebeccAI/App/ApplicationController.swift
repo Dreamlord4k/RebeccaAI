@@ -13,6 +13,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var statusItem: NSStatusItem?
     private let settings = SettingsViewModel()
     private let tools = ToolServices()
+    private lazy var chat = ChatViewModel(services: tools)
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
 
@@ -36,7 +37,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             self?.tools.settings = settings
             self?.applyWindowSettings(settings)
         }
-        mascotMenu = MascotMenuController(mascot: mascot, services: tools, openCenter: { [weak self] in self?.openControl() })
+        mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, openCenter: { [weak self] in self?.openControl() })
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
             view.onDragStart = { [weak self] in self?.mascotMenu?.dismiss() }
@@ -68,7 +69,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 guard let self, let view else { return }
                 self.poseReset?.cancel()
                 view.setPose(pose)
-                if pose == .pleased || pose == .error {
+                if pose == .pleased || pose == .error || pose == .speaking {
                     self.poseReset = Task { @MainActor [weak view] in
                         try? await Task.sleep(nanoseconds: pose == .error ? 3_000_000_000 : 2_000_000_000)
                         guard !Task.isCancelled else { return }
@@ -163,7 +164,9 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         guard let mascot else { return }
         let root = Bundle.main.resourceURL?.appendingPathComponent("characters", isDirectory: true)
         if let view = mascot.contentView as? MascotView, let root {
-            view.setPack(CharacterPackLoader.select(root: root, preferredID: settings.characterId))
+            let pack = CharacterPackLoader.select(root: root, preferredID: settings.characterId)
+            tools.speechStyle = pack?.manifest.speechStyle
+            view.setPack(pack)
         }
         mascotMotion?.apply(settings)
         mascotMenu?.dismiss()

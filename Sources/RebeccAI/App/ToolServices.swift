@@ -15,6 +15,7 @@ final class ToolServices: ObservableObject {
     private var task: Task<Void, Never>?
     var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
+    var speechStyle: String?
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -40,6 +41,22 @@ final class ToolServices: ObservableObject {
 
     func cancel() { task?.cancel() }
 
+    func chat(text: String, history: ConversationHistory) async throws -> ToolLoopResult {
+        let model = try OllamaClient()
+        let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
+                                  desktopLinks: DesktopLinkAdapter(), obsidian: settings?.obsidian,
+                                  shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false)
+        do {
+            let result = try await ToolLoop(model: model, runner: runner).run(text: text, history: history,
+                settings: settings?.model ?? ModelSettings(), context: context, speechStyle: speechStyle)
+            await collectAuditWarning()
+            return result
+        } catch {
+            await collectAuditWarning()
+            throw error
+        }
+    }
+
     private func invoke(name: String, arguments: [String: ToolValue]) async {
         busy = true
         status = "Выполняется…"
@@ -59,12 +76,16 @@ final class ToolServices: ObservableObject {
             status = "Не удалось выполнить действие: \(error.localizedDescription)"
             onPoseChange?(.error)
         }
+        await collectAuditWarning()
+        if !logError.isEmpty { status += "\n" + logError }
+    }
+
+    private func collectAuditWarning() async {
         await refresh()
         if let warning = await auditWarnings.take() {
             let prefix = warning.succeeded ? "Действие выполнено, но" : "Действие завершилось, но"
             let message = "\(prefix) результат не удалось записать в журнал: \(warning.error)"
             logError = message
-            status += "\n" + message
         }
     }
 }

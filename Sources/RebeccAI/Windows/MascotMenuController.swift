@@ -9,10 +9,12 @@ final class MascotMenuController {
     private let mascot: NSPanel
     private let openCenter: () -> Void
     private let services: ToolServices
+    private let chat: ChatViewModel
 
-    init(mascot: NSPanel, services: ToolServices, openCenter: @escaping () -> Void) {
+    init(mascot: NSPanel, services: ToolServices, chat: ChatViewModel, openCenter: @escaping () -> Void) {
         self.mascot = mascot
         self.services = services
+        self.chat = chat
         self.openCenter = openCenter
     }
 
@@ -35,10 +37,12 @@ final class MascotMenuController {
         window.onDismiss = { [weak self] in self?.dismiss() }
         let metrics = MenuMetricsModel()
         self.metrics = metrics
-        window.contentView = NSHostingView(rootView: MascotMenuView(
+        let hosting = NSHostingView(rootView: MascotMenuView(
             openCenter: { [weak self] in self?.dismiss(); self?.openCenter() },
-            dismiss: { [weak self] in self?.dismiss() }, services: services, metrics: metrics
+            dismiss: { [weak self] in self?.dismiss() }, services: services, metrics: metrics, chat: chat
         ))
+        hosting.sizingOptions = []
+        window.contentView = hosting
         panel = window
         metrics.start()
         window.makeKeyAndOrderFront(nil)

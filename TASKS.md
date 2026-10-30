@@ -136,7 +136,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S5.03 — Tool calling.** LLM/ToolLoop.swift:
   схема из registry, тот же runner, bounded turns/cancel;
   тест read/write/invalid tool и отказа approval.
-- [ ] **S5.04 — Чат UI.** Views/Chat*:
+- [x] **S5.04 — Чат UI.** Views/Chat*:
   ввод, статус модели, ошибки и остановка; ручной сценарий без Ollama.
 - [ ] **S5.05 — Выгрузка модели.** LLM/Coordinator.swift:
   keep_alive idle, явная unload и отсутствие фонового запуска;
