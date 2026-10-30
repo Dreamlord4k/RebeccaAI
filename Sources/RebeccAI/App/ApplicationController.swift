@@ -50,7 +50,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
             mascotMotion = MascotMotionController(view: view)
             mascotMotion?.onQuietChange = { [weak self] quiet in if quiet { self?.phrasePanel.dismiss() } }
-            stressMonitor.onUpdate = { [weak self, weak view] state, input in
+            stressMonitor.onUpdate = { [weak self, weak view] state, input, onBattery in
                 guard let self, let view else { return }
                 self.tools.stressLabel = state.stale ? "Нагрузка: нет данных" : "Нагрузка: \(state.level)/4"
                 let cpu = input.cpuPercent.map { String(format: "%.0f%%", $0) } ?? "нет данных"
@@ -70,6 +70,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 self.tools.stressDetails = "CPU: \(cpu) · память: \(memory) · swap: \(swap) · тепловое состояние: \(thermal)"
                 view.setStress(state.level)
                 self.mascotMotion?.setStress(state.level)
+                self.mascotMotion?.setPower(onBattery)
                 self.considerPhrase(cpu: input.cpuPercent)
             }
             stressMonitor.start()
@@ -178,6 +179,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             tools.speechStyle = pack?.manifest.speechStyle
             view.setPack(pack)
         }
+        stressMonitor.energySaving = settings.energy.enabled
         mascotMotion?.apply(settings)
         mascotMenu?.dismiss()
         mascot.collectionBehavior = settings.showOverFullscreen

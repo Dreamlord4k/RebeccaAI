@@ -10,6 +10,7 @@ final class MascotMotionController {
     private(set) var quiet = false
     var onQuietChange: ((Bool) -> Void)?
     private var stressLevel = 0
+    private var onBattery: Bool?
     private var observers: [NSObjectProtocol] = []
     private let activity = ActivityMonitor()
 
@@ -27,13 +28,18 @@ final class MascotMotionController {
         fullscreenTimer?.invalidate()
         fullscreenTimer = nil
         if settings.quiet.enabled && settings.quiet.fullscreen {
-            let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: EnergyPolicy.conserving(enabled: settings.energy.enabled, onBattery: onBattery) ? 6 : 3, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.checkFullscreen() }
             }
             fullscreenTimer = timer
             RunLoop.main.add(timer, forMode: .common)
         }
         refresh()
+    }
+    func setPower(_ value: Bool?) {
+        guard onBattery != value else { return }
+        onBattery = value
+        apply(settings)
     }
     func setStress(_ level: Int) { stressLevel = max(0, min(4, level)) }
 
@@ -63,7 +69,8 @@ final class MascotMotionController {
         let reduced = workspace.accessibilityDisplayShouldReduceMotion
         view?.setMotion(MascotMotion.frame(liveliness: settings.liveliness, quiet: quiet, reduceMotion: reduced, time: 0))
         guard !quiet, !reduced, settings.liveliness > 0 else { return }
-        let timer = Timer(timeInterval: 1.0 / Double(settings.liveliness * 2), repeats: true) { [weak self] _ in
+        guard let interval = EnergyPolicy.animationInterval(liveliness: settings.liveliness, enabled: settings.energy.enabled, onBattery: onBattery) else { return }
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.view?.setMotion(MascotMotion.frame(liveliness: self.settings.liveliness, quiet: false,

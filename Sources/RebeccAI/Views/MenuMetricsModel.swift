@@ -16,14 +16,19 @@ final class MenuMetricsModel: ObservableObject {
     private var previousCPU: [UInt32]?
     private var previousNetwork: NetworkCounters?
     private var diskAt: TimeInterval = -.infinity
+    private var powerAt: TimeInterval = -.infinity
+    private var onBattery: Bool?
+    private var energySaving = true
 
-    func start() {
+    func start(energySaving: Bool) {
+        self.energySaving = energySaving
         guard task == nil else { return }
         previousCPU = nil; previousNetwork = nil; diskAt = -.infinity
         task = Task { [weak self] in
             while !Task.isCancelled {
                 self?.refresh()
-                do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { break }
+                let interval = EnergyPolicy.menuInterval(enabled: self?.energySaving ?? true, onBattery: self?.onBattery)
+                do { try await Task.sleep(for: .seconds(interval)) } catch { break }
             }
         }
     }
@@ -31,6 +36,7 @@ final class MenuMetricsModel: ObservableObject {
 
     private func refresh() {
         let now = ProcessInfo.processInfo.systemUptime
+        if now - powerAt >= 30 { onBattery = system.batteryInfo().onBattery; powerAt = now }
         let ticks = system.cpuTicks()
         let value = previousCPU.flatMap { old in ticks.flatMap { SystemParsing.cpuPercent(before: old, after: $0) } }
         previousCPU = ticks

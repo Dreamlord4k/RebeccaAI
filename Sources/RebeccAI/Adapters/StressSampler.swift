@@ -7,11 +7,11 @@ struct StressSampler {
     private var previousSwap: (pages: UInt64, time: TimeInterval)?
     private let system = SystemAdapter()
     private var lastPowerCheck: TimeInterval = -.infinity
-    private var onBattery = false
+    private var onBattery: Bool?
 
-    mutating func sample(now: TimeInterval, memoryPressure: Double?) -> (StressInput, TimeInterval) {
-        if now - lastPowerCheck >= (onBattery ? 120 : 60) {
-            onBattery = system.batteryInfo().onBattery ?? false
+    mutating func sample(now: TimeInterval, memoryPressure: Double?, energySaving: Bool) -> (StressInput, TimeInterval, Bool?) {
+        if now - lastPowerCheck >= (onBattery == true ? 120 : 60) {
+            onBattery = system.batteryInfo().onBattery
             lastPowerCheck = now
         }
         let ticks = system.cpuTicks()
@@ -28,7 +28,7 @@ struct StressSampler {
         @unknown default: thermal = .unknown
         }
         return (StressInput(cpuPercent: cpu, memoryPressure: pressure, swapBytesPerSecond: swap,
-                            thermal: thermal, sampledAt: now, memoryUsedBytes: system.memoryUsage()), onBattery ? 15 : 5)
+                            thermal: thermal, sampledAt: now, memoryUsedBytes: system.memoryUsage()), EnergyPolicy.stressInterval(enabled: energySaving, onBattery: onBattery), onBattery)
     }
 
     private func currentMemoryPressure() -> Double? {

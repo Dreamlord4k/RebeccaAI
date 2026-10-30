@@ -140,7 +140,7 @@ let menuScreenCases: [(String, Bool)] = {
 
 let allCases = cases + conversationChecks() + menuScreenCases + spriteCases + networkRateChecks() + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
     + (await runnerChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks())
-    + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks()) + (await ollamaClientChecks()) + (await toolLoopChecks()) + (await coordinatorChecks()) + activityChecks() + phraseChecks()
+    + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks()) + (await ollamaClientChecks()) + (await toolLoopChecks()) + (await coordinatorChecks()) + activityChecks() + phraseChecks() + energyChecks()
 for (name, passed) in allCases {
     guard passed else {
         fputs("FAIL: \(name)\n", stderr)

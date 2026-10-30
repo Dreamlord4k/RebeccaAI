@@ -44,7 +44,7 @@ final class MascotMenuController {
         hosting.sizingOptions = []
         window.contentView = hosting
         panel = window
-        metrics.start()
+        metrics.start(energySaving: services.settings?.energy.enabled ?? true)
         window.makeKeyAndOrderFront(nil)
     }
 
