@@ -28,6 +28,11 @@ public enum CharacterPackLoader {
         return CharacterPack(root: directory, manifest: manifest, phrases: phrases)
     }
 
+    public static func keepCurrentOnFailure(currentID: String?, preferredID: String?) -> Bool {
+        guard let currentID else { return false }
+        return preferredID == nil || preferredID == currentID
+    }
+
     public static func select(root: URL, preferredID: String?) -> CharacterPack? {
         if let preferredID { return try? load(root: root, id: preferredID) }
         let ids = (try? FileManager.default.contentsOfDirectory(atPath: root.path))?.sorted() ?? []

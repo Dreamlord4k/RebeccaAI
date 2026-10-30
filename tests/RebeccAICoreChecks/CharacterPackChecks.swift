@@ -33,6 +33,11 @@ func characterPackChecks() -> [(String, Bool)] {
         return [
             ("other character pack and phrases load", other),
             ("character selection handles default and missing ID", selection),
+            ("failed reload keeps current character unless another was selected",
+             CharacterPackLoader.keepCurrentOnFailure(currentID: "other", preferredID: nil)
+             && CharacterPackLoader.keepCurrentOnFailure(currentID: "other", preferredID: "other")
+             && !CharacterPackLoader.keepCurrentOnFailure(currentID: "other", preferredID: "different")
+             && !CharacterPackLoader.keepCurrentOnFailure(currentID: nil, preferredID: nil)),
             ("missing sprite remains optional", missing),
             ("character paths reject traversal", escape),
             ("invalid palette and phrases rejected", invalidPalette && invalidPhrases),

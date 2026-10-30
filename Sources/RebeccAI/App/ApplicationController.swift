@@ -175,9 +175,15 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         let root = Bundle.main.resourceURL?.appendingPathComponent("characters", isDirectory: true)
         if let view = mascot.contentView as? MascotView, let root {
             let pack = CharacterPackLoader.select(root: root, preferredID: settings.characterId)
-            characterPack = pack
-            tools.speechStyle = pack?.manifest.speechStyle
-            view.setPack(pack)
+            if let pack {
+                characterPack = pack
+                tools.speechStyle = pack.manifest.speechStyle
+                view.setPack(pack)
+            } else if !CharacterPackLoader.keepCurrentOnFailure(currentID: characterPack?.manifest.id, preferredID: settings.characterId) {
+                characterPack = nil
+                tools.speechStyle = nil
+                view.setPack(nil)
+            }
         }
         stressMonitor.energySaving = settings.energy.enabled
         mascotMotion?.apply(settings)
