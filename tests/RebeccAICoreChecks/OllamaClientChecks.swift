@@ -1,0 +1,64 @@
+import Foundation
+import RebeccAICore
+
+private actor MockOllama: OllamaTransport {
+    private(set) var requests: [URLRequest] = []
+    let status: Int
+    let body: Data
+    let delay: UInt64
+    init(status: Int = 200, body: String, delay: UInt64 = 0) {
+        self.status = status; self.body = Data(body.utf8); self.delay = delay
+    }
+    func send(_ request: URLRequest) async throws -> OllamaHTTPResponse {
+        requests.append(request)
+        if delay > 0 { try await Task.sleep(nanoseconds: delay) }
+        return OllamaHTTPResponse(status: status, data: body)
+    }
+}
+
+func ollamaClientChecks() async -> [(String, Bool)] {
+    let badURLs = ["https://example.com:11434", "http://example.com:11434", "http://127.0.0.1:80", "http://user@localhost:11434", "http://localhost:11434/other"]
+    let endpoints = badURLs.allSatisfy { value in URL(string: value).map { (try? OllamaClient(baseURL: $0)) == nil } ?? true }
+    let mock = MockOllama(body: "{\"done\":true,\"message\":{\"role\":\"assistant\",\"content\":\"Привет\",\"thinking\":\"private\"}}")
+    let client = try? OllamaClient(baseURL: URL(string: "http://localhost:11434")!, transport: mock)
+    let result = try? await client?.chat(messages: [OllamaMessage(role: "user", content: "Привет")])
+    let request = await mock.requests.first
+    let body = request?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let options = body?["options"] as? [String: Any]
+    let payload = request?.url?.absoluteString == "http://127.0.0.1:11434/api/chat" && body?["model"] as? String == "qwen3:8b"
+        && body?["think"] as? Bool == false && body?["stream"] as? Bool == false
+        && body?["keep_alive"] as? String == "300s" && options?["num_ctx"] as? Int == 8192
+    let callsMock = MockOllama(body: "{\"done\":true,\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"function\":{\"name\":\"system_stats\",\"arguments\":{}}}]}}")
+    let callsClient = try? OllamaClient(transport: callsMock)
+    let call = try? await callsClient?.chat(messages: [])
+    let broken = try? OllamaClient(transport: MockOllama(body: "not-json"))
+    var invalid = false
+    do { _ = try await broken?.chat(messages: []) } catch OllamaError.invalidResponse { invalid = true } catch {}
+    let missing = try? OllamaClient(transport: MockOllama(status: 404, body: "{}"))
+    var notFound = false
+    do { _ = try await missing?.chat(messages: []) } catch OllamaError.modelNotFound { notFound = true } catch {}
+    let slow = try? OllamaClient(transport: MockOllama(body: "{}", delay: 1_000_000_000))
+    let task = Task { try await slow?.chat(messages: []) }
+    task.cancel()
+    var cancelled = false
+    do { _ = try await task.value } catch is CancellationError { cancelled = true } catch {}
+    let local = LocalOllamaTransport()
+    var blockedDirect = false
+    do { _ = try await local.send(URLRequest(url: URL(string: "https://example.com")!)) }
+    catch OllamaError.invalidEndpoint { blockedDirect = true } catch {}
+    let huge = try? OllamaClient(transport: MockOllama(body: String(repeating: "a", count: 2 * 1024 * 1024 + 1)))
+    var oversized = false
+    do { _ = try await huge?.chat(messages: []) } catch OllamaError.responseTooLarge { oversized = true } catch {}
+    let tags = try? OllamaClient(transport: MockOllama(body: "{\"models\":[]}"))
+    let ready: Bool
+    do { try await tags?.readiness(); ready = tags != nil } catch { ready = false }
+    return [
+        ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
+        ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
+        ("Ollama supports tool calls without content", call?.toolCalls?.first?.function.name == "system_stats" && call?.content == ""),
+        ("Ollama handles malformed response and missing model", invalid && notFound),
+        ("Ollama cancellation propagates", cancelled),
+        ("Ollama rejects oversized responses", oversized),
+        ("Ollama readiness validates tags response", ready),
+    ]
+}

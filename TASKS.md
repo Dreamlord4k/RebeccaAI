@@ -128,7 +128,7 @@ conventional commit. Делать по одной задаче в порядке
 
 ## S5 — локальная модель
 
-- [ ] **S5.01 — Ollama client.** LLM/Client.swift:
+- [x] **S5.01 — Ollama client.** LLM/Client.swift:
   только localhost, qwen3:8b, think:false, keep_alive, cancel;
   тест mock HTTP и отказ внешнему host.
 - [ ] **S5.02 — История и промпт.** LLM/History.swift, LLM/Prompts.swift:

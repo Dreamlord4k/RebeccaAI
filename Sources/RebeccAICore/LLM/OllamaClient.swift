@@ -1,0 +1,110 @@
+import Foundation
+
+public struct OllamaMessage: Codable, Equatable, Sendable {
+    public let role: String
+    public let content: String
+    public let toolCalls: [OllamaToolCall]?
+    public let toolName: String?
+    enum CodingKeys: String, CodingKey { case role, content, toolCalls = "tool_calls", toolName = "tool_name" }
+    public init(role: String, content: String, toolCalls: [OllamaToolCall]? = nil, toolName: String? = nil) {
+        self.role = role; self.content = content; self.toolCalls = toolCalls; self.toolName = toolName
+    }
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        role = try container.decode(String.self, forKey: .role)
+        content = try container.decodeIfPresent(String.self, forKey: .content) ?? ""
+        toolCalls = try container.decodeIfPresent([OllamaToolCall].self, forKey: .toolCalls)
+        toolName = try container.decodeIfPresent(String.self, forKey: .toolName)
+    }
+}
+public struct OllamaToolCall: Codable, Equatable, Sendable {
+    public struct Function: Codable, Equatable, Sendable {
+        public let name: String
+        public let arguments: [String: ToolValue]
+        public init(name: String, arguments: [String: ToolValue]) { self.name = name; self.arguments = arguments }
+    }
+    public let function: Function
+    public init(function: Function) { self.function = function }
+}
+public enum OllamaError: Error, LocalizedError, Sendable {
+    case invalidEndpoint, unavailable, modelNotFound, incompatible, invalidResponse, responseTooLarge, server(Int)
+    public var errorDescription: String? {
+        switch self {
+        case .invalidEndpoint: "Разрешён только локальный сервер Ollama."
+        case .unavailable: "Ollama недоступна. Запустите локальный сервер и повторите."
+        case .modelNotFound: "Модель не найдена в Ollama. Проверьте её имя и установку."
+        case .incompatible: "Версия Ollama или модель не поддерживает запрошенные параметры."
+        case .invalidResponse: "Ollama вернула некорректный ответ."
+        case .responseTooLarge: "Ответ Ollama превысил допустимый размер."
+        case .server(let status): "Ошибка Ollama (HTTP \(status))."
+        }
+    }
+}
+public struct OllamaHTTPResponse: Sendable {
+    public let status: Int
+    public let data: Data
+    public init(status: Int, data: Data) { self.status = status; self.data = data }
+}
+public protocol OllamaTransport: Sendable {
+    func send(_ request: URLRequest) async throws -> OllamaHTTPResponse
+}
+
+public struct OllamaClient: Sendable {
+    private let base: URL
+    private let transport: any OllamaTransport
+    public init(baseURL: URL = URL(string: "http://127.0.0.1:11434")!, transport: any OllamaTransport = LocalOllamaTransport()) throws {
+        guard let c = URLComponents(url: baseURL, resolvingAgainstBaseURL: false), c.scheme == "http",
+              ["127.0.0.1", "localhost"].contains(c.host?.lowercased() ?? ""), c.port == 11434,
+              c.user == nil, c.password == nil, c.query == nil, c.fragment == nil,
+              c.path.isEmpty || c.path == "/" else { throw OllamaError.invalidEndpoint }
+        self.base = URL(string: "http://127.0.0.1:11434")!; self.transport = transport
+    }
+    public func chat(messages: [OllamaMessage], tools: [ToolValue] = [], settings: ModelSettings = ModelSettings()) async throws -> OllamaMessage {
+        let body = ChatRequest(model: settings.name, messages: messages, tools: tools,
+                               options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens),
+                               keep_alive: "\(settings.idleSeconds)s")
+        let data = try JSONEncoder().encode(body)
+        let response = try await send(path: "api/chat", method: "POST", body: data, timeout: 120)
+        do {
+            let result = try JSONDecoder().decode(ChatResponse.self, from: response)
+            guard result.done, result.message.role == "assistant" else { throw OllamaError.invalidResponse }
+            return result.message
+        } catch let error as OllamaError { throw error }
+        catch { throw OllamaError.invalidResponse }
+    }
+    public func readiness() async throws {
+        let data = try await send(path: "api/tags", method: "GET", body: nil, timeout: 3)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], json["models"] is [Any] else {
+            throw OllamaError.invalidResponse
+        }
+    }
+    private func send(path: String, method: String, body: Data?, timeout: TimeInterval) async throws -> Data {
+        var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
+        request.httpMethod = method; request.httpBody = body
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        let response: OllamaHTTPResponse
+        do { response = try await transport.send(request) }
+        catch is CancellationError { throw CancellationError() }
+        catch let error as OllamaError { throw error }
+        catch { if Task.isCancelled { throw CancellationError() }; throw OllamaError.unavailable }
+        guard response.data.count <= 2 * 1024 * 1024 else { throw OllamaError.responseTooLarge }
+        switch response.status {
+        case 200..<300: return response.data
+        case 404: throw OllamaError.modelNotFound
+        case 400: throw OllamaError.incompatible
+        default: throw OllamaError.server(response.status)
+        }
+    }
+}
+
+private struct ChatRequest: Encodable {
+    struct Options: Encodable { let temperature: Double; let num_ctx: Int; let num_predict = 512 }
+    let model: String
+    let messages: [OllamaMessage]
+    let tools: [ToolValue]
+    let options: Options
+    let keep_alive: String
+    let stream = false
+    let think = false
+}
+private struct ChatResponse: Decodable { let message: OllamaMessage; let done: Bool }
