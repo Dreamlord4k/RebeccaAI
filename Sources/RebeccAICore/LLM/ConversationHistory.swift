@@ -6,7 +6,7 @@ public enum ConversationError: Error, LocalizedError, Sendable {
         switch self {
         case .invalidTurn: "Не удалось сохранить диалог."
         case .inputTooLong: "Сообщение должно содержать от 1 до 4000 символов."
-        case .contextLimit: "Уменьшите текст или увеличьте контекст модели."
+        case .contextLimit: "Не удалось уместить запрос в контекст модели. Уменьшите текст или увеличьте контекст; некоторые действия могли уже выполниться — проверьте журнал перед повтором."
         }
     }
 }
@@ -45,7 +45,7 @@ public struct ConversationHistory: Sendable {
         func cost() throws -> Int {
             let data = try JSONEncoder().encode(combined())
             let toolData = try JSONEncoder().encode(tools)
-            return data.count + toolData.count + combined().count * 64
+            return Self.estimatedTokens(data) + Self.estimatedTokens(toolData) + combined().count * 16
         }
         while !older.isEmpty {
             if try cost() <= limit { break }
@@ -69,6 +69,11 @@ public struct ConversationHistory: Sendable {
         return combined()
     }
 
+    // Approximation only: Cyrillic bytes are generally denser in tokens than ASCII prose.
+    private static func estimatedTokens(_ data: Data) -> Int {
+        let nonASCII = data.reduce(0) { $0 + ($1 >= 128 ? 1 : 0) }
+        return (nonASCII + 1) / 2 + (data.count - nonASCII + 2) / 3
+    }
     private static func characters(_ messages: [OllamaMessage]) -> Int {
         messages.reduce(0) { sum, message in
             let calls = message.toolCalls.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self).count } ?? 0

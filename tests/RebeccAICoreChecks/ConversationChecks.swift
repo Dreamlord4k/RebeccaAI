@@ -21,8 +21,13 @@ func conversationChecks() -> [(String, Bool)] {
     let completeGroups = messages?.first?.role == "system" && messages?.last?.content == "new question" && (messages?.count ?? 0) % 2 == 0
     let toolMessages = [OllamaMessage(role: "user", content: "check"), OllamaMessage(role: "assistant", content: "", toolCalls: [OllamaToolCall(function: .init(name: "test", arguments: [:]))]), OllamaMessage(role: "tool", content: String(repeating: "z", count: 9000), toolName: "test")]
     let trimmed = try? ConversationHistory().requestMessages(system: "system", current: toolMessages, tools: [], contextTokens: 2000)
-    let shortened = trimmed?.last?.content.contains("[сокращено]") == true && (trimmed?.last?.content.count ?? 9000) < 1500
-    let tooSmall = (try? ConversationHistory().requestMessages(system: String(repeating: "a", count: 2000), current: current, tools: [], contextTokens: 1024)) == nil
+    let shortened = trimmed?.last?.content.contains("[сокращено]") == true && (trimmed?.last?.content.count ?? 9000) < 4500
+    let realistic = try? ConversationHistory().requestMessages(system: system, current: current,
+        tools: ToolRegistry.builtins.ollamaSchemas, contextTokens: 8192)
+    let russian = try? ConversationHistory().requestMessages(system: system,
+        current: [OllamaMessage(role: "user", content: String(repeating: "привет ", count: 200))],
+        tools: ToolRegistry.builtins.ollamaSchemas, contextTokens: 8192)
+    let tooSmall = (try? ConversationHistory().requestMessages(system: String(repeating: "a", count: 4000), current: current, tools: [], contextTokens: 1024)) == nil
     var invalidTurn = false
     do { try history.append([OllamaMessage(role: "assistant", content: "wrong")]) } catch ConversationError.invalidTurn { invalidTurn = true } catch {}
     return [
@@ -32,6 +37,7 @@ func conversationChecks() -> [(String, Bool)] {
         ("prompt includes current time zone, vault and tool limits", env),
         ("context trimming removes complete old turns", completeGroups),
         ("context budget truncates tool output", shortened),
+        ("context budget fits realistic tool schemas and Russian input", realistic != nil && russian != nil),
         ("context budget rejects oversized mandatory text", tooSmall),
     ]
 }
