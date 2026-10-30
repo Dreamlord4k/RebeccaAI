@@ -122,7 +122,23 @@ let spriteCases: [(String, Bool)] = [
     ("sprite point outside image does not hit", SpriteHitTesting.pixel(at: .zero, in: CGRect(x: 10, y: 10, width: 20, height: 20), width: 100, height: 100) == nil),
 ]
 
-let allCases = cases + spriteCases + networkRateChecks() + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
+let menuScreenCases: [(String, Bool)] = {
+    let screens = [CGRect(x: 0, y: 0, width: 1440, height: 900),
+                   CGRect(x: 0, y: -1080, width: 1920, height: 1080)]
+    let lower = CGRect(x: 1500, y: -800, width: 160, height: 200)
+    let picked = MenuPlacement.screenIndex(mascot: lower, screens: screens)
+    let frame = MenuPlacement.frame(mascot: lower, area: screens[1], size: CGSize(width: 340, height: 508))
+    let crossed = CGRect(x: 100, y: -150, width: 160, height: 200)
+    let detached = CGRect(x: 2200, y: -800, width: 160, height: 200)
+    return [
+        ("menu selects lower display and stays inside its visible area", picked == 1 && screens[1].contains(frame)),
+        ("menu selects display containing mascot center", MenuPlacement.screenIndex(mascot: crossed, screens: screens) == 1),
+        ("menu selects nearest display for offscreen mascot", MenuPlacement.screenIndex(mascot: detached, screens: screens) == 1),
+        ("menu handles no displays", MenuPlacement.screenIndex(mascot: lower, screens: []) == nil),
+    ]
+}()
+
+let allCases = cases + menuScreenCases + spriteCases + networkRateChecks() + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks())
     + (await runnerChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks())
     + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks())
 for (name, passed) in allCases {

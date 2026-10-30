@@ -18,10 +18,15 @@ final class MascotMenuController {
 
     func toggle() {
         if panel != nil { dismiss(); return }
-        let area = (mascot.screen ?? NSScreen.main)?.visibleFrame ?? mascot.frame
-        let frame = MenuPlacement.frame(mascot: mascot.frame, area: area, size: CGSize(width: 340, height: 480))
-        let window = MenuPanel(contentRect: frame, styleMask: [.titled, .nonactivatingPanel],
-                               backing: .buffered, defer: false)
+        let screens = NSScreen.screens
+        let index = MenuPlacement.screenIndex(mascot: mascot.frame, screens: screens.map(\.frame))
+        let screen = index.map { screens[$0] } ?? mascot.screen ?? NSScreen.main
+        let area = screen?.visibleFrame ?? mascot.frame
+        let window = MenuPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 480),
+                               styleMask: [.titled, .nonactivatingPanel],
+                               backing: .buffered, defer: false, screen: screen)
+        let frame = MenuPlacement.frame(mascot: mascot.frame, area: area, size: window.frame.size)
+        window.setFrame(frame, display: false)
         window.title = "Меню маскота"
         window.isReleasedWhenClosed = false
         window.level = .floating
