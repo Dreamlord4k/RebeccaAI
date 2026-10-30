@@ -28,7 +28,7 @@ struct StressSampler {
         @unknown default: thermal = .unknown
         }
         return (StressInput(cpuPercent: cpu, memoryPressure: pressure, swapBytesPerSecond: swap,
-                            thermal: thermal, sampledAt: now), onBattery ? 15 : 5)
+                            thermal: thermal, sampledAt: now, memoryUsedBytes: system.memoryUsage()), onBattery ? 15 : 5)
     }
 
     private func currentMemoryPressure() -> Double? {
