@@ -56,8 +56,14 @@ func targetExecutionChecks() async -> [(String, Bool)] {
     do { _ = try await runner.invoke(name: "open_app_named", arguments: ["name": .string("Telegram")], source: .llm, context: context) }
     catch let choice as ApplicationChoiceRequired { ambiguity = choice.candidates.count == 2 } catch {}
     let before = await port.launchCount
+    var staleRejected = false
+    do {
+        _ = try await runner.invoke(name: "open_app_choice", arguments: ["name": .string("Telegram"), "path": .string(second.address), "bundleId": .string("test.two"), "candidateId": .string("old-identity")], source: .ui, context: context)
+    } catch DesktopFileError.changed { staleRejected = true } catch {}
+    let afterStale = await port.launchCount
     let chosen = try? await runner.invoke(name: "open_app_choice", arguments: ["name": .string("Telegram"), "path": .string(second.address), "bundleId": .string("test.two"), "candidateId": .string("two")], source: .ui, context: context)
     let after = await port.launchCount
     return [("lookup is read-only and ambiguity requires selection", lookup != nil && ambiguity && before == 0),
+            ("stale application choice cannot launch", staleRejected && afterStale == 0),
             ("selected application launches once with honest status", after == 1 && chosen == .object(["status": .string("launched"), "name": .string("Telegram"), "pid": .integer(123)]))]
 }
