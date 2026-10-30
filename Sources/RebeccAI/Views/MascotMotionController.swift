@@ -6,6 +6,8 @@ final class MascotMotionController {
     private weak var view: MascotView?
     private var settings = Settings()
     private var timer: Timer?
+    private var fullscreenTimer: Timer?
+    private var quiet = false
     private var stressLevel = 0
     private var observers: [NSObjectProtocol] = []
     private let activity = ActivityMonitor()
@@ -19,20 +21,42 @@ final class MascotMotionController {
         })
     }
 
-    func apply(_ settings: Settings) { self.settings = settings; refresh() }
+    func apply(_ settings: Settings) {
+        self.settings = settings
+        fullscreenTimer?.invalidate()
+        fullscreenTimer = nil
+        if settings.quiet.enabled && settings.quiet.fullscreen {
+            let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkFullscreen() }
+            }
+            fullscreenTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
+        }
+        refresh()
+    }
     func setStress(_ level: Int) { stressLevel = max(0, min(4, level)) }
 
     func stop() {
         timer?.invalidate(); timer = nil
+        fullscreenTimer?.invalidate(); fullscreenTimer = nil
         activity.stop()
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         observers = []
     }
 
+    private func currentQuiet() -> Bool {
+        let fullscreen = settings.quiet.enabled && settings.quiet.fullscreen ? FullscreenAccess.current() : .unknown
+        return BehaviorPolicy.isQuiet(settings: settings.quiet, active: activity.current, fullscreen: fullscreen)
+    }
+
+    private func checkFullscreen() {
+        if currentQuiet() != quiet { refresh() }
+    }
+
     private func refresh() {
         timer?.invalidate(); timer = nil
         let workspace = NSWorkspace.shared
-        let quiet = activity.current.isQuiet(in: settings.quiet)
+        quiet = currentQuiet()
         let reduced = workspace.accessibilityDisplayShouldReduceMotion
         view?.setMotion(MascotMotion.frame(liveliness: settings.liveliness, quiet: quiet, reduceMotion: reduced, time: 0))
         guard !quiet, !reduced, settings.liveliness > 0 else { return }
