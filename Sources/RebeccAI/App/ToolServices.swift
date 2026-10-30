@@ -8,6 +8,7 @@ final class ToolServices: ObservableObject {
     @Published var logError = ""
     @Published var busy = false
     @Published var stressLabel = "Нагрузка: нет данных"
+    @Published var stressDetails = ""
     private let log: ToolLog
     private let runner: ToolRunner
     private var task: Task<Void, Never>?

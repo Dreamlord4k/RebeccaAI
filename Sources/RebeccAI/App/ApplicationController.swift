@@ -42,9 +42,24 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             view.onDragStart = { [weak self] in self?.mascotMenu?.dismiss() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
             mascotMotion = MascotMotionController(view: view)
-            stressMonitor.onUpdate = { [weak self, weak view] state in
+            stressMonitor.onUpdate = { [weak self, weak view] state, input in
                 guard let self, let view else { return }
                 self.tools.stressLabel = state.stale ? "Нагрузка: нет данных" : "Нагрузка: \(state.level)/4"
+                let cpu = input.cpuPercent.map { String(format: "%.0f%%", $0) } ?? "нет данных"
+                let swap = input.swapBytesPerSecond.map { String(format: "%.1f МиБ/с", $0 / 1_048_576) } ?? "нет данных"
+                let memory: String
+                if let pressure = input.memoryPressure {
+                    memory = pressure >= 0.6 ? "критическое" : (pressure > 0 ? "повышенное" : "нормальное")
+                } else { memory = "нет сигнала" }
+                let thermal: String
+                switch input.thermal {
+                case .nominal: thermal = "норма"
+                case .fair: thermal = "умеренно"
+                case .serious: thermal = "высокое"
+                case .critical: thermal = "критическое"
+                case .unknown: thermal = "нет данных"
+                }
+                self.tools.stressDetails = "CPU: \(cpu) · память: \(memory) · swap: \(swap) · тепловое состояние: \(thermal)"
                 view.setStress(state.level)
                 self.mascotMotion?.setStress(state.level)
             }

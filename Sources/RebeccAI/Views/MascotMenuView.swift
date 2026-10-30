@@ -20,6 +20,9 @@ struct MascotMenuView: View {
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть меню")
             }
+            if !services.stressDetails.isEmpty {
+                Text(services.stressDetails).font(.caption2).foregroundStyle(.secondary)
+            }
             Divider()
             if !ToolRegistry.builtins.diagnostics.isEmpty {
                 Text("Некоторые функции недоступны: ошибка описания или повторяющееся имя.")

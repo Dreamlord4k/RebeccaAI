@@ -5,11 +5,11 @@ public enum ThermalLevel: Sendable { case nominal, fair, serious, critical, unkn
 public struct StressInput: Sendable {
     public let cpuPercent: Double?
     public let memoryPressure: Double?
-    public let swapBytes: Double?
+    public let swapBytesPerSecond: Double?
     public let thermal: ThermalLevel
     public let sampledAt: TimeInterval
-    public init(cpuPercent: Double?, memoryPressure: Double?, swapBytes: Double?, thermal: ThermalLevel, sampledAt: TimeInterval) {
-        self.cpuPercent = cpuPercent; self.memoryPressure = memoryPressure; self.swapBytes = swapBytes
+    public init(cpuPercent: Double?, memoryPressure: Double?, swapBytesPerSecond: Double?, thermal: ThermalLevel, sampledAt: TimeInterval) {
+        self.cpuPercent = cpuPercent; self.memoryPressure = memoryPressure; self.swapBytesPerSecond = swapBytesPerSecond
         self.thermal = thermal; self.sampledAt = sampledAt
     }
 }
@@ -68,10 +68,36 @@ public struct StressTracker: Sendable {
         }
         let values: [(Double?, Double)] = [(normalized(input.cpuPercent, divisor: 100), 0.35),
                                           (normalized(input.memoryPressure, divisor: 0.6), 0.35),
-                                          (normalized(input.swapBytes, divisor: 4 * 1024 * 1024 * 1024), 0.15),
+                                          (normalized(input.swapBytesPerSecond, divisor: 16 * 1024 * 1024), 0.15),
                                           (thermal, 0.15)]
         var total = 0.0, weight = 0.0
         for (value, importance) in values { if let value { total += value * importance; weight += importance } }
-        return weight > 0 ? total / weight : nil
+        guard weight > 0 else { return nil }
+        var score = total / weight
+        if let pressure = input.memoryPressure, pressure.isFinite {
+            if pressure >= 0.6 { score = max(score, 0.64) }
+            else if pressure >= 0.35 { score = max(score, 0.44) }
+        }
+        if input.thermal == .critical { score = max(score, 0.64) }
+        return score
+    }
+}
+
+public enum SwapActivity {
+    public static func bytesPerSecond(previousPages: UInt64, currentPages: UInt64,
+                                      pageSize: UInt64, elapsed: TimeInterval) -> Double? {
+        guard currentPages >= previousPages, pageSize > 0, elapsed.isFinite, elapsed > 0 else { return nil }
+        return Double(currentPages - previousPages) * Double(pageSize) / elapsed
+    }
+}
+
+public enum MemoryPressureReading {
+    public static func normalized(kernelLevel: Int32) -> Double? {
+        switch kernelLevel {
+        case 1: return 0
+        case 2: return 0.35
+        case 4: return 0.6
+        default: return nil
+        }
     }
 }

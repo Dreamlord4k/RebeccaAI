@@ -47,7 +47,44 @@ struct MascotSprite {
 
     func cropped(to rect: CGRect) -> MascotSprite? {
         guard let cropped = frame.cropping(to: rect) else { return nil }
-        return MascotSprite(frame: cropped)
+        let scale = min(1, 320.0 / Double(cropped.width), 400.0 / Double(cropped.height))
+        let targetWidth = max(1, Int((Double(cropped.width) * scale).rounded()))
+        let targetHeight = max(1, Int((Double(cropped.height) * scale).rounded()))
+        guard let context = CGContext(data: nil, width: targetWidth, height: targetHeight,
+                                      bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .none
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight))
+        guard let cached = context.makeImage() else { return nil }
+        return MascotSprite(frame: cached)
+    }
+
+    func styled(glow: NSColor, danger: NSColor, stress: Int) -> NSImage? {
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: width, height: height)
+        context.interpolationQuality = .none
+        context.draw(frame, in: rect)
+        context.saveGState()
+        context.clip(to: rect, mask: frame)
+        if stress > 0 {
+            context.setFillColor(danger.withAlphaComponent(CGFloat(stress) * 0.025).cgColor)
+            context.fill(rect)
+        }
+        context.setStrokeColor(glow.withAlphaComponent(0.05).cgColor)
+        context.setLineWidth(CGFloat(height) / 400)
+        var y = CGFloat(height) * 0.015
+        while y < CGFloat(height) {
+            context.move(to: CGPoint(x: 0, y: y))
+            context.addLine(to: CGPoint(x: width, y: Int(y)))
+            y += CGFloat(height) / 40
+        }
+        context.strokePath()
+        context.restoreGState()
+        guard let result = context.makeImage() else { return nil }
+        return NSImage(cgImage: result, size: NSSize(width: width, height: height))
     }
 
     func destination(in bounds: NSRect) -> NSRect {

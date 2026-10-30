@@ -9,6 +9,7 @@ final class MascotView: NSView {
     var onPointerMove: (() -> Void)?
 
     private var sprites: [CharacterPose: MascotSprite] = [:]
+    private var styledSprites: [String: NSImage] = [:]
     private var pose: CharacterPose = .idle
     private var stressLevel = 0
     private var dangerColor = NSColor.clear
@@ -27,6 +28,7 @@ final class MascotView: NSView {
 
     func setPack(_ pack: CharacterPack?) {
         sprites = [:]
+        styledSprites = [:]
         if let pack {
             let danger = String(pack.manifest.palette.danger.dropFirst())
             if let rgb = UInt32(danger, radix: 16) {
@@ -115,26 +117,13 @@ final class MascotView: NSView {
                 shadow.set()
             }
             let rect = sprite.destination(in: animatedBounds)
-            sprite.image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
-            NSGraphicsContext.restoreGraphicsState()
-            if let context = NSGraphicsContext.current?.cgContext {
-                context.saveGState()
-                context.clip(to: rect, mask: sprite.frame)
-                if stressLevel > 0 {
-                    context.setFillColor(dangerColor.withAlphaComponent(CGFloat(stressLevel) * 0.025).cgColor)
-                    context.fill(rect)
-                }
-                context.setStrokeColor(glowColor.withAlphaComponent(0.05).cgColor)
-                context.setLineWidth(0.5)
-                var y = rect.minY + 3
-                while y < rect.maxY {
-                    context.move(to: CGPoint(x: rect.minX, y: y))
-                    context.addLine(to: CGPoint(x: rect.maxX, y: y))
-                    y += 5
-                }
-                context.strokePath()
-                context.restoreGState()
+            let displayed = pose == .idle && stressLevel >= 3 ? CharacterPose.breakdown : pose
+            let key = "\(displayed.rawValue):\(stressLevel)"
+            if styledSprites[key] == nil {
+                styledSprites[key] = sprite.styled(glow: glowColor, danger: dangerColor, stress: stressLevel)
             }
+            (styledSprites[key] ?? sprite.image).draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+            NSGraphicsContext.restoreGraphicsState()
             return
         }
         let path = silhouette()
