@@ -38,6 +38,9 @@ public struct StressTracker: Sendable {
             candidate = nil; candidateSince = nil; highSince = nil
             return StressState(level: level, score: average, stale: true)
         }
+        if let lastTime, now - lastTime > 2 * interval {
+            highSince = nil; candidate = nil; candidateSince = nil
+        }
         if let previous = average, let lastTime {
             let dt = max(0, now - lastTime)
             average = previous + (current - previous) * (1 - exp(-dt / 20))

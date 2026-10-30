@@ -17,8 +17,8 @@ func stressChecks() -> [(String, Bool)] {
     let second = tracker.update(sample(85, at: 30), now: 30, interval: 5)
     let stale = tracker.update(empty, now: 100, interval: 5)
     let restored = tracker.update(sample(0, at: 101), now: 101, interval: 5)
-    _ = tracker.update(sample(0, at: 201), now: 201, interval: 5)
-    let lower = tracker.update(sample(0, at: 221), now: 221, interval: 5)
+    _ = tracker.update(sample(0, at: 201), now: 201, interval: 20)
+    let lower = tracker.update(sample(0, at: 221), now: 221, interval: 20)
     let invalid = StressTracker.score(sample(.nan, at: 0)) == nil
     let noActivity = StressInput(cpuPercent: 0, memoryPressure: nil, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: 0)
     let intenseSwap = StressInput(cpuPercent: 0, memoryPressure: nil, swapBytesPerSecond: 16 * 1024 * 1024, thermal: .nominal, sampledAt: 0)
@@ -34,7 +34,7 @@ func stressChecks() -> [(String, Bool)] {
     func criticalInput(cpu: Double?, memory: Int64?, time: Double) -> StressInput {
         StressInput(cpuPercent: cpu, memoryPressure: 0, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: time, memoryUsedBytes: memory)
     }
-    var cpuTracker = StressTracker(), memoryTracker = StressTracker(), boundaryTracker = StressTracker(), isolatedMemoryTracker = StressTracker()
+    var cpuTracker = StressTracker(), memoryTracker = StressTracker(), boundaryTracker = StressTracker(), isolatedMemoryTracker = StressTracker(), gapTracker = StressTracker()
     _ = cpuTracker.update(criticalInput(cpu: 90, memory: nil, time: 0), now: 0, interval: 5)
     let cpuBefore = cpuTracker.update(criticalInput(cpu: 90, memory: nil, time: 5), now: 5, interval: 5)
     let cpuAfter = cpuTracker.update(criticalInput(cpu: 90, memory: nil, time: 10), now: 10, interval: 5)
@@ -47,7 +47,10 @@ func stressChecks() -> [(String, Bool)] {
     _ = isolatedMemoryTracker.update(onlyMemory, now: 0, interval: 5)
     let onlyMemoryNext = StressInput(cpuPercent: nil, memoryPressure: nil, swapBytesPerSecond: nil, thermal: .unknown, sampledAt: 10, memoryUsedBytes: thirty + 1)
     let onlyMemoryResult = isolatedMemoryTracker.update(onlyMemoryNext, now: 10, interval: 5)
+    _ = gapTracker.update(criticalInput(cpu: 95, memory: nil, time: 0), now: 0, interval: 5)
+    let afterGap = gapTracker.update(criticalInput(cpu: 95, memory: nil, time: 30), now: 30, interval: 5)
     return [
+        ("missing samples do not count as sustained high load", afterGap.level < 4),
         ("memory threshold works when other readings are unavailable", onlyMemoryResult.level == 4 && !onlyMemoryResult.stale),
         ("90 percent CPU reaches level four after sustained load", cpuBefore.level < 4 && cpuAfter.level == 4),
         ("memory above 30 GiB reaches level four; boundary does not", memoryAfter.level == 4 && boundary.level < 4),
