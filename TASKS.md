@@ -152,7 +152,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S6.02 — Fullscreen и разрешения.** Adapters/Accessibility*:
   AX только по инициативе пользователя; unknown → conservative quiet;
   ручная проверка grant/deny.
-- [x] **S6.03 — Политика тихого режима.** System/BehaviorPolicy.swift:
+- [ ] **S6.03 — Политика тихого режима.** System/BehaviorPolicy.swift:
   browsers/video/games/fullscreen, ручные действия доступны; тест правил.
 - [ ] **S6.04 — Реплики.** Character/Phrases*:
   шаблоны, эмоции и опциональная генерация только при уже загруженной LLM;
