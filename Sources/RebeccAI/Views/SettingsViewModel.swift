@@ -11,6 +11,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var bundleIDs = ""
     @Published var characterID = ""
     @Published var userNames = ""
+    @Published var fullscreenAccess = FullscreenAccess.isTrusted
     @Published var errors: [String] = []
     @Published var message = ""
     @Published var busy = true

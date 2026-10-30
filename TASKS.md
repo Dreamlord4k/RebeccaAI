@@ -149,7 +149,7 @@ conventional commit. Делать по одной задаче в порядке
 
 - [x] **S6.01 — Активное приложение.** System/Activity*:
   NSWorkspace bundleId, без текста чужих окон; тест quiet list.
-- [ ] **S6.02 — Fullscreen и разрешения.** Adapters/Accessibility*:
+- [x] **S6.02 — Fullscreen и разрешения.** Adapters/Accessibility*:
   AX только по инициативе пользователя; unknown → conservative quiet;
   ручная проверка grant/deny.
 - [ ] **S6.03 — Политика тихого режима.** System/BehaviorPolicy.swift:

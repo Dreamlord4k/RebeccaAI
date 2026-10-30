@@ -9,5 +9,8 @@ func activityChecks() -> [(String, Bool)] {
     let caseSensitive = ActiveApplication(bundleID: "test.app").isQuiet(in: settings)
     settings.enabled = false
     let disabled = ActiveApplication(bundleID: "org.mozilla.firefox").isQuiet(in: settings)
-    return [("active application quiet list respects enabled, exact bundle ID and unknown", matched && !other && !unknown && !caseSensitive && !disabled)]
+    return [
+        ("active application quiet list respects enabled, exact bundle ID and unknown", matched && !other && !unknown && !caseSensitive && !disabled),
+        ("fullscreen unknown is conservative and disabled is ignored", FullscreenState.unknown.requiresQuiet(enabled: true) && FullscreenState.fullscreen.requiresQuiet(enabled: true) && !FullscreenState.windowed.requiresQuiet(enabled: true) && !FullscreenState.unknown.requiresQuiet(enabled: false)),
+    ]
 }

@@ -37,6 +37,12 @@ struct SettingsForm: View {
             Section("Тихий режим") {
                 Toggle("Включить тихий режим", isOn: $model.draft.quiet.enabled)
                 Toggle("Не отвлекать в полноэкранных приложениях", isOn: $model.draft.quiet.fullscreen)
+                Text(model.fullscreenAccess ? "Доступ к определению полного экрана разрешён." : "Для определения полного экрана нужен доступ в «Универсальном доступе» macOS.")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button("Запросить доступ") { FullscreenAccess.request(); model.fullscreenAccess = FullscreenAccess.isTrusted }
+                    Button("Проверить доступ") { model.fullscreenAccess = FullscreenAccess.isTrusted }
+                }
                 Text("Bundle ID приложений — по одному на строку")
                 TextEditor(text: $model.bundleIDs).frame(minHeight: 120)
                 error("quiet.bundleIds", "Допускается до 100 идентификаторов длиной до 200 символов.")
