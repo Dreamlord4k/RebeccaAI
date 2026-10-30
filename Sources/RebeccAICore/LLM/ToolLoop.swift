@@ -40,7 +40,7 @@ public struct ToolLoop: Sendable {
         var callCount = 0
         for _ in 0..<4 {
             try Task.checkCancellation()
-            let messages = try history.requestMessages(system: ConversationPrompt.system(speechStyle: speechStyle, userName: userName),
+            let messages = try history.requestMessages(system: ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: context.obsidian),
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
             let reply = try await model.chat(messages: messages, tools: schemas, settings: settings)
             try Task.checkCancellation()

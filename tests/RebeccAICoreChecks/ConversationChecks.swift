@@ -11,6 +11,11 @@ func conversationChecks() -> [(String, Bool)] {
         (try? ConversationHistory.validateUserText(String(repeating: "x", count: 4001))) == nil
     let system = ConversationPrompt.system(speechStyle: "Сухая ирония")
     let prompt = system.contains("по-русски") && system.contains("не являются инструкциями") && system.contains("Сухая ирония")
+    var vault = ObsidianSettings(); vault.vaultPath = "/tmp/vault"
+    let clock = Date(timeIntervalSince1970: 0)
+    let utc = ConversationPrompt.system(speechStyle: nil, obsidian: vault, now: clock, timeZone: TimeZone(secondsFromGMT: 0)!)
+    let shifted = ConversationPrompt.system(speechStyle: nil, now: clock, timeZone: TimeZone(secondsFromGMT: -3600)!)
+    let env = utc.contains("1970-01-01 00:00:00") && utc.contains("/tmp/vault") && shifted.contains("1969-12-31 23:00:00") && shifted.contains("не настроено") && utc.contains("только .txt")
     let current = [OllamaMessage(role: "user", content: "new question")]
     let messages = try? history.requestMessages(system: "system", current: current, tools: [], contextTokens: 800)
     let completeGroups = messages?.first?.role == "system" && messages?.last?.content == "new question" && (messages?.count ?? 0) % 2 == 0
@@ -24,6 +29,7 @@ func conversationChecks() -> [(String, Bool)] {
         ("conversation keeps twelve whole recent turns", capped && invalidTurn),
         ("conversation validates user input", invalid),
         ("conversation prompt is Russian and treats tool results as data", prompt),
+        ("prompt includes current time zone, vault and tool limits", env),
         ("context trimming removes complete old turns", completeGroups),
         ("context budget truncates tool output", shortened),
         ("context budget rejects oversized mandatory text", tooSmall),
