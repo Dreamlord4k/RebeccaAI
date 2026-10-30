@@ -131,7 +131,7 @@ conventional commit. Делать по одной задаче в порядке
 - [x] **S5.01 — Ollama client.** LLM/Client.swift:
   только localhost, qwen3:8b, think:false, keep_alive, cancel;
   тест mock HTTP и отказ внешнему host.
-- [ ] **S5.02 — История и промпт.** LLM/History.swift, LLM/Prompts.swift:
+- [x] **S5.02 — История и промпт.** LLM/History.swift, LLM/Prompts.swift:
   bounded context, русский стиль и полезность; тест ограничения.
 - [ ] **S5.03 — Tool calling.** LLM/ToolLoop.swift:
   схема из registry, тот же runner, bounded turns/cancel;

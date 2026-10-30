@@ -1,0 +1,85 @@
+import Foundation
+
+public enum ConversationError: Error, LocalizedError, Sendable {
+    case invalidTurn, inputTooLong, contextLimit
+    public var errorDescription: String? {
+        switch self {
+        case .invalidTurn: "Не удалось сохранить диалог."
+        case .inputTooLong: "Сообщение должно содержать от 1 до 4000 символов."
+        case .contextLimit: "Уменьшите текст или увеличьте контекст модели."
+        }
+    }
+}
+
+public struct ConversationHistory: Sendable {
+    public private(set) var turns: [[OllamaMessage]] = []
+    public init() {}
+
+    public static func validateUserText(_ text: String) throws {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 4000 else {
+            throw ConversationError.inputTooLong
+        }
+    }
+
+    public mutating func append(_ messages: [OllamaMessage]) throws {
+        guard messages.first?.role == "user", messages.last?.role == "assistant",
+              messages.last?.toolCalls?.isEmpty != false else { throw ConversationError.invalidTurn }
+        try Self.validateUserText(messages[0].content)
+        let size = Self.characters(messages)
+        guard size <= 16000 else { throw ConversationError.contextLimit }
+        turns.append(messages)
+        while turns.count > 12 || turns.reduce(0, { $0 + Self.characters($1) }) > 16000 { turns.removeFirst() }
+    }
+
+    public mutating func clear() { turns.removeAll() }
+
+    public func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int) throws -> [OllamaMessage] {
+        guard current.first?.role == "user" else { throw ConversationError.invalidTurn }
+        try Self.validateUserText(current[0].content)
+        let limit = contextTokens - 512
+        guard limit > 0 else { throw ConversationError.contextLimit }
+        let systemMessage = OllamaMessage(role: "system", content: system)
+        var older = turns
+        var active = current.map(Self.boundedToolMessage)
+        func combined() -> [OllamaMessage] { [systemMessage] + older.flatMap { $0 } + active }
+        func cost() throws -> Int {
+            let data = try JSONEncoder().encode(combined())
+            let toolData = try JSONEncoder().encode(tools)
+            return data.count + toolData.count + combined().count * 64
+        }
+        while !older.isEmpty {
+            if try cost() <= limit { break }
+            older.removeFirst()
+        }
+        if try cost() > limit {
+            for index in active.indices where active[index].role == "tool" {
+                let message = active[index]
+                let original = message.content
+                var low = 0, high = original.count
+                while low < high {
+                    let mid = (low + high + 1) / 2
+                    active[index] = Self.replacingContent(message, String(original.prefix(mid)) + "… [сокращено]")
+                    if try cost() <= limit { low = mid } else { high = mid - 1 }
+                }
+                active[index] = Self.replacingContent(message, String(original.prefix(low)) + "… [сокращено]")
+                if try cost() <= limit { break }
+            }
+        }
+        guard try cost() <= limit else { throw ConversationError.contextLimit }
+        return combined()
+    }
+
+    private static func characters(_ messages: [OllamaMessage]) -> Int {
+        messages.reduce(0) { sum, message in
+            let calls = message.toolCalls.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self).count } ?? 0
+            return sum + message.content.count + calls
+        }
+    }
+    private static func boundedToolMessage(_ message: OllamaMessage) -> OllamaMessage {
+        guard message.role == "tool", message.content.count > 8000 else { return message }
+        return replacingContent(message, String(message.content.prefix(7985)) + "… [сокращено]")
+    }
+    private static func replacingContent(_ message: OllamaMessage, _ content: String) -> OllamaMessage {
+        OllamaMessage(role: message.role, content: content, toolCalls: message.toolCalls, toolName: message.toolName)
+    }
+}
