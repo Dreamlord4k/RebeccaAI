@@ -147,7 +147,7 @@ conventional commit. Делать по одной задаче в порядке
 
 ## S6 — поведение и энергия
 
-- [ ] **S6.01 — Активное приложение.** System/Activity*:
+- [x] **S6.01 — Активное приложение.** System/Activity*:
   NSWorkspace bundleId, без текста чужих окон; тест quiet list.
 - [ ] **S6.02 — Fullscreen и разрешения.** Adapters/Accessibility*:
   AX только по инициативе пользователя; unknown → conservative quiet;

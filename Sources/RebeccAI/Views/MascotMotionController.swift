@@ -8,13 +8,12 @@ final class MascotMotionController {
     private var timer: Timer?
     private var stressLevel = 0
     private var observers: [NSObjectProtocol] = []
+    private let activity = ActivityMonitor()
 
     init(view: MascotView) {
         self.view = view
         let center = NSWorkspace.shared.notificationCenter
-        observers.append(center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
-        })
+        activity.onChange = { [weak self] in self?.refresh() }
         observers.append(center.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         })
@@ -25,6 +24,7 @@ final class MascotMotionController {
 
     func stop() {
         timer?.invalidate(); timer = nil
+        activity.stop()
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         observers = []
     }
@@ -32,8 +32,7 @@ final class MascotMotionController {
     private func refresh() {
         timer?.invalidate(); timer = nil
         let workspace = NSWorkspace.shared
-        let bundleID = workspace.frontmostApplication?.bundleIdentifier
-        let quiet = settings.quiet.enabled && bundleID.map { settings.quiet.bundleIds.contains($0) } == true
+        let quiet = activity.current.isQuiet(in: settings.quiet)
         let reduced = workspace.accessibilityDisplayShouldReduceMotion
         view?.setMotion(MascotMotion.frame(liveliness: settings.liveliness, quiet: quiet, reduceMotion: reduced, time: 0))
         guard !quiet, !reduced, settings.liveliness > 0 else { return }
