@@ -77,6 +77,15 @@ public struct ToolLoop: Sendable {
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }
             let calls = reply.toolCalls ?? []
             if calls.isEmpty {
+                let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let lower = input.lowercased()
+                if turn.count == 1 && lower.hasPrefix("открой ") &&
+                    (lower.contains("сайт") || lower.contains("портал")) {
+                    let name = String(input.dropFirst("открой ".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if case .needsClarification = WebsiteResolver.resolve(name, aliases: context.siteAliases) {
+                        throw WebsiteChoiceRequired(name: name)
+                    }
+                }
                 guard !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
                 if !unresolved.isEmpty {
                     let details = unresolved.keys.sorted().map { "\($0): \(unresolved[$0]!)" }.joined(separator: "; ")
