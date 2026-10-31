@@ -15,13 +15,15 @@ func targetResolutionChecks() -> [(String, Bool)] {
         for folder in ["one", "two"] {
             let app = base.appendingPathComponent(folder).appendingPathComponent("Telegram.app/Contents")
             try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
-            let plist: [String: Any] = ["CFBundleIdentifier": "test.telegram.\(folder)", "CFBundleName": "Telegram", "CFBundlePackageType": "APPL"]
+            let plist: [String: Any] = ["CFBundleIdentifier": "test.telegram.\(folder)", "CFBundleName": "Telegram", "CFBundlePackageType": "APPL", "CFBundleURLTypes": [["CFBundleURLSchemes": ["testservice"]]]]
             let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
             try data.write(to: app.appendingPathComponent("Info.plist"))
         }
         let found = ApplicationCatalog.scan(directories: [base.appendingPathComponent("one"), base.appendingPathComponent("two")], matching: "telegram")
+        let byService = ApplicationCatalog.scan(directories: [base.appendingPathComponent("one")], matching: "testservice")
         return [
-            ("Russian Telegram variants resolve without broad substring matching", ["тг", "телеграм", "телеграмммм", "телегу", "телега", "тгшку"].allSatisfy { ApplicationCatalog.equivalent($0, "Telegram") } && ApplicationCatalog.equivalent("телегрма", "Telegram") && ApplicationCatalog.equivalent("телегрм", "Telegram") && !ApplicationCatalog.equivalent("браузер", "Telegram")),
+            ("application catalog matches registered service scheme", byService.candidates.count == 1 && byService.candidates.first?.label == "Telegram"),
+            ("Russian Telegram variants resolve without broad substring matching", ["телеграм", "телеграмммм"].allSatisfy { ApplicationCatalog.equivalent($0, "Telegram") } && ApplicationCatalog.equivalent("телегрма", "Telegram") && ApplicationCatalog.equivalent("телегрм", "Telegram") && !ApplicationCatalog.equivalent("браузер", "Telegram")),
             ("site resolver accepts explicit URLs and unique aliases only", alias == .resolved(URL(string: "https://ulearn.me")!) && explicit == .resolved(URL(string: "https://example.com/a")!) && unknown == .needsClarification && badScheme == .needsClarification && ambiguous == .needsClarification),
             ("application catalog keeps distinct copies", found.candidates.count == 2 && Set(found.candidates.map(\.address)).count == 2 && found.inaccessibleDirectories.isEmpty),
         ]

@@ -55,11 +55,37 @@ public struct ToolLoop: Sendable {
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    private func semanticChoice(text: String, applications: any ApplicationTargetPort,
+                                settings: ModelSettings) async throws -> ApplicationChoiceRequired? {
+        let subject = text.replacingOccurrences(of: "^(открой|открыть|запусти|запустить)\\s+", with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        let attempts = [
+            ("Ты русский игровой ассистент. Расшифруй пользовательское сокращение, написав название сервиса или приложения на английском. Учитывай сленг геймеров и переписки. Ответь одним названием без объяснений. Если не знаешь, ответь UNKNOWN.", subject),
+            ("Назови одно наиболее вероятное официальное имя приложения macOS для запроса пользователя. Ответь только названием приложения, без пояснений. Если не знаешь, ответь UNKNOWN.", text)
+        ]
+        for (prompt, query) in attempts {
+            do {
+                let proposed = try await model.chat(messages: [OllamaMessage(role: "system", content: prompt),
+                                                              OllamaMessage(role: "user", content: query)], tools: [], settings: settings)
+                let name = proposed.content.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'«».")))
+                guard proposed.toolCalls?.isEmpty != false, !name.isEmpty, name.count <= 100,
+                      !name.contains(where: \.isNewline), name.uppercased() != "UNKNOWN" else { continue }
+                let candidates = await applications.findApplications(named: name)
+                if candidates.inaccessibleDirectories.isEmpty, !candidates.candidates.isEmpty {
+                    return ApplicationChoiceRequired(name: name, candidates: candidates.candidates)
+                }
+            } catch is CancellationError { throw CancellationError() }
+            catch { continue }
+        }
+        return nil
+    }
+
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
                     context: ToolContext, speechStyle: String? = nil, userName: String? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = "^(открой|открыть|запусти|запустить)\\s+"
+        var attemptedSemanticSuggestion = false
         if let range = input.range(of: pattern, options: [.regularExpression, .caseInsensitive]),
            let applications = context.applicationTargets {
             let subject = String(input[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
@@ -72,6 +98,13 @@ public struct ToolLoop: Sendable {
                     let result = "Приложение \(name) " + (status == "active" ? "запущено и активно." : "запущено, активность не подтверждена.")
                     return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
                 }
+                let lower = subject.lowercased()
+                if !lower.contains("сайт") && !lower.contains("портал") {
+                    attemptedSemanticSuggestion = true
+                    if let choice = try await semanticChoice(text: text, applications: applications, settings: settings) {
+                        throw choice
+                    }
+                }
             }
         }
         var turn = [OllamaMessage(role: "user", content: text)]
@@ -82,8 +115,7 @@ public struct ToolLoop: Sendable {
         var obsidianDispatched = false
         var websiteDispatched = false
         var applicationStatus: (name: String, active: Bool)?
-        var applicationLookup: (name: String, count: Int, incomplete: Bool)?
-        var attemptedSemanticSuggestion = false
+        var applicationLookup: (name: String, names: [String], incomplete: Bool)?
         var writtenPaths: [String] = []
         for _ in 0..<8 {
             try Task.checkCancellation()
@@ -105,24 +137,12 @@ public struct ToolLoop: Sendable {
                 }
                 guard !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
                 let isOpeningApplication = ["открой", "открыть", "запусти", "запустить"].contains { text.lowercased().contains($0) }
-                let notFound = unresolved["open_app_named"] != nil || (applicationLookup?.count == 0 && applicationLookup?.incomplete == false)
+                let notFound = unresolved["open_app_named"] != nil || (applicationLookup?.names.isEmpty == true && applicationLookup?.incomplete == false)
                 if !attemptedSemanticSuggestion && isOpeningApplication && notFound, let applications = context.applicationTargets {
                     attemptedSemanticSuggestion = true
-                    let prompt = "Назови одно наиболее вероятное официальное имя приложения macOS для запроса пользователя. Ответь только названием приложения, без пояснений. Если не знаешь, ответь UNKNOWN."
-                    do {
-                        let proposed = try await model.chat(messages: [OllamaMessage(role: "system", content: prompt),
-                                                                      OllamaMessage(role: "user", content: text)], tools: [], settings: settings)
-                        let name = proposed.content.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'«».")))
-                        if proposed.toolCalls?.isEmpty != false, !name.isEmpty, name.count <= 100,
-                           !name.contains(where: \.isNewline), name.uppercased() != "UNKNOWN" {
-                            let candidates = await applications.findApplications(named: name)
-                            if candidates.inaccessibleDirectories.isEmpty, !candidates.candidates.isEmpty {
-                                throw ApplicationChoiceRequired(name: name, candidates: candidates.candidates)
-                            }
-                        }
-                    } catch let choice as ApplicationChoiceRequired { throw choice }
-                    catch is CancellationError { throw CancellationError() }
-                    catch { /* Preserve the original failure if semantic resolution fails. */ }
+                    if let choice = try await semanticChoice(text: text, applications: applications, settings: settings) {
+                        throw choice
+                    }
                 }
                 if !unresolved.isEmpty {
                     let details = unresolved.keys.sorted().map { "\($0): \(unresolved[$0]!)" }.joined(separator: "; ")
@@ -143,8 +163,8 @@ public struct ToolLoop: Sendable {
                 }
                 if let applicationLookup {
                     let result: String
-                    if applicationLookup.count > 0 {
-                        result = "Найдены приложения «\(applicationLookup.name)»: \(applicationLookup.count)."
+                    if !applicationLookup.names.isEmpty {
+                        result = "По запросу «\(applicationLookup.name)» найдены: \(applicationLookup.names.joined(separator: ", "))."
                     } else {
                         result = "Приложение «\(applicationLookup.name)» не найдено в проверенных папках."
                     }
@@ -206,7 +226,11 @@ public struct ToolLoop: Sendable {
                        case let .string(name)? = call.function.arguments["name"],
                        case let .array(apps)? = fields["applications"],
                        case let .array(unavailable)? = fields["inaccessibleDirectories"] {
-                        applicationLookup = (name, apps.count, !unavailable.isEmpty)
+                        let names = apps.compactMap { item -> String? in
+                            guard case let .object(fields) = item, case let .string(label)? = fields["name"] else { return nil }
+                            return label
+                        }
+                        applicationLookup = (name, names, !unavailable.isEmpty)
                     }
                     if call.function.name == "obsidian_open" { obsidianDispatched = true }
                     if ["open_url", "open_site", "youtube_search"].contains(invokedName) { websiteDispatched = true }

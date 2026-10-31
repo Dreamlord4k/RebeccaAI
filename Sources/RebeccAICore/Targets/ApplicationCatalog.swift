@@ -46,9 +46,6 @@ public enum ApplicationCatalog {
             let character = Character(scalar)
             if result.last != character { result.append(character) }
         }
-        if ["tg", "tgska", "tgsku", "tgske", "tgski", "telega", "telegu", "telegi", "telege", "telegoj", "telegoy"].contains(result) {
-            return "telegram"
-        }
         return result
     }
 
@@ -79,7 +76,14 @@ public enum ApplicationCatalog {
                     ?? (bundle.infoDictionary?["CFBundleName"] as? String)
                     ?? entry.deletingPathExtension().lastPathComponent
                 let fileName = entry.deletingPathExtension().lastPathComponent
-                let distances = [matchDistance(displayName, query), matchDistance(fileName, query)].compactMap { $0 }
+                var names = [displayName, fileName]
+                if let types = bundle.infoDictionary?["CFBundleURLTypes"] as? [[String: Any]] {
+                    for type in types {
+                        if let name = type["CFBundleURLName"] as? String { names.append(name) }
+                        if let schemes = type["CFBundleURLSchemes"] as? [String] { names.append(contentsOf: schemes) }
+                    }
+                }
+                let distances = names.compactMap { matchDistance($0, query) }
                 guard let distance = distances.min() else { continue }
                 if let bestDistance, distance > bestDistance { continue }
                 if bestDistance == nil || distance < bestDistance! {
