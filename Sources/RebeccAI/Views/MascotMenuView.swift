@@ -41,7 +41,7 @@ struct MascotMenuView: View {
                     Spacer()
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
-            if input.showTools {
+            if input.showTools && chat.applicationChoice == nil && chat.websiteChoice == nil {
                 if !ToolRegistry.builtins.diagnostics.isEmpty {
                     Text("Некоторые функции недоступны: ошибка описания или повторяющееся имя.")
                         .font(.caption).foregroundStyle(.red)
@@ -50,14 +50,14 @@ struct MascotMenuView: View {
                     .scrollIndicators(.visible)
                     .frame(height: 75)
             }
-            if !services.status.isEmpty {
+            if !services.status.isEmpty && chat.applicationChoice == nil && chat.websiteChoice == nil {
                 ScrollView {
                     Text(services.status).font(.caption).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(maxHeight: 70).scrollIndicators(.visible)
             }
             Button("Открыть центр управления", action: openCenter)
-            if !chat.lines.isEmpty {
+            if !chat.lines.isEmpty && chat.applicationChoice == nil && chat.websiteChoice == nil {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
@@ -71,7 +71,7 @@ struct MascotMenuView: View {
                         if let last = chat.lines.last { proxy.scrollTo(last.id, anchor: .bottom) }
                     }
                 }.frame(height: 65)
-            } else { Spacer(minLength: 0) }
+            } else if chat.applicationChoice == nil && chat.websiteChoice == nil { Spacer(minLength: 0) }
             if chat.intentChoice {
                 HStack {
                     Button("Поговорить") { chat.send(intent: .conversation) }
@@ -95,7 +95,8 @@ struct MascotMenuView: View {
                         ForEach(choice.candidates) { candidate in
                             Button("\(candidate.label) — \(candidate.address)") { chat.chooseApplication(candidate) }
                         }
-                    }.frame(maxHeight: 100)
+                    }.frame(height: min(CGFloat(choice.candidates.count) * 30, 90))
+                        .layoutPriority(1)
                     Button("Отмена") { chat.cancelChoice() }
                 }
             }

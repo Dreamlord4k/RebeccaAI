@@ -67,7 +67,7 @@ final class ChatViewModel: ObservableObject {
                 services.onPoseChange?(.idle)
             } catch let choice as ApplicationChoiceRequired {
                 applicationChoice = choice
-                message = "Найдено несколько приложений. Выберите нужное или отмените."
+                message = "Выберите приложение или отмените."
                 services.onPoseChange?(.idle)
             } catch is CancellationError {
                 message = "Запрос остановлен. Если были подтверждены действия, проверьте журнал."
