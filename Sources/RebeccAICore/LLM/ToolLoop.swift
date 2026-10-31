@@ -12,11 +12,12 @@ extension ToolRunner: ToolInvoking {}
 
 public enum ToolLoopError: Error, LocalizedError, Sendable {
     case tooManyRounds, tooManyCalls, repeatedCall, invalidModelReply
-    case declined, repeatedFailure(String), unverifiedTarget
+    case declined, repeatedFailure(String), unverifiedTarget, disallowedTool(String)
     public var errorDescription: String? {
         switch self {
         case .tooManyRounds, .tooManyCalls, .repeatedCall: "Модель превысила ограничение вызовов функций. Некоторые действия могли уже выполниться; проверьте журнал перед повтором."
         case .unverifiedTarget: "Не удалось достоверно определить цель. Укажите точное название или адрес."
+        case .disallowedTool(let name): "Функция \(name) не относится к текущему запросу. Выполнение остановлено."
         case .declined: "Действие отменено пользователем. Некоторые предыдущие действия могли уже выполниться; проверьте журнал."
         case .repeatedFailure(let name): "Функция \(name) повторно завершилась ошибкой. Выполнение остановлено; проверьте журнал: предыдущие действия могли уже выполниться."
         case .invalidModelReply: "Модель вернула пустой или некорректный ответ."
@@ -41,11 +42,10 @@ public struct IntentChoiceRequired: Error, Sendable {
 public struct ToolLoop: Sendable {
     private let model: any OllamaChatting
     private let runner: any ToolInvoking
-    private let schemas: [ToolValue]
+    private let registry: ToolRegistry
     public init(model: any OllamaChatting, runner: any ToolInvoking, registry: ToolRegistry = .builtins) {
         self.model = model; self.runner = runner
-        let hidden: Set<String> = ["open_url", "open_app", "open_app_choice"]
-        self.schemas = ToolRegistry(registry.tools.values.filter { !hidden.contains($0.definition.name) }).ollamaSchemas
+        self.registry = registry
     }
     private static func userMentioned(_ value: String, in text: String) -> Bool {
         if value.lowercased().hasPrefix("http://") || value.lowercased().hasPrefix("https://") {
@@ -99,6 +99,8 @@ public struct ToolLoop: Sendable {
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
         }
+        let allowed = ToolPlan.names(for: text)
+        let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = "^(открой|открыть|запусти|запустить)\\s+"
         var attemptedSemanticSuggestion = false
@@ -201,6 +203,9 @@ public struct ToolLoop: Sendable {
             turn.append(reply)
             for call in calls {
                 try Task.checkCancellation()
+                guard allowed.contains(call.function.name), registry.tools[call.function.name] != nil else {
+                    throw ToolLoopError.disallowedTool(call.function.name)
+                }
                 let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                 let data = try encoder.encode(ToolValue.object(call.function.arguments))
                 let identity = call.function.name + ":" + String(decoding: data, as: UTF8.self)
