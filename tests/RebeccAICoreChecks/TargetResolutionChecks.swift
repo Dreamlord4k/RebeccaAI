@@ -8,6 +8,7 @@ func targetResolutionChecks() -> [(String, Bool)] {
     let unknown = WebsiteResolver.resolve("some-unknown-site", aliases: aliases)
     let badScheme = WebsiteResolver.resolve("file:///tmp/test", aliases: aliases)
     let ambiguous = WebsiteResolver.resolve("ulearn", aliases: aliases + aliases)
+    let siteName = WebsiteResolver.explicitName("Сайт ulearn", nouns: OpenSiteTool.definition.routingTargetNouns)
     let base = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/catalog-\(UUID().uuidString)")
     do {
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
@@ -25,6 +26,7 @@ func targetResolutionChecks() -> [(String, Bool)] {
             ("application catalog matches registered service scheme", byService.candidates.count == 1 && byService.candidates.first?.label == "Telegram"),
             ("Russian Telegram variants resolve without broad substring matching", ["телеграм", "телеграмммм"].allSatisfy { ApplicationCatalog.equivalent($0, "Telegram") } && ApplicationCatalog.equivalent("телегрма", "Telegram") && ApplicationCatalog.equivalent("телегрм", "Telegram") && !ApplicationCatalog.equivalent("браузер", "Telegram")),
             ("site resolver accepts explicit URLs and unique aliases only", alias == .resolved(URL(string: "https://ulearn.me")!) && explicit == .resolved(URL(string: "https://example.com/a")!) && unknown == .needsClarification && badScheme == .needsClarification && ambiguous == .needsClarification),
+            ("site noun is removed before alias resolution", siteName == "ulearn" && WebsiteResolver.resolve(siteName ?? "", aliases: aliases) == alias),
             ("application catalog keeps distinct copies", found.candidates.count == 2 && Set(found.candidates.map(\.address)).count == 2 && found.inaccessibleDirectories.isEmpty),
         ]
     } catch { return [("target catalog fixture", false)] }

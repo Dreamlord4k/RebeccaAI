@@ -11,7 +11,7 @@ public enum ToolPlan {
         let presentation = CommandVerb.containsPresentation(value)
         return Set(registry.tools.values.compactMap { tool in
             let definition = tool.definition
-            let keyword = definition.routingKeywords.contains { !$0.isEmpty && value.contains($0.lowercased()) }
+            let keyword = (definition.routingKeywords + definition.routingTargetNouns).contains { !$0.isEmpty && value.contains($0.lowercased()) }
             guard (!definition.routingRequiresOpening || presentation) &&
                     (keyword || (opening && definition.routingOnOpening)) else { return nil }
             return definition.name

@@ -33,7 +33,7 @@ extension ToolDefinition {
             !automaticApprovalSources.isSubset(of: [.llm, .userSelection]) {
             errors.append("invalid automatic approval sources")
         }
-        if routingKeywords.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+        if (routingKeywords + routingTargetNouns).contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
             errors.append("empty routing keyword")
         }
         if let ui, ui.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||

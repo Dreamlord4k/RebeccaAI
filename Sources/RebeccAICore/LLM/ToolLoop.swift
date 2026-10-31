@@ -74,7 +74,7 @@ public struct ToolLoop: Sendable {
                                 settings: ModelSettings) async throws -> ApplicationChoiceRequired? {
         let subject = CommandVerb.openingSubject(text) ?? text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         let attempts = [
-            ("Ты русский игровой ассистент. Расшифруй пользовательское сокращение, написав название сервиса или приложения на английском. Учитывай сленг геймеров и переписки. Ответь одним названием без объяснений. Если не знаешь, ответь UNKNOWN.", subject),
+            ("Расшифруй сокращение как название сервиса или приложения. Ответь одним официальным названием без объяснений. Если не знаешь, ответь UNKNOWN.", subject),
             ("Назови одно наиболее вероятное официальное имя приложения macOS для запроса пользователя. Ответь только названием приложения, без пояснений. Если не знаешь, ответь UNKNOWN.", text)
         ]
         for (prompt, query) in attempts {
@@ -120,10 +120,12 @@ public struct ToolLoop: Sendable {
         let dailyPath = lowerInput.contains("daily") ? try DailyTarget.relativePath(settings: context.obsidian) : nil
         let dailyWrite = dailyPath != nil && ["созда", "запиш", "записа", "добав", "измени"].contains { lowerInput.contains($0) }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
         var attemptedSemanticSuggestion = false
         if let subject = CommandVerb.openingSubject(input),
            let applications = context.applicationTargets {
-            if !subject.isEmpty, case .needsClarification = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
+            if !subject.isEmpty, WebsiteResolver.explicitName(subject, nouns: siteNouns) == nil,
+               case .needsClarification = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
                 let matches = await applications.findApplications(named: subject)
                 if !matches.candidates.isEmpty {
                     let value = try await runner.invoke(name: "open_app_named", arguments: ["name": .string(subject)], source: .llm, context: context)
@@ -132,12 +134,9 @@ public struct ToolLoop: Sendable {
                     let result = "Приложение \(name) " + (status == "active" ? "запущено и активно." : "запущено, активность не подтверждена.")
                     return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
                 }
-                let lower = subject.lowercased()
-                if !lower.contains("сайт") && !lower.contains("портал") {
-                    attemptedSemanticSuggestion = true
-                    if let choice = try await semanticChoice(text: text, applications: applications, settings: settings) {
-                        throw choice
-                    }
+                attemptedSemanticSuggestion = true
+                if let choice = try await semanticChoice(text: text, applications: applications, settings: settings) {
+                    throw choice
                 }
             }
         }
@@ -171,9 +170,8 @@ public struct ToolLoop: Sendable {
             let calls = reply.toolCalls ?? []
             if calls.isEmpty {
                 let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                let lower = input.lowercased()
-                if turn.count == 1, let name = CommandVerb.openingSubject(input),
-                    (lower.contains("сайт") || lower.contains("портал")) {
+                if turn.count == 1, let subject = CommandVerb.openingSubject(input),
+                   let name = WebsiteResolver.explicitName(subject, nouns: siteNouns) {
                     if case .needsClarification = WebsiteResolver.resolve(name, aliases: context.siteAliases) {
                         throw WebsiteChoiceRequired(name: name)
                     }

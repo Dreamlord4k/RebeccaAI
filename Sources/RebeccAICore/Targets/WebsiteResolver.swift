@@ -6,6 +6,17 @@ public enum WebsiteResolution: Equatable, Sendable {
 }
 
 public enum WebsiteResolver {
+    public static func explicitName(_ input: String, nouns: [String]) -> String? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        for noun in nouns where !noun.isEmpty {
+            let pattern = "^" + NSRegularExpression.escapedPattern(for: noun) + #"(?:\s+|$)"#
+            if let range = value.range(of: pattern, options: [.regularExpression, .caseInsensitive]) {
+                return String(value[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return nil
+    }
+
     public static func resolve(_ input: String, aliases: [SiteAlias]) -> WebsiteResolution {
         let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return .needsClarification }

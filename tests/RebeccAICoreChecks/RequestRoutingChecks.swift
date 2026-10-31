@@ -35,9 +35,13 @@ func requestRoutingChecks() async -> [(String, Bool)] {
         guard case let .object(root) = schema, case let .object(function)? = root["function"], case let .string(name)? = function["name"] else { return nil }
         return name
     }
+    var siteChoice = false
+    do { _ = try await ToolLoop(model: RoutingModel(), runner: runner).run(text: "Можешь открыть сайт неизвестный", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch let choice as WebsiteChoiceRequired { siteChoice = choice.name == "неизвестный" } catch {}
     return [
         ("conversation hides tools and private vault and preserves style", result?.reply == "Ответ" && schemas.isEmpty && !messages.contains(where: { $0.content.contains(vault.vaultPath) }) && messages.first?.content.contains("Тестовый стиль") == true),
         ("question cannot execute injected model tool", rejected && calls == 0),
         ("system question has read-only process tools", names.contains("top_processes") && !names.contains("run_shell") && !names.contains("write_text")),
+        ("polite site request asks for unknown address", siteChoice),
     ]
 }
