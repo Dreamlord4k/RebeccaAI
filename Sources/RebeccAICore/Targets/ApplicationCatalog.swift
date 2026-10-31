@@ -46,7 +46,9 @@ public enum ApplicationCatalog {
             let character = Character(scalar)
             if result.last != character { result.append(character) }
         }
-        if result == "tg" { return "telegram" }
+        if ["tg", "telega", "telegu", "telegi", "telege", "telegoj", "telegoy"].contains(result) {
+            return "telegram"
+        }
         return result
     }
 
