@@ -72,8 +72,7 @@ public struct ToolLoop: Sendable {
 
     private func semanticChoice(text: String, applications: any ApplicationTargetPort,
                                 settings: ModelSettings) async throws -> ApplicationChoiceRequired? {
-        let subject = text.replacingOccurrences(of: "^(открой|открыть|запусти|запустить)\\s+", with: "", options: [.regularExpression, .caseInsensitive])
-            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        let subject = CommandVerb.openingSubject(text) ?? text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         let attempts = [
             ("Ты русский игровой ассистент. Расшифруй пользовательское сокращение, написав название сервиса или приложения на английском. Учитывай сленг геймеров и переписки. Ответь одним названием без объяснений. Если не знаешь, ответь UNKNOWN.", subject),
             ("Назови одно наиболее вероятное официальное имя приложения macOS для запроса пользователя. Ответь только названием приложения, без пояснений. Если не знаешь, ответь UNKNOWN.", text)
@@ -121,11 +120,9 @@ public struct ToolLoop: Sendable {
         let dailyPath = lowerInput.contains("daily") ? try DailyTarget.relativePath(settings: context.obsidian) : nil
         let dailyWrite = dailyPath != nil && ["созда", "запиш", "записа", "добав", "измени"].contains { lowerInput.contains($0) }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = "^(открой|открыть|запусти|запустить)\\s+"
         var attemptedSemanticSuggestion = false
-        if let range = input.range(of: pattern, options: [.regularExpression, .caseInsensitive]),
+        if let subject = CommandVerb.openingSubject(input),
            let applications = context.applicationTargets {
-            let subject = String(input[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             if !subject.isEmpty, case .needsClarification = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
                 let matches = await applications.findApplications(named: subject)
                 if !matches.candidates.isEmpty {
@@ -175,15 +172,14 @@ public struct ToolLoop: Sendable {
             if calls.isEmpty {
                 let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let lower = input.lowercased()
-                if turn.count == 1 && lower.hasPrefix("открой ") &&
+                if turn.count == 1, let name = CommandVerb.openingSubject(input),
                     (lower.contains("сайт") || lower.contains("портал")) {
-                    let name = String(input.dropFirst("открой ".count)).trimmingCharacters(in: .whitespacesAndNewlines)
                     if case .needsClarification = WebsiteResolver.resolve(name, aliases: context.siteAliases) {
                         throw WebsiteChoiceRequired(name: name)
                     }
                 }
                 guard !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
-                let isOpeningApplication = ["открой", "открыть", "запусти", "запустить"].contains { text.lowercased().contains($0) }
+                let isOpeningApplication = CommandVerb.containsOpening(text)
                 let notFound = unresolved.keys.contains(where: { $0.hasPrefix("open_app_named:") }) || (applicationLookup?.names.isEmpty == true && applicationLookup?.incomplete == false)
                 if !attemptedSemanticSuggestion && isOpeningApplication && notFound, let applications = context.applicationTargets {
                     attemptedSemanticSuggestion = true
@@ -254,10 +250,9 @@ public struct ToolLoop: Sendable {
                 if call.function.name == "open_app_named" {
                     guard case let .string(name)? = call.function.arguments["name"] else { throw ToolLoopError.unverifiedTarget }
                     let input = text.lowercased()
-                    let subject = input.replacingOccurrences(of: "^(открой|открыть|запусти|запустить)\\s+", with: "", options: .regularExpression)
-                        .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+                    let subject = CommandVerb.openingSubject(input) ?? input
                     let checkOnly = input.contains("установлен") || input.contains("проверь")
-                    let explicitlyOpen = ["открой", "открыть", "запусти", "запустить"].contains { input.contains($0) }
+                    let explicitlyOpen = CommandVerb.containsOpening(input)
                     if checkOnly && !explicitlyOpen { throw ToolLoopError.unverifiedTarget }
                     if !Self.userMentioned(name, in: text) && !ApplicationCatalog.equivalent(name, subject) {
                         guard explicitlyOpen, let applications = context.applicationTargets else { throw ToolLoopError.unverifiedTarget }

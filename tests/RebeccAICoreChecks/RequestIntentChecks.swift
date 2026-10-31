@@ -7,5 +7,7 @@ func requestIntentChecks() -> [(String, Bool)] {
         ("intent routes ordinary conversation", RequestIntent.classify("Мне понравился фильм про приложения") == .conversation),
         ("intent asks about embedded action", RequestIntent.classify("Думаю, открыть Telegram") == .unclear),
         ("explicit intent wins", RequestIntent.classify("Открой Telegram", selection: .conversation) == .conversation),
+        ("opening verbs and polite prefix share one parser", ["Открой", "Открыть", "Запусти", "Запустить", "Можешь открыть", "Пожалуйста, открой"].allSatisfy { CommandVerb.openingSubject($0 + " Telegram") == "Telegram" }),
+        ("infinitive opening enables application tools", ToolPlan.names(for: "можешь открыть приложение").contains("open_app_named")),
     ]
 }

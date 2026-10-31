@@ -14,7 +14,7 @@ public enum ToolPlan {
         }
         if has(["сайт", "ссылк", "http://", "https://", "браузер"]) { result.insert("open_site") }
         if has(["youtube", "ютуб"]) { result.insert("youtube_search") }
-        if has(["прилож", "программ", "telegram", "телеграм", "установлен", "запусти", "открой"]) {
+        if has(["прилож", "программ", "telegram", "телеграм", "установлен"]) || CommandVerb.containsOpening(value) {
             result.formUnion(["find_apps", "open_app_named", "open_site"])
         }
         if has(["shell", "терминал", "команд", "скрипт"]) { result.insert("run_shell") }
