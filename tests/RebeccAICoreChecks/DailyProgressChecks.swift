@@ -4,7 +4,8 @@ import RebeccAICore
 private actor DailyProgressModel: OllamaChatting {
     var schemaNames: [Set<String>] = []
     let path: String
-    init(path: String) { self.path = path }
+    let skipOpen: Bool
+    init(path: String, skipOpen: Bool = false) { self.path = path; self.skipOpen = skipOpen }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         let names = Set(tools.compactMap { item -> String? in
             guard case let .object(root) = item, case let .object(function)? = root["function"], case let .string(name)? = function["name"] else { return nil }
@@ -15,6 +16,7 @@ private actor DailyProgressModel: OllamaChatting {
         case 1:
             return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "write_text", arguments: ["path": .string(path), "text": .string("привет")]))])
         case 2:
+            if skipOpen { return OllamaMessage(role: "assistant", content: "Записано") }
             return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "obsidian_open", arguments: ["file": .string(path)]))])
         default: return OllamaMessage(role: "assistant", content: "Готово")
         }
@@ -37,5 +39,9 @@ func dailyProgressChecks() async -> [(String, Bool)] {
     let model = DailyProgressModel(path: path), runner = DailyProgressRunner()
     _ = try? await ToolLoop(model: model, runner: runner).run(text: "Создай daily, напиши привет и открой", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: settings))
     let schemas = await model.schemaNames, calls = await runner.names
-    return [("daily expands allowed tools after verified write", schemas.count >= 2 && !schemas[0].contains("obsidian_open") && schemas[1].contains("obsidian_open") && calls == ["write_text", "obsidian_open"])]
+    let skippingModel = DailyProgressModel(path: path, skipOpen: true), skippingRunner = DailyProgressRunner()
+    let result = try? await ToolLoop(model: skippingModel, runner: skippingRunner).run(text: "Создай daily, напиши привет и открой", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: settings))
+    let fallbackCalls = await skippingRunner.names
+    return [("daily expands allowed tools after verified write", schemas.count >= 2 && !schemas[0].contains("obsidian_open") && schemas[1].contains("obsidian_open") && calls == ["write_text", "obsidian_open"]),
+            ("daily finishes requested open when model omits it", fallbackCalls == ["write_text", "obsidian_open"] && result?.reply.contains("отправлен") == true)]
 }

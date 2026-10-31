@@ -213,6 +213,17 @@ public struct ToolLoop: Sendable {
                     turn.append(OllamaMessage(role: "assistant", content: honest))
                     return ToolLoopResult(reply: honest, turn: turn)
                 }
+                if dailyPath != nil, dailyWrite, writtenPaths.isEmpty {
+                    let honest = "Не удалось подтвердить запись daily. Проверь настройки и журнал перед повтором."
+                    turn.append(OllamaMessage(role: "assistant", content: honest))
+                    return ToolLoopResult(reply: honest, turn: turn)
+                }
+                if let dailyPath, dailyWrite, !writtenPaths.isEmpty, !obsidianDispatched,
+                   CommandVerb.containsOpening(text), planned.contains("obsidian_open") {
+                    _ = try await runner.invoke(name: "obsidian_open", arguments: ["file": .string(dailyPath)], source: .llm, context: context)
+                    completed.append("obsidian_open — \(dailyPath)")
+                    obsidianDispatched = true
+                }
                 if obsidianDispatched {
                     let written = writtenPaths.isEmpty ? "" : "Записано: \(writtenPaths.joined(separator: ", ")). "
                     let honest = written + "Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено."
@@ -312,7 +323,7 @@ public struct ToolLoop: Sendable {
                         applicationStatus = (name, status == "active")
                     }
                     if ["write_text", "write_txt"].contains(call.function.name), case let .object(fields) = value,
-                       case let .string(path)? = fields["path"] { writtenPaths.append(path) }
+                       case let .string(path)? = fields["path"], dailyPath == nil || fields["verified"] == .boolean(true) { writtenPaths.append(path) }
                     completed.append(target.isEmpty ? invokedName : "\(invokedName) — \(target)")
                     failures[call.function.name] = 0
                     unresolved.removeValue(forKey: failureKey)
