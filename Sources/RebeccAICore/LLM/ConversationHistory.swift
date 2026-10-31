@@ -63,10 +63,10 @@ public struct ConversationHistory: Sendable {
                 var low = 0, high = original.count
                 while low < high {
                     let mid = (low + high + 1) / 2
-                    active[index] = Self.replacingContent(message, String(original.prefix(mid)) + "… [сокращено]")
+                    active[index] = Self.replacingContent(message, String(original.prefix(mid)) + AgentLimits.truncatedSuffix)
                     if try cost() <= limit { low = mid } else { high = mid - 1 }
                 }
-                active[index] = Self.replacingContent(message, String(original.prefix(low)) + "… [сокращено]")
+                active[index] = Self.replacingContent(message, String(original.prefix(low)) + AgentLimits.truncatedSuffix)
                 if try cost() <= limit { break }
             }
         }
@@ -86,8 +86,8 @@ public struct ConversationHistory: Sendable {
         }
     }
     private static func boundedToolMessage(_ message: OllamaMessage) -> OllamaMessage {
-        guard message.role == "tool", message.content.count > 8000 else { return message }
-        return replacingContent(message, String(message.content.prefix(7985)) + "… [сокращено]")
+        guard message.role == "tool", message.content.count > AgentLimits.maxToolOutputCharacters else { return message }
+        return replacingContent(message, AgentLimits.boundToolOutput(message.content))
     }
     private static func replacingContent(_ message: OllamaMessage, _ content: String) -> OllamaMessage {
         OllamaMessage(role: message.role, content: content, toolCalls: message.toolCalls, toolName: message.toolName)

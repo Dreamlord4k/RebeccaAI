@@ -6,9 +6,8 @@ final class WindowPositionStore {
     private let legacyFile: URL
 
     init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        file = support.appending(path: "RebeccAI/Native/window-state.json")
-        legacyFile = support.appending(path: "rebeccai/window-state.json")
+        file = AppStoragePaths.file("window-state.json")
+        legacyFile = AppStoragePaths.support.appending(path: "rebeccai/window-state.json")
     }
 
     func load(primaryTopY: Double, windowHeight: Double) -> MascotPosition? {

@@ -15,7 +15,7 @@ public struct LocalOllamaTransport: OllamaTransport {
         guard let http = response as? HTTPURLResponse else { throw OllamaError.invalidResponse }
         var data = Data()
         for try await byte in bytes {
-            guard data.count < 2 * 1024 * 1024 else { throw OllamaError.responseTooLarge }
+            guard data.count < AgentLimits.maxOllamaResponseBytes else { throw OllamaError.responseTooLarge }
             data.append(byte)
         }
         return OllamaHTTPResponse(status: http.statusCode, data: data)

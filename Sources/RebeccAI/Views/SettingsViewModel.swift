@@ -22,8 +22,7 @@ final class SettingsViewModel: ObservableObject {
     private var saved = Settings()
 
     init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        store = SettingsStore(file: support.appending(path: "RebeccAI/Native/settings.json"))
+        store = SettingsStore(file: AppStoragePaths.file("settings.json"))
         Task { await load() }
     }
 

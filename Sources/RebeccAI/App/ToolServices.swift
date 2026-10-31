@@ -23,8 +23,7 @@ final class ToolServices: ObservableObject {
         let model = try! OllamaClient()
         self.model = model
         self.coordinator = OllamaCoordinator(model: model)
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let log = ToolLog(file: support.appending(path: "RebeccAI/Native/tool-log.json"))
+        let log = ToolLog(file: AppStoragePaths.file("tool-log.json"))
         self.log = log
         let warnings = AuditWarnings()
         auditWarnings = warnings

@@ -152,7 +152,7 @@ public struct ToolLoop: Sendable {
         var writtenPaths: [String] = []
         var completed: [String] = []
         do {
-        for _ in 0..<8 {
+        for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
             var allowed = planned
             if dailyWrite && writtenPaths.isEmpty { allowed.remove("obsidian_open") }
@@ -222,7 +222,7 @@ public struct ToolLoop: Sendable {
                 turn.append(reply)
                 return ToolLoopResult(reply: reply.content, turn: turn)
             }
-            guard callCount + calls.count <= 16 else { throw ToolLoopError.tooManyCalls }
+            guard callCount + calls.count <= AgentLimits.maxToolCalls else { throw ToolLoopError.tooManyCalls }
             turn.append(reply)
             for call in calls {
                 try Task.checkCancellation()
@@ -238,7 +238,7 @@ public struct ToolLoop: Sendable {
                 }.first ?? ""
                 let failureKey = call.function.name + ":" + target
                 counts[identity, default: 0] += 1
-                guard counts[identity, default: 0] <= 2 else { throw ToolLoopError.repeatedCall }
+                guard counts[identity, default: 0] <= AgentLimits.maxIdenticalCalls else { throw ToolLoopError.repeatedCall }
                 callCount += 1
                 if call.function.name == "open_url" { throw ToolLoopError.unverifiedTarget }
                 if call.function.name == "open_site", case let .string(name)? = call.function.arguments["name"],
@@ -326,11 +326,11 @@ public struct ToolLoop: Sendable {
                 catch {
                     failures[call.function.name, default: 0] += 1
                     unresolved[failureKey] = error.localizedDescription
-                    guard failures[call.function.name, default: 0] < 2 else { throw ToolLoopError.repeatedFailure(call.function.name) }
+                    guard failures[call.function.name, default: 0] < AgentLimits.maxConsecutiveFailures else { throw ToolLoopError.repeatedFailure(call.function.name) }
                     let failure: ToolValue = .object(["error": .boolean(true), "code": .string(String(describing: type(of: error))), "message": .string("Ошибка выполнения: \(error.localizedDescription)"), "next": .string("Проверь параметры и доступные инструменты; не повторяй без причины.")])
                     output = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
                 }
-                let bounded = output.count > 8000 ? String(output.prefix(7985)) + "… [сокращено]" : output
+                let bounded = AgentLimits.boundToolOutput(output)
                 turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name))
             }
         }

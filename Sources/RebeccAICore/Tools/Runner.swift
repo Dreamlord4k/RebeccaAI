@@ -41,7 +41,7 @@ public struct ToolRunner: Sendable {
     private let auditFailure: @Sendable (Bool, String) async -> Void
 
     public init(registry: ToolRegistry, approver: any ToolApprover, audit: any ToolAudit,
-                timeoutNanoseconds: UInt64 = 120_000_000_000, queueLimit: Int = 10,
+                timeoutNanoseconds: UInt64 = AgentLimits.defaultTimeoutNanoseconds, queueLimit: Int = AgentLimits.defaultQueueLimit,
                 auditFailure: @escaping @Sendable (Bool, String) async -> Void = { _, message in
                     NSLog("Tool audit finalization failed: %@", message)
                 }) {

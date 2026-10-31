@@ -105,7 +105,7 @@ public struct OllamaClient: Sendable {
         catch let error as OllamaError { throw error }
         catch let error as URLError where error.code == .timedOut { throw OllamaError.timeout }
         catch { if Task.isCancelled { throw CancellationError() }; throw OllamaError.unavailable }
-        guard response.data.count <= 2 * 1024 * 1024 else { throw OllamaError.responseTooLarge }
+        guard response.data.count <= AgentLimits.maxOllamaResponseBytes else { throw OllamaError.responseTooLarge }
         switch response.status {
         case 200..<300: return response.data
         case 404: throw OllamaError.modelNotFound
