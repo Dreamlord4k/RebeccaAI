@@ -29,6 +29,13 @@ extension ToolDefinition {
         if risk == .shell && !fields.contains(where: { $0.name == "explanation" && $0.type == .string && $0.required }) {
             errors.append("shell requires explanation")
         }
+        if (risk != .write && !automaticApprovalSources.isEmpty) ||
+            !automaticApprovalSources.isSubset(of: [.llm, .userSelection]) {
+            errors.append("invalid automatic approval sources")
+        }
+        if routingKeywords.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            errors.append("empty routing keyword")
+        }
         if let ui, ui.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
             Set(ui.fieldLabels.keys) != Set(fields.map(\.name)) ||
             ui.fieldLabels.values.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {

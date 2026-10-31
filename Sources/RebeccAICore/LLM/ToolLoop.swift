@@ -53,10 +53,10 @@ public struct ToolLoop: Sendable {
     private let registry: ToolRegistry
     private let plan: @Sendable (String) -> Set<String>
     public init(model: any OllamaChatting, runner: any ToolInvoking, registry: ToolRegistry = .builtins,
-                plan: @escaping @Sendable (String) -> Set<String> = ToolPlan.names) {
+                plan: (@Sendable (String) -> Set<String>)? = nil) {
         self.model = model; self.runner = runner
         self.registry = registry
-        self.plan = plan
+        self.plan = plan ?? { ToolPlan.names(for: $0, registry: registry) }
     }
     private static func userMentioned(_ value: String, in text: String) -> Bool {
         if value.lowercased().hasPrefix("http://") || value.lowercased().hasPrefix("https://") {

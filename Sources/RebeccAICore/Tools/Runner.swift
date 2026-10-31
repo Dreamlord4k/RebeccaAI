@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ToolSource: String, Sendable { case ui, text, llm, userSelection }
+public enum ToolSource: String, Sendable, Hashable { case ui, text, llm, userSelection }
 public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
     case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull
     public var errorDescription: String? {
@@ -101,11 +101,8 @@ public struct ToolRunner: Sendable {
             }()
             let request = ApprovalRequest(id: UUID(), name: name, risk: tool.definition.risk,
                                           arguments: validated.values, preview: preview)
-            let modelActions: Set<String> = ["open_file", "reveal_in_finder", "open_app", "open_url",
-                                             "youtube_search", "obsidian_open", "open_site", "open_app_named", "write_txt", "write_text", "create_directory"]
-            let directModelAction = source == .llm && tool.definition.risk == .write && modelActions.contains(name)
-            let selectedApplication = source == .userSelection && name == "open_app_choice"
-            let approved = (bypass || directModelAction || selectedApplication) ? true : try await withTimeout { try await approver.approve(request) }
+            let automatic = tool.definition.risk == .write && tool.definition.automaticApprovalSources.contains(source)
+            let approved = (bypass || automatic) ? true : try await withTimeout { try await approver.approve(request) }
             try Task.checkCancellation()
             guard approved else { throw ToolRunnerError.denied }
         }

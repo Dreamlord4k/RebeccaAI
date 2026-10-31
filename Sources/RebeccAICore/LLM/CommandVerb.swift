@@ -4,7 +4,8 @@ public enum CommandVerb {
     private static let opening = ["открой", "открыть", "запусти", "запустить"]
     private static let writing = ["создай", "создать", "запиши", "записать", "измени", "изменить", "добавь", "добавить"]
     private static let execution = ["выполни", "выполнить"]
-    private static let other = ["найди", "найти", "покажи", "показать", "прочитай", "прочитать", "проверь", "проверить", "удали", "удалить", "сохрани", "сохранить", "сделай"]
+    private static let presentation = ["покажи", "показать"]
+    private static let other = ["найди", "найти", "прочитай", "прочитать", "проверь", "проверить", "удали", "удалить", "сохрани", "сохранить", "сделай"]
     private static let polite = #"^(?:(?:пожалуйста|можешь|можно)[\s,]+)*"#
 
     private static func alternatives(_ verbs: [String]) -> String { "(?:" + verbs.joined(separator: "|") + ")" }
@@ -13,11 +14,12 @@ public enum CommandVerb {
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
     public static func startsAction(_ text: String) -> Bool {
-        let pattern = polite + alternatives(opening + writing + execution + other) + #"(?![\p{L}\p{N}_])"#
+        let pattern = polite + alternatives(opening + writing + execution + presentation + other) + #"(?![\p{L}\p{N}_])"#
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
     public static func containsAmbiguousAction(_ text: String) -> Bool { has(text, verbs: opening + writing + execution) }
     public static func containsOpening(_ text: String) -> Bool { has(text, verbs: opening) }
+    public static func containsPresentation(_ text: String) -> Bool { has(text, verbs: opening + presentation) }
     public static func openingSubject(_ text: String) -> String? {
         let pattern = polite + alternatives(opening) + #"(?:\s+|$)"#
         guard let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }

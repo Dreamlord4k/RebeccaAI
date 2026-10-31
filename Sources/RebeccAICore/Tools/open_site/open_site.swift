@@ -4,7 +4,7 @@ import Foundation
 public enum OpenSiteTool: Tool {
     public static let definition = ToolDefinition(name: "open_site", description: "Open a named website using a saved alias or an explicit URL. Ask the user if the name is unknown.", fields: [
         ToolField(name: "name", description: "Website name or explicit HTTP(S) URL supplied by the user.", type: .string, minLength: 1, maxLength: 2048),
-    ], risk: .write, ui: ToolUI(title: "Открыть сайт", fieldLabels: ["name": "Название или адрес"]))
+    ], risk: .write, routingKeywords: ["сайт", "портал", "ссылк", "http://", "https://", "браузер"], routingOnOpening: true, automaticApprovalSources: [.llm], ui: ToolUI(title: "Открыть сайт", fieldLabels: ["name": "Название или адрес"]))
 
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(name)? = arguments.values["name"] else { throw DesktopLinkError.invalidQuery }

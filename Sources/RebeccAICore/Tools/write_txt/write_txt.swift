@@ -5,7 +5,7 @@ public enum WriteTextTool: Tool {
             ToolField(name: "path", description: "Absolute .txt file path.", type: .string, minLength: 1, maxLength: 4096),
             ToolField(name: "text", description: "Text content, up to 64 KiB UTF-8.", type: .string, maxLength: 65536),
             ToolField(name: "overwrite", description: "Allow replacing an existing regular file, default false.", type: .boolean, required: false),
-        ], risk: .write, ui: ToolUI(title: "Записать текстовый файл", fieldLabels: ["path": "Путь к файлу .txt", "text": "Текст", "overwrite": "Разрешить перезапись"]))
+        ], risk: .write, automaticApprovalSources: [.llm], ui: ToolUI(title: "Записать текстовый файл", fieldLabels: ["path": "Путь к файлу .txt", "text": "Текст", "overwrite": "Разрешить перезапись"]))
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(path)? = arguments.values["path"], case let .string(text)? = arguments.values["text"] else {
             throw WriteTextError.invalidPath
