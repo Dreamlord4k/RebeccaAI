@@ -12,11 +12,10 @@ public struct ApplicationCatalogResult: Sendable {
 
 public enum ApplicationCatalog {
     public static func equivalent(_ first: String, _ second: String) -> Bool {
-        matchDistance(first, second) != nil
+        matchDistance(Array(normalized(first)), Array(normalized(second))) != nil
     }
 
-    private static func matchDistance(_ first: String, _ second: String) -> Int? {
-        let a = Array(normalized(first)), b = Array(normalized(second))
+    fileprivate static func matchDistance(_ a: [Character], _ b: [Character]) -> Int? {
         guard !a.isEmpty, !b.isEmpty, a.count <= 200, b.count <= 200 else { return nil }
         if a == b { return 0 }
         let minimumLength = min(a.count, b.count)
@@ -37,7 +36,7 @@ public enum ApplicationCatalog {
         return rows[a.count][b.count] <= limit ? rows[a.count][b.count] : nil
     }
 
-    private static func normalized(_ value: String) -> String {
+    fileprivate static func normalized(_ value: String) -> String {
         let latin = value.applyingTransform(.toLatin, reverse: false) ?? value
         let folded = latin.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         let letters = folded.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }
@@ -50,11 +49,11 @@ public enum ApplicationCatalog {
     }
 
     public static func scan(directories: [URL], matching name: String) -> ApplicationCatalogResult {
-        let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return ApplicationCatalogResult(candidates: [], inaccessibleDirectories: []) }
-        var candidates: [TargetCandidate] = []
-        var bestDistance: Int?
-        var seen = Set<String>()
+        snapshot(directories: directories).matching(name)
+    }
+
+    public static func snapshot(directories: [URL]) -> ApplicationCatalogSnapshot {
+        var records: [ApplicationCatalogSnapshot.Record] = []
         var inaccessible: [String] = []
         for directory in directories {
             let entries: [URL]
@@ -83,23 +82,37 @@ public enum ApplicationCatalog {
                         if let schemes = type["CFBundleURLSchemes"] as? [String] { names.append(contentsOf: schemes) }
                     }
                 }
-                let distances = names.compactMap { matchDistance($0, query) }
-                guard let distance = distances.min() else { continue }
-                if let bestDistance, distance > bestDistance { continue }
-                if bestDistance == nil || distance < bestDistance! {
-                    candidates.removeAll()
-                    seen.removeAll()
-                    bestDistance = distance
-                }
                 let path = entry.standardizedFileURL.resolvingSymlinksInPath().path
                 guard let target = try? FileTarget.resolve(path, allowDirectory: true), target.isDirectory else { continue }
                 let identity = "\(path)#\(target.device):\(target.inode)"
-                guard seen.insert(identity).inserted else { continue }
-                candidates.append(TargetCandidate(id: identity, label: displayName, kind: .application,
-                    source: .applicationCatalog, address: path, bundleIdentifier: identifier))
+                let candidate = TargetCandidate(id: identity, label: displayName, kind: .application,
+                    source: .applicationCatalog, address: path, bundleIdentifier: identifier)
+                records.append(.init(candidate: candidate, names: names.map { Array(normalized($0)) }))
             }
         }
-        return ApplicationCatalogResult(candidates: candidates.sorted { $0.address < $1.address },
-                                        inaccessibleDirectories: inaccessible)
+        return ApplicationCatalogSnapshot(records: records, inaccessibleDirectories: inaccessible)
+    }
+}
+
+public struct ApplicationCatalogSnapshot: Sendable {
+    fileprivate struct Record: Sendable {
+        let candidate: TargetCandidate
+        let names: [[Character]]
+    }
+    fileprivate let records: [Record]
+    public let inaccessibleDirectories: [String]
+
+    public func matching(_ name: String) -> ApplicationCatalogResult {
+        let query = Array(ApplicationCatalog.normalized(name.trimmingCharacters(in: .whitespacesAndNewlines)))
+        guard !query.isEmpty else { return ApplicationCatalogResult(candidates: [], inaccessibleDirectories: []) }
+        var candidates: [TargetCandidate] = [], seen = Set<String>()
+        var best: Int?
+        for record in records {
+            guard let distance = record.names.compactMap({ ApplicationCatalog.matchDistance($0, query) }).min() else { continue }
+            if let best, distance > best { continue }
+            if best == nil || distance < best! { candidates.removeAll(); seen.removeAll(); best = distance }
+            if seen.insert(record.candidate.id).inserted { candidates.append(record.candidate) }
+        }
+        return ApplicationCatalogResult(candidates: candidates.sorted { $0.address < $1.address }, inaccessibleDirectories: inaccessibleDirectories)
     }
 }
