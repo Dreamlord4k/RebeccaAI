@@ -3,6 +3,14 @@ import RebeccAICore
 
 enum ToolResultText {
     static func render(name: String, value: ToolValue) -> String {
+        if ["open_app_named", "open_app_choice"].contains(name), case let .object(fields) = value,
+           case let .string(appName)? = fields["name"], case let .string(status)? = fields["status"] {
+            return status == "active" ? "Приложение \(appName) запущено и активно." : "Приложение \(appName) запущено; активность не подтверждена."
+        }
+        if ["open_site", "open_url", "youtube_search"].contains(name),
+           case let .object(fields) = value, fields["status"] == .string("dispatched") {
+            return "Ссылка передана браузеру; загрузка страницы не проверена."
+        }
         if name == "system_stats", case let .object(fields) = value {
             return [
                 "CPU: \(percent(fields["cpu_percent"]))",
