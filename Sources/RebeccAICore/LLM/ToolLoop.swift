@@ -110,11 +110,11 @@ public struct ToolLoop: Sendable {
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
         }
-        let allowed = plan(text)
-        let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
+        let planned = plan(text)
         let lowerInput = text.lowercased()
         let usesVault = ["daily", "obsidian", "хранилищ", "vault"].contains { lowerInput.contains($0) }
         let dailyPath = lowerInput.contains("daily") ? try DailyTarget.relativePath(settings: context.obsidian) : nil
+        let dailyWrite = dailyPath != nil && ["созда", "запиш", "записа", "добав", "измени"].contains { lowerInput.contains($0) }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = "^(открой|открыть|запусти|запустить)\\s+"
         var attemptedSemanticSuggestion = false
@@ -153,8 +153,14 @@ public struct ToolLoop: Sendable {
         do {
         for _ in 0..<8 {
             try Task.checkCancellation()
+            var allowed = planned
+            if dailyWrite && writtenPaths.isEmpty { allowed.remove("obsidian_open") }
+            let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
             var system = ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: usesVault ? context.obsidian : nil)
-            if let dailyPath { system += "\nОтносительная цель daily внутри vault: \(dailyPath.debugDescription)." }
+            if let dailyPath {
+                system += "\nОтносительная цель daily внутри vault: \(dailyPath.debugDescription)."
+                if dailyWrite && writtenPaths.isEmpty { system += " Сначала запиши запрошенный текст в эту заметку, затем можно будет открыть её." }
+            }
             let messages = try history.requestMessages(system: system,
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
             let reply = try await model.chat(messages: messages, tools: schemas, settings: settings)
