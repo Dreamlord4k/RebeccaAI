@@ -141,10 +141,7 @@ let menuScreenCases: [(String, Bool)] = {
 let allCases = cases + requestIntentChecks() + toolPlanChecks() + dailyTargetChecks() + targetResolutionChecks() + targetContractChecks() + conversationChecks() + menuScreenCases + spriteCases + networkRateChecks() + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks()) + (await targetExecutionChecks())
     + (await runnerChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks()) + (await readToolsChecks())
     + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await generalWriteChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks()) + (await ollamaClientChecks()) + (await toolLoopChecks()) + (await recoveryChecks()) + (await coordinatorChecks()) + activityChecks() + phraseChecks() + energyChecks()
-for (name, passed) in allCases {
-    guard passed else {
-        fputs("FAIL: \(name)\n", stderr)
-        exit(EXIT_FAILURE)
-    }
-}
+let failed = allCases.filter { !$0.1 }
+for (name, _) in failed { fputs("FAIL: \(name)\n", stderr) }
+if !failed.isEmpty { exit(EXIT_FAILURE) }
 print("PASS: \(allCases.count) core checks")

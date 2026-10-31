@@ -51,9 +51,12 @@ public struct ToolLoop: Sendable {
     private let model: any OllamaChatting
     private let runner: any ToolInvoking
     private let registry: ToolRegistry
-    public init(model: any OllamaChatting, runner: any ToolInvoking, registry: ToolRegistry = .builtins) {
+    private let plan: @Sendable (String) -> Set<String>
+    public init(model: any OllamaChatting, runner: any ToolInvoking, registry: ToolRegistry = .builtins,
+                plan: @escaping @Sendable (String) -> Set<String> = ToolPlan.names) {
         self.model = model; self.runner = runner
         self.registry = registry
+        self.plan = plan
     }
     private static func userMentioned(_ value: String, in text: String) -> Bool {
         if value.lowercased().hasPrefix("http://") || value.lowercased().hasPrefix("https://") {
@@ -107,7 +110,7 @@ public struct ToolLoop: Sendable {
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
         }
-        let allowed = ToolPlan.names(for: text)
+        let allowed = plan(text)
         let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
         let lowerInput = text.lowercased()
         let usesVault = ["daily", "obsidian", "хранилищ", "vault"].contains { lowerInput.contains($0) }

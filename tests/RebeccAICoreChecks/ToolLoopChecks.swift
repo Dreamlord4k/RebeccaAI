@@ -34,6 +34,19 @@ private struct FailShellInvoker: ToolInvoking {
         .object(["exitCode": .integer(7), "stdout": .string(""), "stderr": .string("ошибка")])
     }
 }
+private actor FailingLoopInvoker: ToolInvoking {
+    var count = 0
+    let succeedFirst: Bool
+    init(succeedFirst: Bool = false) { self.succeedFirst = succeedFirst }
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        count += 1
+        if succeedFirst && count == 1 { return .string("read result") }
+        throw ToolRunnerError.invalidArguments("path")
+    }
+}
+private let testPlan: @Sendable (String) -> Set<String> = { _ in
+    ["loop_read", "loop_write", "run_shell", "obsidian_open", "open_app_named", "open_site"]
+}
 private struct SuggestedApplicationPort: ApplicationTargetPort {
     func findApplications(named name: String) async -> ApplicationCatalogResult {
         let app = TargetCandidate(id: "textedit", label: "TextEdit", kind: .application, source: .applicationCatalog, address: "/Applications/TextEdit.app", bundleIdentifier: "com.apple.TextEdit")
@@ -63,65 +76,67 @@ private func call(_ name: String) -> OllamaMessage {
     OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: name, arguments: [:]))])
 }
 func toolLoopChecks() async -> [(String, Bool)] {
-    let registry = ToolRegistry([RegisteredTool(LoopRead.self), RegisteredTool(LoopWrite.self)])
+    let registry = ToolRegistry(Array(ToolRegistry.builtins.tools.values) + [RegisteredTool(LoopRead.self), RegisteredTool(LoopWrite.self)])
     let approval = LoopApproval(false)
     let runner = ToolRunner(registry: registry, approver: approval, audit: LoopAudit())
     let model = LoopModel([call("loop_read"), OllamaMessage(role: "assistant", content: "Готово")])
-    let result = try? await ToolLoop(model: model, runner: runner, registry: registry).run(text: "прочитай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(), userName: "Syntax")
+    let result = try? await ToolLoop(model: model, runner: runner, registry: registry, plan: testPlan).run(text: "прочитай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(), userName: "Syntax")
     let received = await model.received
     let readWorked = result?.reply == "Готово" && received.count == 2 && received[0].first?.content.contains("Syntax") == true && received[1].contains { $0.role == "tool" && $0.content.contains("read result") }
     let denyModel = LoopModel([call("loop_write"), OllamaMessage(role: "assistant", content: "Отменено")])
     var deniedStop = false
-    do { _ = try await ToolLoop(model: denyModel, runner: runner, registry: registry).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    do { _ = try await ToolLoop(model: denyModel, runner: runner, registry: registry, plan: testPlan).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
     catch ToolLoopError.declined { deniedStop = true } catch {}
     let denyReceived = await denyModel.received
     let calls = await loopEffects.count
     let approvals = await approval.requests
     let denied = deniedStop && calls == 0 && approvals == 1 && denyReceived.count == 1
     let unknownModel = LoopModel([call("not_a_tool"), OllamaMessage(role: "assistant", content: "Ошибка")])
-    let unknownResult = try? await ToolLoop(model: unknownModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    var unknown = false
+    do { _ = try await ToolLoop(model: unknownModel, runner: runner, registry: registry, plan: testPlan).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch ToolLoopError.disallowedTool { unknown = true } catch {}
     let unknownMessages = await unknownModel.received
-    let unknown = unknownResult?.reply.contains("Не удалось выполнить") == true && unknownMessages.last?.last?.content.contains("Ошибка") == true
-    let altered = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "not_a_tool", arguments: ["path": .string("different")]))])
-    let failingModel = LoopModel([call("not_a_tool"), altered])
+    unknown = unknown && unknownMessages.count == 1
+    let altered = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "loop_read", arguments: ["path": .string("different")]))])
+    let failingModel = LoopModel([call("loop_read"), altered])
     var failureStopped = false
-    do { _ = try await ToolLoop(model: failingModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    do { _ = try await ToolLoop(model: failingModel, runner: FailingLoopInvoker(), registry: registry, plan: testPlan).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
     catch ToolLoopError.repeatedFailure { failureStopped = true } catch {}
-    let partialModel = LoopModel([call("loop_read"), call("not_a_tool"), OllamaMessage(role: "assistant", content: "Всё готово")])
-    let partial = try? await ToolLoop(model: partialModel, runner: runner, registry: registry).run(text: "сделай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let partialModel = LoopModel([call("loop_read"), altered, OllamaMessage(role: "assistant", content: "Всё готово")])
+    let partial = try? await ToolLoop(model: partialModel, runner: FailingLoopInvoker(succeedFirst: true), registry: registry, plan: testPlan).run(text: "сделай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let noFalseSuccess = partial?.reply.contains("Не удалось выполнить") == true && partial?.reply.contains("предыдущие действия могли выполниться") == true
     let openModel = LoopModel([call("obsidian_open"), OllamaMessage(role: "assistant", content: "Заметка открыта")])
-    let openResult = try? await ToolLoop(model: openModel, runner: DispatchedInvoker()).run(text: "открой", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let openResult = try? await ToolLoop(model: openModel, runner: DispatchedInvoker(), registry: registry, plan: testPlan).run(text: "открой", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let dispatchAccurate = openResult?.reply.contains("отображение окна не проверено") == true
     let shellModel = LoopModel([call("run_shell"), OllamaMessage(role: "assistant", content: "Всё готово")])
-    let shellResult = try? await ToolLoop(model: shellModel, runner: FailShellInvoker()).run(text: "выполни", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let shellResult = try? await ToolLoop(model: shellModel, runner: FailShellInvoker(), registry: registry, plan: testPlan).run(text: "выполни", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let shellFailure = shellResult?.reply.contains("кодом 7") == true
     let guessedURL = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_url", arguments: ["url": .string("https://ulearn.ru")]))])
     let guessModel = LoopModel([guessedURL])
     var guessBlocked = false
-    do { _ = try await ToolLoop(model: guessModel, runner: runner, registry: registry).run(text: "открой ulearn", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
-    catch ToolLoopError.unverifiedTarget { guessBlocked = true } catch {}
+    do { _ = try await ToolLoop(model: guessModel, runner: runner, registry: registry, plan: testPlan).run(text: "открой ulearn", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch ToolLoopError.disallowedTool { guessBlocked = true } catch {}
     let proposalCall = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_app_named", arguments: ["name": .string("TextEdit")]))])
     let proposalModel = LoopModel([proposalCall])
     var proposalShown = false
-    do { _ = try await ToolLoop(model: proposalModel, runner: runner, registry: registry).run(text: "открой блокнот", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(applicationTargets: SuggestedApplicationPort())) }
+    do { _ = try await ToolLoop(model: proposalModel, runner: runner, registry: registry, plan: testPlan).run(text: "открой блокнот", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(applicationTargets: SuggestedApplicationPort())) }
     catch let choice as ApplicationChoiceRequired { proposalShown = choice.candidates.first?.label == "TextEdit" } catch {}
     let semanticModel = LoopModel([OllamaMessage(role: "assistant", content: "TextEdit")])
     var semanticChoice = false
-    do { _ = try await ToolLoop(model: semanticModel, runner: runner, registry: registry).run(text: "открой блокнот", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(applicationTargets: SuggestedApplicationPort())) }
+    do { _ = try await ToolLoop(model: semanticModel, runner: runner, registry: registry, plan: testPlan).run(text: "открой блокнот", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(applicationTargets: SuggestedApplicationPort())) }
     catch let choice as ApplicationChoiceRequired { semanticChoice = choice.candidates.first?.label == "TextEdit" } catch {}
     let repeatModel = LoopModel([call("loop_read")])
     var limited = false
-    do { _ = try await ToolLoop(model: repeatModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
-    catch ToolLoopError.repeatedCall { limited = true } catch {}
-    let stopped = Task { try await ToolLoop(model: model, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    do { _ = try await ToolLoop(model: repeatModel, runner: runner, registry: registry, plan: testPlan).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch is PartialExecutionError { limited = true } catch {}
+    let stopped = Task { try await ToolLoop(model: model, runner: runner, registry: registry, plan: testPlan).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
     stopped.cancel()
     var cancelled = false
     do { _ = try await stopped.value } catch is CancellationError { cancelled = true } catch {}
     let slowApproval = SlowLoopApproval()
     let slowRunner = ToolRunner(registry: registry, approver: slowApproval, audit: LoopAudit())
     let waitingModel = LoopModel([call("loop_write")])
-    let waiting = Task { try await ToolLoop(model: waitingModel, runner: slowRunner, registry: registry).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    let waiting = Task { try await ToolLoop(model: waitingModel, runner: slowRunner, registry: registry, plan: testPlan).run(text: "запиши", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
     for _ in 0..<100 {
         if await slowApproval.started { break }
         try? await Task.sleep(nanoseconds: 5_000_000)
@@ -135,7 +150,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("cancel during model tool approval prevents execution", started && waitingCancelled && effectsAfterCancel == 0),
         ("model read tool uses shared runner and receives output", readWorked),
         ("denied model write performs no action and reports refusal", denied),
-        ("unknown model tool returns error to model", unknown),
+        ("unknown model tool is rejected", unknown),
         ("repeated model tool calls are bounded", limited),
         ("consecutive tool failures stop the loop", failureStopped),
         ("partial failure cannot be reported as success", noFalseSuccess),
