@@ -33,10 +33,12 @@ final class ChatViewModel: ObservableObject {
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
         input = ""
-        if intent == nil { lines.append(ChatLine(role: "Вы", text: text)) }
+        if intent == nil {
+            lines = history.visibleMessages.map { ChatLine(role: $0.role == "user" ? "Вы" : "Ответ", text: $0.content) }
+            lines.append(ChatLine(role: "Вы", text: text))
+        }
         intentChoice = false
         pendingIntentText = nil
-        if lines.count > 24 { lines.removeFirst(lines.count - 24) }
         message = "Обрабатываю запрос…"
         busy = true
         services.onPoseChange?(.thinking)
@@ -47,8 +49,11 @@ final class ChatViewModel: ObservableObject {
                     self?.message = status
                 }
                 lines.append(ChatLine(role: "Ответ", text: response.reply))
-                if lines.count > 24 { lines.removeFirst(lines.count - 24) }
-                do { try history.append(response.turn); message = services.logError }
+                do {
+                    try history.append(response.turn)
+                    lines = history.visibleMessages.map { ChatLine(role: $0.role == "user" ? "Вы" : "Ответ", text: $0.content) }
+                    message = services.logError
+                }
                 catch {
                     message = "Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)"
                     await services.recordDiagnostic(error)
