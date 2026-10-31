@@ -10,10 +10,19 @@ public enum ReadTextTool: Tool {
     ], risk: .read, ui: ToolUI(title: "Прочитать текст", fieldLabels: ["path": "Путь", "offset": "Смещение"]))
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         guard case let .string(path)? = arguments.values["path"], path.hasPrefix("/"), !path.utf8.contains(0) else { throw ReadTextError.invalidPath }
+        var verifiedTarget: FileTarget?
+        if let boundary = context.vaultBoundary {
+            let target = try FileTarget.resolve(path, allowDirectory: false)
+            let prefix = boundary.resolvedPath == "/" ? "/" : boundary.resolvedPath + "/"
+            guard target.resolvedPath.hasPrefix(prefix) else { throw ObsidianError.outsideVault }
+            try boundary.revalidate()
+            try target.revalidate()
+            verifiedTarget = target
+        }
         let offset: Int
         if case let .integer(value)? = arguments.values["offset"] { offset = value } else { offset = 0 }
         let url = URL(fileURLWithPath: path).standardizedFileURL
-        let data = try boundedRead(url.path)
+        let data = try boundedRead(url.path, verifiedTarget: verifiedTarget, boundary: context.vaultBoundary)
         guard data.count <= 1_048_576, let text = String(data: data, encoding: .utf8), !text.contains("\0"), offset <= data.count else { throw ReadTextError.unsupported }
         let bytes = Array(data)
         guard offset == data.count || bytes[offset] & 0xc0 != 0x80 else { throw ReadTextError.invalidOffset }
@@ -23,12 +32,17 @@ public enum ReadTextTool: Tool {
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         return .object(["path": .string(url.resolvingSymlinksInPath().path), "text": .string(part), "bytes": .integer(data.count), "version": .string(hash), "nextOffset": end < data.count ? .integer(end) : .null])
     }
-    private static func boundedRead(_ path: String) throws -> Data {
-        let fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
+    private static func boundedRead(_ path: String, verifiedTarget: FileTarget?, boundary: FileTarget?) throws -> Data {
+        let fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | (verifiedTarget == nil ? 0 : O_NOFOLLOW))
         guard fd >= 0 else { throw ReadTextError.io(errno) }
         defer { close(fd) }
         var info = stat()
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 1_048_576 else { throw ReadTextError.unsupported }
+        if let target = verifiedTarget {
+            guard UInt64(info.st_dev) == target.device, UInt64(info.st_ino) == target.inode else { throw DesktopFileError.changed }
+            try boundary?.revalidate()
+            try target.revalidate()
+        }
         var data = Data(), buffer = [UInt8](repeating: 0, count: 8192)
         while true {
             let count = Darwin.read(fd, &buffer, buffer.count)

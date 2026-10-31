@@ -88,9 +88,16 @@ public struct ToolContext: Sendable {
     public let obsidian: ObsidianSettings?
     public let shell: (any ShellPort)?
     public let allowReadOnlyShell: Bool
+    public let vaultBoundary: FileTarget?
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary
+    }
+
+    public func restrictingVault(to boundary: FileTarget) -> ToolContext {
+        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
+                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: boundary)
     }
 }
 

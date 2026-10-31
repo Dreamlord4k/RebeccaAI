@@ -25,4 +25,17 @@ public enum DailyTarget {
         let file = date.string(from: now) + ".md"
         return settings.dailyFolder.isEmpty ? file : settings.dailyFolder + "/" + file
     }
+
+    public static func absolutePath(relative: String, settings: ObsidianSettings) throws -> String {
+        guard validFolder(relative), !relative.isEmpty else { throw ObsidianError.invalidFile }
+        let root = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
+        guard root.isDirectory else { throw ObsidianError.unconfigured }
+        let candidate = URL(fileURLWithPath: root.resolvedPath).appendingPathComponent(relative)
+        let parent = try FileTarget.resolve(candidate.deletingLastPathComponent().path, allowDirectory: true)
+        let prefix = root.resolvedPath == "/" ? "/" : root.resolvedPath + "/"
+        guard parent.resolvedPath == root.resolvedPath || parent.resolvedPath.hasPrefix(prefix) else { throw ObsidianError.outsideVault }
+        try root.revalidate()
+        try parent.revalidate()
+        return URL(fileURLWithPath: parent.resolvedPath).appendingPathComponent(candidate.lastPathComponent).path
+    }
 }

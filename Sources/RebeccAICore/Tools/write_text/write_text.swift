@@ -12,6 +12,15 @@ public enum GeneralTextWriteTool: Tool {
     ], risk: .write, ui: ToolUI(title: "Записать текст", fieldLabels: ["path": "Путь", "text": "Текст", "version": "Версия", "search": "Что заменить"]))
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(path)? = arguments.values["path"], case let .string(text)? = arguments.values["text"] else { throw WriteTextError.invalidPath }
+        let boundary = context.vaultBoundary
+        let parent: FileTarget?
+        if let boundary {
+            let value = try FileTarget.resolve(URL(fileURLWithPath: path).deletingLastPathComponent().path, allowDirectory: true)
+            let prefix = boundary.resolvedPath == "/" ? "/" : boundary.resolvedPath + "/"
+            guard value.resolvedPath == boundary.resolvedPath || value.resolvedPath.hasPrefix(prefix) else { throw ObsidianError.outsideVault }
+            try boundary.revalidate()
+            parent = value
+        } else { parent = nil }
         let version: String?
         if case let .string(value)? = arguments.values["version"] { version = value } else { version = nil }
         let search: String?
@@ -35,6 +44,8 @@ public enum GeneralTextWriteTool: Tool {
         }
         let expected = Data(output.utf8)
         return PreparedToolAction(preview: plan.preview) {
+            try boundary?.revalidate()
+            try parent?.revalidate()
             let count = try plan.write()
             guard try readExisting(path) == expected else { throw WriteTextError.changed }
             return .object(["path": .string(path), "bytes": .integer(count), "verified": .boolean(true)])

@@ -245,11 +245,28 @@ public struct ToolLoop: Sendable {
                 let output: String
                 do {
                     var arguments = call.function.arguments
+                    var invocationContext = context
                     if case let .string(path)? = arguments["path"], path == "~" || path.hasPrefix("~/") {
                         arguments["path"] = .string(DailyTarget.resolveHome(path))
                     }
+                    if let dailyPath, let settings = context.obsidian {
+                        let boundary = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
+                        invocationContext = context.restrictingVault(to: boundary)
+                        if ["read_text", "write_text", "write_txt"].contains(invokedName) {
+                            let resolved = try DailyTarget.absolutePath(relative: dailyPath, settings: settings)
+                            guard case let .string(supplied)? = arguments["path"],
+                                  supplied == dailyPath || supplied == resolved || supplied == settings.vaultPath + "/" + dailyPath else { throw ObsidianError.invalidFile }
+                            arguments["path"] = .string(resolved)
+                        }
+                        if invokedName == "obsidian_open" {
+                            guard case let .string(file)? = arguments["file"], file == dailyPath else { throw ObsidianError.invalidFile }
+                        }
+                        if ["create_directory", "write_txt", "open_file", "reveal_in_finder"].contains(invokedName) {
+                            throw ToolLoopError.disallowedTool(invokedName)
+                        }
+                    }
                     let value = try await runner.invoke(name: invokedName, arguments: arguments,
-                                                        source: .llm, context: context)
+                                                        source: .llm, context: invocationContext)
                     if call.function.name == "run_shell", case let .object(fields) = value,
                        case let .integer(code)? = fields["exitCode"], code != 0 { throw ShellExitError(code: code) }
                     if call.function.name == "find_apps", case let .object(fields) = value,
