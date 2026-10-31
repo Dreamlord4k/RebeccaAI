@@ -9,5 +9,6 @@ func requestIntentChecks() -> [(String, Bool)] {
         ("explicit intent wins", RequestIntent.classify("Открой Telegram", selection: .conversation) == .conversation),
         ("opening verbs and polite prefix share one parser", ["Открой", "Открыть", "Запусти", "Запустить", "Можешь открыть", "Пожалуйста, открой"].allSatisfy { CommandVerb.openingSubject($0 + " Telegram") == "Telegram" }),
         ("infinitive opening enables application tools", ToolPlan.names(for: "можешь открыть приложение").contains("open_app_named")),
+        ("explicit role exit routes the next command to action", RequestIntent.classify("Хватит игры, покажи топ процессов") == .action),
     ]
 }
