@@ -18,20 +18,24 @@ final class ChatViewModel: ObservableObject {
     @Published var rememberWebsite = false
     var saveSiteAlias: ((String, String) async throws -> Void)?
     @Published var applicationChoice: ApplicationChoiceRequired?
+    @Published var intentChoice = false
+    private var pendingIntentText: String?
     private let services: ToolServices
     private var history = ConversationHistory()
     private var task: Task<Void, Never>?
 
     init(services: ToolServices) { self.services = services }
-    func send() {
+    func send(intent: RequestIntent? = nil) {
         guard !busy else { return }
         applicationChoice = nil
         websiteChoice = nil
-        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = (intent == nil ? input : pendingIntentText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
         input = ""
-        lines.append(ChatLine(role: "Вы", text: text))
+        if intent == nil { lines.append(ChatLine(role: "Вы", text: text)) }
+        intentChoice = false
+        pendingIntentText = nil
         if lines.count > 24 { lines.removeFirst(lines.count - 24) }
         message = "Обрабатываю запрос…"
         busy = true
@@ -39,12 +43,17 @@ final class ChatViewModel: ObservableObject {
         task = Task {
             defer { busy = false; task = nil }
             do {
-                let response = try await services.chat(text: text, history: history)
+                let response = try await services.chat(text: text, history: history, intent: intent)
                 lines.append(ChatLine(role: "Ответ", text: response.reply))
                 if lines.count > 24 { lines.removeFirst(lines.count - 24) }
                 do { try history.append(response.turn); message = services.logError }
                 catch { message = "Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)" }
                 services.onPoseChange?(.speaking)
+            } catch is IntentChoiceRequired {
+                pendingIntentText = text
+                intentChoice = true
+                message = "Поговорить об этом или выполнить действие?"
+                services.onPoseChange?(.idle)
             } catch let choice as WebsiteChoiceRequired {
                 websiteChoice = choice
                 websiteAddress = ""
@@ -65,6 +74,7 @@ final class ChatViewModel: ObservableObject {
             }
         }
     }
+    func cancelIntent() { intentChoice = false; pendingIntentText = nil; message = "Выбор отменён." }
     func submitWebsite() {
         guard let choice = websiteChoice else { return }
         let address = websiteAddress.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -54,7 +54,7 @@ final class ToolServices: ObservableObject {
 
     func cancel() { task?.cancel() }
 
-    func chat(text: String, history: ConversationHistory) async throws -> ToolLoopResult {
+    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil) async throws -> ToolLoopResult {
         let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
                                   desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
                                   shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false)
@@ -64,7 +64,7 @@ final class ToolServices: ObservableObject {
             let style = speechStyle
             let userName = settings?.userNames?.randomElement()
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName)
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent)
             }
             await collectAuditWarning()
             return result

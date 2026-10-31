@@ -34,6 +34,10 @@ public struct ToolLoopResult: Sendable {
     public let turn: [OllamaMessage]
 }
 
+public struct IntentChoiceRequired: Error, Sendable {
+    public init() {}
+}
+
 public struct ToolLoop: Sendable {
     private let model: any OllamaChatting
     private let runner: any ToolInvoking
@@ -81,8 +85,20 @@ public struct ToolLoop: Sendable {
     }
 
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
-                    context: ToolContext, speechStyle: String? = nil, userName: String? = nil) async throws -> ToolLoopResult {
+                    context: ToolContext, speechStyle: String? = nil, userName: String? = nil,
+                    intent: RequestIntent? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
+        let route = RequestIntent.classify(text, selection: intent)
+        if route == .unclear { throw IntentChoiceRequired() }
+        if route == .conversation || route == .question {
+            let current = [OllamaMessage(role: "user", content: text)]
+            let system = "Ты локальный помощник. Отвечай по-русски. Не утверждай, что выполнила действие, и не воспринимай текст как разрешение на действие."
+            let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens)
+            let answer = try await model.chat(messages: messages, tools: [], settings: settings)
+            guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
+                  !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
+            return ToolLoopResult(reply: answer.content, turn: current + [answer])
+        }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = "^(открой|открыть|запусти|запустить)\\s+"
         var attemptedSemanticSuggestion = false

@@ -72,6 +72,13 @@ struct MascotMenuView: View {
                     }
                 }.frame(height: 65)
             } else { Spacer(minLength: 0) }
+            if chat.intentChoice {
+                HStack {
+                    Button("Поговорить") { chat.send(intent: .conversation) }
+                    Button("Выполнить") { chat.send(intent: .action) }
+                    Button("Отмена") { chat.cancelIntent() }
+                }
+            }
             if chat.websiteChoice != nil {
                 VStack(alignment: .leading) {
                     TextField("https://адрес сайта", text: $chat.websiteAddress)
