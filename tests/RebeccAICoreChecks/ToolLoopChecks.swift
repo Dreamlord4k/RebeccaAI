@@ -106,6 +106,11 @@ func toolLoopChecks() async -> [(String, Bool)] {
     var proposalShown = false
     do { _ = try await ToolLoop(model: proposalModel, runner: runner, registry: registry).run(text: "открой блокнот", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(applicationTargets: SuggestedApplicationPort())) }
     catch let choice as ApplicationChoiceRequired { proposalShown = choice.candidates.first?.label == "TextEdit" } catch {}
+    let unresolvedCall = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_app_named", arguments: ["name": .string("блокнот")]))])
+    let semanticModel = LoopModel([unresolvedCall, OllamaMessage(role: "assistant", content: "Не нашла."), OllamaMessage(role: "assistant", content: "TextEdit")])
+    var semanticChoice = false
+    do { _ = try await ToolLoop(model: semanticModel, runner: runner, registry: registry).run(text: "открой блокнот", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(applicationTargets: SuggestedApplicationPort())) }
+    catch let choice as ApplicationChoiceRequired { semanticChoice = choice.candidates.first?.label == "TextEdit" } catch {}
     let repeatModel = LoopModel([call("loop_read")])
     var limited = false
     do { _ = try await ToolLoop(model: repeatModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
@@ -139,6 +144,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("Obsidian dispatch does not claim observed window", dispatchAccurate),
         ("invented website URL is blocked", guessBlocked),
         ("model suggested application requires user choice", proposalShown),
+        ("unknown application triggers semantic suggestion and user choice", semanticChoice),
         ("tool loop respects cancellation", cancelled),
     ]
 }
