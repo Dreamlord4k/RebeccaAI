@@ -68,11 +68,16 @@ final class SettingsViewModel: ObservableObject {
 
     func saveSiteAlias(name: String, url: String) async throws {
         guard !readOnly && !busy else { throw SettingsStoreError.loadRequired }
+        let previousAliases = saved.effectiveSiteAliases.map { "\($0.name) = \($0.url)" }.joined(separator: "\n")
+        let aliasesWereUnchanged = siteAliases == previousAliases
         var candidate = saved
         try candidate.setSiteAlias(name: name, url: url)
         try await store.save(candidate)
         saved = candidate
-        reset()
+        draft.siteAliases = candidate.siteAliases
+        if aliasesWereUnchanged {
+            siteAliases = candidate.effectiveSiteAliases.map { "\($0.name) = \($0.url)" }.joined(separator: "\n")
+        }
         onApplied?(candidate)
     }
 

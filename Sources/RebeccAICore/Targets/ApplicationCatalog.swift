@@ -32,6 +32,7 @@ public enum ApplicationCatalog {
         let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return ApplicationCatalogResult(candidates: [], inaccessibleDirectories: []) }
         var candidates: [TargetCandidate] = []
+        var seen = Set<String>()
         var inaccessible: [String] = []
         for directory in directories {
             let entries: [URL]
@@ -57,6 +58,7 @@ public enum ApplicationCatalog {
                 let path = entry.standardizedFileURL.resolvingSymlinksInPath().path
                 guard let target = try? FileTarget.resolve(path, allowDirectory: true), target.isDirectory else { continue }
                 let identity = "\(path)#\(target.device):\(target.inode)"
+                guard seen.insert(identity).inserted else { continue }
                 candidates.append(TargetCandidate(id: identity, label: displayName, kind: .application,
                     source: .applicationCatalog, address: path, bundleIdentifier: identifier))
             }
