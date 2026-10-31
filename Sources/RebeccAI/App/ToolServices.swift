@@ -54,12 +54,15 @@ final class ToolServices: ObservableObject {
 
     func cancel() { task?.cancel() }
 
-    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil) async throws -> ToolLoopResult {
+    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+              onStatus: @MainActor (String) -> Void = { _ in }) async throws -> ToolLoopResult {
         let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
                                   desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
                                   shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false)
         do {
             let options = settings?.model ?? ModelSettings()
+            let loaded = try await model.isModelLoaded(options.name)
+            onStatus(loaded ? "Обрабатываю запрос…" : "Модель загружается; первый ответ может занять время…")
             let loop = ToolLoop(model: model, runner: runner)
             let style = speechStyle
             let userName = settings?.userNames?.randomElement()
@@ -69,8 +72,16 @@ final class ToolServices: ObservableObject {
             await collectAuditWarning()
             return result
         } catch {
+            await recordDiagnostic(error)
             await collectAuditWarning()
             throw error
+        }
+    }
+
+    func recordDiagnostic(_ error: any Error) async {
+        let id = UUID()
+        if (try? await log.begin(id: id, name: "chat_diagnostic", source: .llm, arguments: [:])) != nil {
+            try? await log.finish(id: id, result: .failure(error))
         }
     }
 

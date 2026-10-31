@@ -30,6 +30,9 @@ func conversationChecks() -> [(String, Bool)] {
     let tooSmall = (try? ConversationHistory().requestMessages(system: String(repeating: "a", count: 4000), current: current, tools: [], contextTokens: 1024)) == nil
     var invalidTurn = false
     do { try history.append([OllamaMessage(role: "assistant", content: "wrong")]) } catch ConversationError.invalidTurn { invalidTurn = true } catch {}
+    var historyLimit = false, requestBudget = false
+    do { try history.append([OllamaMessage(role: "user", content: "test"), OllamaMessage(role: "assistant", content: String(repeating: "x", count: 16001))]) } catch ConversationError.historyLimit { historyLimit = true } catch {}
+    do { _ = try history.requestMessages(system: "test", current: current, tools: [], contextTokens: 1) } catch ConversationError.requestBudget { requestBudget = true } catch {}
     return [
         ("conversation keeps twelve whole recent turns", capped && invalidTurn),
         ("conversation validates user input", invalid),
@@ -39,5 +42,6 @@ func conversationChecks() -> [(String, Bool)] {
         ("context budget truncates tool output", shortened),
         ("context budget fits realistic tool schemas and Russian input", realistic != nil && russian != nil),
         ("context budget rejects oversized mandatory text", tooSmall),
+        ("history limit differs from request budget", historyLimit && requestBudget),
     ]
 }

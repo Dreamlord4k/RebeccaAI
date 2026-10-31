@@ -43,11 +43,16 @@ final class ChatViewModel: ObservableObject {
         task = Task {
             defer { busy = false; task = nil }
             do {
-                let response = try await services.chat(text: text, history: history, intent: intent)
+                let response = try await services.chat(text: text, history: history, intent: intent) { [weak self] status in
+                    self?.message = status
+                }
                 lines.append(ChatLine(role: "Ответ", text: response.reply))
                 if lines.count > 24 { lines.removeFirst(lines.count - 24) }
                 do { try history.append(response.turn); message = services.logError }
-                catch { message = "Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)" }
+                catch {
+                    message = "Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)"
+                    await services.recordDiagnostic(error)
+                }
                 services.onPoseChange?(.speaking)
             } catch is IntentChoiceRequired {
                 pendingIntentText = text

@@ -7,6 +7,7 @@ public struct LocalOllamaTransport: OllamaTransport {
               components.scheme == "http", components.host == "127.0.0.1", components.port == 11434,
               components.user == nil, components.password == nil else { throw OllamaError.invalidEndpoint }
         let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForResource = request.timeoutInterval
         configuration.connectionProxyDictionary = ["HTTPEnable": 0, "HTTPSEnable": 0, "SOCKSEnable": 0]
         let session = URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }

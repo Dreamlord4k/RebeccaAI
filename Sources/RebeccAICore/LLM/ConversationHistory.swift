@@ -1,12 +1,13 @@
 import Foundation
 
 public enum ConversationError: Error, LocalizedError, Sendable {
-    case invalidTurn, inputTooLong, contextLimit
+    case invalidTurn, inputTooLong, historyLimit, requestBudget
     public var errorDescription: String? {
         switch self {
         case .invalidTurn: "Не удалось сохранить диалог."
         case .inputTooLong: "Сообщение должно содержать от 1 до 4000 символов."
-        case .contextLimit: "Не удалось уместить запрос в контекст модели. Уменьшите текст или увеличьте контекст; некоторые действия могли уже выполниться — проверьте журнал перед повтором."
+        case .historyLimit: "Ответ получен, но этот ход слишком велик для сохранения в истории."
+        case .requestBudget: "Запрос не помещается в контекст модели. Сократите запрос или увеличьте контекст."
         }
     }
 }
@@ -26,7 +27,7 @@ public struct ConversationHistory: Sendable {
               messages.last?.toolCalls?.isEmpty != false else { throw ConversationError.invalidTurn }
         try Self.validateUserText(messages[0].content)
         let size = Self.characters(messages)
-        guard size <= 16000 else { throw ConversationError.contextLimit }
+        guard size <= 16000 else { throw ConversationError.historyLimit }
         turns.append(messages)
         while turns.count > 12 || turns.reduce(0, { $0 + Self.characters($1) }) > 16000 { turns.removeFirst() }
     }
@@ -37,7 +38,7 @@ public struct ConversationHistory: Sendable {
         guard current.first?.role == "user" else { throw ConversationError.invalidTurn }
         try Self.validateUserText(current[0].content)
         let limit = contextTokens - 512
-        guard limit > 0 else { throw ConversationError.contextLimit }
+        guard limit > 0 else { throw ConversationError.requestBudget }
         let systemMessage = OllamaMessage(role: "system", content: system)
         var older = turns
         var active = current.map(Self.boundedToolMessage)
@@ -65,7 +66,7 @@ public struct ConversationHistory: Sendable {
                 if try cost() <= limit { break }
             }
         }
-        guard try cost() <= limit else { throw ConversationError.contextLimit }
+        guard try cost() <= limit else { throw ConversationError.requestBudget }
         return combined()
     }
 

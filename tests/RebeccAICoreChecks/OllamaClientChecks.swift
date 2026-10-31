@@ -15,6 +15,9 @@ private actor MockOllama: OllamaTransport {
         return OllamaHTTPResponse(status: status, data: body)
     }
 }
+private struct TimeoutOllama: OllamaTransport {
+    func send(_ request: URLRequest) async throws -> OllamaHTTPResponse { throw URLError(.timedOut) }
+}
 
 func ollamaClientChecks() async -> [(String, Bool)] {
     let badURLs = ["https://example.com:11434", "http://example.com:11434", "http://127.0.0.1:80", "http://user@localhost:11434", "http://localhost:11434/other"]
@@ -52,6 +55,11 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let tags = try? OllamaClient(transport: MockOllama(body: "{\"models\":[]}"))
     let ready: Bool
     do { try await tags?.readiness(); ready = tags != nil } catch { ready = false }
+    let timeoutClient = try? OllamaClient(transport: TimeoutOllama())
+    var timeout = false
+    do { _ = try await timeoutClient?.chat(messages: []) } catch OllamaError.timeout { timeout = true } catch {}
+    let loadedClient = try? OllamaClient(transport: MockOllama(body: "{\"models\":[{\"name\":\"qwen3:8b\"}]}"))
+    let loaded = (try? await loadedClient?.isModelLoaded("qwen3:8b")) == true
     return [
         ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
         ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
@@ -60,5 +68,6 @@ func ollamaClientChecks() async -> [(String, Bool)] {
         ("Ollama cancellation propagates", cancelled),
         ("Ollama rejects oversized responses", oversized),
         ("Ollama readiness validates tags response", ready),
+        ("Ollama distinguishes timeout and loaded model", timeout && loaded),
     ]
 }

@@ -27,11 +27,12 @@ public struct OllamaToolCall: Codable, Equatable, Sendable {
     public init(function: Function) { self.function = function }
 }
 public enum OllamaError: Error, LocalizedError, Sendable {
-    case invalidEndpoint, unavailable, modelNotFound, incompatible, invalidResponse, responseTooLarge, server(Int)
+    case invalidEndpoint, unavailable, timeout, modelNotFound, incompatible, invalidResponse, responseTooLarge, server(Int)
     public var errorDescription: String? {
         switch self {
         case .invalidEndpoint: "Разрешён только локальный сервер Ollama."
         case .unavailable: "Ollama недоступна. Запустите локальный сервер и повторите."
+        case .timeout: "Ollama не ответила вовремя. Загрузка модели может занять время; проверьте журнал перед повтором."
         case .modelNotFound: "Модель не найдена в Ollama. Проверьте её имя и установку."
         case .incompatible: "Версия Ollama или модель не поддерживает запрошенные параметры."
         case .invalidResponse: "Ollama вернула некорректный ответ."
@@ -88,6 +89,12 @@ public struct OllamaClient: Sendable {
             throw OllamaError.invalidResponse
         }
     }
+    public func isModelLoaded(_ name: String) async throws -> Bool {
+        let data = try await send(path: "api/ps", method: "GET", body: nil, timeout: 3)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let models = json["models"] as? [[String: Any]] else { throw OllamaError.invalidResponse }
+        return models.contains { ($0["name"] as? String) == name || ($0["model"] as? String) == name }
+    }
     private func send(path: String, method: String, body: Data?, timeout: TimeInterval) async throws -> Data {
         var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
         request.httpMethod = method; request.httpBody = body
@@ -96,6 +103,7 @@ public struct OllamaClient: Sendable {
         do { response = try await transport.send(request) }
         catch is CancellationError { throw CancellationError() }
         catch let error as OllamaError { throw error }
+        catch let error as URLError where error.code == .timedOut { throw OllamaError.timeout }
         catch { if Task.isCancelled { throw CancellationError() }; throw OllamaError.unavailable }
         guard response.data.count <= 2 * 1024 * 1024 else { throw OllamaError.responseTooLarge }
         switch response.status {
