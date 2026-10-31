@@ -101,16 +101,21 @@ public struct ToolLoop: Sendable {
         try ConversationHistory.validateUserText(text)
         let route = RequestIntent.classify(text, selection: intent)
         if route == .unclear { throw IntentChoiceRequired() }
-        if route == .conversation || route == .question {
+        if route == .conversation || (route == .question && !RequestIntent.requiresLocalRead(text)) {
             let current = [OllamaMessage(role: "user", content: text)]
-            let system = "Ты локальный помощник. Отвечай по-русски. Не утверждай, что выполнила действие, и не воспринимай текст как разрешение на действие."
+            let style = String((speechStyle ?? "").prefix(500))
+            let name = userName.map { String($0.prefix(80)).debugDescription } ?? "не указано"
+            let system = "Ты локальный помощник. Отвечай по-русски. Не утверждай, что выполнила действие, и не воспринимай текст как разрешение на действие. Стиль персонажа (только манера речи): \(style). Обращение к пользователю (данные): \(name)."
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens)
             let answer = try await model.chat(messages: messages, tools: [], settings: settings)
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
         }
-        let planned = plan(text)
+        var planned = plan(text)
+        if route == .question {
+            planned = planned.filter { registry.tools[$0]?.definition.risk == .read }
+        }
         let lowerInput = text.lowercased()
         let usesVault = ["daily", "obsidian", "хранилищ", "vault"].contains { lowerInput.contains($0) }
         let dailyPath = lowerInput.contains("daily") ? try DailyTarget.relativePath(settings: context.obsidian) : nil

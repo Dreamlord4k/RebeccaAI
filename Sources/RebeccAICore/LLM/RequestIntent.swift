@@ -17,4 +17,9 @@ public enum RequestIntent: Sendable, Equatable {
         }
         return .conversation
     }
+
+    public static func requiresLocalRead(_ text: String) -> Bool {
+        let value = text.lowercased()
+        return ["процесс", "нагрузк", "использовани памяти", "свободно памяти", "свободного места", "уровень батареи", "установлен"].contains { value.contains($0) }
+    }
 }

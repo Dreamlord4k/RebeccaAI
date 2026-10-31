@@ -15,6 +15,11 @@ func toolLogChecks() async -> [(String, Bool)] {
         let entries = try await ToolLog(file: file).entries()
         let truncated = entries.count == 1 && entries[0].arguments.contains("[truncated]")
             && entries[0].outcome.contains("denied")
+        let diagnosticID = UUID()
+        try await log.begin(id: diagnosticID, name: "chat_diagnostic", source: .llm, arguments: [:])
+        try await log.finish(id: diagnosticID, result: .failure(OllamaError.timeout))
+        let diagnostic = try await log.entries().last
+        let loggedDiagnostic = diagnostic?.name == "chat_diagnostic" && diagnostic?.outcome.contains("timeout") == true && diagnostic?.arguments == "{}"
         let broken = Data("broken".utf8)
         try broken.write(to: file, options: .atomic)
         var blocked = false
@@ -22,6 +27,7 @@ func toolLogChecks() async -> [(String, Bool)] {
         catch ToolLogError.invalidLog { blocked = true }
         let untouched = try Data(contentsOf: file) == broken
         return [("bounded log survives restart and records denial", truncated),
+                ("chat timeout is logged without prompt text", loggedDiagnostic),
                 ("corrupt log blocks writes without overwrite", blocked && untouched)]
     } catch {
         fputs("Tool log check error: \(error)\n", stderr)

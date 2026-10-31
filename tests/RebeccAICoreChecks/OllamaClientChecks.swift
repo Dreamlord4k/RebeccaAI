@@ -18,6 +18,15 @@ private actor MockOllama: OllamaTransport {
 private struct TimeoutOllama: OllamaTransport {
     func send(_ request: URLRequest) async throws -> OllamaHTTPResponse { throw URLError(.timedOut) }
 }
+private struct UnavailableOllama: OllamaTransport {
+    func send(_ request: URLRequest) async throws -> OllamaHTTPResponse { throw URLError(.cannotConnectToHost) }
+}
+private final class StalledOllamaProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.path == "/stall" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {}
+    override func stopLoading() {}
+}
 
 func ollamaClientChecks() async -> [(String, Bool)] {
     let badURLs = ["https://example.com:11434", "http://example.com:11434", "http://127.0.0.1:80", "http://user@localhost:11434", "http://localhost:11434/other"]
@@ -58,8 +67,19 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let timeoutClient = try? OllamaClient(transport: TimeoutOllama())
     var timeout = false
     do { _ = try await timeoutClient?.chat(messages: []) } catch OllamaError.timeout { timeout = true } catch {}
+    let unavailableClient = try? OllamaClient(transport: UnavailableOllama())
+    var unavailable = false
+    do { _ = try await unavailableClient?.chat(messages: []) } catch OllamaError.unavailable { unavailable = true } catch {}
     let loadedClient = try? OllamaClient(transport: MockOllama(body: "{\"models\":[{\"name\":\"qwen3:8b\"}]}"))
     let loaded = (try? await loadedClient?.isModelLoaded("qwen3:8b")) == true
+    URLProtocol.registerClass(StalledOllamaProtocol.self)
+    var stalled = URLRequest(url: URL(string: "http://127.0.0.1:11434/stall")!, timeoutInterval: 0.25)
+    stalled.httpMethod = "GET"
+    let start = Date()
+    var boundedWait = false
+    do { _ = try await LocalOllamaTransport().send(stalled) }
+    catch { boundedWait = Date().timeIntervalSince(start) < 5 }
+    URLProtocol.unregisterClass(StalledOllamaProtocol.self)
     return [
         ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
         ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
@@ -68,6 +88,7 @@ func ollamaClientChecks() async -> [(String, Bool)] {
         ("Ollama cancellation propagates", cancelled),
         ("Ollama rejects oversized responses", oversized),
         ("Ollama readiness validates tags response", ready),
-        ("Ollama distinguishes timeout and loaded model", timeout && loaded),
+        ("Ollama distinguishes timeout, unavailable server and loaded model", timeout && unavailable && loaded && OllamaError.timeout.localizedDescription != OllamaError.unavailable.localizedDescription),
+        ("Ollama transport bounds a stalled response", boundedWait),
     ]
 }
