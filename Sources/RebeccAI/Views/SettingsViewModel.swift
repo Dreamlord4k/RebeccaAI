@@ -8,6 +8,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var temperature = "0.4"
     @Published var chatTemperature = "0.7"
     @Published var actionTemperature = "0.1"
+    @Published var conversationPersonaEnabled = true
     @Published var contextTokens = "8192"
     @Published var idleSeconds = "300"
     @Published var requestTimeoutSeconds = "120"
@@ -62,6 +63,7 @@ final class SettingsViewModel: ObservableObject {
         temperature = String(saved.model.temperature)
         chatTemperature = String(saved.model.chatTemperature)
         actionTemperature = String(saved.model.actionTemperature)
+        conversationPersonaEnabled = saved.conversationPersonaEnabled ?? true
         contextTokens = String(saved.model.contextTokens)
         idleSeconds = String(saved.model.idleSeconds)
         requestTimeoutSeconds = String(saved.model.requestTimeoutSeconds)
@@ -91,6 +93,7 @@ final class SettingsViewModel: ObservableObject {
     func save() async {
         guard !readOnly && !busy else { return }
         var candidate = draft
+        candidate.conversationPersonaEnabled = conversationPersonaEnabled
         errors = []
         if let value = Double(temperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.temperature = value }
         else { errors.append("model.temperature") }

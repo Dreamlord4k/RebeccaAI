@@ -18,6 +18,8 @@ final class ToolServices: ObservableObject {
     var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
     var speechStyle: String?
+    var conversationGuidance: String?
+    var dialogueExamples: [CharacterDialogueExample]?
 
     init() {
         let model = try! OllamaClient()
@@ -64,9 +66,12 @@ final class ToolServices: ObservableObject {
             onStatus(loaded ? "Обрабатываю запрос…" : "Модель загружается; первый ответ может занять время…")
             let loop = ToolLoop(model: model, runner: runner)
             let style = speechStyle
+            let guidance = conversationGuidance
+            let examples = dialogueExamples
+            let personaEnabled = settings?.conversationPersonaEnabled ?? true
             let userName = settings?.userNames?.randomElement()
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent)
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled)
             }
             await collectAuditWarning()
             return result

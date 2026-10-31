@@ -29,6 +29,7 @@ struct SettingsForm: View {
                 error("siteAliases", "Проверьте названия, повторы и адреса HTTP(S).")
             }
             Section("Локальная модель") {
+                Toggle("Манера персонажа в разговоре", isOn: $model.conversationPersonaEnabled)
                 TextField("Имя модели", text: $model.draft.model.name)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")
                 TextField("Температура разговора (0–2)", text: $model.chatTemperature)

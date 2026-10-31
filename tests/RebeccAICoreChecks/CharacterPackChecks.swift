@@ -18,7 +18,7 @@ func characterPackChecks() -> [(String, Bool)] {
         try Data(manifest.utf8).write(to: manifestURL)
         try Data("{\"greeting\":{\"neutral\":[\"Привет\"]}}".utf8).write(to: phrasesURL)
         let pack = try CharacterPackLoader.load(root: base, id: "other")
-        let other = pack.manifest.id == "other" && pack.phrases["greeting"]?["neutral"] == ["Привет"]
+        let other = pack.manifest.id == "other" && pack.manifest.conversationGuidance == nil && pack.manifest.dialogueExamples == nil && pack.phrases["greeting"]?["neutral"] == ["Привет"]
         let selection = CharacterPackLoader.select(root: base, preferredID: nil)?.manifest.id == "other"
             && CharacterPackLoader.select(root: base, preferredID: "missing") == nil
         let missing = pack.spriteURL(for: .idle) == nil

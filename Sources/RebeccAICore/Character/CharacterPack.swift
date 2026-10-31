@@ -32,19 +32,28 @@ public struct CharacterSprite: Codable, Equatable, Sendable {
     }
 }
 
+public struct CharacterDialogueExample: Codable, Equatable, Sendable {
+    public let user: String
+    public let assistant: String
+}
+
 public struct CharacterManifest: Codable, Equatable, Sendable {
     public let schemaVersion: Int
     public let id: String
     public let displayName: String
     public let palette: CharacterPalette
     public let speechStyle: String
+    public let conversationGuidance: String?
+    public let dialogueExamples: [CharacterDialogueExample]?
     public let sprites: [String: CharacterSprite]
 
     func validate(directoryID: String) throws {
         guard schemaVersion == 1, id == directoryID,
               id.range(of: "^[a-z0-9][a-z0-9_-]{0,63}$", options: .regularExpression) != nil,
               !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, displayName.count <= 100,
-              speechStyle.count <= 500, palette.valid,
+              speechStyle.count <= 500, (conversationGuidance?.count ?? 0) <= 1000,
+              (dialogueExamples?.count ?? 0) <= 5,
+              dialogueExamples?.allSatisfy({ !$0.user.isEmpty && !$0.assistant.isEmpty && $0.user.count <= 400 && $0.assistant.count <= 600 }) != false, palette.valid,
               sprites.allSatisfy({ CharacterPose(rawValue: $0.key) != nil && $0.value.valid }) else {
             throw CharacterPackError.invalidManifest
         }

@@ -96,7 +96,8 @@ public struct ToolLoop: Sendable {
 
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
                     context: ToolContext, speechStyle: String? = nil, userName: String? = nil,
-                    intent: RequestIntent? = nil) async throws -> ToolLoopResult {
+                    intent: RequestIntent? = nil, conversationGuidance: String? = nil,
+                    dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let route = RequestIntent.classify(text, selection: intent)
         var profileSettings = settings
@@ -104,7 +105,7 @@ public struct ToolLoop: Sendable {
         if route == .unclear { throw IntentChoiceRequired() }
         if route == .conversation || (route == .question && !RequestIntent.requiresLocalRead(text)) {
             let current = [OllamaMessage(role: "user", content: text)]
-            let system = ConversationPrompt.chat(speechStyle: speechStyle, userName: userName)
+            let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil, userName: userName, guidance: personaEnabled ? conversationGuidance : nil, examples: personaEnabled ? dialogueExamples : nil)
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
             let answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
