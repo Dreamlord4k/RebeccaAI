@@ -34,6 +34,13 @@ private struct FailShellInvoker: ToolInvoking {
         .object(["exitCode": .integer(7), "stdout": .string(""), "stderr": .string("ошибка")])
     }
 }
+private struct SuggestedApplicationPort: ApplicationTargetPort {
+    func findApplications(named name: String) async -> ApplicationCatalogResult {
+        let app = TargetCandidate(id: "textedit", label: "TextEdit", kind: .application, source: .applicationCatalog, address: "/Applications/TextEdit.app", bundleIdentifier: "com.apple.TextEdit")
+        return ApplicationCatalogResult(candidates: name == "TextEdit" ? [app] : [], inaccessibleDirectories: [])
+    }
+    func launchApplication(_ candidate: TargetCandidate) async throws -> ApplicationLaunchStatus { throw DesktopLinkError.unavailable }
+}
 private struct LoopAudit: ToolAudit {
     func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {}
     func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
@@ -94,6 +101,11 @@ func toolLoopChecks() async -> [(String, Bool)] {
     var guessBlocked = false
     do { _ = try await ToolLoop(model: guessModel, runner: runner, registry: registry).run(text: "открой ulearn", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
     catch ToolLoopError.unverifiedTarget { guessBlocked = true } catch {}
+    let proposalCall = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_app_named", arguments: ["name": .string("TextEdit")]))])
+    let proposalModel = LoopModel([proposalCall])
+    var proposalShown = false
+    do { _ = try await ToolLoop(model: proposalModel, runner: runner, registry: registry).run(text: "открой блокнот", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(applicationTargets: SuggestedApplicationPort())) }
+    catch let choice as ApplicationChoiceRequired { proposalShown = choice.candidates.first?.label == "TextEdit" } catch {}
     let repeatModel = LoopModel([call("loop_read")])
     var limited = false
     do { _ = try await ToolLoop(model: repeatModel, runner: runner, registry: registry).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
@@ -126,6 +138,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("nonzero shell exit cannot be reported as success", shellFailure),
         ("Obsidian dispatch does not claim observed window", dispatchAccurate),
         ("invented website URL is blocked", guessBlocked),
+        ("model suggested application requires user choice", proposalShown),
         ("tool loop respects cancellation", cancelled),
     ]
 }

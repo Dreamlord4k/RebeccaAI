@@ -15,7 +15,8 @@ public enum FindApplicationsTool: Tool {
                          "bundleId": .string(candidate.bundleIdentifier ?? "")])
             }),
             "inaccessibleDirectories": .array(result.inaccessibleDirectories.map { .string($0) }),
-            "scope": .string("Поиск ограничен папками Applications; отсутствие в списке не доказывает, что приложения нет на компьютере.")
+            "scope": .string("Поиск ограничен папками Applications; отсутствие в списке не доказывает, что приложения нет на компьютере."),
+            "hint": .string("Если пользователь просит открыть приложение и поиск по прозвищу пуст, предложи вероятное официальное название через open_app_named. Если пользователь только проверяет установку, не запускай ничего.")
         ])
     }
 }

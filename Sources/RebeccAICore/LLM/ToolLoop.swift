@@ -83,6 +83,7 @@ public struct ToolLoop: Sendable {
         var websiteDispatched = false
         var applicationStatus: (name: String, active: Bool)?
         var applicationLookup: (name: String, count: Int, incomplete: Bool)?
+        var attemptedSemanticSuggestion = false
         var writtenPaths: [String] = []
         for _ in 0..<8 {
             try Task.checkCancellation()
@@ -103,6 +104,26 @@ public struct ToolLoop: Sendable {
                     }
                 }
                 guard !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
+                let isOpeningApplication = ["открой", "открыть", "запусти", "запустить"].contains { text.lowercased().contains($0) }
+                let notFound = unresolved["open_app_named"] != nil || (applicationLookup?.count == 0 && applicationLookup?.incomplete == false)
+                if !attemptedSemanticSuggestion && isOpeningApplication && notFound, let applications = context.applicationTargets {
+                    attemptedSemanticSuggestion = true
+                    let prompt = "Назови одно наиболее вероятное официальное имя приложения macOS для запроса пользователя. Ответь только названием приложения, без пояснений. Если не знаешь, ответь UNKNOWN."
+                    do {
+                        let proposed = try await model.chat(messages: [OllamaMessage(role: "system", content: prompt),
+                                                                      OllamaMessage(role: "user", content: text)], tools: [], settings: settings)
+                        let name = proposed.content.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'«».")))
+                        if proposed.toolCalls?.isEmpty != false, !name.isEmpty, name.count <= 100,
+                           !name.contains(where: \.isNewline), name.uppercased() != "UNKNOWN" {
+                            let candidates = await applications.findApplications(named: name)
+                            if candidates.inaccessibleDirectories.isEmpty, !candidates.candidates.isEmpty {
+                                throw ApplicationChoiceRequired(name: name, candidates: candidates.candidates)
+                            }
+                        }
+                    } catch let choice as ApplicationChoiceRequired { throw choice }
+                    catch is CancellationError { throw CancellationError() }
+                    catch { /* Preserve the original failure if semantic resolution fails. */ }
+                }
                 if !unresolved.isEmpty {
                     let details = unresolved.keys.sorted().map { "\($0): \(unresolved[$0]!)" }.joined(separator: "; ")
                     let honest = "Не удалось выполнить: \(details). Проверь журнал перед повтором: предыдущие действия могли выполниться."
@@ -160,12 +181,15 @@ public struct ToolLoop: Sendable {
                     let input = text.lowercased()
                     let subject = input.replacingOccurrences(of: "^(открой|открыть|запусти|запустить)\\s+", with: "", options: .regularExpression)
                         .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-                    guard Self.userMentioned(name, in: text) || ApplicationCatalog.equivalent(name, subject) else {
-                        throw ToolLoopError.unverifiedTarget
-                    }
                     let checkOnly = input.contains("установлен") || input.contains("проверь")
                     let explicitlyOpen = ["открой", "открыть", "запусти", "запустить"].contains { input.contains($0) }
                     if checkOnly && !explicitlyOpen { throw ToolLoopError.unverifiedTarget }
+                    if !Self.userMentioned(name, in: text) && !ApplicationCatalog.equivalent(name, subject) {
+                        guard explicitlyOpen, let applications = context.applicationTargets else { throw ToolLoopError.unverifiedTarget }
+                        let proposals = await applications.findApplications(named: name)
+                        guard proposals.inaccessibleDirectories.isEmpty, !proposals.candidates.isEmpty else { throw ToolLoopError.unverifiedTarget }
+                        throw ApplicationChoiceRequired(name: name, candidates: proposals.candidates)
+                    }
                 }
                 var invokedName = call.function.name
                 if invokedName == "open_app_named", case let .string(name)? = call.function.arguments["name"],

@@ -5,6 +5,7 @@ struct ApplicationTargetAdapter: ApplicationTargetPort {
     func findApplications(named name: String) async -> ApplicationCatalogResult {
         let roots = [URL(fileURLWithPath: "/Applications"),
                      URL(fileURLWithPath: "/System/Applications"),
+                     URL(fileURLWithPath: "/System/Applications/Utilities"),
                      FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")]
         return await Task.detached { ApplicationCatalog.scan(directories: roots, matching: name) }.value
     }

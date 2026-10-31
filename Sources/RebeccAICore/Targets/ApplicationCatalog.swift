@@ -63,7 +63,7 @@ public enum ApplicationCatalog {
             let entries: [URL]
             do {
                 entries = try FileManager.default.contentsOfDirectory(at: directory,
-                    includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+                    includingPropertiesForKeys: [.isDirectoryKey], options: [])
             } catch {
                 let nsError = error as NSError
                 if nsError.domain != NSCocoaErrorDomain || nsError.code != NSFileReadNoSuchFileError {
