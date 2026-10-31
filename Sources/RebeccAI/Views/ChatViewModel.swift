@@ -89,7 +89,7 @@ final class ChatViewModel: ObservableObject {
         guard let choice = applicationChoice, choice.candidates.contains(candidate), let bundleID = candidate.bundleIdentifier else { return }
         applicationChoice = nil
         message = ""
-        services.start(name: "open_app_choice", arguments: ["name": .string(choice.name), "path": .string(candidate.address), "bundleId": .string(bundleID), "candidateId": .string(candidate.id)])
+        services.startSelectedApplication(arguments: ["name": .string(choice.name), "path": .string(candidate.address), "bundleId": .string(bundleID), "candidateId": .string(candidate.id)])
     }
     func cancelChoice() { applicationChoice = nil; message = "Выбор отменён." }
     func cancel() { task?.cancel() }

@@ -42,6 +42,7 @@ private actor TargetProbe: ApplicationTargetPort {
         return ApplicationLaunchStatus(processID: 123, isActive: false)
     }
 }
+private struct TargetDeny: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { false } }
 private struct TargetAllow: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { true } }
 private struct TargetAudit: ToolAudit {
     func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {}
@@ -65,7 +66,14 @@ func targetExecutionChecks() async -> [(String, Bool)] {
     let afterStale = await port.launchCount
     let chosen = try? await runner.invoke(name: "open_app_choice", arguments: ["name": .string("Telegram"), "path": .string(second.address), "bundleId": .string("test.two"), "candidateId": .string("two")], source: .ui, context: context)
     let after = await port.launchCount
-    return [("lookup is read-only and ambiguity requires selection", lookup != nil && ambiguity && before == 0),
+    let denyRunner = ToolRunner(registry: .builtins, approver: TargetDeny(), audit: TargetAudit())
+    let choiceArgs: [String: ToolValue] = ["name": .string("Telegram"), "path": .string(first.address), "bundleId": .string("test.one"), "candidateId": .string("one")]
+    var deniedModel = false
+    do { _ = try await denyRunner.invoke(name: "open_app_choice", arguments: choiceArgs, source: .llm, context: context) } catch ToolRunnerError.denied { deniedModel = true } catch {}
+    let explicitChoice = try? await denyRunner.invoke(name: "open_app_choice", arguments: choiceArgs, source: .userSelection, context: context)
+    let finalCount = await port.launchCount
+    return [("model cannot impersonate explicit user selection", deniedModel && explicitChoice != nil && finalCount == 2),
+            ("lookup is read-only and ambiguity requires selection", lookup != nil && ambiguity && before == 0),
             ("stale application choice cannot launch", staleRejected && afterStale == 0),
             ("selected application launches once with honest status", after == 1 && chosen == .object(["status": .string("launched"), "name": .string("Telegram"), "pid": .integer(123)]))]
 }

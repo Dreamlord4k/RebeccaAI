@@ -39,9 +39,17 @@ final class ToolServices: ObservableObject {
     }
 
     func start(name: String, arguments: [String: ToolValue]) {
+        start(name: name, arguments: arguments, source: .ui)
+    }
+
+    func startSelectedApplication(arguments: [String: ToolValue]) {
+        start(name: "open_app_choice", arguments: arguments, source: .userSelection)
+    }
+
+    private func start(name: String, arguments: [String: ToolValue], source: ToolSource) {
         guard !busy, task == nil else { return }
         onPoseChange?(.thinking)
-        task = Task { await invoke(name: name, arguments: arguments); task = nil }
+        task = Task { await invoke(name: name, arguments: arguments, source: source); task = nil }
     }
 
     func cancel() { task?.cancel() }
@@ -66,12 +74,12 @@ final class ToolServices: ObservableObject {
         }
     }
 
-    private func invoke(name: String, arguments: [String: ToolValue]) async {
+    private func invoke(name: String, arguments: [String: ToolValue], source: ToolSource) async {
         busy = true
         status = "Выполняется…"
         defer { busy = false }
         do {
-            let result = try await runner.invoke(name: name, arguments: arguments, source: .ui,
+            let result = try await runner.invoke(name: name, arguments: arguments, source: source,
                                                  context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false))
             status = ToolResultText.render(name: name, value: result)
             onPoseChange?(.pleased)
