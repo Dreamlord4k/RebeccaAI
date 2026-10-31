@@ -37,6 +37,7 @@ public struct Settings: Codable, Equatable, Sendable {
         }
         if !obsidian.vaultPath.isEmpty && !obsidian.vaultPath.hasPrefix("/") { errors.append("obsidian.vaultPath") }
         if obsidian.vaultName.count > 200 { errors.append("obsidian.vaultName") }
+        if !DailyTarget.validFolder(obsidian.dailyFolder) { errors.append("obsidian.dailyFolder") }
         if model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.name.count > 100 {
             errors.append("model.name")
         }
@@ -76,7 +77,15 @@ public struct QuietSettings: Codable, Equatable, Sendable {
 public struct ObsidianSettings: Codable, Equatable, Sendable {
     public var vaultPath = ""
     public var vaultName = ""
+    public var dailyFolder = ""
     public init() {}
+    private enum CodingKeys: String, CodingKey { case vaultPath, vaultName, dailyFolder }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        vaultPath = try values.decode(String.self, forKey: .vaultPath)
+        vaultName = try values.decode(String.self, forKey: .vaultName)
+        dailyFolder = try values.decodeIfPresent(String.self, forKey: .dailyFolder) ?? ""
+    }
 }
 
 public struct ModelSettings: Codable, Equatable, Sendable {

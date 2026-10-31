@@ -101,6 +101,9 @@ public struct ToolLoop: Sendable {
         }
         let allowed = ToolPlan.names(for: text)
         let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
+        let lowerInput = text.lowercased()
+        let usesVault = ["daily", "obsidian", "хранилищ", "vault"].contains { lowerInput.contains($0) }
+        let dailyPath = lowerInput.contains("daily") ? try DailyTarget.relativePath(settings: context.obsidian) : nil
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = "^(открой|открыть|запусти|запустить)\\s+"
         var attemptedSemanticSuggestion = false
@@ -137,7 +140,9 @@ public struct ToolLoop: Sendable {
         var writtenPaths: [String] = []
         for _ in 0..<8 {
             try Task.checkCancellation()
-            let messages = try history.requestMessages(system: ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: context.obsidian),
+            var system = ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: usesVault ? context.obsidian : nil)
+            if let dailyPath { system += "\nОтносительная цель daily внутри vault: \(dailyPath.debugDescription)." }
+            let messages = try history.requestMessages(system: system,
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
             let reply = try await model.chat(messages: messages, tools: schemas, settings: settings)
             try Task.checkCancellation()
@@ -239,7 +244,11 @@ public struct ToolLoop: Sendable {
                 }
                 let output: String
                 do {
-                    let value = try await runner.invoke(name: invokedName, arguments: call.function.arguments,
+                    var arguments = call.function.arguments
+                    if case let .string(path)? = arguments["path"], path == "~" || path.hasPrefix("~/") {
+                        arguments["path"] = .string(DailyTarget.resolveHome(path))
+                    }
+                    let value = try await runner.invoke(name: invokedName, arguments: arguments,
                                                         source: .llm, context: context)
                     if call.function.name == "run_shell", case let .object(fields) = value,
                        case let .integer(code)? = fields["exitCode"], code != 0 { throw ShellExitError(code: code) }

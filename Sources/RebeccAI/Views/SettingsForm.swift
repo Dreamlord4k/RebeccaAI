@@ -56,6 +56,8 @@ struct SettingsForm: View {
                 error("obsidian.vaultPath", "Укажите абсолютный путь или оставьте поле пустым.")
                 TextField("Имя хранилища", text: $model.draft.obsidian.vaultName)
                 error("obsidian.vaultName", "Имя не должно превышать 200 символов.")
+                TextField("Папка daily относительно хранилища", text: $model.draft.obsidian.dailyFolder)
+                error("obsidian.dailyFolder", "Укажите относительную папку без . и .. или оставьте поле пустым.")
             }
             Section("Система") {
                 TextField("Горячая клавиша буфера", text: $model.draft.hotkeys.clipboard)
