@@ -12,7 +12,29 @@ public struct ApplicationCatalogResult: Sendable {
 
 public enum ApplicationCatalog {
     public static func equivalent(_ first: String, _ second: String) -> Bool {
-        normalized(first) == normalized(second) && !normalized(first).isEmpty
+        matchDistance(first, second) != nil
+    }
+
+    private static func matchDistance(_ first: String, _ second: String) -> Int? {
+        let a = Array(normalized(first)), b = Array(normalized(second))
+        guard !a.isEmpty, !b.isEmpty, a.count <= 200, b.count <= 200 else { return nil }
+        if a == b { return 0 }
+        let minimumLength = min(a.count, b.count)
+        let limit = minimumLength >= 8 ? 2 : (minimumLength >= 4 ? 1 : 0)
+        guard limit > 0, abs(a.count - b.count) <= limit else { return nil }
+        var rows = Array(repeating: Array(repeating: 0, count: b.count + 1), count: a.count + 1)
+        for i in 0...a.count { rows[i][0] = i }
+        for j in 0...b.count { rows[0][j] = j }
+        for i in 1...a.count {
+            for j in 1...b.count {
+                let cost = a[i - 1] == b[j - 1] ? 0 : 1
+                rows[i][j] = min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
+                if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] {
+                    rows[i][j] = min(rows[i][j], rows[i - 2][j - 2] + 1)
+                }
+            }
+        }
+        return rows[a.count][b.count] <= limit ? rows[a.count][b.count] : nil
     }
 
     private static func normalized(_ value: String) -> String {
@@ -32,6 +54,7 @@ public enum ApplicationCatalog {
         let query = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return ApplicationCatalogResult(candidates: [], inaccessibleDirectories: []) }
         var candidates: [TargetCandidate] = []
+        var bestDistance: Int?
         var seen = Set<String>()
         var inaccessible: [String] = []
         for directory in directories {
@@ -54,7 +77,14 @@ public enum ApplicationCatalog {
                     ?? (bundle.infoDictionary?["CFBundleName"] as? String)
                     ?? entry.deletingPathExtension().lastPathComponent
                 let fileName = entry.deletingPathExtension().lastPathComponent
-                guard equivalent(displayName, query) || equivalent(fileName, query) else { continue }
+                let distances = [matchDistance(displayName, query), matchDistance(fileName, query)].compactMap { $0 }
+                guard let distance = distances.min() else { continue }
+                if let bestDistance, distance > bestDistance { continue }
+                if bestDistance == nil || distance < bestDistance! {
+                    candidates.removeAll()
+                    seen.removeAll()
+                    bestDistance = distance
+                }
                 let path = entry.standardizedFileURL.resolvingSymlinksInPath().path
                 guard let target = try? FileTarget.resolve(path, allowDirectory: true), target.isDirectory else { continue }
                 let identity = "\(path)#\(target.device):\(target.inode)"

@@ -21,7 +21,7 @@ func targetResolutionChecks() -> [(String, Bool)] {
         }
         let found = ApplicationCatalog.scan(directories: [base.appendingPathComponent("one"), base.appendingPathComponent("two")], matching: "telegram")
         return [
-            ("Russian Telegram variants resolve without broad substring matching", ["тг", "телеграм", "телеграмммм"].allSatisfy { ApplicationCatalog.equivalent($0, "Telegram") } && !ApplicationCatalog.equivalent("телеграм2", "Telegram")),
+            ("Russian Telegram variants resolve without broad substring matching", ["тг", "телеграм", "телеграмммм"].allSatisfy { ApplicationCatalog.equivalent($0, "Telegram") } && ApplicationCatalog.equivalent("телегрма", "Telegram") && ApplicationCatalog.equivalent("телегрм", "Telegram") && !ApplicationCatalog.equivalent("браузер", "Telegram")),
             ("site resolver accepts explicit URLs and unique aliases only", alias == .resolved(URL(string: "https://ulearn.me")!) && explicit == .resolved(URL(string: "https://example.com/a")!) && unknown == .needsClarification && badScheme == .needsClarification && ambiguous == .needsClarification),
             ("application catalog keeps distinct copies", found.candidates.count == 2 && Set(found.candidates.map(\.address)).count == 2 && found.inaccessibleDirectories.isEmpty),
         ]
