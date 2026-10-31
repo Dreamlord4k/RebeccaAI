@@ -2,7 +2,8 @@ import Darwin
 import Foundation
 
 public struct ShellExecutor: ShellPort {
-    public init() {}
+    private let timeoutSeconds: Int
+    public init(timeoutSeconds: Int = AgentLimits.defaultTimeoutSeconds) { self.timeoutSeconds = timeoutSeconds }
     public func run(command: String) async throws -> ShellResult {
         try await execute(executable: "/bin/zsh", arguments: ["-f", "-c", command])
     }
@@ -10,7 +11,8 @@ public struct ShellExecutor: ShellPort {
         try await execute(executable: command.executable, arguments: command.arguments)
     }
     private func execute(executable: String, arguments: [String]) async throws -> ShellResult {
-        let job = ShellJob(executable: executable, arguments: arguments)
+        guard AgentLimits.timeoutRange.contains(timeoutSeconds) else { throw ShellError.invalidTimeout }
+        let job = ShellJob(executable: executable, arguments: arguments, timeoutSeconds: timeoutSeconds)
         return try await withTaskCancellationHandler {
             let result = try await Task.detached { try job.execute() }.value
             try Task.checkCancellation()
@@ -24,7 +26,8 @@ private final class ShellJob: @unchecked Sendable {
     private var cancelled = false
     private let executable: String
     private let arguments: [String]
-    init(executable: String, arguments: [String]) { self.executable = executable; self.arguments = arguments }
+    private let timeoutSeconds: TimeInterval
+    init(executable: String, arguments: [String], timeoutSeconds: Int) { self.executable = executable; self.arguments = arguments; self.timeoutSeconds = TimeInterval(timeoutSeconds) }
     func cancel() { lock.lock(); cancelled = true; lock.unlock() }
     private func isCancelled() -> Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
 
@@ -72,7 +75,7 @@ private final class ShellJob: @unchecked Sendable {
         while true {
             if !openStreams.contains(true), waitpid(pid, &status, WNOHANG) == pid { reaped = true; break }
             let now = ProcessInfo.processInfo.systemUptime
-            if stopping == nil && (isCancelled() || now - start >= 30) {
+            if stopping == nil && (isCancelled() || now - start >= timeoutSeconds) {
                 timedOut = !isCancelled(); stopping = now; kill(-pid, SIGTERM); kill(pid, SIGTERM)
             }
             if let stopping, now - stopping >= 1 { kill(-pid, SIGKILL); kill(pid, SIGKILL); break }

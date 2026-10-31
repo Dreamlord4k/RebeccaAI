@@ -79,6 +79,10 @@ public struct ToolRunner: Sendable {
     }
 
     private func perform(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        if let seconds = context.toolTimeoutSeconds, !AgentLimits.timeoutRange.contains(seconds) {
+            throw ToolRunnerError.invalidArguments("toolTimeoutSeconds")
+        }
+        let timeout = context.toolTimeoutSeconds.map { UInt64($0) * 1_000_000_000 } ?? timeoutNanoseconds
         guard let tool = registry.tools[name] else { throw ToolRunnerError.unknownTool }
         let validated: ToolArguments
         do { validated = try tool.definition.validate(arguments) }
@@ -102,19 +106,19 @@ public struct ToolRunner: Sendable {
             let request = ApprovalRequest(id: UUID(), name: name, risk: tool.definition.risk,
                                           arguments: validated.values, preview: preview)
             let automatic = tool.definition.risk == .write && tool.definition.automaticApprovalSources.contains(source)
-            let approved = (bypass || automatic) ? true : try await withTimeout { try await approver.approve(request) }
+            let approved = (bypass || automatic) ? true : try await withTimeout(timeout) { try await approver.approve(request) }
             try Task.checkCancellation()
             guard approved else { throw ToolRunnerError.denied }
         }
         try Task.checkCancellation()
-        return try await withTimeout { try await action.execute() }
+        return try await withTimeout(timeout) { try await action.execute() }
     }
 
-    private func withTimeout<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
+    private func withTimeout<T: Sendable>(_ timeout: UInt64, _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         try await withThrowingTaskGroup(of: T.self) { group in
             group.addTask { try await operation() }
             group.addTask {
-                try await Task.sleep(nanoseconds: timeoutNanoseconds)
+                try await Task.sleep(nanoseconds: timeout)
                 throw ToolRunnerError.timeout
             }
             defer { group.cancelAll() }

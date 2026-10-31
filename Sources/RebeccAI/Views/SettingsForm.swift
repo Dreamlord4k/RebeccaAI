@@ -37,6 +37,10 @@ struct SettingsForm: View {
                 error("model.contextTokens", "Введите целое число от 2048 до 32768.")
                 TextField("Выгружать после простоя, секунд (30–3600)", text: $model.idleSeconds)
                 error("model.idleSeconds", "Введите целое число от 30 до 3600.")
+                TextField("Ожидание ответа Ollama, секунд (1–3600)", text: $model.requestTimeoutSeconds)
+                error("model.requestTimeoutSeconds", "Введите целое число от 1 до 3600.")
+                TextField("Ожидание инструмента, секунд (1–3600)", text: $model.toolTimeoutSeconds)
+                error("model.toolTimeoutSeconds", "Введите целое число от 1 до 3600.")
             }
             Section("Тихий режим") {
                 Toggle("Включить тихий режим", isOn: $model.draft.quiet.enabled)

@@ -8,6 +8,8 @@ final class SettingsViewModel: ObservableObject {
     @Published var temperature = "0.4"
     @Published var contextTokens = "8192"
     @Published var idleSeconds = "300"
+    @Published var requestTimeoutSeconds = "120"
+    @Published var toolTimeoutSeconds = "120"
     @Published var bundleIDs = ""
     @Published var characterID = ""
     @Published var userNames = ""
@@ -58,6 +60,8 @@ final class SettingsViewModel: ObservableObject {
         temperature = String(saved.model.temperature)
         contextTokens = String(saved.model.contextTokens)
         idleSeconds = String(saved.model.idleSeconds)
+        requestTimeoutSeconds = String(saved.model.requestTimeoutSeconds)
+        toolTimeoutSeconds = String(saved.model.toolTimeoutSeconds)
         bundleIDs = saved.quiet.bundleIds.joined(separator: "\n")
         characterID = saved.characterId ?? ""
         userNames = (saved.userNames ?? []).joined(separator: "\n")
@@ -90,6 +94,10 @@ final class SettingsViewModel: ObservableObject {
         else { errors.append("model.contextTokens") }
         if let value = Int(idleSeconds) { candidate.model.idleSeconds = value }
         else { errors.append("model.idleSeconds") }
+        if let value = Int(requestTimeoutSeconds) { candidate.model.requestTimeoutSeconds = value }
+        else { errors.append("model.requestTimeoutSeconds") }
+        if let value = Int(toolTimeoutSeconds) { candidate.model.toolTimeoutSeconds = value }
+        else { errors.append("model.toolTimeoutSeconds") }
         candidate.quiet.bundleIds = bundleIDs.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         candidate.characterId = characterID.isEmpty ? nil : characterID

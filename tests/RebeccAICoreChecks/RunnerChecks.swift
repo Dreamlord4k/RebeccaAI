@@ -103,6 +103,13 @@ func runnerChecks() async -> [(String, Bool)] {
     do { _ = try await timed.invoke(name: "write_fixture", arguments: changed, source: .ui) }
     catch ToolRunnerError.timeout { timeout = true } catch {}
     let noneAfterTimeout = await RunnerProbe.shared.values.isEmpty
+    let slowWithConfiguredTimeout = ToolRunner(registry: registry, approver: TestApprover(answer: true),
+                                               audit: TestAudit(), timeoutNanoseconds: 20_000_000)
+    let configuredResult = try? await slowWithConfiguredTimeout.invoke(name: "slow_fixture", arguments: [:], source: .ui, context: ToolContext(toolTimeoutSeconds: 1))
+    var invalidTimeout = false
+    do { _ = try await slowWithConfiguredTimeout.invoke(name: "slow_fixture", arguments: [:], source: .ui, context: ToolContext(toolTimeoutSeconds: 0)) }
+    catch ToolRunnerError.invalidArguments { invalidTimeout = true } catch {}
+    await RunnerProbe.shared.reset()
 
     let cancelApproval = TestApprover(answer: true, delay: 200_000_000)
     let cancelDuringApproval = ToolRunner(registry: registry, approver: cancelApproval, audit: TestAudit())
@@ -155,6 +162,7 @@ func runnerChecks() async -> [(String, Bool)] {
         ("denied write does not run", deniedCorrectly && noneAfterDenial),
         ("audit failure prevents action", noneAfterAuditFailure),
         ("approval timeout prevents action", timeout && noneAfterTimeout),
+        ("tool runner uses configured timeout and rejects invalid value", configuredResult == .boolean(true) && invalidTimeout),
         ("cancelled approval prevents action", approvalStarted && approvalCancelled && noneAfterCancel),
         ("full queue rejects another call", started && overflow),
         ("queued cancellation does not execute and releases queue", occupyingStarted && enqueued && cancelled

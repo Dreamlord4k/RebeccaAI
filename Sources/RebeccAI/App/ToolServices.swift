@@ -55,11 +55,11 @@ final class ToolServices: ObservableObject {
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
               onStatus: @MainActor (String) -> Void = { _ in }) async throws -> ToolLoopResult {
+        let options = settings?.model ?? ModelSettings()
         let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
                                   desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
-                                  shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false)
+                                  shell: ShellExecutor(timeoutSeconds: options.toolTimeoutSeconds), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false, toolTimeoutSeconds: options.toolTimeoutSeconds)
         do {
-            let options = settings?.model ?? ModelSettings()
             let loaded = try await model.isModelLoaded(options.name)
             onStatus(loaded ? "Обрабатываю запрос…" : "Модель загружается; первый ответ может занять время…")
             let loop = ToolLoop(model: model, runner: runner)
@@ -89,8 +89,9 @@ final class ToolServices: ObservableObject {
         status = "Выполняется…"
         defer { busy = false }
         do {
+            let timeout = settings?.model.toolTimeoutSeconds ?? AgentLimits.defaultTimeoutSeconds
             let result = try await runner.invoke(name: name, arguments: arguments, source: source,
-                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false))
+                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(timeoutSeconds: timeout), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false, toolTimeoutSeconds: timeout))
             status = ToolResultText.render(name: name, value: result)
             onPoseChange?(.pleased)
         } catch ToolRunnerError.denied {

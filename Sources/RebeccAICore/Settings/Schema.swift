@@ -44,6 +44,8 @@ public struct Settings: Codable, Equatable, Sendable {
         if !model.temperature.isFinite || !(0...2).contains(model.temperature) { errors.append("model.temperature") }
         if !(2048...32768).contains(model.contextTokens) { errors.append("model.contextTokens") }
         if !(30...3600).contains(model.idleSeconds) { errors.append("model.idleSeconds") }
+        if !AgentLimits.timeoutRange.contains(model.requestTimeoutSeconds) { errors.append("model.requestTimeoutSeconds") }
+        if !AgentLimits.timeoutRange.contains(model.toolTimeoutSeconds) { errors.append("model.toolTimeoutSeconds") }
         if hotkeys.clipboard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hotkeys.clipboard.count > 100 {
             errors.append("hotkeys.clipboard")
         }
@@ -93,7 +95,19 @@ public struct ModelSettings: Codable, Equatable, Sendable {
     public var temperature = 0.4
     public var contextTokens = 8192
     public var idleSeconds = 300
+    public var requestTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
+    public var toolTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
     public init() {}
+    private enum CodingKeys: String, CodingKey { case name, temperature, contextTokens, idleSeconds, requestTimeoutSeconds, toolTimeoutSeconds }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = try values.decode(String.self, forKey: .name)
+        temperature = try values.decode(Double.self, forKey: .temperature)
+        contextTokens = try values.decode(Int.self, forKey: .contextTokens)
+        idleSeconds = try values.decode(Int.self, forKey: .idleSeconds)
+        requestTimeoutSeconds = try values.decodeIfPresent(Int.self, forKey: .requestTimeoutSeconds) ?? AgentLimits.defaultTimeoutSeconds
+        toolTimeoutSeconds = try values.decodeIfPresent(Int.self, forKey: .toolTimeoutSeconds) ?? AgentLimits.defaultTimeoutSeconds
+    }
 }
 
 public struct HotkeySettings: Codable, Equatable, Sendable {

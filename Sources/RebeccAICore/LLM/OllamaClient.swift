@@ -61,11 +61,12 @@ public struct OllamaClient: Sendable {
         self.base = URL(string: "http://127.0.0.1:11434")!; self.transport = transport
     }
     public func chat(messages: [OllamaMessage], tools: [ToolValue] = [], settings: ModelSettings = ModelSettings()) async throws -> OllamaMessage {
+        guard AgentLimits.timeoutRange.contains(settings.requestTimeoutSeconds) else { throw OllamaError.incompatible }
         let body = ChatRequest(model: settings.name, messages: messages, tools: tools,
                                options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens),
                                keep_alive: "\(settings.idleSeconds)s")
         let data = try JSONEncoder().encode(body)
-        let response = try await send(path: "api/chat", method: "POST", body: data, timeout: 120)
+        let response = try await send(path: "api/chat", method: "POST", body: data, timeout: TimeInterval(settings.requestTimeoutSeconds))
         do {
             let result = try JSONDecoder().decode(ChatResponse.self, from: response)
             guard result.done, result.message.role == "assistant" else { throw OllamaError.invalidResponse }

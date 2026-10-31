@@ -13,10 +13,11 @@ public protocol ShellPort: Sendable {
     func runReadOnly(_ command: ReadOnlyCommand) async throws -> ShellResult
 }
 public enum ShellError: Error, LocalizedError, Sendable {
-    case invalidCommand, unavailable, spawn(Int32), timeout
+    case invalidCommand, invalidTimeout, unavailable, spawn(Int32), timeout
     public var errorDescription: String? {
         switch self {
         case .invalidCommand: "Укажите непустые команду и объяснение."
+        case .invalidTimeout: "Недопустимое время ожидания инструмента."
         case .unavailable: "Запуск команд недоступен."
         case .spawn(let code): "Не удалось запустить команду (код \(code))."
         case .timeout: "Превышено время выполнения команды."

@@ -35,6 +35,9 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let client = try? OllamaClient(baseURL: URL(string: "http://localhost:11434")!, transport: mock)
     let result = try? await client?.chat(messages: [OllamaMessage(role: "user", content: "Привет")])
     let request = await mock.requests.first
+    var customSettings = ModelSettings(); customSettings.requestTimeoutSeconds = 47
+    _ = try? await client?.chat(messages: [OllamaMessage(role: "user", content: "Тест")], settings: customSettings)
+    let customRequest = await mock.requests.last
     let body = request?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     let options = body?["options"] as? [String: Any]
     let payload = request?.url?.absoluteString == "http://127.0.0.1:11434/api/chat" && body?["model"] as? String == "qwen3:8b"
@@ -82,6 +85,7 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     return [
         ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
         ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
+        ("Ollama uses configured request timeout", customRequest?.timeoutInterval == 47),
         ("Ollama supports tool calls without content", call?.toolCalls?.first?.function.name == "system_stats" && call?.content == ""),
         ("Ollama handles malformed response and missing model", invalid && notFound),
         ("Ollama cancellation propagates", cancelled),

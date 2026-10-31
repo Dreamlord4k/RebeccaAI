@@ -10,6 +10,8 @@ func settingsChecks() -> [(String, Bool)] {
     invalid.model.temperature = .nan
     invalid.model.contextTokens = 2047
     invalid.model.idleSeconds = 3601
+    invalid.model.requestTimeoutSeconds = 0
+    invalid.model.toolTimeoutSeconds = 3601
     invalid.model.name = " "
     invalid.obsidian.vaultPath = "relative/path"
     invalid.obsidian.vaultName = String(repeating: "x", count: 201)
@@ -36,6 +38,11 @@ func settingsChecks() -> [(String, Bool)] {
     conflict.siteAliases = [SiteAlias(name: "Test", url: "https://example.com"), SiteAlias(name: "test", url: "https://example.org")]
     let legacyJSON = (try? JSONEncoder().encode(defaults)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     let legacy = legacyJSON.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+    var oldSettings = legacyJSON ?? [:]
+    var oldModel = oldSettings["model"] as? [String: Any] ?? [:]
+    oldModel.removeValue(forKey: "requestTimeoutSeconds"); oldModel.removeValue(forKey: "toolTimeoutSeconds")
+    oldSettings["model"] = oldModel
+    let migrated = (try? JSONSerialization.data(withJSONObject: oldSettings)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
     let invalidURL = (try? aliases.setSiteAlias(name: "bad", url: "file:///tmp/a")) == nil
     return [
         ("site aliases migrate, persist, replace and remove", legacy?.effectiveSiteAliases.first?.url == "https://ulearn.me" && replaced && saved == Optional(aliasesWithSiteAlias()) && aliases.effectiveSiteAliases.isEmpty),
@@ -45,9 +52,10 @@ func settingsChecks() -> [(String, Bool)] {
         ("settings defaults are valid and safe", defaults.validationErrors().isEmpty && !defaults.showOverFullscreen
             && !defaults.allowReadOnlyShellWithoutConfirmation && !defaults.generatedPhrases),
         ("settings round trip preserves values", roundTrip == defaults),
+        ("old settings retain 120 second timeout defaults", migrated?.model.requestTimeoutSeconds == 120 && migrated?.model.toolTimeoutSeconds == 120),
         ("invalid settings identify each field", Set(invalid.validationErrors()) == Set([
             "schemaVersion", "liveliness", "model.temperature", "model.contextTokens", "model.idleSeconds",
-            "model.name", "obsidian.vaultPath", "obsidian.vaultName", "hotkeys.clipboard", "quiet.bundleIds",
+            "model.name", "model.requestTimeoutSeconds", "model.toolTimeoutSeconds", "obsidian.vaultPath", "obsidian.vaultName", "hotkeys.clipboard", "quiet.bundleIds",
         ])),
         ("boundary settings accepted", boundary.validationErrors().isEmpty),
         ("bundle identifiers deduplicate case sensitively", boundary.normalized().quiet.bundleIds == ["a", "A"]),

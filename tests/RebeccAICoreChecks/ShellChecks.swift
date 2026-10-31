@@ -38,9 +38,14 @@ func shellChecks() async -> [(String, Bool)] {
     var invalid = false
     do { _ = try await accepted.invoke(name: "run_shell", arguments: ["command": .string("printf ok"), "explanation": .string(" ")], source: .ui, context: context) }
     catch ShellError.invalidCommand { invalid = true } catch ToolRunnerError.invalidArguments { invalid = true } catch {}
+    var shellTimeout = false
+    let started = Date()
+    do { _ = try await ShellExecutor(timeoutSeconds: 1).run(command: "/bin/sleep 3") }
+    catch ShellError.timeout { shellTimeout = Date().timeIntervalSince(started) < 3 } catch {}
     return [
         ("shell denial prevents execution", rejected && noExecution),
         ("approved shell receives exact command", calls == ["printf ok"] && result != nil),
         ("shell requires meaningful explanation", invalid),
+        ("shell process uses configured timeout", shellTimeout),
     ]
 }
