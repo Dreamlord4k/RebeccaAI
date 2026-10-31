@@ -26,8 +26,17 @@ func toolLogChecks() async -> [(String, Bool)] {
         do { try await log.begin(id: UUID(), name: "test", source: .ui, arguments: [:]) }
         catch ToolLogError.invalidLog { blocked = true }
         let untouched = try Data(contentsOf: file) == broken
+        let rotating = ToolLog(file: dir.appendingPathComponent("rotation.json"))
+        for index in 0..<205 {
+            let entry = UUID()
+            try await rotating.begin(id: entry, name: "test_\(index)", source: .ui, arguments: [:])
+            try await rotating.finish(id: entry, result: .success(.boolean(true)))
+        }
+        let rotated = try await rotating.entries()
+        let rotation = rotated.count == 200 && rotated.first?.name == "test_5" && rotated.last?.name == "test_204"
         return [("bounded log survives restart and records denial", truncated),
                 ("chat timeout is logged without prompt text", loggedDiagnostic),
+                ("log rotates oldest completed entries", rotation),
                 ("corrupt log blocks writes without overwrite", blocked && untouched)]
     } catch {
         fputs("Tool log check error: \(error)\n", stderr)

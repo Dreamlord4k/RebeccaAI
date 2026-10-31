@@ -12,23 +12,32 @@ public struct ToolLogEntry: Codable, Identifiable, Equatable, Sendable {
 public enum ToolLogError: Error { case invalidLog, missingEntry, tooManyPending }
 
 public actor ToolLog: ToolAudit {
+    private struct Stamp: Equatable {
+        let size: Int64
+        let modified: Date?
+        let device: UInt64?
+        let inode: UInt64?
+    }
     private let file: URL
     private let maxEntries = 200
     private let maxFieldBytes = 2048
     private let maxFileBytes = 1_048_576
+    private var cache: (stamp: Stamp, entries: [ToolLogEntry])?
 
     public init(file: URL) { self.file = file }
 
     public func entries() throws -> [ToolLogEntry] {
-        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
-        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-        guard let size = attributes[.size] as? NSNumber, size.int64Value <= maxFileBytes else {
+        guard FileManager.default.fileExists(atPath: file.path) else { cache = nil; return [] }
+        let stamp = try fileStamp()
+        if let cache, cache.stamp == stamp { return cache.entries }
+        guard stamp.size <= maxFileBytes else {
             throw ToolLogError.invalidLog
         }
         let data = try Data(contentsOf: file)
         guard data.count <= maxFileBytes,
               let entries = try? JSONDecoder().decode([ToolLogEntry].self, from: data),
-              entries.count <= maxEntries else { throw ToolLogError.invalidLog }
+              entries.count <= maxEntries, try fileStamp() == stamp else { throw ToolLogError.invalidLog }
+        cache = (stamp, entries)
         return entries
     }
 
@@ -70,5 +79,14 @@ public actor ToolLog: ToolAudit {
         guard data.count <= maxFileBytes else { throw ToolLogError.invalidLog }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: file, options: .atomic)
+        cache = (try fileStamp(), entries)
+    }
+
+    private func fileStamp() throws -> Stamp {
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        guard let size = attributes[.size] as? NSNumber else { throw ToolLogError.invalidLog }
+        return Stamp(size: size.int64Value, modified: attributes[.modificationDate] as? Date,
+                     device: (attributes[.systemNumber] as? NSNumber)?.uint64Value,
+                     inode: (attributes[.systemFileNumber] as? NSNumber)?.uint64Value)
     }
 }
