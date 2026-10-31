@@ -42,6 +42,8 @@ public struct Settings: Codable, Equatable, Sendable {
             errors.append("model.name")
         }
         if !model.temperature.isFinite || !(0...2).contains(model.temperature) { errors.append("model.temperature") }
+        if !model.chatTemperature.isFinite || !(0...2).contains(model.chatTemperature) { errors.append("model.chatTemperature") }
+        if !model.actionTemperature.isFinite || !(0...2).contains(model.actionTemperature) { errors.append("model.actionTemperature") }
         if !(2048...32768).contains(model.contextTokens) { errors.append("model.contextTokens") }
         if !(30...3600).contains(model.idleSeconds) { errors.append("model.idleSeconds") }
         if !AgentLimits.timeoutRange.contains(model.requestTimeoutSeconds) { errors.append("model.requestTimeoutSeconds") }
@@ -93,16 +95,20 @@ public struct ObsidianSettings: Codable, Equatable, Sendable {
 public struct ModelSettings: Codable, Equatable, Sendable {
     public var name = "qwen3:8b"
     public var temperature = 0.4
+    public var chatTemperature = 0.7
+    public var actionTemperature = 0.1
     public var contextTokens = 8192
     public var idleSeconds = 300
     public var requestTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
     public var toolTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
     public init() {}
-    private enum CodingKeys: String, CodingKey { case name, temperature, contextTokens, idleSeconds, requestTimeoutSeconds, toolTimeoutSeconds }
+    private enum CodingKeys: String, CodingKey { case name, temperature, chatTemperature, actionTemperature, contextTokens, idleSeconds, requestTimeoutSeconds, toolTimeoutSeconds }
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         name = try values.decode(String.self, forKey: .name)
         temperature = try values.decode(Double.self, forKey: .temperature)
+        chatTemperature = try values.decodeIfPresent(Double.self, forKey: .chatTemperature) ?? 0.7
+        actionTemperature = try values.decodeIfPresent(Double.self, forKey: .actionTemperature) ?? 0.1
         contextTokens = try values.decode(Int.self, forKey: .contextTokens)
         idleSeconds = try values.decode(Int.self, forKey: .idleSeconds)
         requestTimeoutSeconds = try values.decodeIfPresent(Int.self, forKey: .requestTimeoutSeconds) ?? AgentLimits.defaultTimeoutSeconds

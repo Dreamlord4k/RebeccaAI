@@ -38,13 +38,16 @@ public struct ConversationHistory: Sendable {
 
     public mutating func clear() { turns.removeAll() }
 
-    public func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int) throws -> [OllamaMessage] {
+    public func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int, conversationOnly: Bool = false) throws -> [OllamaMessage] {
         guard current.first?.role == "user" else { throw ConversationError.invalidTurn }
         try Self.validateUserText(current[0].content)
         let limit = contextTokens - 512
         guard limit > 0 else { throw ConversationError.requestBudget }
         let systemMessage = OllamaMessage(role: "system", content: system)
-        var older = turns
+        var older = conversationOnly ? turns.filter { turn in
+            guard let input = turn.first?.content, !turn.contains(where: { $0.role == "tool" || $0.toolCalls?.isEmpty == false }) else { return false }
+            return RequestIntent.classify(input) != .action
+        } : turns
         var active = current.map(Self.boundedToolMessage)
         func combined() -> [OllamaMessage] { [systemMessage] + older.flatMap { $0 } + active }
         func cost() throws -> Int {

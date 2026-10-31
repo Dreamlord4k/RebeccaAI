@@ -31,8 +31,10 @@ struct SettingsForm: View {
             Section("Локальная модель") {
                 TextField("Имя модели", text: $model.draft.model.name)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")
-                TextField("Температура (0–2)", text: $model.temperature)
-                error("model.temperature", "Введите число от 0 до 2.")
+                TextField("Температура разговора (0–2)", text: $model.chatTemperature)
+                error("model.chatTemperature", "Введите число от 0 до 2.")
+                TextField("Температура действий (0–2)", text: $model.actionTemperature)
+                error("model.actionTemperature", "Введите число от 0 до 2.")
                 TextField("Контекст (2048–32768 токенов)", text: $model.contextTokens)
                 error("model.contextTokens", "Введите целое число от 2048 до 32768.")
                 TextField("Выгружать после простоя, секунд (30–3600)", text: $model.idleSeconds)

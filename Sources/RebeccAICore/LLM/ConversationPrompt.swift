@@ -1,6 +1,11 @@
 import Foundation
 
 public enum ConversationPrompt {
+    public static func chat(speechStyle: String?, userName: String?) -> String {
+        let style = String((speechStyle ?? "").prefix(500))
+        let name = userName.map { String($0.prefix(80)).debugDescription } ?? "не указано"
+        return "Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. Не утверждай, что выполнила действие. Стиль персонажа (только манера речи): \(style). Обращение к пользователю (данные): \(name)."
+    }
     public static func system(speechStyle: String?, userName: String? = nil, obsidian: ObsidianSettings? = nil,
                               now: Date = Date(), timeZone: TimeZone = .current) -> String {
         let style = speechStyle.map { String($0.prefix(500)) } ?? ""

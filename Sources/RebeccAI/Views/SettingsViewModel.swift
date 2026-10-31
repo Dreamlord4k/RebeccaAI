@@ -6,6 +6,8 @@ final class SettingsViewModel: ObservableObject {
     var onApplied: ((Settings) -> Void)?
     @Published var draft = Settings()
     @Published var temperature = "0.4"
+    @Published var chatTemperature = "0.7"
+    @Published var actionTemperature = "0.1"
     @Published var contextTokens = "8192"
     @Published var idleSeconds = "300"
     @Published var requestTimeoutSeconds = "120"
@@ -58,6 +60,8 @@ final class SettingsViewModel: ObservableObject {
     func reset() {
         draft = saved
         temperature = String(saved.model.temperature)
+        chatTemperature = String(saved.model.chatTemperature)
+        actionTemperature = String(saved.model.actionTemperature)
         contextTokens = String(saved.model.contextTokens)
         idleSeconds = String(saved.model.idleSeconds)
         requestTimeoutSeconds = String(saved.model.requestTimeoutSeconds)
@@ -90,6 +94,10 @@ final class SettingsViewModel: ObservableObject {
         errors = []
         if let value = Double(temperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.temperature = value }
         else { errors.append("model.temperature") }
+        if let value = Double(chatTemperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.chatTemperature = value }
+        else { errors.append("model.chatTemperature") }
+        if let value = Double(actionTemperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.actionTemperature = value }
+        else { errors.append("model.actionTemperature") }
         if let value = Int(contextTokens) { candidate.model.contextTokens = value }
         else { errors.append("model.contextTokens") }
         if let value = Int(idleSeconds) { candidate.model.idleSeconds = value }

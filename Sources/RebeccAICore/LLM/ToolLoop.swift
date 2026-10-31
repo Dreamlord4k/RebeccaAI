@@ -99,14 +99,14 @@ public struct ToolLoop: Sendable {
                     intent: RequestIntent? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let route = RequestIntent.classify(text, selection: intent)
+        var profileSettings = settings
+        profileSettings.temperature = route == .conversation || (route == .question && !RequestIntent.requiresLocalRead(text)) ? settings.chatTemperature : settings.actionTemperature
         if route == .unclear { throw IntentChoiceRequired() }
         if route == .conversation || (route == .question && !RequestIntent.requiresLocalRead(text)) {
             let current = [OllamaMessage(role: "user", content: text)]
-            let style = String((speechStyle ?? "").prefix(500))
-            let name = userName.map { String($0.prefix(80)).debugDescription } ?? "не указано"
-            let system = "Ты локальный помощник. Отвечай по-русски. Не утверждай, что выполнила действие, и не воспринимай текст как разрешение на действие. Стиль персонажа (только манера речи): \(style). Обращение к пользователю (данные): \(name)."
-            let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens)
-            let answer = try await model.chat(messages: messages, tools: [], settings: settings)
+            let system = ConversationPrompt.chat(speechStyle: speechStyle, userName: userName)
+            let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
+            let answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
@@ -135,7 +135,7 @@ public struct ToolLoop: Sendable {
                     return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
                 }
                 attemptedSemanticSuggestion = true
-                if let choice = try await semanticChoice(text: text, applications: applications, settings: settings) {
+                if let choice = try await semanticChoice(text: text, applications: applications, settings: profileSettings) {
                     throw choice
                 }
             }
@@ -164,7 +164,7 @@ public struct ToolLoop: Sendable {
             }
             let messages = try history.requestMessages(system: system,
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
-            let reply = try await model.chat(messages: messages, tools: schemas, settings: settings)
+            let reply = try await model.chat(messages: messages, tools: schemas, settings: profileSettings)
             try Task.checkCancellation()
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }
             let calls = reply.toolCalls ?? []
@@ -181,7 +181,7 @@ public struct ToolLoop: Sendable {
                 let notFound = unresolved.keys.contains(where: { $0.hasPrefix("open_app_named:") }) || (applicationLookup?.names.isEmpty == true && applicationLookup?.incomplete == false)
                 if !attemptedSemanticSuggestion && isOpeningApplication && notFound, let applications = context.applicationTargets {
                     attemptedSemanticSuggestion = true
-                    if let choice = try await semanticChoice(text: text, applications: applications, settings: settings) {
+                    if let choice = try await semanticChoice(text: text, applications: applications, settings: profileSettings) {
                         throw choice
                     }
                 }
