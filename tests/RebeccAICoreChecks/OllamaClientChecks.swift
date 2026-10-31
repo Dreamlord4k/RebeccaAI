@@ -1,5 +1,5 @@
 import Foundation
-import RebeccAICore
+@testable import RebeccAICore
 
 private actor MockOllama: OllamaTransport {
     private(set) var requests: [URLRequest] = []
@@ -72,14 +72,13 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     do { _ = try await unavailableClient?.chat(messages: []) } catch OllamaError.unavailable { unavailable = true } catch {}
     let loadedClient = try? OllamaClient(transport: MockOllama(body: "{\"models\":[{\"name\":\"qwen3:8b\"}]}"))
     let loaded = (try? await loadedClient?.isModelLoaded("qwen3:8b")) == true
-    URLProtocol.registerClass(StalledOllamaProtocol.self)
     var stalled = URLRequest(url: URL(string: "http://127.0.0.1:11434/stall")!, timeoutInterval: 0.25)
     stalled.httpMethod = "GET"
     let start = Date()
     var boundedWait = false
-    do { _ = try await LocalOllamaTransport().send(stalled) }
-    catch { boundedWait = Date().timeIntervalSince(start) < 5 }
-    URLProtocol.unregisterClass(StalledOllamaProtocol.self)
+    do { _ = try await LocalOllamaTransport(protocolClasses: [StalledOllamaProtocol.self]).send(stalled) }
+    catch let error as URLError where error.code == .timedOut { boundedWait = Date().timeIntervalSince(start) < 5 }
+    catch {}
     return [
         ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
         ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
