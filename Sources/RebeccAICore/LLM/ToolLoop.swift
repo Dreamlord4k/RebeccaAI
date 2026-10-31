@@ -39,6 +39,14 @@ public struct IntentChoiceRequired: Error, Sendable {
     public init() {}
 }
 
+public struct PartialExecutionError: Error, LocalizedError, Sendable {
+    public let completed: [String]
+    public let reason: String
+    public var errorDescription: String? {
+        "Выполнено: \(completed.joined(separator: "; ")). Остальные шаги не подтверждены. \(reason) Не повторяй запись без проверки."
+    }
+}
+
 public struct ToolLoop: Sendable {
     private let model: any OllamaChatting
     private let runner: any ToolInvoking
@@ -138,6 +146,8 @@ public struct ToolLoop: Sendable {
         var applicationStatus: (name: String, active: Bool)?
         var applicationLookup: (name: String, names: [String], incomplete: Bool)?
         var writtenPaths: [String] = []
+        var completed: [String] = []
+        do {
         for _ in 0..<8 {
             try Task.checkCancellation()
             var system = ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: usesVault ? context.obsidian : nil)
@@ -160,7 +170,7 @@ public struct ToolLoop: Sendable {
                 }
                 guard !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
                 let isOpeningApplication = ["открой", "открыть", "запусти", "запустить"].contains { text.lowercased().contains($0) }
-                let notFound = unresolved["open_app_named"] != nil || (applicationLookup?.names.isEmpty == true && applicationLookup?.incomplete == false)
+                let notFound = unresolved.keys.contains(where: { $0.hasPrefix("open_app_named:") }) || (applicationLookup?.names.isEmpty == true && applicationLookup?.incomplete == false)
                 if !attemptedSemanticSuggestion && isOpeningApplication && notFound, let applications = context.applicationTargets {
                     attemptedSemanticSuggestion = true
                     if let choice = try await semanticChoice(text: text, applications: applications, settings: settings) {
@@ -214,6 +224,11 @@ public struct ToolLoop: Sendable {
                 let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                 let data = try encoder.encode(ToolValue.object(call.function.arguments))
                 let identity = call.function.name + ":" + String(decoding: data, as: UTF8.self)
+                let target = ["path", "file", "name", "url"].compactMap { key -> String? in
+                    guard case let .string(value)? = call.function.arguments[key] else { return nil }
+                    return value
+                }.first ?? ""
+                let failureKey = call.function.name + ":" + target
                 counts[identity, default: 0] += 1
                 guard counts[identity, default: 0] <= 2 else { throw ToolLoopError.repeatedCall }
                 callCount += 1
@@ -265,6 +280,10 @@ public struct ToolLoop: Sendable {
                             throw ToolLoopError.disallowedTool(invokedName)
                         }
                     }
+                    if ["write_text", "write_txt"].contains(invokedName),
+                       case let .string(path)? = arguments["path"], writtenPaths.contains(path) {
+                        throw ToolLoopError.repeatedCall
+                    }
                     let value = try await runner.invoke(name: invokedName, arguments: arguments,
                                                         source: .llm, context: invocationContext)
                     if call.function.name == "run_shell", case let .object(fields) = value,
@@ -287,16 +306,19 @@ public struct ToolLoop: Sendable {
                     }
                     if ["write_text", "write_txt"].contains(call.function.name), case let .object(fields) = value,
                        case let .string(path)? = fields["path"] { writtenPaths.append(path) }
+                    completed.append(target.isEmpty ? invokedName : "\(invokedName) — \(target)")
                     failures[call.function.name] = 0
-                    unresolved.removeValue(forKey: call.function.name)
+                    unresolved.removeValue(forKey: failureKey)
                     output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
                 } catch is CancellationError { throw CancellationError() }
                 catch ToolRunnerError.denied { throw ToolLoopError.declined }
+                catch ToolRunnerError.timeout { throw ToolRunnerError.timeout }
+                catch ToolLoopError.repeatedCall { throw ToolLoopError.repeatedCall }
                 catch let choice as ApplicationChoiceRequired { throw choice }
                 catch let choice as WebsiteChoiceRequired { throw choice }
                 catch {
                     failures[call.function.name, default: 0] += 1
-                    unresolved[call.function.name] = error.localizedDescription
+                    unresolved[failureKey] = error.localizedDescription
                     guard failures[call.function.name, default: 0] < 2 else { throw ToolLoopError.repeatedFailure(call.function.name) }
                     let failure: ToolValue = .object(["error": .boolean(true), "code": .string(String(describing: type(of: error))), "message": .string("Ошибка выполнения: \(error.localizedDescription)"), "next": .string("Проверь параметры и доступные инструменты; не повторяй без причины.")])
                     output = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
@@ -306,5 +328,9 @@ public struct ToolLoop: Sendable {
             }
         }
         throw ToolLoopError.tooManyRounds
+        } catch {
+            guard !completed.isEmpty else { throw error }
+            throw PartialExecutionError(completed: completed, reason: error.localizedDescription)
+        }
     }
 }
