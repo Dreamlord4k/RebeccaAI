@@ -49,7 +49,7 @@ private actor ScriptedModel: OllamaChatting {
         let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], input = CommandLine.arguments[3]
         let links = LinkPort(), audit = Audit()
         let targets = ["01": "ulearn", "02": "https://example.com/a", "03": "", "04": "курс", "05": "курс", "07": "file:///tmp/test"]
-        let model: any OllamaChatting = mode == "live" ? try OllamaClient() : ScriptedModel(target: targets[id]!)
+        let model: any OllamaChatting = mode == "live" ? try RetryModel() : ScriptedModel(target: targets[id]!)
         let runner = ToolRunner(registry: .builtins, approver: Deny(), audit: audit)
         let history = History()
         let context = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")], browserHistory: (id == "04" || id == "05") ? history : nil)
@@ -64,7 +64,7 @@ private actor ScriptedModel: OllamaChatting {
                 outcome = "selected_second"
                 if id == "05" {
                     let saved = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "курс", url: selected.address)], browserHistory: history)
-                    let againModel: any OllamaChatting = mode == "live" ? try OllamaClient() : ScriptedModel(target: "курс")
+                    let againModel: any OllamaChatting = mode == "live" ? try RetryModel() : ScriptedModel(target: "курс")
                     let before = await history.calls
                     _ = try await ToolLoop(model: againModel, runner: runner).run(text: CommandLine.arguments[4], history: ConversationHistory(), settings: ModelSettings(), context: saved)
                     guard await history.calls == before else { throw ConversationError.invalidTurn }

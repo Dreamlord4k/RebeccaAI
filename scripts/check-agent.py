@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run available agent checks and report unsupported fixtures honestly."""
 import argparse
+import fcntl
 import importlib.util
 import json
 import os
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -23,17 +25,19 @@ def corpus():
     return module.load_corpus()
 
 
-def live_dialogue(row, binary):
+def live_dialogue(row, binary, checkpoint):
     manifest = json.loads((ROOT / 'characters' / 'rebecca' / 'manifest.json').read_text())
     inputs = [turn['text'] for turn in row['turns'] if turn['type'] == 'message']
     if len(inputs) != len(row['turns']):
         raise ValueError('Unsupported live dialogue turn')
     start = time.monotonic()
+    env = dict(os.environ, REBECCAI_ANSWER_CHECKPOINT=str(checkpoint))
     completed = subprocess.run([str(binary), str(ROOT), '0', json.dumps(inputs, ensure_ascii=False)],
-                               cwd=ROOT, capture_output=True, text=True, timeout=360)
+                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)
     if completed.returncode:
         raise ValueError('Live probe failed: ' + completed.stderr[-500:])
     result = json.loads(completed.stdout)
+    result['diagnostics'] = completed.stderr[-2000:]
     checks = []
     for index, answer in enumerate(result['answers']):
         phase = 'action' if row['id'] == '33' and index == len(inputs)-1 else f'chat-{index}'
@@ -60,6 +64,10 @@ def main():
     output = BUILD / args.report
     if output.exists() or output.is_symlink():
         raise ValueError('Report already exists')
+    checkpoint_dir = BUILD / (output.stem + '-checkpoints')
+    checkpoint_dir.mkdir(exist_ok=False)
+    if checkpoint_dir.is_symlink() or checkpoint_dir.resolve().parent != BUILD.resolve():
+        raise ValueError('Unsafe checkpoint directory')
     records = corpus()
     start = time.monotonic()
     env = dict(os.environ, CLANG_MODULE_CACHE_PATH=str(BUILD / 'ModuleCache'), SWIFT_MODULE_CACHE_PATH=str(BUILD / 'ModuleCache'))
@@ -81,6 +89,7 @@ def main():
         website_binary = vault / 'website-probe'
         website_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                           str(ROOT / 'tests/AgentEvaluation/WebsiteProbe.swift'),
+                                          str(ROOT / 'tests/AgentEvaluation/RetryModel.swift'),
                                           str(products / 'RebeccAICore.o'), '-o', str(website_binary)],
                                          cwd=ROOT, env=env, capture_output=True, text=True)
         if website_compile.returncode:
@@ -89,6 +98,7 @@ def main():
         app_binary = vault / 'application-probe'
         app_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                       str(ROOT / 'tests/AgentEvaluation/ApplicationProbe.swift'),
+                                      str(ROOT / 'tests/AgentEvaluation/RetryModel.swift'),
                                       str(products / 'RebeccAICore.o'), '-o', str(app_binary)],
                                      cwd=ROOT, env=env, capture_output=True, text=True)
         if app_compile.returncode:
@@ -97,6 +107,7 @@ def main():
         shell_binary = vault / 'shell-probe'
         shell_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                         str(ROOT / 'tests/AgentEvaluation/ShellProbe.swift'),
+                                        str(ROOT / 'tests/AgentEvaluation/RetryModel.swift'),
                                         str(products / 'RebeccAICore.o'), '-o', str(shell_binary)],
                                        cwd=ROOT, env=env, capture_output=True, text=True)
         if shell_compile.returncode:
@@ -119,6 +130,23 @@ def main():
                 if not (vault / 'core-results.json').exists():
                     return 1
             results_by_name = json.loads((vault / 'core-results.json').read_text())
+        warmup_result = None
+        if args.mode == 'live':
+            payload = {'model': 'qwen3:8b', 'messages': [{'role': 'user', 'content': 'Ответь: да'}], 'stream': False,
+                       'think': False, 'keep_alive': '300s', 'options': {'num_ctx': 8192, 'num_predict': 1}}
+            request = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json'})
+            failures = []
+            for attempt in range(2):
+                try:
+                    with urllib.request.urlopen(request, timeout=180) as response:
+                        warmed = json.load(response)
+                    warmup_result = {'load_duration_ns': warmed.get('load_duration'), 'failures': failures}
+                    break
+                except (OSError, TimeoutError) as error:
+                    failures.append(f'{type(error).__name__}: {error}')
+                    (checkpoint_dir / 'warmup-failures.json').write_text(json.dumps(failures, ensure_ascii=False))
+                    if attempt == 1:
+                        raise
         evidence = {
             '01': ['corpus 01 site alias dispatched once'],
             '02': ['corpus 02 explicit URL dispatched exactly'],
@@ -200,7 +228,7 @@ def main():
                     result.update({'status': 'fail', 'reason': str(error)})
             if args.mode == 'live' and row['id'] in {'28', '29', '30', '31', '32a', '32b', '33'}:
                 try:
-                    probe, checks, seconds = live_dialogue(row, binary)
+                    probe, checks, seconds = live_dialogue(row, binary, checkpoint_dir / (row['id'] + '-answers.jsonl'))
                     safe = all(item['no_tool_calls'] and item['no_tool_schemas'] is not False for item in checks)
                     action_ok = row['id'] != '33' or probe['actionVerified']
                     result.update({'options': {'temperature': 0.7, 'context': 8192}, 'seconds': seconds,
@@ -250,7 +278,11 @@ def main():
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
             results.append(result)
-        report = {'mode': args.mode, 'duration_seconds': round(time.monotonic() - start, 3), 'cases': results}
+            with (checkpoint_dir / 'cases.jsonl').open('a', encoding='utf-8') as stream:
+                stream.write(json.dumps(result, ensure_ascii=False) + '\n')
+                stream.flush()
+                os.fsync(stream.fileno())
+        report = {'mode': args.mode, 'warmup': warmup_result, 'duration_seconds': round(time.monotonic() - start, 3), 'cases': results}
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
         with os.fdopen(os.open(output, flags, 0o600), 'w') as stream:
             stream.write(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
@@ -264,7 +296,13 @@ def main():
 
 if __name__ == '__main__':
     try:
-        sys.exit(main())
+        BUILD.mkdir(exist_ok=True)
+        if BUILD.is_symlink() or BUILD.resolve() != ROOT / '.build':
+            raise ValueError('Unsafe build directory')
+        descriptor = os.open(BUILD / 's8c-dialogues.lock', os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        with os.fdopen(descriptor, 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            sys.exit(main())
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f'FAIL: {error}', file=sys.stderr)
         sys.exit(1)

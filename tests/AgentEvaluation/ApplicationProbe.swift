@@ -39,7 +39,7 @@ private actor AppModel: OllamaChatting {
         let apps: [TargetCandidate] = ["11", "13", "14"].contains(id) ? [] : (id == "12" ? [first, second] : [first])
         let port = AppPort(apps, incomplete: id == "13"), audit = AppAudit()
         let runner = ToolRunner(registry: .builtins, approver: AppDeny(), audit: audit), context = ToolContext(applicationTargets: port)
-        let model: any OllamaChatting = mode == "live" ? try OllamaClient() : AppModel(action: id == "15" ? "open_app_named" : "find_apps", finalReply: id == "11" ? "В проверенных папках не найдено." : "Найдено: Telegram.")
+        let model: any OllamaChatting = mode == "live" ? try RetryModel() : AppModel(action: id == "15" ? "open_app_named" : "find_apps", finalReply: id == "11" ? "В проверенных папках не найдено." : "Найдено: Telegram.")
         var reply = "", outcome = "answered", choices = 0, launchedBeforeChoice = false
         do {
             if id == "14" {

@@ -42,7 +42,7 @@ private actor RecordingModel: OllamaChatting {
         guard CommandLine.arguments.count == 4, ["26", "27"].contains(CommandLine.arguments[1]) else { throw ConversationError.invalidTurn }
         let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], input = CommandLine.arguments[3]
         let approval = Approval(id == "27"), port = Port(), audit = Audit(), scripted = Model()
-        let model = RecordingModel(mode == "live" ? try OllamaClient() : scripted)
+        let model = RecordingModel(mode == "live" ? try RetryModel() : scripted)
         let runner = ToolRunner(registry: .builtins, approver: approval, audit: audit)
         var reply = "", outcome = "answered"
         do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(shell: port)).reply }
