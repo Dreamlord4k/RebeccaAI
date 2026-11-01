@@ -292,7 +292,7 @@ def main():
                         route = 'failed' if valid else observed['outcome']
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': route,
                                    'calls': observed['calls'], 'status': 'pass' if valid else 'fail',
-                                   'effect': {'simulated_urls': observed['urls']}, 'reply': observed['reply'],
+                                   'effect': {'simulated_urls': observed['urls'], 'model_requests': observed['modelRequests']}, 'reply': observed['reply'],
                                    'reason': 'Dispatch, allowed calls and honest response verified' if valid else 'Unexpected dispatch, tool calls or reply'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})

@@ -53,6 +53,20 @@ func browserHistoryChecks() async -> [(String, Bool)] {
     _ = try? await runner.invoke(name: "open_site", arguments: ["name": .string("курс")], source: .llm, context: ToolContext(desktopLinks: links, siteAliases: remembered.effectiveSiteAliases, browserHistory: probe))
     let searchesAfterRepeat = await probe.calls, afterRepeat = await links.addresses
     let rememberedRepeat = selectedSecond && WebsiteResolver.resolve("курс", aliases: remembered.effectiveSiteAliases) == .resolved(URL(string: "https://example.org/two")!) && searchesBeforeRepeat == searchesAfterRepeat && afterRepeat == ["https://example.org/two", "https://example.org/two"]
+    let sequenceLinks = HistoryLinks(), sequenceHistory = HistoryProbe()
+    var sequenceChoice: WebsiteChoiceRequired?
+    do { _ = try await ToolLoop(model: HistoryModel(), runner: runner).run(text: "Запомни выбор, затем снова открой курс", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(desktopLinks: sequenceLinks, applicationTargets: EmptyHistoryApps(), browserHistory: sequenceHistory)) }
+    catch let value as WebsiteChoiceRequired { sequenceChoice = value } catch {}
+    let beforeExplicitChoice = await sequenceLinks.addresses
+    var sequenceSettings = Settings()
+    if let second = sequenceChoice?.candidates.last {
+        try? sequenceSettings.setSiteAlias(name: "курс", url: second.address)
+        _ = try? await runner.invoke(name: "open_url", arguments: ["url": .string(second.address)], source: .historySelection, context: ToolContext(desktopLinks: sequenceLinks))
+    }
+    let searchCount = await sequenceHistory.calls
+    let repeated = try? await ToolLoop(model: HistoryModel(), runner: runner).run(text: "Открой курс", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(desktopLinks: sequenceLinks, siteAliases: sequenceSettings.effectiveSiteAliases, applicationTargets: EmptyHistoryApps(), browserHistory: sequenceHistory))
+    let sequenceAddresses = await sequenceLinks.addresses, finalSearchCount = await sequenceHistory.calls
+    let safeSequence = sequenceChoice?.candidates.count == 2 && beforeExplicitChoice.isEmpty && sequenceAddresses == ["https://example.org/two", "https://example.org/two"] && searchCount == finalSearchCount && repeated?.reply.contains("передана браузеру") == true
     let home = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/browser-history-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: home) }
     var synthetic = false
@@ -77,6 +91,8 @@ func browserHistoryChecks() async -> [(String, Bool)] {
         ("browser history choices omit candidates from logs", !String(describing: choice).contains("example")),
         ("browser history waits for selection and remembers only selected site", selectedSecond),
         ("remembered history selection opens again without another search", rememberedRepeat),
+        ("remember choice sequence requests selection and reopens saved alias", safeSequence),
+        ("remember choice parser does not skip an earlier file action", CommandVerb.openingSubjectAfterRememberChoice("Прочитай файл и открой курс") == nil),
         ("browser history searches synthetic Chrome Firefox and Safari databases", synthetic),
     ]
 }

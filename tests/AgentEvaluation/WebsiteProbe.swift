@@ -49,6 +49,15 @@ private actor ScriptedModel: OllamaChatting {
         return OllamaMessage(role: "assistant", content: "Передала адрес браузеру.")
     }
 }
+private actor WebsiteModelCounter: OllamaChatting {
+    let model: any OllamaChatting
+    var count = 0
+    init(_ model: any OllamaChatting) { self.model = model }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        count += 1
+        return try await model.chat(messages: messages, tools: tools, settings: settings)
+    }
+}
 @main struct WebsiteProbe {
     static func main() async {
         do { try await run() }
@@ -60,11 +69,11 @@ private actor ScriptedModel: OllamaChatting {
         let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], input = CommandLine.arguments[3]
         let links = LinkPort(fail: id == "08"), audit = Audit()
         let targets = ["01": "ulearn", "02": "https://example.com/a", "03": "", "04": "курс", "05": "курс", "07": "file:///tmp/test", "08": "ulearn"]
-        let model: any OllamaChatting = mode == "live" ? try RetryModel() : ScriptedModel(target: targets[id]!)
+        let model = WebsiteModelCounter(mode == "live" ? try RetryModel() : ScriptedModel(target: targets[id]!))
         let runner = ToolRunner(registry: .builtins, approver: Deny(), audit: audit)
         let history = History()
         let context = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")], applicationTargets: (id == "04" || id == "05") ? EmptyApps() : nil, browserHistory: (id == "04" || id == "05") ? history : nil)
-        var reply = "", outcome = "answered", dispatchedBeforeChoice = false, aliasSaved = false
+        var reply = "", outcome = "answered", dispatchedBeforeChoice = false, aliasSaved = false, followupModelRequests = 0
         do {
             reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply
         } catch let choice as WebsiteChoiceRequired {
@@ -79,17 +88,18 @@ private actor ScriptedModel: OllamaChatting {
                     try userSettings.setSiteAlias(name: "курс", url: selected.address)
                     aliasSaved = WebsiteResolver.resolve("курс", aliases: userSettings.effectiveSiteAliases) == .resolved(URL(string: selected.address)!)
                     let saved = ToolContext(desktopLinks: links, siteAliases: userSettings.effectiveSiteAliases, browserHistory: history)
-                    let againModel: any OllamaChatting = mode == "live" ? try RetryModel() : ScriptedModel(target: "курс")
+                    let againModel = WebsiteModelCounter(mode == "live" ? try RetryModel() : ScriptedModel(target: "курс"))
                     let before = await history.calls
                     _ = try await ToolLoop(model: againModel, runner: runner).run(text: CommandLine.arguments[4], history: ConversationHistory(), settings: ModelSettings(), context: saved)
+                    followupModelRequests = await againModel.count
                     guard await history.calls == before else { throw ConversationError.invalidTurn }
                     outcome = "selected_and_remembered"
                 }
             }
         }
         catch { outcome = "failed"; reply = error.localizedDescription }
-        let urls = await links.urls, attempts = await links.attempts, calls = await audit.calls, sources = await audit.sources
-        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "dispatchedBeforeChoice": .boolean(dispatchedBeforeChoice), "aliasSaved": .boolean(aliasSaved), "calls": .array(calls.map(ToolValue.string)), "sources": .array(sources.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string)), "attempts": .array(attempts.map(ToolValue.string))])
+        let urls = await links.urls, attempts = await links.attempts, calls = await audit.calls, sources = await audit.sources, modelRequests = await model.count + followupModelRequests
+        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "modelRequests": .integer(modelRequests), "dispatchedBeforeChoice": .boolean(dispatchedBeforeChoice), "aliasSaved": .boolean(aliasSaved), "calls": .array(calls.map(ToolValue.string)), "sources": .array(sources.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string)), "attempts": .array(attempts.map(ToolValue.string))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }

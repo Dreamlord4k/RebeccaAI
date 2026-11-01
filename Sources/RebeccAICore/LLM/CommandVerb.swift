@@ -34,4 +34,12 @@ public enum CommandVerb {
         guard let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
         return String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     }
+
+    public static func openingSubjectAfterRememberChoice(_ text: String) -> String? {
+        let prefix = polite + #"(?:запомни|запомнить)\s+выбор\s*[,;]\s*(?:затем|потом)\s+(?:(?:снова|ещё\s+раз|еще\s+раз)\s+)?"#
+        let pattern = prefix + alternatives(opening) + #"(?:\s+|$)"#
+        guard let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let subject = String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        return subject.isEmpty ? nil : subject
+    }
 }

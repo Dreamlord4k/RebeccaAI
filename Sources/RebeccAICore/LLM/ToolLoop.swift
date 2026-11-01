@@ -143,13 +143,22 @@ public struct ToolLoop: Sendable {
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
         var attemptedSemanticSuggestion = false
-        if let subject = CommandVerb.openingSubject(input),
+        let rememberChoiceSubject = CommandVerb.openingSubjectAfterRememberChoice(input)
+        if let subject = CommandVerb.openingSubject(input), planned.contains("open_site"),
+           context.siteAliases.contains(where: { $0.name.caseInsensitiveCompare(subject) == .orderedSame }),
+           case .resolved = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
+            _ = try await runner.invoke(name: "open_site", arguments: ["name": .string(subject)], source: .llm, context: context)
+            let reply = "Ссылка передана браузеру; загрузка страницы не проверена."
+            return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+        }
+        if let subject = CommandVerb.openingSubject(input) ?? rememberChoiceSubject,
            let applications = context.applicationTargets {
             if !subject.isEmpty, WebsiteResolver.explicitName(subject, nouns: siteNouns) == nil,
                case .needsClarification = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
                 let matches = await applications.findApplications(named: subject)
                 if !matches.inaccessibleDirectories.isEmpty { throw ApplicationResolutionError.incomplete }
                 if !matches.candidates.isEmpty {
+                    if rememberChoiceSubject != nil { throw ApplicationChoiceRequired(name: subject, candidates: matches.candidates) }
                     let value = try await runner.invoke(name: "open_app_named", arguments: ["name": .string(subject)], source: .llm, context: context)
                     guard case let .object(fields) = value, case let .string(name)? = fields["name"],
                           case let .string(status)? = fields["status"] else { throw ToolLoopError.invalidModelReply }
