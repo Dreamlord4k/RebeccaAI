@@ -99,15 +99,16 @@ public struct ToolContext: Sendable {
     public let allowReadOnlyShell: Bool
     public let vaultBoundary: FileTarget?
     public let toolTimeoutSeconds: Int?
+    public let browserHistory: (any BrowserHistoryPort)?
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory
     }
 
     public func restrictingVault(to boundary: FileTarget) -> ToolContext {
         ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
                     siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: boundary, toolTimeoutSeconds: toolTimeoutSeconds)
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: boundary, toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory)
     }
 }
 

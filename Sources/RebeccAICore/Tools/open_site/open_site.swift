@@ -10,7 +10,10 @@ public enum OpenSiteTool: Tool {
         guard case let .string(input)? = arguments.values["name"] else { throw DesktopLinkError.invalidQuery }
         let name = WebsiteResolver.explicitName(input, nouns: definition.routingTargetNouns) ?? input
         guard case let .resolved(url) = WebsiteResolver.resolve(name, aliases: context.siteAliases) else {
-            throw WebsiteChoiceRequired(name: name)
+            guard context.browserHistory != nil else { throw WebsiteChoiceRequired(name: name) }
+            return PreparedToolAction(preview: "Выбрать адрес для: \(name)") {
+                throw await WebsiteResolver.clarification(name: name, history: context.browserHistory)
+            }
         }
         return try DesktopLinkAction.prepareURL(url, context: context)
     }
@@ -20,7 +23,12 @@ public enum OpenSiteTool: Tool {
     }
 }
 
-public struct WebsiteChoiceRequired: Error, Sendable {
+public struct WebsiteChoiceRequired: Error, Sendable, CustomStringConvertible {
     public let name: String
-    public init(name: String) { self.name = name }
+    public let candidates: [TargetCandidate]
+    public let historyUnavailable: Bool
+    public var description: String { "WebsiteChoiceRequired" }
+    public init(name: String, candidates: [TargetCandidate] = [], historyUnavailable: Bool = false) {
+        self.name = name; self.candidates = candidates; self.historyUnavailable = historyUnavailable
+    }
 }

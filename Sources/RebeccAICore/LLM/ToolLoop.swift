@@ -135,6 +135,10 @@ public struct ToolLoop: Sendable {
                     let result = "Приложение \(name) " + (status == "active" ? "запущено и активно." : "запущено, активность не подтверждена.")
                     return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
                 }
+                if context.browserHistory != nil {
+                    let choice = await WebsiteResolver.clarification(name: subject, history: context.browserHistory)
+                    if !choice.candidates.isEmpty || choice.historyUnavailable { throw choice }
+                }
                 attemptedSemanticSuggestion = true
                 if let choice = try await semanticChoice(text: text, applications: applications, settings: profileSettings) {
                     throw choice
@@ -174,7 +178,7 @@ public struct ToolLoop: Sendable {
                 if turn.count == 1, let subject = CommandVerb.openingSubject(input),
                    let name = WebsiteResolver.explicitName(subject, nouns: siteNouns) {
                     if case .needsClarification = WebsiteResolver.resolve(name, aliases: context.siteAliases) {
-                        throw WebsiteChoiceRequired(name: name)
+                        throw await WebsiteResolver.clarification(name: name, history: context.browserHistory)
                     }
                 }
                 guard !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }

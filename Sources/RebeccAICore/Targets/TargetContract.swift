@@ -5,7 +5,7 @@ public enum TargetKind: String, Codable, Sendable {
 }
 
 public enum TargetSource: String, Codable, Sendable {
-    case explicitInput, userAlias, applicationCatalog
+    case explicitInput, userAlias, applicationCatalog, browserHistory
 }
 
 public struct TargetCandidate: Codable, Equatable, Sendable, Identifiable {

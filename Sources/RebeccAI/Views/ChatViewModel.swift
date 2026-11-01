@@ -68,7 +68,8 @@ final class ChatViewModel: ObservableObject {
                 websiteChoice = choice
                 websiteAddress = ""
                 rememberWebsite = false
-                message = "Укажите адрес сайта «\(choice.name)»."
+                message = choice.candidates.isEmpty ? "Укажите адрес сайта «\(choice.name)»." : "Выберите адрес сайта «\(choice.name)» или введите другой."
+                if choice.historyUnavailable { message += " Некоторые источники истории недоступны." }
                 services.onPoseChange?(.idle)
             } catch let choice as ApplicationChoiceRequired {
                 applicationChoice = choice
@@ -85,7 +86,12 @@ final class ChatViewModel: ObservableObject {
         }
     }
     func cancelIntent() { intentChoice = false; pendingIntentText = nil; message = "Выбор отменён." }
-    func submitWebsite() {
+    func chooseWebsite(_ candidate: TargetCandidate) {
+        guard let choice = websiteChoice, choice.candidates.contains(candidate) else { return }
+        websiteAddress = candidate.address
+        submitWebsite(fromHistory: true)
+    }
+    func submitWebsite(fromHistory: Bool = false) {
         guard let choice = websiteChoice else { return }
         let address = websiteAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (try? DesktopLinkAction.validatedURL(address)) != nil else {
@@ -99,7 +105,7 @@ final class ChatViewModel: ObservableObject {
                     guard let saveSiteAlias else { throw SettingsStoreError.loadRequired }
                     try await saveSiteAlias(choice.name, address)
                 }
-                services.start(name: "open_url", arguments: ["url": .string(address)])
+                services.startSelectedWebsite(address: address, fromHistory: fromHistory)
                 message = ""
             } catch { message = "Не удалось сохранить адрес: \(error.localizedDescription)" }
         }

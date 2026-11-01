@@ -79,8 +79,15 @@ struct MascotMenuView: View {
                     Button("Отмена") { chat.cancelIntent() }
                 }
             }
-            if chat.websiteChoice != nil {
+            if let choice = chat.websiteChoice {
                 VStack(alignment: .leading) {
+                    if !choice.candidates.isEmpty {
+                        ScrollView {
+                            ForEach(choice.candidates) { candidate in
+                                Button("\(candidate.label) — \(candidate.address)") { chat.chooseWebsite(candidate) }
+                            }
+                        }.frame(maxHeight: 100)
+                    }
                     TextField("https://адрес сайта", text: $chat.websiteAddress)
                     Toggle("Запомнить адрес", isOn: $chat.rememberWebsite)
                     HStack {

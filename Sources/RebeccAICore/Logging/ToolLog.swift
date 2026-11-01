@@ -47,7 +47,8 @@ public actor ToolLog: ToolAudit {
             guard let oldest = items.firstIndex(where: { $0.outcome != "pending" }) else { throw ToolLogError.tooManyPending }
             items.remove(at: oldest)
         }
-        let data = try JSONEncoder().encode(ToolValue.object(arguments))
+        let safeArguments = source == .historySelection ? ["history": ToolValue.string("[скрыто]")] : arguments
+        let data = try JSONEncoder().encode(ToolValue.object(safeArguments))
         items.append(ToolLogEntry(id: id, timestamp: Date(), name: limited(name), source: source.rawValue,
                                   arguments: limited(String(decoding: data, as: UTF8.self)), outcome: "pending"))
         try write(items)

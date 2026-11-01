@@ -139,9 +139,14 @@ let menuScreenCases: [(String, Bool)] = {
 }()
 
 let allCases = cases + requestIntentChecks() + toolPlanChecks() + dailyTargetChecks() + targetResolutionChecks() + targetContractChecks() + conversationChecks() + menuScreenCases + spriteCases + networkRateChecks() + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks()) + (await targetExecutionChecks())
-    + (await applicationCacheChecks()) + (await runnerChecks()) + (await toolMetadataChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks()) + (await readToolsChecks())
+    + (await applicationCacheChecks()) + (await browserHistoryChecks()) + (await runnerChecks()) + (await toolMetadataChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks()) + (await readToolsChecks())
     + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await generalWriteChecks()) + (await shellChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks()) + (await ollamaClientChecks()) + (await toolLoopChecks()) + (await requestRoutingChecks()) + (await recoveryChecks()) + (await dailyProgressChecks()) + (await dailyIntegrationChecks()) + (await coordinatorChecks()) + activityChecks() + phraseChecks() + energyChecks()
 let failed = allCases.filter { !$0.1 }
+if let path = ProcessInfo.processInfo.environment["REBECCAI_CHECK_REPORT"] {
+    let results = Dictionary(allCases, uniquingKeysWith: { $0 && $1 })
+    do { try JSONEncoder().encode(results).write(to: URL(fileURLWithPath: path), options: .atomic) }
+    catch { fputs("FAIL: cannot write check report\n", stderr); exit(EXIT_FAILURE) }
+}
 for (name, _) in failed { fputs("FAIL: \(name)\n", stderr) }
 if !failed.isEmpty { exit(EXIT_FAILURE) }
 print("PASS: \(allCases.count) core checks")

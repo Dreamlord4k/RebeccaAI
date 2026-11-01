@@ -30,7 +30,7 @@ extension ToolDefinition {
             errors.append("shell requires explanation")
         }
         if (risk != .write && !automaticApprovalSources.isEmpty) ||
-            !automaticApprovalSources.isSubset(of: [.llm, .userSelection]) {
+            !automaticApprovalSources.isSubset(of: [.llm, .userSelection, .historySelection]) {
             errors.append("invalid automatic approval sources")
         }
         if (routingKeywords + routingTargetNouns).contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {

@@ -6,6 +6,19 @@ public enum WebsiteResolution: Equatable, Sendable {
 }
 
 public enum WebsiteResolver {
+    public static func clarification(name: String, history: (any BrowserHistoryPort)?) async -> WebsiteChoiceRequired {
+        guard let history, !name.isEmpty else { return WebsiteChoiceRequired(name: name) }
+        let result = await history.findWebsites(named: name)
+        var seen = Set<String>()
+        let safe = result.candidates.filter { candidate in
+            guard candidate.kind == .website, candidate.source == .browserHistory,
+                  let url = try? DesktopLinkAction.validatedURL(candidate.address),
+                  let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  parts.query == nil, parts.fragment == nil, seen.insert(candidate.address).inserted else { return false }
+            return true
+        }
+        return WebsiteChoiceRequired(name: name, candidates: Array(safe.prefix(5)), historyUnavailable: result.unavailable)
+    }
     public static func explicitName(_ input: String, nouns: [String]) -> String? {
         let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
         for noun in nouns where !noun.isEmpty {

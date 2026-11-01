@@ -20,6 +20,11 @@ func toolLogChecks() async -> [(String, Bool)] {
         try await log.finish(id: diagnosticID, result: .failure(OllamaError.timeout))
         let diagnostic = try await log.entries().last
         let loggedDiagnostic = diagnostic?.name == "chat_diagnostic" && diagnostic?.outcome.contains("timeout") == true && diagnostic?.arguments == "{}"
+        let historyID = UUID()
+        try await log.begin(id: historyID, name: "open_url", source: .historySelection, arguments: ["url": .string("https://example.com/private-token")])
+        try await log.finish(id: historyID, result: .success(.boolean(true)))
+        let historyEntry = try await log.entries().last
+        let privateHistory = historyEntry?.arguments.contains("private-token") == false && historyEntry?.source == "historySelection"
         let broken = Data("broken".utf8)
         try broken.write(to: file, options: .atomic)
         var blocked = false
@@ -36,6 +41,7 @@ func toolLogChecks() async -> [(String, Bool)] {
         let rotation = rotated.count == 200 && rotated.first?.name == "test_5" && rotated.last?.name == "test_204"
         return [("bounded log survives restart and records denial", truncated),
                 ("chat timeout is logged without prompt text", loggedDiagnostic),
+                ("history selections hide private addresses in the audit log", privateHistory),
                 ("log rotates oldest completed entries", rotation),
                 ("corrupt log blocks writes without overwrite", blocked && untouched)]
     } catch {

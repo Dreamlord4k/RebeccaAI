@@ -46,6 +46,9 @@ final class ToolServices: ObservableObject {
     func startSelectedApplication(arguments: [String: ToolValue]) {
         start(name: "open_app_choice", arguments: arguments, source: .userSelection)
     }
+    func startSelectedWebsite(address: String, fromHistory: Bool) {
+        start(name: "open_url", arguments: ["url": .string(address)], source: fromHistory ? .historySelection : .userSelection)
+    }
 
     private func start(name: String, arguments: [String: ToolValue], source: ToolSource) {
         guard !busy, task == nil else { return }
@@ -60,7 +63,7 @@ final class ToolServices: ObservableObject {
         let options = settings?.model ?? ModelSettings()
         let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
                                   desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
-                                  shell: ShellExecutor(timeoutSeconds: options.toolTimeoutSeconds), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false, toolTimeoutSeconds: options.toolTimeoutSeconds)
+                                  shell: ShellExecutor(timeoutSeconds: options.toolTimeoutSeconds), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false, toolTimeoutSeconds: options.toolTimeoutSeconds, browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil)
         do {
             let loaded = try await model.isModelLoaded(options.name)
             onStatus(loaded ? "Обрабатываю запрос…" : "Модель загружается; первый ответ может занять время…")
@@ -96,7 +99,7 @@ final class ToolServices: ObservableObject {
         do {
             let timeout = settings?.model.toolTimeoutSeconds ?? AgentLimits.defaultTimeoutSeconds
             let result = try await runner.invoke(name: name, arguments: arguments, source: source,
-                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(timeoutSeconds: timeout), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false, toolTimeoutSeconds: timeout))
+                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(timeoutSeconds: timeout), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false, toolTimeoutSeconds: timeout, browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil))
             status = ToolResultText.render(name: name, value: result)
             onPoseChange?(.pleased)
         } catch ToolRunnerError.denied {

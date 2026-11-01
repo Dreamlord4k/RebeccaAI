@@ -24,6 +24,9 @@ struct SettingsForm: View {
                 TextField("ID пака персонажа (необязательно)", text: $model.characterID)
             }
             Section("Сайты") {
+                Toggle("Искать адреса в истории браузеров", isOn: $model.browserHistoryEnabled)
+                Text("Поиск по запросу в локальной истории Chrome, Firefox и Safari. Выбор адреса остаётся за вами; доступ к некоторым файлам может требовать разрешения macOS.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Text("Адреса сайтов — по одному на строку в формате название = https://адрес")
                 TextEditor(text: $model.siteAliases).frame(minHeight: 80)
                 error("siteAliases", "Проверьте названия, повторы и адреса HTTP(S).")
