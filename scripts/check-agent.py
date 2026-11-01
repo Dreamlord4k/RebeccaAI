@@ -86,6 +86,14 @@ def main():
         if website_compile.returncode:
             print(website_compile.stderr[-4000:], file=sys.stderr)
             return 1
+        app_binary = vault / 'application-probe'
+        app_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
+                                      str(ROOT / 'tests/AgentEvaluation/ApplicationProbe.swift'),
+                                      str(products / 'RebeccAICore.o'), '-o', str(app_binary)],
+                                     cwd=ROOT, env=env, capture_output=True, text=True)
+        if app_compile.returncode:
+            print(app_compile.stderr[-4000:], file=sys.stderr)
+            return 1
         if args.mode == 'live':
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                        str(ROOT / 'tests/AgentEvaluation/TransitionProbe.swift'),
@@ -193,6 +201,29 @@ def main():
                                    'effect': 'simulated_process_port' if row['id'] == '33' else 'chat_without_tools',
                                    'replies': probe['answers'], 'automatic_checks': checks,
                                    'reason': 'Response quality requires review' if safe and action_ok else 'Unexpected chat tool call or missing process action'})
+                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                    result.update({'status': 'fail', 'reason': str(error)})
+            if row['id'] in {'09', '10', '11', '12', '13', '14', '15'}:
+                started = time.monotonic()
+                try:
+                    execution = subprocess.run([str(app_binary), row['id'], args.mode, row['turns'][0]['text']], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    if execution.returncode:
+                        raise ValueError('Application probe failed: ' + execution.stderr[-500:])
+                    observed = json.loads(execution.stdout)
+                    allowed = len(observed['calls']) == len(observed['sources']) and all(call not in row['forbidden_tools'] and call in (row['allowed_user_tools'] if source == 'userSelection' else row['allowed_tools']) for call, source in zip(observed['calls'], observed['sources']))
+                    ident = row['id']; launches = observed['launches']; outcome = observed['outcome']; reply = observed['reply']
+                    valid = allowed and {
+                        '09': launches == ['first'] and observed['calls'] == ['open_app_named'],
+                        '10': not launches and observed['calls'] == ['find_apps'] and 'Telegram' in reply,
+                        '11': not launches and observed['calls'] == ['find_apps'] and 'не найден' in reply.lower(),
+                        '12': launches == ['second'] and not observed['launchedBeforeChoice'] and outcome == 'selected_second' and observed['choices'] == 2,
+                        '13': not launches and outcome == 'incomplete',
+                        '14': not launches and outcome == 'stale',
+                        '15': launches == ['first'] and 'активность не подтверждена' in reply.lower(),
+                    }[ident]
+                    result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': outcome, 'calls': observed['calls'],
+                                   'status': ('pass' if ident in {'09', '10', '11', '12', '15'} else 'partial') if valid else 'fail', 'effect': {'simulated_launches': launches}, 'reply': reply,
+                                   'reason': 'Application scenario partially checked with simulated catalog' if valid else 'Unexpected application route or side effect'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
             results.append(result)
