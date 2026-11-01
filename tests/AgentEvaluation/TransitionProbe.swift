@@ -5,7 +5,7 @@ private actor ProbeModel: OllamaChatting {
     let client: OllamaClient
     var phase = "chat"
     var events: [[String: ToolValue]] = []
-    init() throws { client = try OllamaClient() }
+    init(transport: any OllamaTransport = LocalOllamaTransport()) throws { client = try OllamaClient(transport: transport) }
     func setPhase(_ value: String) { phase = value }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         let reply: OllamaMessage
@@ -21,6 +21,16 @@ private actor ProbeModel: OllamaChatting {
         let names = (reply.toolCalls ?? []).map { ToolValue.string($0.function.name) }
         events.append(["phase": .string(phase), "schemas": .integer(tools.count), "toolCalls": .array(names)])
         return reply
+    }
+}
+private actor RetryTransport: OllamaTransport {
+    var count = 0
+    let alwaysTimeout: Bool
+    init(alwaysTimeout: Bool) { self.alwaysTimeout = alwaysTimeout }
+    func send(_ request: URLRequest) async throws -> OllamaHTTPResponse {
+        count += 1
+        if count == 1 || alwaysTimeout { throw URLError(.timedOut) }
+        return OllamaHTTPResponse(status: 200, data: Data("{\"done\":true,\"message\":{\"role\":\"assistant\",\"content\":\"да\"}}".utf8))
     }
 }
 private actor ProbeRunner: ToolInvoking {
@@ -50,6 +60,18 @@ private actor ProbeRunner: ToolInvoking {
         }
     }
     private static func run() async throws {
+        if CommandLine.arguments == [CommandLine.arguments[0], "--retry-self-test"] {
+            let recovering = RetryTransport(alwaysTimeout: false)
+            let result = try await ProbeModel(transport: recovering).chat(messages: [], tools: [], settings: ModelSettings())
+            let failed = RetryTransport(alwaysTimeout: true)
+            var sawTimeout = false
+            do { _ = try await ProbeModel(transport: failed).chat(messages: [], tools: [], settings: ModelSettings()) }
+            catch OllamaError.timeout { sawTimeout = true }
+            let recoverCount = await recovering.count, failCount = await failed.count
+            guard result.content == "да", recoverCount == 2, sawTimeout, failCount == 2 else { throw ConversationError.invalidTurn }
+            print("PASS: one retry after timeout; second timeout propagated")
+            return
+        }
         guard CommandLine.arguments.count == 4, let sample = Int(CommandLine.arguments[2]), (0..<5).contains(sample),
               let inputData = CommandLine.arguments[3].data(using: .utf8),
               let inputs = try? JSONDecoder().decode([String].self, from: inputData), !inputs.isEmpty else { throw ConversationError.invalidTurn }
