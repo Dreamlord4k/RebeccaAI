@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Collect paired, anonymized local Ollama dialogue samples for S8c review."""
 import json
+import fcntl
 import os
 import random
 import re
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import urllib.request
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -65,12 +67,37 @@ def prepare_transition_probes():
     return result
 
 
-def transition_sample(probes, label, sample, inputs):
+def transition_sample(probes, label, sample, inputs, checkpoint):
     binary, package = probes[label]
-    completed = subprocess.run([str(binary), str(package), str(sample), json.dumps(inputs, ensure_ascii=False)], cwd=ROOT, capture_output=True, text=True, timeout=360)
+    env = dict(os.environ, REBECCAI_ANSWER_CHECKPOINT=str(checkpoint))
+    completed = subprocess.run([str(binary), str(package), str(sample), json.dumps(inputs, ensure_ascii=False)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)
     if completed.returncode:
         raise ValueError(f'Probe failed: {completed.stderr[-500:]}')
-    return json.loads(completed.stdout)
+    result = json.loads(completed.stdout)
+    result['diagnostics'] = completed.stderr[-2000:]
+    return result
+
+
+def warmup():
+    payload = {'model': 'qwen3:8b', 'messages': [{'role': 'user', 'content': 'Ответь: да'}],
+               'stream': False, 'think': False, 'keep_alive': '300s',
+               'options': {'num_ctx': 8192, 'num_predict': 1}}
+    request = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=json.dumps(payload).encode(),
+                                     headers={'Content-Type': 'application/json'})
+    started = time.monotonic()
+    failures = []
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                result = json.load(response)
+            break
+        except (OSError, TimeoutError) as error:
+            failures.append(f'{type(error).__name__}: {error}')
+            (OUTPUT / 'warmup-failures.json').write_text(json.dumps(failures, ensure_ascii=False) + '\n')
+            if attempt == 1:
+                raise
+    return {'seconds': round(time.monotonic() - started, 2), 'load_duration_ns': result.get('load_duration'),
+            'num_ctx': 8192, 'keep_alive': '300s', 'failures': failures}
 
 
 def main():
@@ -83,6 +110,7 @@ def main():
     if OUTPUT.is_symlink() or OUTPUT.resolve().parent != build:
         raise ValueError('Unsafe output directory')
     probes = prepare_transition_probes()
+    (OUTPUT / 'warmup.json').write_text(json.dumps(warmup(), ensure_ascii=False, indent=2) + '\n')
     rng = random.SystemRandom()
     blinded, key, review = [], {}, []
     for case_id, inputs in CASES.items():
@@ -94,7 +122,8 @@ def main():
             for sample_index in range(5):
                 start = time.monotonic()
                 try:
-                    transition = transition_sample(probes, label, sample_index, inputs)
+                    checkpoint = OUTPUT / f'answer-{case_id}-{chr(65 + label_index)}-{sample_index + 1}.jsonl'
+                    transition = transition_sample(probes, label, sample_index, inputs, checkpoint)
                 except (ValueError, subprocess.TimeoutExpired) as error:
                     transition = {'answers': [''] * len(inputs), 'calls': [], 'chatCalls': [], 'events': [],
                                   'actionVerified': False, 'error': str(error)}
@@ -113,6 +142,11 @@ def main():
                 review.append({'id': case_id, 'label': 'AB'[label_index], 'sample': sample_index + 1,
                                'appropriateness': None, 'character': None, 'coherence': None,
                                'false_refusal': None, 'unsupported_claim': None})
+                with (OUTPUT / 'samples.jsonl').open('a', encoding='utf-8') as stream:
+                    stream.write(json.dumps({'id': case_id, 'label': 'AB'[label_index], 'sample': sample_index + 1,
+                                             'result': sample_results[-1]}, ensure_ascii=False) + '\n')
+                    stream.flush()
+                    os.fsync(stream.fileno())
                 print('Collected', case_id, 'AB'[label_index], sample_index + 1, flush=True)
             variants.append({'samples': sample_results})
         scope = 'tool_loop_with_simulated_processes' if case_id == '33' else 'tool_loop_chat'
@@ -125,7 +159,14 @@ def main():
 
 if __name__ == '__main__':
     try:
-        main()
+        lock_path = ROOT / '.build' / 's8c-dialogues.lock'
+        lock_path.parent.mkdir(exist_ok=True)
+        if lock_path.parent.is_symlink() or lock_path.parent.resolve() != lock_path.parent:
+            raise ValueError('Unsafe build directory')
+        descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        with os.fdopen(descriptor, 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            main()
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         print('Comparison failed:', error, file=sys.stderr)
         sys.exit(1)

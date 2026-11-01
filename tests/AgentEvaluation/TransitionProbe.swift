@@ -8,7 +8,16 @@ private actor ProbeModel: OllamaChatting {
     init() throws { client = try OllamaClient() }
     func setPhase(_ value: String) { phase = value }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
-        let reply = try await client.chat(messages: messages, tools: tools, settings: settings)
+        let reply: OllamaMessage
+        do { reply = try await client.chat(messages: messages, tools: tools, settings: settings) }
+        catch OllamaError.timeout {
+            FileHandle.standardError.write(Data("Ollama request timed out; retrying once.\n".utf8))
+            do { reply = try await client.chat(messages: messages, tools: tools, settings: settings) }
+            catch {
+                FileHandle.standardError.write(Data("Ollama retry failed: \(error.localizedDescription)\n".utf8))
+                throw error
+            }
+        }
         let names = (reply.toolCalls ?? []).map { ToolValue.string($0.function.name) }
         events.append(["phase": .string(phase), "schemas": .integer(tools.count), "toolCalls": .array(names)])
         return reply
@@ -49,6 +58,9 @@ private actor ProbeRunner: ToolInvoking {
         let model = try ProbeModel(), runner = ProbeRunner()
         let loop = ToolLoop(model: model, runner: runner)
         var options = ModelSettings()
+        options.contextTokens = 8192
+        options.idleSeconds = 300
+        options.requestTimeoutSeconds = 120
         #if BASELINE
         options.temperature = 0.4
         #else
@@ -67,6 +79,16 @@ private actor ProbeRunner: ToolInvoking {
             result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples)
             #endif
             answers.append(result.reply)
+            if let path = ProcessInfo.processInfo.environment["REBECCAI_ANSWER_CHECKPOINT"] {
+                let url = URL(fileURLWithPath: path)
+                let record = try JSONEncoder().encode(["index": String(index), "answer": result.reply])
+                if !FileManager.default.fileExists(atPath: path) { _ = FileManager.default.createFile(atPath: path, contents: nil) }
+                let handle = try FileHandle(forWritingTo: url)
+                try handle.seekToEnd()
+                try handle.write(contentsOf: record + Data("\n".utf8))
+                try handle.synchronize()
+                try handle.close()
+            }
             try history.append(result.turn)
         }
         let names = await runner.names, chatCalls = await runner.chatCalls, validActions = await runner.validActions, events = await model.events
