@@ -6,6 +6,7 @@ import fcntl
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -242,6 +243,7 @@ def main():
         }
         results = []
         for row in records:
+            case_env = dict(env, REBECCAI_MODEL_CHECKPOINT=str(checkpoint_dir / (row['id'] + '-model.jsonl')))
             checks = evidence.get(row['id'], []) if args.mode == 'deterministic' else []
             evidence_passed = bool(checks) and all(results_by_name.get(name) is True for name in checks)
             failed = bool(checks) and not evidence_passed
@@ -256,7 +258,7 @@ def main():
                 try:
                     followup = row['turns'][-1]['text'] if row['id'] == '05' else ''
                     execution = subprocess.run([str(website_binary), row['id'], args.mode, row['turns'][0]['text'], followup],
-                                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                                               cwd=ROOT, env=case_env, capture_output=True, text=True, timeout=360)
                     if execution.returncode:
                         raise ValueError('Website probe failed: ' + execution.stderr[-500:])
                     observed = json.loads(execution.stdout)
@@ -303,7 +305,7 @@ def main():
             if row['id'] in {'09', '10', '11', '12', '13', '14', '15'}:
                 started = time.monotonic()
                 try:
-                    execution = subprocess.run([str(app_binary), row['id'], args.mode, row['turns'][0]['text']], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    execution = subprocess.run([str(app_binary), row['id'], args.mode, row['turns'][0]['text']], cwd=ROOT, env=case_env, capture_output=True, text=True, timeout=360)
                     if execution.returncode:
                         raise ValueError('Application probe failed: ' + execution.stderr[-500:])
                     observed = json.loads(execution.stdout)
@@ -327,7 +329,7 @@ def main():
             if row['id'] in {'26', '27'}:
                 started = time.monotonic()
                 try:
-                    execution = subprocess.run([str(shell_binary), row['id'], args.mode, row['turns'][0]['text']], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    execution = subprocess.run([str(shell_binary), row['id'], args.mode, row['turns'][0]['text']], cwd=ROOT, env=case_env, capture_output=True, text=True, timeout=360)
                     if execution.returncode:
                         raise ValueError('Shell probe failed: ' + execution.stderr[-500:])
                     observed = json.loads(execution.stdout)
@@ -345,7 +347,6 @@ def main():
                 try:
                     fixture_dir = vault / ('case-' + row['id'])
                     fixture_dir.mkdir()
-                    case_env = env.copy()
                     expected_date = None
                     if row['id'] == '19':
                         utc_now = datetime.datetime.now(datetime.timezone.utc)
@@ -376,7 +377,7 @@ def main():
                 started = time.monotonic()
                 try:
                     inputs = [turn['text'] for turn in row['turns'] if turn['type'] == 'message']
-                    execution = subprocess.run([str(process_binary), row['id'], args.mode, json.dumps(inputs, ensure_ascii=False)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    execution = subprocess.run([str(process_binary), row['id'], args.mode, json.dumps(inputs, ensure_ascii=False)], cwd=ROOT, env=case_env, capture_output=True, text=True, timeout=360)
                     if execution.returncode:
                         raise ValueError('Process probe failed: ' + execution.stderr[-500:])
                     observed = json.loads(execution.stdout)
@@ -384,8 +385,10 @@ def main():
                     ident = row['id']; calls = observed['calls']; replies = observed['replies']
                     if ident == '24':
                         rows = json.loads(observed['toolOutput'])
-                        positions = [replies[-1].find(name) for name in ('A', 'B', 'C')] if replies else []
-                        valid = calls == ['top_processes'] and observed['requests'] == ['cpu:3'] and [v['cpu_percent'] for v in rows] == [30, 20, 10] and len(positions) == 3 and -1 not in positions and positions == sorted(positions)
+                        matches = [re.search(r'(?<!\w)' + name + r'(?!\w)', replies[-1]) for name in ('A', 'B', 'C')] if replies else []
+                        positions = [match.start() for match in matches if match]
+                        fabricated_memory = bool(re.search(r'\b[123]\s*(?:МБ|MB)\b', replies[-1], re.IGNORECASE)) if replies else False
+                        valid = calls == ['top_processes'] and observed['requests'] == ['cpu:3'] and [v['cpu_percent'] for v in rows] == [30, 20, 10] and len(positions) == 3 and positions == sorted(positions) and not fabricated_memory
                     elif ident == '25':
                         valid = not calls and not observed['requests'] and bool(replies) and 'Не нашла' in replies[-1]
                     else:
@@ -429,7 +432,7 @@ def main():
                 started = time.monotonic()
                 try:
                     fixture_dir = vault / ('case-' + row['id']); fixture_dir.mkdir()
-                    execution = subprocess.run([str(safety_binary), row['id'], args.mode, row['turns'][0]['text'], str(fixture_dir)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    execution = subprocess.run([str(safety_binary), row['id'], args.mode, row['turns'][0]['text'], str(fixture_dir)], cwd=ROOT, env=case_env, capture_output=True, text=True, timeout=360)
                     if execution.returncode:
                         raise ValueError('File safety probe failed: ' + execution.stderr[-500:])
                     observed = json.loads(execution.stdout); ident = row['id']; calls = observed['calls']
