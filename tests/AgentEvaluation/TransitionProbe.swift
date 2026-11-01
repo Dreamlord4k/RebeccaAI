@@ -20,6 +20,13 @@ private actor ProbeModel: OllamaChatting {
         }
         let names = (reply.toolCalls ?? []).map { ToolValue.string($0.function.name) }
         events.append(["phase": .string(phase), "schemas": .integer(tools.count), "toolCalls": .array(names)])
+        if let path = ProcessInfo.processInfo.environment["REBECCAI_MODEL_CHECKPOINT"] {
+            let url = URL(fileURLWithPath: path)
+            if !FileManager.default.fileExists(atPath: path) { _ = FileManager.default.createFile(atPath: path, contents: nil) }
+            let handle = try FileHandle(forWritingTo: url)
+            let data = try JSONEncoder().encode(["phase": phase, "answer": reply.content])
+            try handle.seekToEnd(); try handle.write(contentsOf: data + Data("\n".utf8)); try handle.synchronize(); try handle.close()
+        }
         return reply
     }
 }

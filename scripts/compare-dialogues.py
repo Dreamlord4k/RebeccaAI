@@ -69,7 +69,7 @@ def prepare_transition_probes():
 
 def transition_sample(probes, label, sample, inputs, checkpoint):
     binary, package = probes[label]
-    env = dict(os.environ, REBECCAI_ANSWER_CHECKPOINT=str(checkpoint))
+    env = dict(os.environ, REBECCAI_ANSWER_CHECKPOINT=str(checkpoint), REBECCAI_MODEL_CHECKPOINT=str(checkpoint) + '.model.jsonl')
     completed = subprocess.run([str(binary), str(package), str(sample), json.dumps(inputs, ensure_ascii=False)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)
     if completed.returncode:
         raise ValueError(f'Probe failed: {completed.stderr[-500:]}')

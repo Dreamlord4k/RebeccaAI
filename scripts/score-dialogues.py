@@ -23,6 +23,11 @@ def score(directory):
     blind = json.loads((directory / 'blind.json').read_text())
     if [case['id'] for case in blind] != CASES:
         raise ValueError('Comparison is incomplete or has unexpected case IDs')
+    for case in blind:
+        for label in ('A', 'B'):
+            for index, sample in enumerate(case[label]['samples'], 1):
+                if sample.get('transition', {}).get('error') or ('answers' in sample and any(not answer.strip() for answer in sample['answers'])):
+                    raise ValueError(f'Missing response for {case["id"]} {label} {index}; five real responses are required')
     entries = {}
     for item in reviews:
         identity = (item.get('id'), item.get('label'), item.get('sample'))

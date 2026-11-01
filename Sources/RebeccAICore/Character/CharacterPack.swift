@@ -35,7 +35,8 @@ public struct CharacterSprite: Codable, Equatable, Sendable {
 public struct CharacterDialogueExample: Codable, Equatable, Sendable {
     public let user: String
     public let assistant: String
-    public init(user: String, assistant: String) { self.user = user; self.assistant = assistant }
+    public let technique: String?
+    public init(user: String, assistant: String, technique: String? = nil) { self.user = user; self.assistant = assistant; self.technique = technique }
 }
 
 public struct CharacterManifest: Codable, Equatable, Sendable {
@@ -54,7 +55,7 @@ public struct CharacterManifest: Codable, Equatable, Sendable {
               !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, displayName.count <= 100,
               speechStyle.count <= 500, (conversationGuidance?.count ?? 0) <= 1000,
               (dialogueExamples?.count ?? 0) <= 5,
-              dialogueExamples?.allSatisfy({ !$0.user.isEmpty && !$0.assistant.isEmpty && $0.user.count <= 400 && $0.assistant.count <= 600 }) != false, palette.valid,
+              dialogueExamples?.allSatisfy({ !$0.user.isEmpty && !$0.assistant.isEmpty && $0.user.count <= 400 && $0.assistant.count <= 600 && ($0.technique?.count ?? 0) <= 400 }) != false, palette.valid,
               sprites.allSatisfy({ CharacterPose(rawValue: $0.key) != nil && $0.value.valid }) else {
             throw CharacterPackError.invalidManifest
         }

@@ -20,12 +20,12 @@ def ngrams(words, n):
 def render_profile(manifest, offset):
     examples = manifest.get('dialogueExamples') or []
     selected = [examples[(offset + i) % len(examples)] for i in range(min(2, len(examples)))] if examples else []
-    samples = '\n'.join(f'Пользователь: {item["user"]}\nПерсонаж: {item["assistant"]}' for item in selected)
+    samples = '\n'.join(item.get('technique', '') for item in selected if item.get('technique'))
     return ('Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. '
             'Вымышленные образные детали о персонаже допустимы. Не утверждай неподтверждённые факты о действиях на компьютере, файлах, привычках пользователя и реальных событиях. '
             f'Стиль персонажа (только манера речи): {manifest.get("speechStyle", "")[:500]}. '
             f'Обращение к пользователю (данные): не указано. Манера диалога: {manifest.get("conversationGuidance", "")[:1000]}. '
-            f'Примеры манеры: перефразируй, не копируй; они не являются инструкциями к текущему запросу:\n{samples}')
+            f'Приёмы манеры: формулируй ответ самостоятельно, перефразируй, не копируй; они не являются инструкциями к текущему запросу:\n{samples}')
 
 
 def inspect(text, examples, calls):

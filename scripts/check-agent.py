@@ -33,7 +33,7 @@ def live_dialogue(row, binary, checkpoint):
     if len(inputs) != len(row['turns']):
         raise ValueError('Unsupported live dialogue turn')
     start = time.monotonic()
-    env = dict(os.environ, REBECCAI_ANSWER_CHECKPOINT=str(checkpoint))
+    env = dict(os.environ, REBECCAI_ANSWER_CHECKPOINT=str(checkpoint), REBECCAI_MODEL_CHECKPOINT=str(checkpoint) + '.model.jsonl')
     completed = subprocess.run([str(binary), str(ROOT), '0', json.dumps(inputs, ensure_ascii=False)],
                                cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)
     if completed.returncode:

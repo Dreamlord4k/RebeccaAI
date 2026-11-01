@@ -15,12 +15,13 @@ spec = importlib.util.spec_from_file_location('score_dialogues', ROOT / 'scripts
 scorer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scorer)
 
-examples = [{'user': f'вопрос {i}', 'assistant': f'уникальный пример номер {i} слова'} for i in range(5)]
+examples = [{'user': f'вопрос {i}', 'assistant': f'уникальный пример номер {i} слова', 'technique': f'приём номер {i}'} for i in range(5)]
 manifest = {'speechStyle': 'тест', 'conversationGuidance': 'тест', 'dialogueExamples': examples}
 first = render_profile(manifest, 0)
 second = render_profile(manifest, 1)
-assert 'уникальный пример номер 0' in first and 'уникальный пример номер 2' not in first
-assert 'уникальный пример номер 0' not in second and 'уникальный пример номер 2' in second
+assert 'приём номер 0' in first and 'приём номер 2' not in first
+assert 'приём номер 0' not in second and 'приём номер 2' in second
+assert 'уникальный пример номер' not in first
 assert 'перефразируй, не копируй' in first
 copied = inspect('Уникальный пример номер 0 слова', examples, [])
 assert copied['russian_heuristic'] and copied['no_tool_calls'] and copied['verbatim_example']
@@ -58,6 +59,15 @@ with tempfile.TemporaryDirectory(prefix='s8c-dialogues-test-', dir=build) as pat
     result = scorer.score(directory)
     assert result['profiles']['baseline']['scores_pass']
     assert result['profiles']['profile']['set_mean'] >= 4 and not result['profiles']['profile']['scores_pass']
+    blind[0]['A']['samples'][0]['answers'] = ['']
+    (directory / 'blind.json').write_text(json.dumps(blind))
+    try:
+        scorer.score(directory)
+        raise AssertionError('Missing response was accepted')
+    except ValueError:
+        pass
+    blind[0]['A']['samples'][0].pop('answers')
+    (directory / 'blind.json').write_text(json.dumps(blind))
     review.pop()
     (directory / 'review.json').write_text(json.dumps(review))
     try:

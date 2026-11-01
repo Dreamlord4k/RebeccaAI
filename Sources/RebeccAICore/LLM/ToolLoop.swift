@@ -12,7 +12,7 @@ extension ToolRunner: ToolInvoking {}
 
 public enum ToolLoopError: Error, LocalizedError, Sendable {
     case tooManyRounds, tooManyCalls, repeatedCall, invalidModelReply
-    case declined, repeatedFailure(String), unverifiedTarget, disallowedTool(String)
+    case declined, repeatedFailure(String), unverifiedTarget, disallowedTool(String), repeatedDialogueExample
     public var errorDescription: String? {
         switch self {
         case .tooManyRounds, .tooManyCalls, .repeatedCall: "Модель превысила ограничение вызовов функций. Некоторые действия могли уже выполниться; проверьте журнал перед повтором."
@@ -21,6 +21,7 @@ public enum ToolLoopError: Error, LocalizedError, Sendable {
         case .declined: "Действие отменено пользователем. Некоторые предыдущие действия могли уже выполниться; проверьте журнал."
         case .repeatedFailure(let name): "Функция \(name) повторно завершилась ошибкой. Выполнение остановлено; проверьте журнал: предыдущие действия могли уже выполниться."
         case .invalidModelReply: "Модель вернула пустой или некорректный ответ."
+        case .repeatedDialogueExample: "Не удалось сформулировать ответ без повторения примера. Попробуй ещё раз."
         }
     }
 }
@@ -109,9 +110,17 @@ public struct ToolLoop: Sendable {
             let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
             let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil, userName: userName, guidance: personaEnabled ? conversationGuidance : nil, examples: examples, exampleOffset: offset)
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
-            let answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
+            var answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
+            if DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) {
+                let retrySystem = system + "\nПредыдущий вариант слишком похож на образец. Сформулируй новый ответ своими словами."
+                let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
+                answer = try await model.chat(messages: retryMessages, tools: [], settings: profileSettings)
+                guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
+                      !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
+                guard !DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) else { throw ToolLoopError.repeatedDialogueExample }
+            }
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
         }
         var planned = plan(text)
