@@ -1,6 +1,10 @@
 import Foundation
 
 public enum DailyTarget {
+    public static func isSimpleTodayCreation(_ text: String) -> Bool {
+        let pattern = #"^\s*(?:(?:пожалуйста|можешь)\s*,?\s*)*(?:создай|создать)\s+сегодняшнюю\s+заметку\s*[.!]?\s*$"#
+        return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
     public static func resolveHome(_ path: String, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String {
         if path == "~" { return home.path }
         guard path.hasPrefix("~/") else { return path }

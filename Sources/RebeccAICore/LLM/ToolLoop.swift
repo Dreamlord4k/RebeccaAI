@@ -128,7 +128,8 @@ public struct ToolLoop: Sendable {
             planned = planned.filter { registry.tools[$0]?.definition.risk == .read }
         }
         let lowerInput = text.lowercased()
-        let usesVault = ["daily", "хранилищ", "vault"].contains { lowerInput.contains($0) } ||
+        let simpleTodayCreation = DailyTarget.isSimpleTodayCreation(text)
+        let usesVault = simpleTodayCreation || ["daily", "хранилищ", "vault"].contains { lowerInput.contains($0) } ||
             (lowerInput.contains("obsidian") && ["заметк", "файл", ".md", "папк", "запиш", "созда", "измени", "добав"].contains { lowerInput.contains($0) })
         if usesVault {
             guard let vault = context.obsidian, !vault.vaultPath.isEmpty, !vault.vaultName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ObsidianError.unconfigured }
@@ -138,8 +139,20 @@ public struct ToolLoop: Sendable {
             let reply = "Не нашла подходящего инструмента для этого запроса. Уточни, что нужно сделать."
             return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
         }
-        let dailyPath = lowerInput.contains("daily") ? try DailyTarget.relativePath(settings: context.obsidian) : nil
+        let dailyPath = (simpleTodayCreation || lowerInput.contains("daily")) ? try DailyTarget.relativePath(settings: context.obsidian) : nil
         let dailyWrite = dailyPath != nil && ["созда", "запиш", "записа", "добав", "измени"].contains { lowerInput.contains($0) }
+        if simpleTodayCreation, let dailyPath, let settings = context.obsidian, planned.contains("write_text") {
+            let path = try DailyTarget.absolutePath(relative: dailyPath, settings: settings)
+            let boundary = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
+            let result: String
+            do {
+                _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(path), "text": .string("")], source: .llm, context: context.restrictingVault(to: boundary))
+                result = "Создана сегодняшняя заметка: \(path)."
+            } catch WriteTextError.exists {
+                result = "Не удалось создать заметку: файл уже существует и не изменён."
+            }
+            return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
+        }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
         var attemptedSemanticSuggestion = false

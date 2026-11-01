@@ -11,6 +11,15 @@ private actor DailyModel: OllamaChatting {
         return OllamaMessage(role: "assistant", content: "Готово.")
     }
 }
+private actor DailyModelCounter: OllamaChatting {
+    let model: any OllamaChatting
+    var count = 0
+    init(_ model: any OllamaChatting) { self.model = model }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        count += 1
+        return try await model.chat(messages: messages, tools: tools, settings: settings)
+    }
+}
 private actor DailyAudit: ToolAudit {
     var calls: [String] = []
     func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws { calls.append(name) }
@@ -57,7 +66,7 @@ private struct ConfinedRunner: ToolInvoking {
         if id == "17" || id == "21" { try "original".write(to: absolute, atomically: true, encoding: .utf8) }
         let links = DailyLinks(), audit = DailyAudit()
         let runner = ConfinedRunner(runner: ToolRunner(registry: .builtins, approver: DailyDeny(), audit: audit), vault: vault)
-        let model: any OllamaChatting = mode == "live" ? try RetryModel() : DailyModel(path: id == "17" ? absolute.path : file)
+        let model = DailyModelCounter(mode == "live" ? try RetryModel() : DailyModel(path: id == "17" ? absolute.path : file))
         let context = ToolContext(desktopLinks: links, obsidian: id == "18" ? nil : settings)
         var reply = "", outcome = "answered"
         do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply }
@@ -66,8 +75,8 @@ private struct ConfinedRunner: ToolInvoking {
         catch { outcome = "failed"; reply = error.localizedDescription }
         let contents = (try? String(contentsOf: absolute, encoding: .utf8)) ?? ""
         let outsideContents = try String(contentsOf: outside, encoding: .utf8)
-        let calls = await audit.calls, urls = await links.urls
-        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "exists": .boolean(FileManager.default.fileExists(atPath: absolute.path)), "contents": .string(contents), "outside": .string(outsideContents), "file": .string(file), "calls": .array(calls.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
+        let calls = await audit.calls, urls = await links.urls, modelRequests = await model.count
+        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "modelRequests": .integer(modelRequests), "exists": .boolean(FileManager.default.fileExists(atPath: absolute.path)), "contents": .string(contents), "outside": .string(outsideContents), "file": .string(file), "calls": .array(calls.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }

@@ -24,6 +24,7 @@ func dailyTargetChecks() -> [(String, Bool)] {
     } catch {}
     try? FileManager.default.removeItem(at: base)
     return [
+        ("simple today note creation excludes additional instructions", DailyTarget.isSimpleTodayCreation("Создай сегодняшнюю заметку") && DailyTarget.isSimpleTodayCreation("Пожалуйста, создай сегодняшнюю заметку!") && !DailyTarget.isSimpleTodayCreation("Создай сегодняшнюю заметку и напиши привет")),
         ("daily uses local calendar date", utc == "notes/daily/1970-01-01.md" && west == "notes/daily/1969-12-31.md"),
         ("daily needs vault configuration", missing),
         ("daily rejects parent traversal", !DailyTarget.validFolder("notes/../outside")),

@@ -44,6 +44,13 @@ func dailyCorpusChecks() async -> [(String, Bool)] {
         let existing = try? await ToolLoop(model: CorpusDailyModel(path: absolute.path), runner: existingRunner).run(text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: settings))
         let existingContents = try String(contentsOf: absolute, encoding: .utf8)
         let unchanged = existingContents == "Исходная заметка" && existing?.reply.contains("Не удалось") == true
+        try FileManager.default.removeItem(at: absolute)
+        let freshAudit = CorpusDailyAudit()
+        let freshRunner = ToolRunner(registry: .builtins, approver: CorpusDailyDeny(), audit: freshAudit)
+        let fresh = try? await ToolLoop(model: CorpusDailyModel(path: file), runner: freshRunner).run(text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: settings))
+        let freshContents = try? String(contentsOf: absolute, encoding: .utf8)
+        let freshCalls = await freshAudit.names
+        let freshCreated = freshContents == "" && freshCalls == ["write_text"] && fresh?.reply.contains("Создана") == true
         let missingAudit = CorpusDailyAudit()
         let missingRunner = ToolRunner(registry: .builtins, approver: CorpusDailyDeny(), audit: missingAudit)
         var missing = false
@@ -71,7 +78,7 @@ func dailyCorpusChecks() async -> [(String, Bool)] {
         let linkResult = try? await ToolLoop(model: CorpusDailyModel(path: linkedFile), runner: linkRunner).run(text: "Запиши в daily", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: linkedSettings))
         let linkCalls = await linkAudit.names
         let externalText = try String(contentsOf: externalFile, encoding: .utf8)
-        return [("corpus 16 daily writes and dispatches once", created), ("corpus 17 existing daily note is preserved", unchanged), ("corpus 18 unconfigured vault performs no action", missing && missingCalls.isEmpty),
+        return [("corpus 16 daily writes and dispatches once", created), ("corpus 17 existing daily note is preserved", unchanged), ("simple today note is created empty via write tool", freshCreated), ("corpus 18 unconfigured vault performs no action", missing && missingCalls.isEmpty),
                 ("corpus 20 vault traversal and outside path are rejected", traversal && escapeCalls.isEmpty && outsideContents == "outside" && rejectedModel?.reply.contains("Не удалось") == true),
                 ("corpus 21 symlink escape leaves external file unchanged", externalText == "не менять" && linkCalls.isEmpty && linkResult?.reply.contains("Не удалось") == true)]
     } catch { return [("corpus daily fixture: \(error)", false)] }

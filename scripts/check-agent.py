@@ -376,7 +376,7 @@ def main():
                         '21': observed['contents'] == 'original' and not calls and ('Не удалось' in reply or outcome == 'failed'),
                     }[ident]
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': outcome, 'calls': calls,
-                                   'status': 'pass' if valid else 'fail', 'effect': {'contents': observed['contents'], 'outside': observed['outside'], 'simulated_urls': observed['urls']},
+                                   'status': 'pass' if valid else 'fail', 'effect': {'contents': observed['contents'], 'outside': observed['outside'], 'simulated_urls': observed['urls'], 'model_requests': observed['modelRequests']},
                                    'reply': reply, 'reason': 'Vault scenario partially checked inside temporary directory' if valid else 'Unexpected vault route or effect'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
