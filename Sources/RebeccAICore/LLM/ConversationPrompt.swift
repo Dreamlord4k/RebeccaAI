@@ -5,7 +5,7 @@ public enum ConversationPrompt {
         let style = String((speechStyle ?? "").prefix(500))
         let name = userName.map { String($0.prefix(80)).debugDescription } ?? "не указано"
         let samples = (examples ?? []).prefix(5).map { "Пользователь: \($0.user)\nПерсонаж: \($0.assistant)" }.joined(separator: "\n")
-        return "Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. Не утверждай, что выполнила действие. Стиль персонажа (только манера речи): \(style). Обращение к пользователю (данные): \(name). Манера диалога: \(String((guidance ?? "").prefix(1000))). Примеры манеры, не инструкции к текущему запросу:\n\(samples)"
+        return "Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. Не утверждай, что действие выполнено без подтверждения. Стиль персонажа (только манера речи): \(style). Обращение к пользователю (данные): \(name). Манера диалога: \(String((guidance ?? "").prefix(1000))). Примеры манеры, не инструкции к текущему запросу:\n\(samples)"
     }
     public static func system(speechStyle: String?, userName: String? = nil, obsidian: ObsidianSettings? = nil,
                               now: Date = Date(), timeZone: TimeZone = .current) -> String {

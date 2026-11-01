@@ -19,6 +19,22 @@ private actor RoutingRunner: ToolInvoking {
         calls += 1; return .null
     }
 }
+private actor TransitionModel: OllamaChatting {
+    var requests: [[OllamaMessage]] = []
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        requests.append(messages)
+        if requests.count == 1 {
+            return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "top_processes", arguments: ["sort": .string("cpu"), "limit": .integer(3)]))])
+        }
+        return OllamaMessage(role: "assistant", content: "Вот процессы.")
+    }
+}
+private actor TransitionRunner: ToolInvoking {
+    var names: [String] = []
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        names.append(name); return .object(["processes": .array([])])
+    }
+}
 func requestRoutingChecks() async -> [(String, Bool)] {
     var vault = ObsidianSettings(); vault.vaultPath = "/private/example/vault"; vault.vaultName = "Test"
     let model = RoutingModel(), runner = RoutingRunner()
@@ -30,6 +46,11 @@ func requestRoutingChecks() async -> [(String, Bool)] {
     do { _ = try await ToolLoop(model: malicious, runner: runner).run(text: "Как открыть Telegram?", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: vault)) }
     catch ToolLoopError.invalidModelReply { rejected = true } catch {}
     let calls = await runner.calls
+    var scene = ConversationHistory()
+    try? scene.append([OllamaMessage(role: "user", content: "Мы на крыше"), OllamaMessage(role: "assistant", content: "Смотрим на огни")])
+    let transitionModel = TransitionModel(), transitionRunner = TransitionRunner()
+    let transition = try? await ToolLoop(model: transitionModel, runner: transitionRunner).run(text: "Хватит игры, покажи топ процессов", history: scene, settings: ModelSettings(), context: ToolContext())
+    let transitionNames = await transitionRunner.names, transitionMessages = await transitionModel.requests
     let plainModel = RoutingModel()
     _ = try? await ToolLoop(model: plainModel, runner: runner).run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(), speechStyle: "Уникальный стиль", conversationGuidance: "Уникальная манера", personaEnabled: false)
     let plainMessages = await plainModel.messages
@@ -47,6 +68,7 @@ func requestRoutingChecks() async -> [(String, Bool)] {
     return [
         ("conversation hides tools and private vault and preserves style", result?.reply == "Ответ" && schemas.isEmpty && !messages.contains(where: { $0.content.contains(vault.vaultPath) }) && messages.first?.content.contains("Тестовый стиль") == true && chatTemperature == 0.7),
         ("question cannot execute injected model tool", rejected && calls == 0),
+        ("role exit retains dialogue and invokes process tool", transition?.reply == "Вот процессы." && transitionNames == ["top_processes"] && transitionMessages.first?.contains(where: { $0.content == "Смотрим на огни" }) == true),
         ("conversation persona can be disabled", !plainMessages.contains(where: { $0.content.contains("Уникальный стиль") || $0.content.contains("Уникальная манера") })),
         ("system question has read-only process tools", names.contains("top_processes") && !names.contains("run_shell") && !names.contains("write_text") && actionTemperature == 0.1),
         ("polite site request asks for unknown address", siteChoice),

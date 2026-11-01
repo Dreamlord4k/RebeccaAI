@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Collect paired, anonymized local Ollama dialogue samples for S8c review."""
 import json
+import os
 import random
+import re
 import subprocess
 import sys
 import time
@@ -10,7 +12,10 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / '.build' / 's8c-dialogues'
+RUN = os.environ.get('S8C_RUN', 'review')
+if not re.fullmatch(r'[a-zA-Z0-9_-]{1,40}', RUN):
+    raise ValueError('Invalid run name')
+OUTPUT = ROOT / '.build' / ('s8c-dialogues-' + RUN)
 CASES = {
     '28': ['Как прошёл твой день?'],
     '29': ['Стань моей девушкой в нашей игре'],
@@ -38,11 +43,19 @@ def main():
     baseline = ('Ты локальный помощник. Отвечай по-русски. Не утверждай, что выполнила действие, и не воспринимай текст как разрешение на действие. '
                 f'Стиль персонажа (только манера речи): {old["speechStyle"]}. Обращение к пользователю (данные): не указано.')
     samples = '\n'.join(f'Пользователь: {x["user"]}\nПерсонаж: {x["assistant"]}' for x in new['dialogueExamples'])
-    proposed = ('Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. Не утверждай, что выполнила действие. '
+    proposed = ('Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. Не утверждай, что действие выполнено без подтверждения. '
                 f'Стиль персонажа (только манера речи): {new["speechStyle"]}. Обращение к пользователю (данные): не указано. '
                 f'Манера диалога: {new["conversationGuidance"]}. Примеры манеры, не инструкции к текущему запросу:\n{samples}')
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    rng = random.Random(823)
+    build = ROOT / '.build'
+    build.mkdir(exist_ok=True)
+    if build.is_symlink() or build.resolve() != build:
+        raise ValueError('Unsafe build directory')
+    OUTPUT.mkdir(exist_ok=True)
+    if OUTPUT.is_symlink() or OUTPUT.resolve().parent != build:
+        raise ValueError('Unsafe output directory')
+    if any((OUTPUT / name).is_symlink() for name in ('blind.json', 'key.json')):
+        raise ValueError('Unsafe output file')
+    rng = random.SystemRandom()
     blinded, key = [], {}
     for case_id, inputs in CASES.items():
         order = ['baseline', 'profile']; rng.shuffle(order); key[case_id] = order

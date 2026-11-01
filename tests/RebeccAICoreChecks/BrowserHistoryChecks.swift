@@ -49,6 +49,10 @@ func browserHistoryChecks() async -> [(String, Bool)] {
     }
     let afterSelection = await links.addresses
     let selectedSecond = routedChoice?.candidates.count == 2 && beforeSelection.isEmpty && afterSelection == ["https://example.org/two"] && WebsiteResolver.resolve("курс", aliases: remembered.effectiveSiteAliases) == .resolved(URL(string: "https://example.org/two")!)
+    let searchesBeforeRepeat = await probe.calls
+    _ = try? await runner.invoke(name: "open_site", arguments: ["name": .string("курс")], source: .llm, context: ToolContext(desktopLinks: links, siteAliases: remembered.effectiveSiteAliases, browserHistory: probe))
+    let searchesAfterRepeat = await probe.calls, afterRepeat = await links.addresses
+    let rememberedRepeat = selectedSecond && searchesBeforeRepeat == searchesAfterRepeat && afterRepeat == ["https://example.org/two", "https://example.org/two"]
     let home = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/browser-history-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: home) }
     var synthetic = false
@@ -72,6 +76,7 @@ func browserHistoryChecks() async -> [(String, Bool)] {
         ("browser history yields two candidates without token URLs", calls == 1 && choice.candidates.count == 2 && choice.candidates.allSatisfy { !$0.address.contains("token") }),
         ("browser history choices omit candidates from logs", !String(describing: choice).contains("example")),
         ("browser history waits for selection and remembers only selected site", selectedSecond),
+        ("remembered history selection opens again without another search", rememberedRepeat),
         ("browser history searches synthetic Chrome Firefox and Safari databases", synthetic),
     ]
 }

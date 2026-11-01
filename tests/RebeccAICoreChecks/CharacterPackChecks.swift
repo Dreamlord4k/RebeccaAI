@@ -18,6 +18,8 @@ func characterPackChecks() -> [(String, Bool)] {
         try Data(manifest.utf8).write(to: manifestURL)
         try Data("{\"greeting\":{\"neutral\":[\"Привет\"]}}".utf8).write(to: phrasesURL)
         let pack = try CharacterPackLoader.load(root: base, id: "other")
+        let actualRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("characters")
+        let actual = try? CharacterPackLoader.load(root: actualRoot, id: "rebecca")
         let other = pack.manifest.id == "other" && pack.manifest.conversationGuidance == nil && pack.manifest.dialogueExamples == nil && pack.phrases["greeting"]?["neutral"] == ["Привет"]
         let selection = CharacterPackLoader.select(root: base, preferredID: nil)?.manifest.id == "other"
             && CharacterPackLoader.select(root: base, preferredID: "missing") == nil
@@ -32,6 +34,7 @@ func characterPackChecks() -> [(String, Bool)] {
         let oversized = (try? CharacterPackLoader.load(root: base, id: "other")) == nil
         return [
             ("other character pack and phrases load", other),
+            ("character pack contains validated dialogue examples", actual?.manifest.dialogueExamples?.count == 4 && actual?.manifest.conversationGuidance?.isEmpty == false),
             ("character selection handles default and missing ID", selection),
             ("failed reload keeps current character unless another was selected",
              CharacterPackLoader.keepCurrentOnFailure(currentID: "other", preferredID: nil)

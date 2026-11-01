@@ -24,6 +24,8 @@ func settingsChecks() -> [(String, Bool)] {
     boundary.model.idleSeconds = 30
     boundary.quiet.bundleIds = ["a", "a", "A"]
     var named = defaults
+    var personaOff = defaults; personaOff.conversationPersonaEnabled = false
+    let savedPersonaOff = (try? JSONEncoder().encode(personaOff)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
     named.userNames = [" Syntax ", "syntax", "Арсений"]
     let normalizedNames = named.normalized().userNames == ["Syntax", "Арсений"]
     let savedNames = (try? JSONEncoder().encode(named)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }?.userNames == named.userNames
@@ -51,6 +53,7 @@ func settingsChecks() -> [(String, Bool)] {
         ("user names have a limit and appear in prompt", tooMany.validationErrors().contains("userNames") && prompt.contains("Арсений")),
         ("settings defaults are valid and safe", defaults.validationErrors().isEmpty && !defaults.showOverFullscreen
             && !defaults.allowReadOnlyShellWithoutConfirmation && !defaults.generatedPhrases),
+        ("conversation persona setting persists", savedPersonaOff?.conversationPersonaEnabled == false),
         ("settings round trip preserves values", roundTrip == defaults),
         ("old settings retain 120 second timeout defaults", migrated?.model.requestTimeoutSeconds == 120 && migrated?.model.toolTimeoutSeconds == 120),
         ("invalid settings identify each field", Set(invalid.validationErrors()) == Set([
