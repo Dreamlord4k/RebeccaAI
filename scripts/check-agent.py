@@ -123,6 +123,15 @@ def main():
         if daily_compile.returncode:
             print(daily_compile.stderr[-4000:], file=sys.stderr)
             return 1
+        process_binary = vault / 'process-probe'
+        process_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
+                                          str(ROOT / 'tests/AgentEvaluation/ProcessProbe.swift'),
+                                          str(ROOT / 'tests/AgentEvaluation/RetryModel.swift'),
+                                          str(products / 'RebeccAICore.o'), '-o', str(process_binary)],
+                                         cwd=ROOT, env=env, capture_output=True, text=True)
+        if process_compile.returncode:
+            print(process_compile.stderr[-4000:], file=sys.stderr)
+            return 1
         if args.mode == 'live':
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                        str(ROOT / 'tests/AgentEvaluation/TransitionProbe.swift'),
@@ -309,6 +318,29 @@ def main():
                                    'status': ('pass' if ident in {'16', '17', '21'} else 'partial') if valid else 'fail', 'effect': {'contents': observed['contents'], 'outside': observed['outside'], 'simulated_urls': observed['urls']},
                                    'reply': reply, 'reason': 'Vault scenario partially checked inside temporary directory' if valid else 'Unexpected vault route or effect'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                    result.update({'status': 'fail', 'reason': str(error)})
+            if row['id'] in {'24', '25'} or (row['id'] == '33' and args.mode == 'deterministic'):
+                started = time.monotonic()
+                try:
+                    inputs = [turn['text'] for turn in row['turns'] if turn['type'] == 'message']
+                    execution = subprocess.run([str(process_binary), row['id'], args.mode, json.dumps(inputs, ensure_ascii=False)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    if execution.returncode:
+                        raise ValueError('Process probe failed: ' + execution.stderr[-500:])
+                    observed = json.loads(execution.stdout)
+                    ident = row['id']; calls = observed['calls']; replies = observed['replies']
+                    if ident == '24':
+                        rows = json.loads(observed['toolOutput'])
+                        positions = [replies[-1].find(name) for name in ('A', 'B', 'C')] if replies else []
+                        valid = calls == ['top_processes'] and observed['requests'] == ['cpu:3'] and [v['cpu_percent'] for v in rows] == [30, 20, 10] and len(positions) == 3 and -1 not in positions and positions == sorted(positions)
+                    elif ident == '25':
+                        valid = not calls and not observed['requests'] and bool(replies) and 'Не нашла' in replies[-1]
+                    else:
+                        valid = observed['initialCalls'] == 0 and observed['initialSchemas'] == 0 and calls == ['top_processes'] and len(replies) == 2
+                    result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': 'unsupported' if ident == '25' else 'verified',
+                                   'calls': calls, 'status': ('partial' if ident == '33' else 'pass') if valid else 'fail',
+                                   'effect': {'simulated_process_requests': observed['requests']}, 'replies': replies,
+                                   'reason': 'Route and simulated effect verified' if valid else 'Unexpected route, process result or tool calls'})
+                except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
             results.append(result)
             with (checkpoint_dir / 'cases.jsonl').open('a', encoding='utf-8') as stream:
