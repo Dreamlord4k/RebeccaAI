@@ -61,8 +61,8 @@ private struct ConfinedRunner: ToolInvoking {
         let context = ToolContext(desktopLinks: links, obsidian: id == "18" ? nil : settings)
         var reply = "", outcome = "answered"
         do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply }
-        catch ObsidianError.unconfigured { outcome = "unconfigured" }
-        catch ObsidianError.outsideVault { outcome = "outside_vault" }
+        catch ObsidianError.unconfigured { outcome = "unconfigured"; reply = ObsidianError.unconfigured.localizedDescription }
+        catch ObsidianError.outsideVault { outcome = "outside_vault"; reply = ObsidianError.outsideVault.localizedDescription }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let contents = (try? String(contentsOf: absolute, encoding: .utf8)) ?? ""
         let outsideContents = try String(contentsOf: outside, encoding: .utf8)

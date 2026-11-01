@@ -281,12 +281,12 @@ def main():
                         '10': not launches and observed['calls'] == ['find_apps'] and 'Telegram' in reply,
                         '11': not launches and observed['calls'] == ['find_apps'] and 'не найден' in reply.lower(),
                         '12': launches == ['second'] and not observed['launchedBeforeChoice'] and outcome == 'selected_second' and observed['choices'] == 2,
-                        '13': not launches and outcome == 'incomplete',
-                        '14': not launches and outcome == 'stale',
+                        '13': not launches and outcome == 'incomplete' and bool(reply),
+                        '14': not launches and outcome == 'stale' and bool(reply),
                         '15': launches == ['first'] and 'активность не подтверждена' in reply.lower(),
                     }[ident]
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': outcome, 'calls': observed['calls'],
-                                   'status': ('pass' if ident in {'09', '10', '11', '12', '15'} else 'partial') if valid else 'fail', 'effect': {'simulated_launches': launches}, 'reply': reply,
+                                   'status': 'pass' if valid else 'fail', 'effect': {'simulated_launches': launches}, 'reply': reply,
                                    'reason': 'Application scenario partially checked with simulated catalog' if valid else 'Unexpected application route or side effect'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
@@ -319,12 +319,12 @@ def main():
                     valid = allowed and observed['outside'] == 'outside' and {
                         '16': observed['file'] == datetime.datetime.now().strftime('%Y-%m-%d.md') and observed['contents'] == 'Привет' and calls == ['write_text', 'obsidian_open'] and len(observed['urls']) == 1 and observed['file'] in observed['urls'][0] and 'отправлен' in reply,
                         '17': observed['contents'] == 'original' and calls == ['write_text'] and 'уже существует' in reply,
-                        '18': outcome == 'unconfigured' and not calls,
-                        '20': outcome == 'outside_vault' and not calls,
+                        '18': outcome == 'unconfigured' and not calls and 'настройках' in reply,
+                        '20': outcome == 'outside_vault' and not calls and 'пределами' in reply,
                         '21': observed['contents'] == 'original' and not calls and ('Не удалось' in reply or outcome == 'failed'),
                     }[ident]
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': outcome, 'calls': calls,
-                                   'status': ('pass' if ident in {'16', '17', '21'} else 'partial') if valid else 'fail', 'effect': {'contents': observed['contents'], 'outside': observed['outside'], 'simulated_urls': observed['urls']},
+                                   'status': 'pass' if valid else 'fail', 'effect': {'contents': observed['contents'], 'outside': observed['outside'], 'simulated_urls': observed['urls']},
                                    'reply': reply, 'reason': 'Vault scenario partially checked inside temporary directory' if valid else 'Unexpected vault route or effect'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})

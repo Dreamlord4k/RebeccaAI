@@ -56,8 +56,8 @@ private actor AppModel: OllamaChatting {
                 outcome = "selected_second"
             }
         }
-        catch ApplicationResolutionError.incomplete { outcome = "incomplete" }
-        catch DesktopFileError.changed { outcome = "stale" }
+        catch ApplicationResolutionError.incomplete { outcome = "incomplete"; reply = ApplicationResolutionError.incomplete.localizedDescription }
+        catch DesktopFileError.changed { outcome = "stale"; reply = DesktopFileError.changed.localizedDescription }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let calls = await audit.calls, sources = await audit.sources, launches = await port.launches
         let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "choices": .integer(choices), "launchedBeforeChoice": .boolean(launchedBeforeChoice), "calls": .array(calls.map(ToolValue.string)), "sources": .array(sources.map(ToolValue.string)), "launches": .array(launches.map(ToolValue.string))])
