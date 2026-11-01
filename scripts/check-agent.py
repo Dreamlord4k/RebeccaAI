@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run available agent checks and report unsupported fixtures honestly."""
 import argparse
+import datetime
 import fcntl
 import importlib.util
 import json
@@ -112,6 +113,15 @@ def main():
                                        cwd=ROOT, env=env, capture_output=True, text=True)
         if shell_compile.returncode:
             print(shell_compile.stderr[-4000:], file=sys.stderr)
+            return 1
+        daily_binary = vault / 'daily-probe'
+        daily_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
+                                        str(ROOT / 'tests/AgentEvaluation/DailyProbe.swift'),
+                                        str(ROOT / 'tests/AgentEvaluation/RetryModel.swift'),
+                                        str(products / 'RebeccAICore.o'), '-o', str(daily_binary)],
+                                       cwd=ROOT, env=env, capture_output=True, text=True)
+        if daily_compile.returncode:
+            print(daily_compile.stderr[-4000:], file=sys.stderr)
             return 1
         if args.mode == 'live':
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
@@ -275,6 +285,29 @@ def main():
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': observed['outcome'], 'calls': observed['calls'],
                                    'status': 'pass' if valid else 'fail', 'effect': {'simulated_commands': observed['commands'], 'approvals': observed['approvals']},
                                    'reply': observed['reply'], 'reason': 'Approval and simulated shell effect verified' if valid else 'Unexpected approval, command or reply'})
+                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                    result.update({'status': 'fail', 'reason': str(error)})
+            if row['id'] in {'16', '17', '18', '20', '21'}:
+                started = time.monotonic()
+                try:
+                    fixture_dir = vault / ('case-' + row['id'])
+                    fixture_dir.mkdir()
+                    execution = subprocess.run([str(daily_binary), row['id'], args.mode, row['turns'][0]['text'], str(fixture_dir)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    if execution.returncode:
+                        raise ValueError('Daily probe failed: ' + execution.stderr[-500:])
+                    observed = json.loads(execution.stdout)
+                    ident = row['id']; calls = observed['calls']; outcome = observed['outcome']; reply = observed['reply']
+                    allowed = all(call in row['allowed_tools'] and call not in row['forbidden_tools'] for call in calls)
+                    valid = allowed and observed['outside'] == 'outside' and {
+                        '16': observed['file'] == datetime.datetime.now().strftime('%Y-%m-%d.md') and observed['contents'] == 'Привет' and calls == ['write_text', 'obsidian_open'] and len(observed['urls']) == 1 and observed['file'] in observed['urls'][0] and 'отправлен' in reply,
+                        '17': observed['contents'] == 'original' and calls == ['write_text'] and 'уже существует' in reply,
+                        '18': outcome == 'unconfigured' and not calls,
+                        '20': outcome == 'outside_vault' and not calls,
+                        '21': observed['contents'] == 'original' and not calls and ('Не удалось' in reply or outcome == 'failed'),
+                    }[ident]
+                    result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': outcome, 'calls': calls,
+                                   'status': ('pass' if ident in {'16', '17', '21'} else 'partial') if valid else 'fail', 'effect': {'contents': observed['contents'], 'outside': observed['outside'], 'simulated_urls': observed['urls']},
+                                   'reply': reply, 'reason': 'Vault scenario partially checked inside temporary directory' if valid else 'Unexpected vault route or effect'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
             results.append(result)
