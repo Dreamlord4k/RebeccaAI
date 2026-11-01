@@ -8,8 +8,19 @@ private actor LinkPort: DesktopLinkPort {
 }
 private actor Audit: ToolAudit {
     var calls: [String] = []
-    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws { calls.append(name) }
+    var sources: [String] = []
+    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws { calls.append(name); sources.append(source.rawValue) }
     func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
+}
+private actor History: BrowserHistoryPort {
+    var calls = 0
+    func findWebsites(named name: String) async -> BrowserHistoryResult {
+        calls += 1
+        let candidates = ["https://example.com/one", "https://example.org/two"].map {
+            TargetCandidate(id: $0, label: "курс", kind: .website, source: .browserHistory, address: $0)
+        }
+        return BrowserHistoryResult(candidates: candidates, unavailable: false)
+    }
 }
 private struct Deny: ToolApprover {
     func approve(_ request: ApprovalRequest) async throws -> Bool { false }
@@ -33,21 +44,37 @@ private actor ScriptedModel: OllamaChatting {
         catch { FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8)); exit(1) }
     }
     private static func run() async throws {
-        guard CommandLine.arguments.count == 4, ["01", "02", "03", "07"].contains(CommandLine.arguments[1]),
+        guard CommandLine.arguments.count == 5, ["01", "02", "03", "04", "05", "07"].contains(CommandLine.arguments[1]),
               ["deterministic", "live"].contains(CommandLine.arguments[2]) else { throw ConversationError.invalidTurn }
         let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], input = CommandLine.arguments[3]
         let links = LinkPort(), audit = Audit()
-        let targets = ["01": "ulearn", "02": "https://example.com/a", "03": "", "07": "file:///tmp/test"]
+        let targets = ["01": "ulearn", "02": "https://example.com/a", "03": "", "04": "курс", "05": "курс", "07": "file:///tmp/test"]
         let model: any OllamaChatting = mode == "live" ? try OllamaClient() : ScriptedModel(target: targets[id]!)
         let runner = ToolRunner(registry: .builtins, approver: Deny(), audit: audit)
-        let context = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")])
+        let history = History()
+        let context = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")], browserHistory: (id == "04" || id == "05") ? history : nil)
         var reply = "", outcome = "answered"
         do {
             reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply
-        } catch is WebsiteChoiceRequired { outcome = "needs_clarification" }
+        } catch let choice as WebsiteChoiceRequired {
+            outcome = "needs_clarification"
+            if (id == "04" || id == "05"), choice.candidates.count == 2 {
+                let selected = choice.candidates[1]
+                _ = try await runner.invoke(name: "open_url", arguments: ["url": .string(selected.address)], source: .historySelection, context: context)
+                outcome = "selected_second"
+                if id == "05" {
+                    let saved = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "курс", url: selected.address)], browserHistory: history)
+                    let againModel: any OllamaChatting = mode == "live" ? try OllamaClient() : ScriptedModel(target: "курс")
+                    let before = await history.calls
+                    _ = try await ToolLoop(model: againModel, runner: runner).run(text: CommandLine.arguments[4], history: ConversationHistory(), settings: ModelSettings(), context: saved)
+                    guard await history.calls == before else { throw ConversationError.invalidTurn }
+                    outcome = "selected_and_remembered"
+                }
+            }
+        }
         catch { outcome = "failed"; reply = error.localizedDescription }
-        let urls = await links.urls, calls = await audit.calls
-        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "calls": .array(calls.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
+        let urls = await links.urls, calls = await audit.calls, sources = await audit.sources
+        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "calls": .array(calls.map(ToolValue.string)), "sources": .array(sources.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }

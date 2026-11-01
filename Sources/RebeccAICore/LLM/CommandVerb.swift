@@ -5,7 +5,7 @@ public enum CommandVerb {
     private static let writing = ["создай", "создать", "запиши", "записать", "измени", "изменить", "добавь", "добавить", "исправь", "исправить"]
     private static let execution = ["выполни", "выполнить"]
     private static let presentation = ["покажи", "показать"]
-    private static let other = ["найди", "найти", "прочитай", "прочитать", "проверь", "проверить", "удали", "удалить", "сохрани", "сохранить", "сделай", "нарисуй", "нарисовать"]
+    private static let other = ["найди", "найти", "прочитай", "прочитать", "проверь", "проверить", "удали", "удалить", "сохрани", "сохранить", "запомни", "запомнить", "сделай", "нарисуй", "нарисовать"]
     private static let polite = #"^(?:(?:пожалуйста|можешь|можно)[\s,]+)*"#
 
     private static func alternatives(_ verbs: [String]) -> String { "(?:" + verbs.joined(separator: "|") + ")" }

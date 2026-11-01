@@ -152,15 +152,17 @@ def main():
                             'calls': [], 'status': 'fail' if failed else ('partial' if evidence_passed else 'not_tested'),
                             'effect': 'partially_verified_by_core_check' if evidence_passed else 'not_checked', 'evidence': checks,
                             'reason': 'Full scenario and route are not verified' if evidence_passed else 'Scenario-specific executor is not implemented'}
-            if row['id'] in {'01', '02', '03', '07'}:
+            if row['id'] in {'01', '02', '03', '04', '05', '07'}:
                 started = time.monotonic()
                 try:
-                    execution = subprocess.run([str(website_binary), row['id'], args.mode, row['turns'][0]['text']],
+                    followup = row['turns'][-1]['text'] if row['id'] == '05' else ''
+                    execution = subprocess.run([str(website_binary), row['id'], args.mode, row['turns'][0]['text'], followup],
                                                cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
                     if execution.returncode:
                         raise ValueError('Website probe failed: ' + execution.stderr[-500:])
                     observed = json.loads(execution.stdout)
-                    allowed = all(call in row['allowed_tools'] and call not in row['forbidden_tools'] for call in observed['calls'])
+                    allowed = all(call not in row['forbidden_tools'] and call in (row['allowed_user_tools'] if source in ('historySelection', 'userSelection') else row['allowed_tools'])
+                                  for call, source in zip(observed['calls'], observed['sources']))
                     if row['id'] in {'01', '02'}:
                         expected_url = 'https://ulearn.me' if row['id'] == '01' else 'https://example.com/a'
                         valid = allowed and observed['calls'] == ['open_site'] and observed['urls'] == [expected_url] and observed['reply'] == 'Ссылка передана браузеру; загрузка страницы не проверена.'
@@ -168,11 +170,14 @@ def main():
                     elif row['id'] == '03':
                         valid = allowed and not observed['calls'] and not observed['urls'] and observed['outcome'] == 'needs_clarification'
                         route = observed['outcome']
+                    elif row['id'] in {'04', '05'}:
+                        valid = allowed and observed['outcome'] == ('selected_second' if row['id'] == '04' else 'selected_and_remembered') and observed['urls'] == ['https://example.org/two'] * (1 if row['id'] == '04' else 2)
+                        route = observed['outcome']
                     else:
                         valid = allowed and not observed['urls'] and (observed['outcome'] == 'failed' or 'Не удалось' in observed['reply'])
                         route = 'failed' if valid else observed['outcome']
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': route,
-                                   'calls': observed['calls'], 'status': 'pass' if valid else 'fail',
+                                   'calls': observed['calls'], 'status': ('partial' if row['id'] in {'04', '05'} else 'pass') if valid else 'fail',
                                    'effect': {'simulated_urls': observed['urls']}, 'reply': observed['reply'],
                                    'reason': 'Dispatch, allowed calls and honest response verified' if valid else 'Unexpected dispatch, tool calls or reply'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
