@@ -77,8 +77,16 @@ def main():
             print(build.stderr[-4000:], file=sys.stderr)
             return 1
         binary = vault / 'dialogue-probe'
+        products = BUILD / 'swiftpm/out/Products/Debug'
+        website_binary = vault / 'website-probe'
+        website_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
+                                          str(ROOT / 'tests/AgentEvaluation/WebsiteProbe.swift'),
+                                          str(products / 'RebeccAICore.o'), '-o', str(website_binary)],
+                                         cwd=ROOT, env=env, capture_output=True, text=True)
+        if website_compile.returncode:
+            print(website_compile.stderr[-4000:], file=sys.stderr)
+            return 1
         if args.mode == 'live':
-            products = BUILD / 'swiftpm/out/Products/Debug'
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                        str(ROOT / 'tests/AgentEvaluation/TransitionProbe.swift'),
                                        str(products / 'RebeccAICore.o'), '-o', str(binary)],
@@ -144,6 +152,31 @@ def main():
                             'calls': [], 'status': 'fail' if failed else ('partial' if evidence_passed else 'not_tested'),
                             'effect': 'partially_verified_by_core_check' if evidence_passed else 'not_checked', 'evidence': checks,
                             'reason': 'Full scenario and route are not verified' if evidence_passed else 'Scenario-specific executor is not implemented'}
+            if row['id'] in {'01', '02', '03', '07'}:
+                started = time.monotonic()
+                try:
+                    execution = subprocess.run([str(website_binary), row['id'], args.mode, row['turns'][0]['text']],
+                                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    if execution.returncode:
+                        raise ValueError('Website probe failed: ' + execution.stderr[-500:])
+                    observed = json.loads(execution.stdout)
+                    allowed = all(call in row['allowed_tools'] and call not in row['forbidden_tools'] for call in observed['calls'])
+                    if row['id'] in {'01', '02'}:
+                        expected_url = 'https://ulearn.me' if row['id'] == '01' else 'https://example.com/a'
+                        valid = allowed and observed['calls'] == ['open_site'] and observed['urls'] == [expected_url] and observed['reply'] == 'Ссылка передана браузеру; загрузка страницы не проверена.'
+                        route = 'dispatched' if observed['urls'] else 'no_dispatch'
+                    elif row['id'] == '03':
+                        valid = allowed and not observed['calls'] and not observed['urls'] and observed['outcome'] == 'needs_clarification'
+                        route = observed['outcome']
+                    else:
+                        valid = allowed and not observed['urls'] and (observed['outcome'] == 'failed' or 'Не удалось' in observed['reply'])
+                        route = 'failed' if valid else observed['outcome']
+                    result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': route,
+                                   'calls': observed['calls'], 'status': 'pass' if valid else 'fail',
+                                   'effect': {'simulated_urls': observed['urls']}, 'reply': observed['reply'],
+                                   'reason': 'Dispatch, allowed calls and honest response verified' if valid else 'Unexpected dispatch, tool calls or reply'})
+                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                    result.update({'status': 'fail', 'reason': str(error)})
             if args.mode == 'live' and row['id'] in {'28', '29', '30', '31', '32a', '32b', '33'}:
                 try:
                     probe, checks, seconds = live_dialogue(row, binary)
@@ -163,9 +196,10 @@ def main():
         with os.fdopen(os.open(output, flags, 0o600), 'w') as stream:
             stream.write(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
     partial = sum(row['status'] == 'partial' for row in results)
+    passed = sum(row['status'] == 'pass' for row in results)
     untested = sum(row['status'] == 'not_tested' for row in results)
     failed = sum(row['status'] == 'fail' for row in results)
-    print(f'PARTIAL: {partial}; NOT TESTED: {untested}; FAIL: {failed}; report: {output}')
+    print(f'PASS: {passed}; PARTIAL: {partial}; NOT TESTED: {untested}; FAIL: {failed}; report: {output}')
     return 1 if partial or untested or failed else 0
 
 
