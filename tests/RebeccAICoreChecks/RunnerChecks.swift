@@ -155,7 +155,17 @@ func runnerChecks() async -> [(String, Bool)] {
     let begun = await audit.begun
     let finished = await audit.finished
     let logsComplete = begun == 2 && finished == 2
+    let origin = ToolResultOrigin(tool: "read_text", target: "/fixture/source.txt")
+    let originApproval = TestApprover(answer: false)
+    let originRunner = ToolRunner(registry: registry, approver: originApproval, audit: TestAudit())
+    do { _ = try await originRunner.invoke(name: "write_fixture", arguments: original, source: .llm, context: ToolContext(resultOrigins: [origin])) } catch {}
+    let originRequest = await originApproval.requests.first
+    let directApproval = TestApprover(answer: false)
+    let directRunner = ToolRunner(registry: registry, approver: directApproval, audit: TestAudit())
+    do { _ = try await directRunner.invoke(name: "write_fixture", arguments: original, source: .ui, context: ToolContext(resultOrigins: [origin])) } catch {}
+    let directRequest = await directApproval.requests.first
     return [
+        ("approval preserves model origin and excludes stale context for manual action", originRequest?.source == .llm && originRequest?.resultOrigins == [origin] && directRequest?.source == .ui && directRequest?.resultOrigins.isEmpty == true),
         ("write waits for approval and binds snapshot", requested && beforeApproval && outcome == .string("first")
             && approvedArgs == original && recorded == [.string("first")]),
         ("changed arguments require another approval", secondOutcome == .string("second") && approvalCount == 2),

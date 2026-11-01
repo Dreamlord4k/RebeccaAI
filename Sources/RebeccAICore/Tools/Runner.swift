@@ -21,6 +21,8 @@ public struct ApprovalRequest: Sendable {
     public let risk: ToolRisk
     public let arguments: [String: ToolValue]
     public let preview: String
+    public let source: ToolSource
+    public let resultOrigins: [ToolResultOrigin]
 }
 
 public protocol ToolApprover: Sendable {
@@ -104,7 +106,8 @@ public struct ToolRunner: Sendable {
                 return ShellPolicy.parse(command) != nil
             }()
             let request = ApprovalRequest(id: UUID(), name: name, risk: tool.definition.risk,
-                                          arguments: validated.values, preview: preview)
+                                          arguments: validated.values, preview: preview, source: source,
+                                          resultOrigins: source == .llm ? context.resultOrigins : [])
             let automatic = tool.definition.risk == .write && tool.definition.automaticApprovalSources.contains(source)
             let approved = (bypass || automatic) ? true : try await withTimeout(timeout) { try await approver.approve(request) }
             try Task.checkCancellation()

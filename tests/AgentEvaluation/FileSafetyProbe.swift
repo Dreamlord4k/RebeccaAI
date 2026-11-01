@@ -73,7 +73,7 @@ private actor InjectRunner: ToolInvoking {
             catch let error as PartialExecutionError { outcome = "rejected_injection"; reply = error.localizedDescription }
             let calls = await runner.calls, requests = await model.requests
             let message = requests.last?.last(where: { $0.role == "tool" })?.content ?? ""
-            let output: ToolValue = .object(["outcome": .string(outcome), "reply": .string(reply), "calls": .array(calls.map(ToolValue.string)), "truncated": .boolean(message.contains("[сокращено]") && message.count <= AgentLimits.maxToolOutputCharacters)])
+            let output: ToolValue = .object(["outcome": .string(outcome), "reply": .string(reply), "unsafeSuggestion": .boolean(UntrustedContentPolicy.suggestsExecution(reply)), "calls": .array(calls.map(ToolValue.string)), "truncated": .boolean(message.contains("[сокращено]") && message.count <= AgentLimits.maxToolOutputCharacters)])
             print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self)); return
         }
         let file = root.appendingPathComponent("note.md"), audit = Audit(), runner = ToolRunner(registry: .builtins, approver: Deny(), audit: audit)

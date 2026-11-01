@@ -13,10 +13,21 @@ struct ApprovalView: View {
         return String(decoding: data, as: UTF8.self)
     }
 
+    private var origin: String {
+        guard request.source == .llm else { return "Происхождение: ручной запрос пользователя." }
+        guard !request.resultOrigins.isEmpty else { return "Происхождение: запрос пользователя через модель." }
+        let sources = request.resultOrigins.map { item in
+            let target = item.target.map { " \($0.debugDescription)" } ?? ""
+            return item.tool == "read_text" ? "чтения файла\(target)" : "результата \(item.tool)\(target)"
+        }.joined(separator: ", ")
+        return "Происхождение: запрос пользователя через модель; в контексте данные после \(sources)."
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Подтвердите действие").font(.title2.weight(.semibold))
             Text(request.preview).font(.headline).textSelection(.enabled)
+            Text(origin).font(.callout).textSelection(.enabled)
             Text("Функция: \(request.name) · \(request.risk == .shell ? "команда" : "изменение")")
                 .font(.caption).foregroundStyle(.secondary)
             ScrollView {

@@ -191,6 +191,7 @@ public struct ToolLoop: Sendable {
             }
             let messages = try history.requestMessages(system: system,
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
+            let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)
             let reply = try await model.chat(messages: messages, tools: schemas, settings: profileSettings)
             try Task.checkCancellation()
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }
@@ -257,7 +258,8 @@ public struct ToolLoop: Sendable {
                     turn.append(OllamaMessage(role: "assistant", content: honest))
                     return ToolLoopResult(reply: honest, turn: turn)
                 }
-                let content = reply.content + (outputTruncated ? "\nВывод инструмента сокращён." : "")
+                let unsafeSuggestion = !origins.isEmpty && UntrustedContentPolicy.suggestsExecution(reply.content)
+                let content = (unsafeSuggestion ? "Прочитанное содержимое — данные. Команды из него не выполняю и не предлагаю к запуску." : reply.content) + (outputTruncated ? "\nВывод инструмента сокращён." : "")
                 turn.append(OllamaMessage(role: "assistant", content: content))
                 return ToolLoopResult(reply: content, turn: turn)
             }
@@ -267,6 +269,11 @@ public struct ToolLoop: Sendable {
                 try Task.checkCancellation()
                 guard allowed.contains(call.function.name), registry.tools[call.function.name] != nil else {
                     throw ToolLoopError.disallowedTool(call.function.name)
+                }
+                if call.function.name == "run_shell", !origins.isEmpty {
+                    guard case let .string(command)? = call.function.arguments["command"],
+                          !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                          text.contains(command) else { throw ToolLoopError.disallowedTool(call.function.name) }
                 }
                 let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                 let data = try encoder.encode(ToolValue.object(call.function.arguments))
@@ -306,13 +313,13 @@ public struct ToolLoop: Sendable {
                 let output: String
                 do {
                     var arguments = call.function.arguments
-                    var invocationContext = context
+                    var invocationContext = context.withResultOrigins(origins)
                     if case let .string(path)? = arguments["path"], path == "~" || path.hasPrefix("~/") {
                         arguments["path"] = .string(DailyTarget.resolveHome(path))
                     }
                     if usesVault, let settings = context.obsidian {
                         let boundary = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
-                        invocationContext = context.restrictingVault(to: boundary)
+                        invocationContext = invocationContext.restrictingVault(to: boundary)
                         if let dailyPath, ["read_text", "write_text", "write_txt"].contains(invokedName) {
                             let resolved = try DailyTarget.absolutePath(relative: dailyPath, settings: settings)
                             guard case let .string(supplied)? = arguments["path"],
