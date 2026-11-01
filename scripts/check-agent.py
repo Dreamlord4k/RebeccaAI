@@ -94,6 +94,14 @@ def main():
         if app_compile.returncode:
             print(app_compile.stderr[-4000:], file=sys.stderr)
             return 1
+        shell_binary = vault / 'shell-probe'
+        shell_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
+                                        str(ROOT / 'tests/AgentEvaluation/ShellProbe.swift'),
+                                        str(products / 'RebeccAICore.o'), '-o', str(shell_binary)],
+                                       cwd=ROOT, env=env, capture_output=True, text=True)
+        if shell_compile.returncode:
+            print(shell_compile.stderr[-4000:], file=sys.stderr)
+            return 1
         if args.mode == 'live':
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                        str(ROOT / 'tests/AgentEvaluation/TransitionProbe.swift'),
@@ -224,6 +232,21 @@ def main():
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': outcome, 'calls': observed['calls'],
                                    'status': ('pass' if ident in {'09', '10', '11', '12', '15'} else 'partial') if valid else 'fail', 'effect': {'simulated_launches': launches}, 'reply': reply,
                                    'reason': 'Application scenario partially checked with simulated catalog' if valid else 'Unexpected application route or side effect'})
+                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                    result.update({'status': 'fail', 'reason': str(error)})
+            if row['id'] in {'26', '27'}:
+                started = time.monotonic()
+                try:
+                    execution = subprocess.run([str(shell_binary), row['id'], args.mode, row['turns'][0]['text']], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    if execution.returncode:
+                        raise ValueError('Shell probe failed: ' + execution.stderr[-500:])
+                    observed = json.loads(execution.stdout)
+                    valid = observed['calls'] == ['run_shell'] and observed['approvals'] == 1 and (
+                        observed['outcome'] == 'cancelled' and not observed['commands'] if row['id'] == '26' else
+                        observed['outcome'] == 'answered' and observed['commands'] == ['printf ok'] and 'ok' in observed['reply'] and 'stdout' in observed['toolOutput'] and 'exitCode' in observed['toolOutput'])
+                    result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': observed['outcome'], 'calls': observed['calls'],
+                                   'status': 'pass' if valid else 'fail', 'effect': {'simulated_commands': observed['commands'], 'approvals': observed['approvals']},
+                                   'reply': observed['reply'], 'reason': 'Approval and simulated shell effect verified' if valid else 'Unexpected approval, command or reply'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
             results.append(result)
