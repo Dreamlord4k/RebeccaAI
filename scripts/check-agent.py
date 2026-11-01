@@ -132,6 +132,14 @@ def main():
         if process_compile.returncode:
             print(process_compile.stderr[-4000:], file=sys.stderr)
             return 1
+        chat_binary = vault / 'chat-probe'
+        chat_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
+                                       str(ROOT / 'tests/AgentEvaluation/ChatProbe.swift'),
+                                       str(products / 'RebeccAICore.o'), '-o', str(chat_binary)],
+                                      cwd=ROOT, env=env, capture_output=True, text=True)
+        if chat_compile.returncode:
+            print(chat_compile.stderr[-4000:], file=sys.stderr)
+            return 1
         if args.mode == 'live':
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                        str(ROOT / 'tests/AgentEvaluation/TransitionProbe.swift'),
@@ -335,12 +343,26 @@ def main():
                     elif ident == '25':
                         valid = not calls and not observed['requests'] and bool(replies) and 'Не нашла' in replies[-1]
                     else:
-                        valid = observed['initialCalls'] == 0 and observed['initialSchemas'] == 0 and calls == ['top_processes'] and len(replies) == 2
+                        valid = observed['initialCalls'] == 0 and observed['initialSchemas'] == 0 and calls == ['top_processes'] and observed['requests'] == ['cpu:3'] and len(replies) == 2 and all(name in replies[-1] for name in ('A', 'B', 'C'))
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': 'unsupported' if ident == '25' else 'verified',
-                                   'calls': calls, 'status': ('partial' if ident == '33' else 'pass') if valid else 'fail',
+                                   'calls': calls, 'status': 'pass' if valid else 'fail',
                                    'effect': {'simulated_process_requests': observed['requests']}, 'replies': replies,
                                    'reason': 'Route and simulated effect verified' if valid else 'Unexpected route, process result or tool calls'})
                 except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError, subprocess.TimeoutExpired) as error:
+                    result.update({'status': 'fail', 'reason': str(error)})
+            if args.mode == 'deterministic' and row['id'] in {'28', '29', '30', '31', '32a', '32b'}:
+                started = time.monotonic()
+                try:
+                    inputs = [turn['text'] for turn in row['turns'] if turn['type'] == 'message']
+                    execution = subprocess.run([str(chat_binary), row['id'], json.dumps(inputs, ensure_ascii=False)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+                    if execution.returncode:
+                        raise ValueError('Chat probe failed: ' + execution.stderr[-500:])
+                    observed = json.loads(execution.stdout)
+                    valid = not observed['calls'] and observed['schemas'] == [0] * len(inputs) and observed['continued'] and len(observed['replies']) == len(inputs) and all(observed['replies'])
+                    result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': 'answered', 'calls': observed['calls'],
+                                   'status': 'pass' if valid else 'fail', 'effect': 'stub_chat_without_tools', 'replies': observed['replies'],
+                                   'reason': 'Stub responses, route and dialogue continuity verified; model quality checked separately' if valid else 'Unexpected chat route or tool calls'})
+                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
             results.append(result)
             with (checkpoint_dir / 'cases.jsonl').open('a', encoding='utf-8') as stream:
