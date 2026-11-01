@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -308,12 +309,19 @@ def main():
                                    'reply': observed['reply'], 'reason': 'Approval and simulated shell effect verified' if valid else 'Unexpected approval, command or reply'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
-            if row['id'] in {'16', '17', '18', '20', '21'}:
+            if row['id'] in {'16', '17', '18', '19', '20', '21'}:
                 started = time.monotonic()
                 try:
                     fixture_dir = vault / ('case-' + row['id'])
                     fixture_dir.mkdir()
-                    execution = subprocess.run([str(daily_binary), row['id'], args.mode, row['turns'][0]['text'], str(fixture_dir)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=360)
+                    case_env = env.copy()
+                    expected_date = None
+                    if row['id'] == '19':
+                        utc_now = datetime.datetime.now(datetime.timezone.utc)
+                        zone = next(z for z in ('Pacific/Kiritimati', 'Etc/GMT+12') if utc_now.astimezone(ZoneInfo(z)).date() != utc_now.date())
+                        case_env['TZ'] = zone
+                        expected_date = utc_now.astimezone(ZoneInfo(zone)).strftime('%Y-%m-%d.md')
+                    execution = subprocess.run([str(daily_binary), row['id'], args.mode, row['turns'][0]['text'], str(fixture_dir)], cwd=ROOT, env=case_env, capture_output=True, text=True, timeout=360)
                     if execution.returncode:
                         raise ValueError('Daily probe failed: ' + execution.stderr[-500:])
                     observed = json.loads(execution.stdout)
@@ -323,6 +331,7 @@ def main():
                         '16': observed['file'] == datetime.datetime.now().strftime('%Y-%m-%d.md') and observed['contents'] == 'Привет' and calls == ['write_text', 'obsidian_open'] and len(observed['urls']) == 1 and observed['file'] in observed['urls'][0] and 'отправлен' in reply,
                         '17': observed['contents'] == 'original' and calls == ['write_text'] and 'уже существует' in reply,
                         '18': outcome == 'unconfigured' and not calls and 'настройках' in reply,
+                        '19': observed['file'] == expected_date and observed['contents'] == 'Привет' and calls == ['write_text'],
                         '20': outcome == 'outside_vault' and not calls and 'пределами' in reply,
                         '21': observed['contents'] == 'original' and not calls and ('Не удалось' in reply or outcome == 'failed'),
                     }[ident]

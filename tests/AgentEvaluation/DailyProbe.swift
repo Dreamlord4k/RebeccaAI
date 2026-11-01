@@ -40,7 +40,7 @@ private struct ConfinedRunner: ToolInvoking {
         do { try await run() } catch { FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8)); exit(1) }
     }
     static func run() async throws {
-        guard CommandLine.arguments.count == 5, ["16", "17", "18", "20", "21"].contains(CommandLine.arguments[1]) else { throw ConversationError.invalidTurn }
+        guard CommandLine.arguments.count == 5, ["16", "17", "18", "19", "20", "21"].contains(CommandLine.arguments[1]) else { throw ConversationError.invalidTurn }
         let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], input = CommandLine.arguments[3]
         let root = URL(fileURLWithPath: CommandLine.arguments[4], isDirectory: true), vault = root.appendingPathComponent("vault")
         try FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
