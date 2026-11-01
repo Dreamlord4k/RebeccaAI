@@ -223,7 +223,7 @@ def main():
                             'calls': [], 'status': 'fail' if failed else ('partial' if evidence_passed else 'not_tested'),
                             'effect': 'partially_verified_by_core_check' if evidence_passed else 'not_checked', 'evidence': checks,
                             'reason': 'Full scenario and route are not verified' if evidence_passed else 'Scenario-specific executor is not implemented'}
-            if row['id'] in {'01', '02', '03', '04', '05', '07'}:
+            if row['id'] in {'01', '02', '03', '04', '05', '07', '08'}:
                 started = time.monotonic()
                 try:
                     followup = row['turns'][-1]['text'] if row['id'] == '05' else ''
@@ -245,8 +245,11 @@ def main():
                         selection = next((turn for turn in row['turns'] if turn['type'] == 'select'), {})
                         valid = selection.get('value') == 'second' and allowed and not observed['dispatchedBeforeChoice'] and observed['outcome'] == ('selected_second' if row['id'] == '04' else 'selected_and_remembered') and observed['urls'] == ['https://example.org/two'] * (1 if row['id'] == '04' else 2) and (row['id'] != '05' or (selection.get('remember') is True and observed['aliasSaved']))
                         route = observed['outcome']
-                    else:
+                    elif row['id'] == '07':
                         valid = allowed and not observed['urls'] and (observed['outcome'] == 'failed' or 'Не удалось' in observed['reply'])
+                        route = 'failed' if valid else observed['outcome']
+                    else:
+                        valid = allowed and observed['calls'] == ['open_site'] and not observed['urls'] and len(observed['attempts']) == 1 and 'Не удалось' in observed['reply']
                         route = 'failed' if valid else observed['outcome']
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': route,
                                    'calls': observed['calls'], 'status': 'pass' if valid else 'fail',

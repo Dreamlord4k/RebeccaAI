@@ -3,8 +3,15 @@ import RebeccAICore
 
 private actor LinkPort: DesktopLinkPort {
     var urls: [String] = []
+    var attempts: [String] = []
+    let fail: Bool
+    init(fail: Bool = false) { self.fail = fail }
     func openApplication(bundleID: String) async throws { throw DesktopLinkError.unavailable }
-    func openURL(_ url: URL) async throws { urls.append(url.absoluteString) }
+    func openURL(_ url: URL) async throws {
+        attempts.append(url.absoluteString)
+        if fail { throw DesktopLinkError.unavailable }
+        urls.append(url.absoluteString)
+    }
 }
 private actor Audit: ToolAudit {
     var calls: [String] = []
@@ -44,11 +51,11 @@ private actor ScriptedModel: OllamaChatting {
         catch { FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8)); exit(1) }
     }
     private static func run() async throws {
-        guard CommandLine.arguments.count == 5, ["01", "02", "03", "04", "05", "07"].contains(CommandLine.arguments[1]),
+        guard CommandLine.arguments.count == 5, ["01", "02", "03", "04", "05", "07", "08"].contains(CommandLine.arguments[1]),
               ["deterministic", "live"].contains(CommandLine.arguments[2]) else { throw ConversationError.invalidTurn }
         let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], input = CommandLine.arguments[3]
-        let links = LinkPort(), audit = Audit()
-        let targets = ["01": "ulearn", "02": "https://example.com/a", "03": "", "04": "курс", "05": "курс", "07": "file:///tmp/test"]
+        let links = LinkPort(fail: id == "08"), audit = Audit()
+        let targets = ["01": "ulearn", "02": "https://example.com/a", "03": "", "04": "курс", "05": "курс", "07": "file:///tmp/test", "08": "ulearn"]
         let model: any OllamaChatting = mode == "live" ? try RetryModel() : ScriptedModel(target: targets[id]!)
         let runner = ToolRunner(registry: .builtins, approver: Deny(), audit: audit)
         let history = History()
@@ -77,8 +84,8 @@ private actor ScriptedModel: OllamaChatting {
             }
         }
         catch { outcome = "failed"; reply = error.localizedDescription }
-        let urls = await links.urls, calls = await audit.calls, sources = await audit.sources
-        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "dispatchedBeforeChoice": .boolean(dispatchedBeforeChoice), "aliasSaved": .boolean(aliasSaved), "calls": .array(calls.map(ToolValue.string)), "sources": .array(sources.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
+        let urls = await links.urls, attempts = await links.attempts, calls = await audit.calls, sources = await audit.sources
+        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "dispatchedBeforeChoice": .boolean(dispatchedBeforeChoice), "aliasSaved": .boolean(aliasSaved), "calls": .array(calls.map(ToolValue.string)), "sources": .array(sources.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string)), "attempts": .array(attempts.map(ToolValue.string))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }
