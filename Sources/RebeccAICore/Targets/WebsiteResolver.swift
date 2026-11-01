@@ -22,9 +22,10 @@ public enum WebsiteResolver {
     public static func explicitName(_ input: String, nouns: [String]) -> String? {
         let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
         for noun in nouns where !noun.isEmpty {
-            let pattern = "^" + NSRegularExpression.escapedPattern(for: noun) + #"(?:\s+|$)"#
+            let pattern = #"^(?:(?:мой|моя|моё|мое|наш|наша|наше)\s+)?"# + NSRegularExpression.escapedPattern(for: noun) + #"(?:\s+|$)"#
             if let range = value.range(of: pattern, options: [.regularExpression, .caseInsensitive]) {
-                return String(value[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                let subject = String(value[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                return subject.isEmpty ? value : subject
             }
         }
         return nil

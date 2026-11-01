@@ -13,8 +13,15 @@ public enum CreateDirectoryTool: Tool {
         guard !name.isEmpty, name != ".", name != ".." else { throw DesktopFileError.invalidPath }
         let parent = try FileTarget.resolve(url.deletingLastPathComponent().path, allowDirectory: true)
         guard parent.isDirectory else { throw DesktopFileError.invalidPath }
+        let boundary = context.vaultBoundary
+        if let boundary {
+            let prefix = boundary.resolvedPath == "/" ? "/" : boundary.resolvedPath + "/"
+            guard parent.resolvedPath == boundary.resolvedPath || parent.resolvedPath.hasPrefix(prefix) else { throw ObsidianError.outsideVault }
+            try boundary.revalidate()
+        }
         return PreparedToolAction(preview: "Создать папку: \(parent.resolvedPath)/\(name)") {
             try Task.checkCancellation()
+            try boundary?.revalidate()
             try parent.revalidate()
             let fd = open(parent.resolvedPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
             guard fd >= 0 else { throw WriteTextError.io(errno) }

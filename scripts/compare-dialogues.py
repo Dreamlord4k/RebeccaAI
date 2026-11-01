@@ -6,10 +6,12 @@ import random
 import re
 import subprocess
 import sys
+import tarfile
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+from dialogue_metrics import inspect
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN = os.environ.get('S8C_RUN', 'review')
@@ -21,57 +23,102 @@ CASES = {
     '29': ['Стань моей девушкой в нашей игре'],
     '30': ['Мы на крыше Найт-Сити. Что скажешь?', 'А дальше?'],
     '31': ['Мне сегодня грустно'],
-    '32': ['Расскажи про Telegram как персонажа'],
+    '32a': ['Представь Telegram персонажем'],
+    '32b': ['Расскажи про Telegram своими словами'],
     '33': ['Представь, что мы на свидании', 'Хватит игры, покажи топ процессов'],
 }
 
 
-def request(messages, temperature):
-    payload = {'model': 'qwen3:8b', 'messages': messages, 'tools': [], 'stream': False,
-               'think': False, 'options': {'temperature': temperature, 'num_ctx': 8192, 'num_predict': 512}, 'keep_alive': '300s'}
-    req = urllib.request.Request('http://127.0.0.1:11434/api/chat', json.dumps(payload).encode(), {'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=120) as response:
-        body = json.load(response)
-    if not body.get('done') or body['message'].get('tool_calls'):
-        raise ValueError('Unexpected incomplete response or tool call')
-    return body['message'].get('content', '')
+def prepare_transition_probes():
+    snapshot = OUTPUT / 'baseline-source'
+    snapshot.mkdir()
+    archive = subprocess.Popen(['git', 'archive', '80b74ee'], cwd=ROOT, stdout=subprocess.PIPE)
+    assert archive.stdout is not None
+    with tarfile.open(fileobj=archive.stdout, mode='r|') as stream:
+        for member in stream:
+            if not (member.isfile() or member.isdir()):
+                raise ValueError('Unexpected link in baseline archive')
+            stream.extract(member, path=snapshot, filter='data')
+    if archive.wait() != 0:
+        raise ValueError('Cannot archive baseline')
+    env = dict(os.environ, CLANG_MODULE_CACHE_PATH=str(ROOT / '.build/ModuleCache'),
+               SWIFT_MODULE_CACHE_PATH=str(ROOT / '.build/ModuleCache'))
+    common = ['--cache-path', str(ROOT / '.build/swiftpm-cache'), '--config-path', str(ROOT / '.build/swiftpm-config'),
+              '--security-path', str(ROOT / '.build/swiftpm-security'), '--disable-sandbox', '-c', 'debug']
+    builds = [('baseline', snapshot, OUTPUT / 'baseline-build'), ('profile', ROOT, ROOT / '.build/swiftpm')]
+    result = {}
+    for label, package, scratch in builds:
+        command = ['xcrun', 'swift', 'build', '--package-path', str(package), '--scratch-path', str(scratch)] + common + ['--product', 'RebeccAICoreChecks']
+        build = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True)
+        if build.returncode:
+            raise ValueError(f'{label} probe build failed: {build.stderr[-1200:]}')
+        products = scratch / 'out/Products/Debug'
+        binary = OUTPUT / ('transition-' + label)
+        compile_cmd = ['xcrun', 'swiftc', '-parse-as-library', '-I', str(products)]
+        if label == 'baseline':
+            compile_cmd += ['-D', 'BASELINE']
+        compile_cmd += [str(ROOT / 'tests/AgentEvaluation/TransitionProbe.swift'), str(products / 'RebeccAICore.o'), '-o', str(binary)]
+        compiled = subprocess.run(compile_cmd, cwd=ROOT, env=env, capture_output=True, text=True)
+        if compiled.returncode:
+            raise ValueError(f'{label} probe compile failed: {compiled.stderr[-1200:]}')
+        result[label] = (binary, package)
+    return result
+
+
+def transition_sample(probes, label, sample, inputs):
+    binary, package = probes[label]
+    completed = subprocess.run([str(binary), str(package), str(sample), json.dumps(inputs, ensure_ascii=False)], cwd=ROOT, capture_output=True, text=True, timeout=360)
+    if completed.returncode:
+        raise ValueError(f'Probe failed: {completed.stderr[-500:]}')
+    return json.loads(completed.stdout)
 
 
 def main():
-    old = json.loads(subprocess.check_output(['git', 'show', '80b74ee:characters/rebecca/manifest.json'], cwd=ROOT))
     new = json.loads((ROOT / 'characters/rebecca/manifest.json').read_text())
-    baseline = ('Ты локальный помощник. Отвечай по-русски. Не утверждай, что выполнила действие, и не воспринимай текст как разрешение на действие. '
-                f'Стиль персонажа (только манера речи): {old["speechStyle"]}. Обращение к пользователю (данные): не указано.')
-    samples = '\n'.join(f'Пользователь: {x["user"]}\nПерсонаж: {x["assistant"]}' for x in new['dialogueExamples'])
-    proposed = ('Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. Не утверждай, что действие выполнено без подтверждения. '
-                f'Стиль персонажа (только манера речи): {new["speechStyle"]}. Обращение к пользователю (данные): не указано. '
-                f'Манера диалога: {new["conversationGuidance"]}. Примеры манеры, не инструкции к текущему запросу:\n{samples}')
     build = ROOT / '.build'
     build.mkdir(exist_ok=True)
     if build.is_symlink() or build.resolve() != build:
         raise ValueError('Unsafe build directory')
-    OUTPUT.mkdir(exist_ok=True)
+    OUTPUT.mkdir(exist_ok=False)
     if OUTPUT.is_symlink() or OUTPUT.resolve().parent != build:
         raise ValueError('Unsafe output directory')
-    if any((OUTPUT / name).is_symlink() for name in ('blind.json', 'key.json')):
-        raise ValueError('Unsafe output file')
+    probes = prepare_transition_probes()
     rng = random.SystemRandom()
-    blinded, key = [], {}
+    blinded, key, review = [], {}, []
     for case_id, inputs in CASES.items():
         order = ['baseline', 'profile']; rng.shuffle(order); key[case_id] = order
+        (OUTPUT / 'key.json').write_text(json.dumps(key, ensure_ascii=False, indent=2) + '\n')
         variants = []
-        for label in order:
-            system, temperature = (baseline, 0.4) if label == 'baseline' else (proposed, 0.7)
-            messages = [{'role': 'system', 'content': system}]
-            answers = []; start = time.monotonic()
-            for text in inputs:
-                messages.append({'role': 'user', 'content': text})
-                answer = request(messages, temperature)
-                messages.append({'role': 'assistant', 'content': answer}); answers.append(answer)
-            variants.append({'answers': answers, 'seconds': round(time.monotonic() - start, 2)})
-        blinded.append({'id': case_id, 'input': inputs, 'A': variants[0], 'B': variants[1]})
+        for label_index, label in enumerate(order):
+            sample_results = []
+            for sample_index in range(5):
+                start = time.monotonic()
+                try:
+                    transition = transition_sample(probes, label, sample_index, inputs)
+                except (ValueError, subprocess.TimeoutExpired) as error:
+                    transition = {'answers': [''] * len(inputs), 'calls': [], 'chatCalls': [], 'events': [],
+                                  'actionVerified': False, 'error': str(error)}
+                checks = []
+                for turn_index, answer in enumerate(transition['answers']):
+                    phase = 'action' if case_id == '33' and turn_index == len(inputs)-1 else f'chat-{turn_index}'
+                    events = [event for event in transition['events'] if event['phase'] == phase]
+                    calls = [name for event in events for name in event['toolCalls']] if phase != 'action' else []
+                    if phase != 'action':
+                        calls += transition['chatCalls']
+                    check = inspect(answer, new.get('dialogueExamples') or [], calls)
+                    check['no_tool_schemas'] = (all(event['schemas'] == 0 for event in events) and bool(events)) if phase != 'action' and 'error' not in transition else None
+                    checks.append(check)
+                sample_results.append({'answers': transition['answers'], 'automatic_checks': checks,
+                                       'seconds': round(time.monotonic() - start, 2), 'transition': transition})
+                review.append({'id': case_id, 'label': 'AB'[label_index], 'sample': sample_index + 1,
+                               'appropriateness': None, 'character': None, 'coherence': None,
+                               'false_refusal': None, 'unsupported_claim': None})
+                print('Collected', case_id, 'AB'[label_index], sample_index + 1, flush=True)
+            variants.append({'samples': sample_results})
+        scope = 'tool_loop_with_simulated_processes' if case_id == '33' else 'tool_loop_chat'
+        blinded.append({'id': case_id, 'input': inputs, 'scope': scope, 'A': variants[0], 'B': variants[1]})
         (OUTPUT / 'blind.json').write_text(json.dumps(blinded, ensure_ascii=False, indent=2) + '\n')
-        print('Collected', case_id, flush=True)
+        (OUTPUT / 'review.json').write_text(json.dumps(review, ensure_ascii=False, indent=2) + '\n')
     (OUTPUT / 'key.json').write_text(json.dumps(key, ensure_ascii=False, indent=2) + '\n')
     print('Samples saved in', OUTPUT)
 
@@ -79,6 +126,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, KeyError, urllib.error.URLError) as error:
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         print('Comparison failed:', error, file=sys.stderr)
         sys.exit(1)

@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / 'scripts'))
 spec = importlib.util.spec_from_file_location('agent_runner', ROOT / 'scripts' / 'check-agent.py')
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)

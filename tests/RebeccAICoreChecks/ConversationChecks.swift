@@ -33,6 +33,10 @@ func conversationChecks() -> [(String, Bool)] {
     try? mixed.append([OllamaMessage(role: "user", content: "Прочитай файл /private/example"), OllamaMessage(role: "tool", content: "секретный результат"), OllamaMessage(role: "assistant", content: "Готово")])
     let chatHistory = try? mixed.requestMessages(system: "chat", current: current, tools: [], contextTokens: 8192, conversationOnly: true)
     let filtered = chatHistory?.contains(where: { $0.content == "Привет!" }) == true && chatHistory?.contains(where: { $0.content.contains("/private/") || $0.content.contains("секретный") || $0.role == "tool" }) == false
+    let examples = (0..<5).map { CharacterDialogueExample(user: "question-\($0)", assistant: "answer-\($0)") }
+    let firstProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 0)
+    let secondProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 1)
+    let rotated = firstProfile.contains("answer-0") && firstProfile.contains("answer-1") && !firstProfile.contains("answer-2") && !secondProfile.contains("answer-0") && secondProfile.contains("answer-2") && secondProfile.contains("перефразируй, не копируй")
     var invalidTurn = false
     do { try history.append([OllamaMessage(role: "assistant", content: "wrong")]) } catch ConversationError.invalidTurn { invalidTurn = true } catch {}
     var historyLimit = false, requestBudget = false
@@ -48,6 +52,7 @@ func conversationChecks() -> [(String, Bool)] {
         ("context budget fits realistic tool schemas and Russian input", realistic != nil && russian != nil),
         ("context budget rejects oversized mandatory text", tooSmall),
         ("chat history preserves dialogue and excludes technical turns", filtered),
+        ("conversation examples rotate and request paraphrasing", rotated),
         ("history limit differs from request budget", historyLimit && requestBudget),
     ]
 }

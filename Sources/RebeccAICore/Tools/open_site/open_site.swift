@@ -9,6 +9,7 @@ public enum OpenSiteTool: Tool {
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(input)? = arguments.values["name"] else { throw DesktopLinkError.invalidQuery }
         let name = WebsiteResolver.explicitName(input, nouns: definition.routingTargetNouns) ?? input
+        if name.contains("://"), (try? DesktopLinkAction.validatedURL(name)) == nil { throw DesktopLinkError.invalidURL }
         guard case let .resolved(url) = WebsiteResolver.resolve(name, aliases: context.siteAliases) else {
             guard context.browserHistory != nil else { throw WebsiteChoiceRequired(name: name) }
             return PreparedToolAction(preview: "Выбрать адрес для: \(name)") {

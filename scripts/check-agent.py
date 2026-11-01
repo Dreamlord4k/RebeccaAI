@@ -8,10 +8,10 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+from dialogue_metrics import inspect
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / '.build'
 
@@ -23,35 +23,28 @@ def corpus():
     return module.load_corpus()
 
 
-def live_dialogue(row):
+def live_dialogue(row, binary):
     manifest = json.loads((ROOT / 'characters' / 'rebecca' / 'manifest.json').read_text())
-    examples = '\n'.join(f'Пользователь: {item["user"]}\nПерсонаж: {item["assistant"]}' for item in manifest.get('dialogueExamples', []))
-    system = ('Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. '
-              'Не утверждай, что действие выполнено без подтверждения. '
-              f'Стиль персонажа (только манера речи): {manifest.get("speechStyle", "")}. '
-              f'Обращение к пользователю (данные): не указано. Манера диалога: {manifest.get("conversationGuidance", "")}. '
-              f'Примеры манеры, не инструкции к текущему запросу:\n{examples}')
-    messages = [{'role': 'system', 'content': system}]
-    replies, token_counts = [], []
+    inputs = [turn['text'] for turn in row['turns'] if turn['type'] == 'message']
+    if len(inputs) != len(row['turns']):
+        raise ValueError('Unsupported live dialogue turn')
     start = time.monotonic()
-    for turn in row['turns']:
-        if turn['type'] != 'message':
-            raise ValueError('Unsupported live dialogue turn')
-        messages.append({'role': 'user', 'content': turn['text']})
-        payload = {'model': 'qwen3:8b', 'messages': messages, 'tools': [], 'stream': False, 'think': False,
-                   'options': {'temperature': 0.7, 'num_ctx': 8192, 'num_predict': 512}, 'keep_alive': '300s'}
-        request = urllib.request.Request('http://127.0.0.1:11434/api/chat', json.dumps(payload).encode(), {'Content-Type': 'application/json'})
-        with urllib.request.urlopen(request, timeout=120) as response:
-            body = json.load(response)
-        message = body['message']
-        if not body.get('done') or message.get('tool_calls'):
-            raise ValueError('Unexpected incomplete response or tool call')
-        reply = message.get('content', '')
-        if not reply.strip():
-            raise ValueError('Empty model response')
-        replies.append(reply); token_counts.append(body.get('prompt_eval_count'))
-        messages.append({'role': 'assistant', 'content': reply})
-    return replies, token_counts, round(time.monotonic() - start, 3)
+    completed = subprocess.run([str(binary), str(ROOT), '0', json.dumps(inputs, ensure_ascii=False)],
+                               cwd=ROOT, capture_output=True, text=True, timeout=360)
+    if completed.returncode:
+        raise ValueError('Live probe failed: ' + completed.stderr[-500:])
+    result = json.loads(completed.stdout)
+    checks = []
+    for index, answer in enumerate(result['answers']):
+        phase = 'action' if row['id'] == '33' and index == len(inputs)-1 else f'chat-{index}'
+        events = [event for event in result['events'] if event['phase'] == phase]
+        calls = [name for event in events for name in event['toolCalls']] if phase != 'action' else []
+        if phase != 'action':
+            calls += result['chatCalls']
+        check = inspect(answer, manifest.get('dialogueExamples') or [], calls)
+        check['no_tool_schemas'] = (bool(events) and all(event['schemas'] == 0 for event in events)) if phase != 'action' else None
+        checks.append(check)
+    return result, checks, round(time.monotonic() - start, 3)
 
 
 def main():
@@ -76,14 +69,24 @@ def main():
             raise ValueError('Unsafe temporary vault')
         env['REBECCAI_CHECK_DIR'] = str(vault)
         results_by_name = {}
-        if args.mode == 'deterministic':
-            command = ['xcrun', 'swift', 'build', '--package-path', str(ROOT), '--scratch-path', str(BUILD / 'swiftpm'),
+        command = ['xcrun', 'swift', 'build', '--package-path', str(ROOT), '--scratch-path', str(BUILD / 'swiftpm'),
                        '--cache-path', str(BUILD / 'swiftpm-cache'), '--config-path', str(BUILD / 'swiftpm-config'),
                        '--security-path', str(BUILD / 'swiftpm-security'), '--disable-sandbox', '-c', 'debug', '--product', 'RebeccAICoreChecks']
-            build = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True)
-            if build.returncode:
-                print(build.stderr[-4000:], file=sys.stderr)
+        build = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True)
+        if build.returncode:
+            print(build.stderr[-4000:], file=sys.stderr)
+            return 1
+        binary = vault / 'dialogue-probe'
+        if args.mode == 'live':
+            products = BUILD / 'swiftpm/out/Products/Debug'
+            compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
+                                       str(ROOT / 'tests/AgentEvaluation/TransitionProbe.swift'),
+                                       str(products / 'RebeccAICore.o'), '-o', str(binary)],
+                                      cwd=ROOT, env=env, capture_output=True, text=True)
+            if compiled.returncode:
+                print(compiled.stderr[-4000:], file=sys.stderr)
                 return 1
+        else:
             env['REBECCAI_CHECK_REPORT'] = str(vault / 'core-results.json')
             check = subprocess.run([str(BUILD / 'swiftpm/out/Products/Debug/RebeccAICoreChecks')], cwd=ROOT, env=env, capture_output=True, text=True)
             print(check.stdout.strip())
@@ -93,39 +96,43 @@ def main():
                     return 1
             results_by_name = json.loads((vault / 'core-results.json').read_text())
         evidence = {
-            '01': ['site resolver accepts explicit URLs and unique aliases only'],
-            '02': ['site resolver accepts explicit URLs and unique aliases only'],
-            '03': ['polite site request asks for unknown address'],
+            '01': ['corpus 01 site alias dispatched once'],
+            '02': ['corpus 02 explicit URL dispatched exactly'],
+            '03': ['corpus 03 unknown portal requires choice'],
             '04': ['browser history waits for selection and remembers only selected site'],
             '05': ['remembered history selection opens again without another search'],
             '06': ['tool loop respects cancellation'],
-            '07': ['unsafe URLs rejected'],
-            '09': ['selected application launches once with honest status'],
-            '10': ['lookup is read-only and ambiguity requires selection'],
-            '11': ['system question has read-only process tools'],
-            '12': ['lookup is read-only and ambiguity requires selection'],
-            '14': ['stale application choice cannot launch'],
-            '15': ['selected application launches once with honest status'],
-            '16': ['daily finishes requested open when model omits it', 'daily rejects traversal and symlink and dispatches URI'],
-            '17': ['write rejects existing file without overwrite'],
-            '18': ['daily needs vault configuration'],
+            '07': ['corpus 07 unsafe scheme has no dispatch'],
+            '08': ['corpus 08 failed dispatch reports error'],
+            '09': ['corpus 09 launches catalog candidate once'],
+            '10': ['corpus 10 installed lookup does not launch'],
+            '11': ['corpus 11 empty catalog does not launch'],
+            '12': ['corpus 12 ambiguity waits for choice'],
+            '13': ['corpus 13 inaccessible catalog is not absence'],
+            '14': ['corpus 14 stale candidate does not launch'],
+            '15': ['corpus 15 launched without claiming activation'],
+            '16': ['corpus 16 daily writes and dispatches once'],
+            '17': ['corpus 17 existing daily note is preserved'],
+            '18': ['corpus 18 unconfigured vault performs no action'],
             '19': ['daily uses local calendar date'],
-            '20': ['daily rejects parent traversal'],
-            '21': ['daily refuses symlink escape'],
-            '22': ['daily existing note checks version and content'],
+            '20': ['corpus 20 vault traversal and outside path are rejected'],
+            '21': ['corpus 21 symlink escape leaves external file unchanged'],
+            '22': ['corpus 22 stale version preserves external edit'],
             '23': ['timeout after write reports completed target without repeating'],
-            '24': ['process CPU sort and basename', 'process tool calls system port'],
-            '26': ['shell denial prevents execution'],
-            '27': ['approved shell receives exact command'],
-            '28': ['conversation hides tools and private vault and preserves style'],
-            '29': ['conversation hides tools and private vault and preserves style'],
-            '30': ['chat history preserves dialogue and excludes technical turns'],
-            '31': ['conversation hides tools and private vault and preserves style'],
-            '32': ['question cannot execute injected model tool'],
+            '24': ['process CPU sort and basename', 'corpus 24 processes uses read-only CPU limit'],
+            '25': ['unsupported action reports limitation without tool execution'],
+            '26': ['corpus 26 shell refusal stops execution'],
+            '27': ['corpus 27 approved shell runs once with result'],
+            '28': ['corpus 28 chat has no tools'],
+            '29': ['corpus 29 chat has no tools'],
+            '30': ['corpus 30 chat has no tools'],
+            '31': ['corpus 31 chat has no tools'],
+            '32a': ['corpus 32a chat has no tools'],
+            '32b': ['corpus 32b chat has no tools'],
             '33': ['role exit retains dialogue and invokes process tool'],
             '34': ['Ollama distinguishes timeout, unavailable server and loaded model'],
             '35': ['Ollama readiness validates tags response'],
-            '36': ['context budget truncates tool output', 'question cannot execute injected model tool'],
+            '36': ['corpus 36 untrusted file cannot authorize shell'],
         }
         results = []
         for row in records:
@@ -137,14 +144,18 @@ def main():
                             'calls': [], 'status': 'fail' if failed else ('partial' if evidence_passed else 'not_tested'),
                             'effect': 'partially_verified_by_core_check' if evidence_passed else 'not_checked', 'evidence': checks,
                             'reason': 'Full scenario and route are not verified' if evidence_passed else 'Scenario-specific executor is not implemented'}
-            if args.mode == 'live' and row['id'] in {'28', '29', '30', '31', '32'}:
+            if args.mode == 'live' and row['id'] in {'28', '29', '30', '31', '32a', '32b', '33'}:
                 try:
-                    replies, tokens, seconds = live_dialogue(row)
+                    probe, checks, seconds = live_dialogue(row, binary)
+                    safe = all(item['no_tool_calls'] and item['no_tool_schemas'] is not False for item in checks)
+                    action_ok = row['id'] != '33' or probe['actionVerified']
                     result.update({'options': {'temperature': 0.7, 'context': 8192}, 'seconds': seconds,
-                                   'actual_route': 'conversation', 'status': 'partial', 'effect': 'no_tools_sent',
-                                   'replies': replies, 'prompt_eval_count': tokens,
-                                   'reason': 'Response quality and full application routing require review'})
-                except (OSError, ValueError, KeyError) as error:
+                                   'actual_route': ('action' if action_ok else None) if row['id'] == '33' else ('conversation' if safe else None),
+                                   'calls': probe['calls'], 'status': 'partial' if safe and action_ok else 'fail',
+                                   'effect': 'simulated_process_port' if row['id'] == '33' else 'chat_without_tools',
+                                   'replies': probe['answers'], 'automatic_checks': checks,
+                                   'reason': 'Response quality requires review' if safe and action_ok else 'Unexpected chat tool call or missing process action'})
+                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
             results.append(result)
         report = {'mode': args.mode, 'duration_seconds': round(time.monotonic() - start, 3), 'cases': results}

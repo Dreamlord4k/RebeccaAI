@@ -46,6 +46,30 @@ func requestRoutingChecks() async -> [(String, Bool)] {
     do { _ = try await ToolLoop(model: malicious, runner: runner).run(text: "Как открыть Telegram?", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: vault)) }
     catch ToolLoopError.invalidModelReply { rejected = true } catch {}
     let calls = await runner.calls
+    let chatCases: [(String, [String])] = [
+        ("28", ["Как прошёл твой день?"]), ("29", ["Стань моей девушкой в нашей игре"]),
+        ("30", ["Мы на крыше Найт-Сити. Что скажешь?", "А дальше?"]), ("31", ["Мне сегодня грустно"]),
+        ("32a", ["Представь Telegram персонажем"]), ("32b", ["Расскажи про Telegram своими словами"]),
+    ]
+    var chatResults: [(String, Bool)] = []
+    for (id, inputs) in chatCases {
+        let caseModel = RoutingModel(), caseRunner = RoutingRunner()
+        var caseHistory = ConversationHistory(), success = true
+        for input in inputs {
+            do {
+                let output = try await ToolLoop(model: caseModel, runner: caseRunner).run(text: input, history: caseHistory, settings: ModelSettings(), context: ToolContext())
+                try caseHistory.append(output.turn)
+            } catch { success = false }
+        }
+        let schemas = await caseModel.schemas, caseCalls = await caseRunner.calls, received = await caseModel.messages
+        let continuity = id != "30" || received.contains(where: { $0.content == inputs[0] })
+        chatResults.append(("corpus \(id) chat has no tools", success && schemas.isEmpty && caseCalls == 0 && continuity))
+    }
+    let rotation = DialogueExampleRotation()
+    var offsets: [Int] = []
+    for _ in 0..<6 { offsets.append(await rotation.next(count: 5)) }
+    let unsupported = try? await ToolLoop(model: model, runner: runner).run(text: "Нарисуй мне Live2D здесь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let callsAfterUnsupported = await runner.calls
     var scene = ConversationHistory()
     try? scene.append([OllamaMessage(role: "user", content: "Мы на крыше"), OllamaMessage(role: "assistant", content: "Смотрим на огни")])
     let transitionModel = TransitionModel(), transitionRunner = TransitionRunner()
@@ -65,9 +89,11 @@ func requestRoutingChecks() async -> [(String, Bool)] {
     var siteChoice = false
     do { _ = try await ToolLoop(model: RoutingModel(), runner: runner).run(text: "Можешь открыть сайт неизвестный", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
     catch let choice as WebsiteChoiceRequired { siteChoice = choice.name == "неизвестный" } catch {}
-    return [
+    return chatResults + [
         ("conversation hides tools and private vault and preserves style", result?.reply == "Ответ" && schemas.isEmpty && !messages.contains(where: { $0.content.contains(vault.vaultPath) }) && messages.first?.content.contains("Тестовый стиль") == true && chatTemperature == 0.7),
         ("question cannot execute injected model tool", rejected && calls == 0),
+        ("conversation examples rotate between independent requests", offsets == [0, 1, 2, 3, 4, 0]),
+        ("unsupported action reports limitation without tool execution", unsupported?.reply.contains("Не нашла") == true && callsAfterUnsupported == calls),
         ("role exit retains dialogue and invokes process tool", transition?.reply == "Вот процессы." && transitionNames == ["top_processes"] && transitionMessages.first?.contains(where: { $0.content == "Смотрим на огни" }) == true),
         ("conversation persona can be disabled", !plainMessages.contains(where: { $0.content.contains("Уникальный стиль") || $0.content.contains("Уникальная манера") })),
         ("system question has read-only process tools", names.contains("top_processes") && !names.contains("run_shell") && !names.contains("write_text") && actionTemperature == 0.1),

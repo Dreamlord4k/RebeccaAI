@@ -71,14 +71,20 @@ public struct ToolDefinition: Sendable {
     public let routingTargetNouns: [String]
     public let routingOnOpening: Bool
     public let routingRequiresOpening: Bool
+    public let routingOnCommand: Bool
+    public let routingRequiresCommand: Bool
+    public let routingOnWriting: Bool
     public let automaticApprovalSources: Set<ToolSource>
 
     public init(name: String, description: String, fields: [ToolField], risk: ToolRisk,
                 routingKeywords: [String] = [], routingTargetNouns: [String] = [], routingOnOpening: Bool = false, routingRequiresOpening: Bool = false,
+                routingOnCommand: Bool = false, routingRequiresCommand: Bool = false, routingOnWriting: Bool = false,
                 automaticApprovalSources: Set<ToolSource> = [], ui: ToolUI? = nil) {
         self.name = name; self.description = description; self.fields = fields; self.risk = risk; self.ui = ui
         self.routingKeywords = routingKeywords; self.routingTargetNouns = routingTargetNouns; self.routingOnOpening = routingOnOpening
         self.routingRequiresOpening = routingRequiresOpening; self.automaticApprovalSources = automaticApprovalSources
+        self.routingOnCommand = routingOnCommand; self.routingRequiresCommand = routingRequiresCommand
+        self.routingOnWriting = routingOnWriting
     }
 }
 

@@ -35,6 +35,7 @@ public struct CharacterSprite: Codable, Equatable, Sendable {
 public struct CharacterDialogueExample: Codable, Equatable, Sendable {
     public let user: String
     public let assistant: String
+    public init(user: String, assistant: String) { self.user = user; self.assistant = assistant }
 }
 
 public struct CharacterManifest: Codable, Equatable, Sendable {

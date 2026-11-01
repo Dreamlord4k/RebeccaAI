@@ -44,15 +44,15 @@ func browserHistoryChecks() async -> [(String, Bool)] {
     let beforeSelection = await links.addresses
     var remembered = Settings()
     if let second = routedChoice?.candidates.last {
-        try? remembered.setSiteAlias(name: "курс", url: second.address)
         _ = try? await runner.invoke(name: "open_url", arguments: ["url": .string(second.address)], source: .historySelection, context: ToolContext(desktopLinks: links))
     }
     let afterSelection = await links.addresses
-    let selectedSecond = routedChoice?.candidates.count == 2 && beforeSelection.isEmpty && afterSelection == ["https://example.org/two"] && WebsiteResolver.resolve("курс", aliases: remembered.effectiveSiteAliases) == .resolved(URL(string: "https://example.org/two")!)
+    let selectedSecond = routedChoice?.candidates.count == 2 && beforeSelection.isEmpty && afterSelection == ["https://example.org/two"] && WebsiteResolver.resolve("курс", aliases: remembered.effectiveSiteAliases) == .needsClarification
+    if let second = routedChoice?.candidates.last { try? remembered.setSiteAlias(name: "курс", url: second.address) }
     let searchesBeforeRepeat = await probe.calls
     _ = try? await runner.invoke(name: "open_site", arguments: ["name": .string("курс")], source: .llm, context: ToolContext(desktopLinks: links, siteAliases: remembered.effectiveSiteAliases, browserHistory: probe))
     let searchesAfterRepeat = await probe.calls, afterRepeat = await links.addresses
-    let rememberedRepeat = selectedSecond && searchesBeforeRepeat == searchesAfterRepeat && afterRepeat == ["https://example.org/two", "https://example.org/two"]
+    let rememberedRepeat = selectedSecond && WebsiteResolver.resolve("курс", aliases: remembered.effectiveSiteAliases) == .resolved(URL(string: "https://example.org/two")!) && searchesBeforeRepeat == searchesAfterRepeat && afterRepeat == ["https://example.org/two", "https://example.org/two"]
     let home = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/browser-history-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: home) }
     var synthetic = false

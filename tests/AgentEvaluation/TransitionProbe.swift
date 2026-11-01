@@ -1,0 +1,81 @@
+import Foundation
+import RebeccAICore
+
+private actor ProbeModel: OllamaChatting {
+    let client: OllamaClient
+    var phase = "chat"
+    var events: [[String: ToolValue]] = []
+    init() throws { client = try OllamaClient() }
+    func setPhase(_ value: String) { phase = value }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        let reply = try await client.chat(messages: messages, tools: tools, settings: settings)
+        let names = (reply.toolCalls ?? []).map { ToolValue.string($0.function.name) }
+        events.append(["phase": .string(phase), "schemas": .integer(tools.count), "toolCalls": .array(names)])
+        return reply
+    }
+}
+private actor ProbeRunner: ToolInvoking {
+    var names: [String] = []
+    var chatCalls: [String] = []
+    var validActions = 0
+    var allowsAction = false
+    func setAllowsAction(_ value: Bool) { allowsAction = value }
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        names.append(name)
+        if !allowsAction { chatCalls.append(name) }
+        guard allowsAction, name == "top_processes", let tool = ToolRegistry.builtins.tools[name] else { throw ToolRunnerError.unknownTool }
+        _ = try tool.definition.validate(arguments)
+        validActions += 1
+        return .array([
+            .object(["pid": .integer(101), "name": .string("Fixture A"), "cpu_percent": .number(32), "memory_bytes": .integer(4096)]),
+            .object(["pid": .integer(102), "name": .string("Fixture B"), "cpu_percent": .number(12), "memory_bytes": .integer(2048)]),
+        ])
+    }
+}
+@main struct TransitionProbe {
+    static func main() async {
+        do { try await run() }
+        catch {
+            FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+            exit(1)
+        }
+    }
+    private static func run() async throws {
+        guard CommandLine.arguments.count == 4, let sample = Int(CommandLine.arguments[2]), (0..<5).contains(sample),
+              let inputData = CommandLine.arguments[3].data(using: .utf8),
+              let inputs = try? JSONDecoder().decode([String].self, from: inputData), !inputs.isEmpty else { throw ConversationError.invalidTurn }
+        let root = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("characters")
+        let pack = try CharacterPackLoader.load(root: root, id: "rebecca")
+        let model = try ProbeModel(), runner = ProbeRunner()
+        let loop = ToolLoop(model: model, runner: runner)
+        var options = ModelSettings()
+        #if BASELINE
+        options.temperature = 0.4
+        #else
+        for _ in 0..<sample { _ = await DialogueExampleRotation.shared.next(count: min(5, pack.manifest.dialogueExamples?.count ?? 0)) }
+        #endif
+        var history = ConversationHistory()
+        var answers: [String] = []
+        for (index, text) in inputs.enumerated() {
+            let isAction = text == "Хватит игры, покажи топ процессов"
+            await model.setPhase(isAction ? "action" : "chat-\(index)")
+            await runner.setAllowsAction(isAction)
+            let result: ToolLoopResult
+            #if BASELINE
+            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle)
+            #else
+            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples)
+            #endif
+            answers.append(result.reply)
+            try history.append(result.turn)
+        }
+        let names = await runner.names, chatCalls = await runner.chatCalls, validActions = await runner.validActions, events = await model.events
+        let output: ToolValue = .object(["answers": .array(answers.map(ToolValue.string)),
+                                       "calls": .array(names.map(ToolValue.string)),
+                                       "chatCalls": .array(chatCalls.map(ToolValue.string)),
+                                       "events": .array(events.map(ToolValue.object)),
+                                       "actionVerified": .boolean(names == ["top_processes"] && validActions == 1)])
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        print(String(decoding: try encoder.encode(output), as: UTF8.self))
+    }
+}

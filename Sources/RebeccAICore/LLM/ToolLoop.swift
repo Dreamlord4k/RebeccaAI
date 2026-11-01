@@ -105,7 +105,9 @@ public struct ToolLoop: Sendable {
         if route == .unclear { throw IntentChoiceRequired() }
         if route == .conversation || (route == .question && !RequestIntent.requiresLocalRead(text)) {
             let current = [OllamaMessage(role: "user", content: text)]
-            let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil, userName: userName, guidance: personaEnabled ? conversationGuidance : nil, examples: personaEnabled ? dialogueExamples : nil)
+            let examples = personaEnabled ? dialogueExamples : nil
+            let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
+            let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil, userName: userName, guidance: personaEnabled ? conversationGuidance : nil, examples: examples, exampleOffset: offset)
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
             let answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
@@ -117,7 +119,16 @@ public struct ToolLoop: Sendable {
             planned = planned.filter { registry.tools[$0]?.definition.risk == .read }
         }
         let lowerInput = text.lowercased()
-        let usesVault = ["daily", "obsidian", "хранилищ", "vault"].contains { lowerInput.contains($0) }
+        let usesVault = ["daily", "хранилищ", "vault"].contains { lowerInput.contains($0) } ||
+            (lowerInput.contains("obsidian") && ["заметк", "файл", ".md", "папк", "запиш", "созда", "измени", "добав"].contains { lowerInput.contains($0) })
+        if usesVault {
+            guard let vault = context.obsidian, !vault.vaultPath.isEmpty, !vault.vaultName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ObsidianError.unconfigured }
+            if text.contains("../") { throw ObsidianError.outsideVault }
+        }
+        if planned.isEmpty {
+            let reply = "Не нашла подходящего инструмента для этого запроса. Уточни, что нужно сделать."
+            return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+        }
         let dailyPath = lowerInput.contains("daily") ? try DailyTarget.relativePath(settings: context.obsidian) : nil
         let dailyWrite = dailyPath != nil && ["созда", "запиш", "записа", "добав", "измени"].contains { lowerInput.contains($0) }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -128,6 +139,7 @@ public struct ToolLoop: Sendable {
             if !subject.isEmpty, WebsiteResolver.explicitName(subject, nouns: siteNouns) == nil,
                case .needsClarification = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
                 let matches = await applications.findApplications(named: subject)
+                if !matches.inaccessibleDirectories.isEmpty { throw ApplicationResolutionError.incomplete }
                 if !matches.candidates.isEmpty {
                     let value = try await runner.invoke(name: "open_app_named", arguments: ["name": .string(subject)], source: .llm, context: context)
                     guard case let .object(fields) = value, case let .string(name)? = fields["name"],
@@ -287,20 +299,24 @@ public struct ToolLoop: Sendable {
                     if case let .string(path)? = arguments["path"], path == "~" || path.hasPrefix("~/") {
                         arguments["path"] = .string(DailyTarget.resolveHome(path))
                     }
-                    if let dailyPath, let settings = context.obsidian {
+                    if usesVault, let settings = context.obsidian {
                         let boundary = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
                         invocationContext = context.restrictingVault(to: boundary)
-                        if ["read_text", "write_text", "write_txt"].contains(invokedName) {
+                        if let dailyPath, ["read_text", "write_text", "write_txt"].contains(invokedName) {
                             let resolved = try DailyTarget.absolutePath(relative: dailyPath, settings: settings)
                             guard case let .string(supplied)? = arguments["path"],
                                   supplied == dailyPath || supplied == resolved || supplied == settings.vaultPath + "/" + dailyPath else { throw ObsidianError.invalidFile }
                             arguments["path"] = .string(resolved)
                         }
-                        if invokedName == "obsidian_open" {
+                        if let dailyPath, invokedName == "obsidian_open" {
                             guard case let .string(file)? = arguments["file"], file == dailyPath else { throw ObsidianError.invalidFile }
                         }
-                        if ["create_directory", "write_txt", "open_file", "reveal_in_finder"].contains(invokedName) {
+                        if dailyPath != nil && ["create_directory", "write_txt", "open_file", "reveal_in_finder"].contains(invokedName) {
                             throw ToolLoopError.disallowedTool(invokedName)
+                        }
+                        if dailyPath == nil && ["read_text", "write_text", "create_directory", "open_file", "reveal_in_finder"].contains(invokedName),
+                           case let .string(path)? = arguments["path"] {
+                            arguments["path"] = .string(try VaultTarget.absolutePath(path, settings: settings))
                         }
                     }
                     if ["write_text", "write_txt"].contains(invokedName),

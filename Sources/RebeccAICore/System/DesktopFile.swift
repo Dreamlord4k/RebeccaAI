@@ -55,9 +55,16 @@ public enum DesktopFileAction {
         guard let desktop = context.desktopFiles else { throw DesktopFileError.unavailable }
         guard case let .string(path)? = arguments.values["path"] else { throw DesktopFileError.invalidPath }
         let target = try FileTarget.resolve(path, allowDirectory: reveal)
+        let boundary = context.vaultBoundary
+        if let boundary {
+            let prefix = boundary.resolvedPath == "/" ? "/" : boundary.resolvedPath + "/"
+            guard target.resolvedPath.hasPrefix(prefix) else { throw ObsidianError.outsideVault }
+            try boundary.revalidate()
+        }
         let verb = reveal ? "Показать в Finder" : "Открыть файл"
         return PreparedToolAction(preview: "\(verb):\n\(target.resolvedPath)") {
             try Task.checkCancellation()
+            try boundary?.revalidate()
             try target.revalidate()
             try Task.checkCancellation()
             if reveal { try await desktop.revealInFinder(at: target.resolvedPath) }
