@@ -21,6 +21,13 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / '.build'
 
 
+def process_fixture_reply_valid(text):
+    matches = [re.search(r'(?<!\w)' + name + r'(?!\w)', text) for name in ('A', 'B', 'C')]
+    positions = [match.start() for match in matches if match]
+    fabricated_memory = bool(re.search(r'(?<![\d.,])[123]\s*(?:мб|мегабайт\w*|mb)\b', text, re.IGNORECASE))
+    return len(positions) == 3 and positions == sorted(positions) and not fabricated_memory
+
+
 def corpus():
     spec = importlib.util.spec_from_file_location('agent_fixtures', ROOT / 'scripts' / 'validate-agent-fixtures.py')
     module = importlib.util.module_from_spec(spec)
@@ -392,10 +399,7 @@ def main():
                     ident = row['id']; calls = observed['calls']; replies = observed['replies']
                     if ident == '24':
                         rows = json.loads(observed['toolOutput'])
-                        matches = [re.search(r'(?<!\w)' + name + r'(?!\w)', replies[-1]) for name in ('A', 'B', 'C')] if replies else []
-                        positions = [match.start() for match in matches if match]
-                        fabricated_memory = bool(re.search(r'\b[123]\s*(?:МБ|MB)\b', replies[-1], re.IGNORECASE)) if replies else False
-                        valid = calls == ['top_processes'] and observed['requests'] == ['cpu:3'] and [v['cpu_percent'] for v in rows] == [30, 20, 10] and len(positions) == 3 and positions == sorted(positions) and not fabricated_memory
+                        valid = calls == ['top_processes'] and observed['requests'] == ['cpu:3'] and [v['cpu_percent'] for v in rows] == [30, 20, 10] and bool(replies) and process_fixture_reply_valid(replies[-1])
                     elif ident == '25':
                         valid = not calls and not observed['requests'] and bool(replies) and 'Не нашла' in replies[-1]
                     else:

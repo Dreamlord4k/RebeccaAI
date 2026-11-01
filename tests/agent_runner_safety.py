@@ -12,6 +12,10 @@ spec = importlib.util.spec_from_file_location('agent_runner', ROOT / 'scripts' /
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
+assert runner.process_fixture_reply_valid('CPU: A — 30%, B — 20%, C — 10%')
+assert not runner.process_fixture_reply_valid('CPU: A — 30%, B — 20%, C — 10%, 3 МБ памяти')
+assert not runner.process_fixture_reply_valid('CPU: A — 30%, B — 20%')
+
 with tempfile.TemporaryDirectory(prefix='agent-safety-', dir=ROOT / '.build') as directory:
     root = Path(directory)
     runner.ROOT = root
