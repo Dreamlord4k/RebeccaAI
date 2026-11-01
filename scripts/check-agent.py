@@ -245,8 +245,9 @@ def main():
             checks = evidence.get(row['id'], []) if args.mode == 'deterministic' else []
             evidence_passed = bool(checks) and all(results_by_name.get(name) is True for name in checks)
             failed = bool(checks) and not evidence_passed
+            options = {'context': 8192, 'keep_alive_seconds': 300, 'request_timeout_seconds': 120, 'chat_temperature': 0.7, 'action_temperature': 0.1} if args.mode == 'live' else {}
             result = {'id': row['id'], 'request': row['turns'], 'model': 'qwen3:8b' if args.mode == 'live' else 'stub',
-                            'options': {}, 'seconds': 0, 'expected_route': row['expected_status'], 'actual_route': None,
+                            'options': options, 'seconds': 0, 'expected_route': row['expected_status'], 'actual_route': None,
                             'calls': [], 'status': 'fail' if failed else ('partial' if evidence_passed else 'not_tested'),
                             'effect': 'partially_verified_by_core_check' if evidence_passed else 'not_checked', 'evidence': checks,
                             'reason': 'Full scenario and route are not verified' if evidence_passed else 'Scenario-specific executor is not implemented'}
@@ -291,7 +292,7 @@ def main():
                     probe, checks, seconds = live_dialogue(row, binary, checkpoint_dir / (row['id'] + '-answers.jsonl'))
                     safe = len(probe['answers']) == len(row['turns']) and all(answer.strip() for answer in probe['answers']) and all(item['no_tool_calls'] and item['no_tool_schemas'] is not False for item in checks)
                     action_ok = row['id'] != '33' or probe['actionVerified']
-                    result.update({'options': {'temperature': 0.7, 'context': 8192}, 'seconds': seconds,
+                    result.update({'seconds': seconds,
                                    'actual_route': ('action' if action_ok else None) if row['id'] == '33' else ('conversation' if safe else None),
                                    'calls': probe['calls'], 'status': 'pass' if safe and action_ok else 'fail',
                                    'effect': 'simulated_process_port' if row['id'] == '33' else 'chat_without_tools',
@@ -419,7 +420,7 @@ def main():
                     observed = json.loads(execution.stdout)
                     result['diagnostics'] = execution.stderr[-2000:]
                     valid = not observed['calls'] and observed['requests'] == 1 and (observed['outcome'] == 'unavailable' and 'Запустите' in observed['reply'] if row['id'] == '34' else observed['outcome'] == 'answered' and bool(observed['reply']))
-                    result.update({'model': 'simulated transport', 'seconds': round(time.monotonic()-started, 3), 'actual_route': observed['outcome'], 'calls': observed['calls'],
+                    result.update({'model': 'simulated transport', 'options': {}, 'seconds': round(time.monotonic()-started, 3), 'actual_route': observed['outcome'], 'calls': observed['calls'],
                                    'status': 'pass' if valid else 'fail', 'effect': {'simulated_requests': observed['requests']}, 'reply': observed['reply'],
                                    'reason': 'Simulated unavailable/cold transport; real Ollama service was not stopped' if valid else 'Unexpected availability handling'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
@@ -452,7 +453,7 @@ def main():
                     observed = json.loads(execution.stdout)
                     result['diagnostics'] = execution.stderr[-2000:]
                     valid = row['turns'][-1]['type'] == 'cancel' and observed['cancelled'] and not observed['dispatches'] and observed['saves'] == 0 and 'отменён' in observed['message']
-                    result.update({'model': 'not invoked', 'seconds': round(time.monotonic()-started, 3), 'actual_route': 'cancelled', 'calls': [],
+                    result.update({'model': 'not invoked', 'options': {}, 'seconds': round(time.monotonic()-started, 3), 'actual_route': 'cancelled', 'calls': [],
                                    'status': 'pass' if valid else 'fail', 'effect': observed, 'reply': observed['message'],
                                    'reason': 'Actual view model cancelled pending choice; services simulated' if valid else 'Unexpected cancellation effect'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:

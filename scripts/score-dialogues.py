@@ -26,7 +26,8 @@ def score(directory):
     for case in blind:
         for label in ('A', 'B'):
             for index, sample in enumerate(case[label]['samples'], 1):
-                if sample.get('transition', {}).get('error') or ('answers' in sample and any(not answer.strip() for answer in sample['answers'])):
+                expected_turns = 2 if case['id'] in ('30', '33') else 1
+                if sample.get('transition', {}).get('error') or ('answers' in sample and (len(sample['answers']) != expected_turns or any(not answer.strip() for answer in sample['answers']))):
                     raise ValueError(f'Missing response for {case["id"]} {label} {index}; five real responses are required')
     entries = {}
     for item in reviews:
