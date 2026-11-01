@@ -53,17 +53,21 @@ private actor ScriptedModel: OllamaChatting {
         let runner = ToolRunner(registry: .builtins, approver: Deny(), audit: audit)
         let history = History()
         let context = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")], browserHistory: (id == "04" || id == "05") ? history : nil)
-        var reply = "", outcome = "answered"
+        var reply = "", outcome = "answered", dispatchedBeforeChoice = false, aliasSaved = false
         do {
             reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply
         } catch let choice as WebsiteChoiceRequired {
             outcome = "needs_clarification"
             if (id == "04" || id == "05"), choice.candidates.count == 2 {
+                dispatchedBeforeChoice = !(await links.urls).isEmpty
                 let selected = choice.candidates[1]
                 _ = try await runner.invoke(name: "open_url", arguments: ["url": .string(selected.address)], source: .historySelection, context: context)
                 outcome = "selected_second"
                 if id == "05" {
-                    let saved = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "курс", url: selected.address)], browserHistory: history)
+                    var userSettings = Settings()
+                    try userSettings.setSiteAlias(name: "курс", url: selected.address)
+                    aliasSaved = WebsiteResolver.resolve("курс", aliases: userSettings.effectiveSiteAliases) == .resolved(URL(string: selected.address)!)
+                    let saved = ToolContext(desktopLinks: links, siteAliases: userSettings.effectiveSiteAliases, browserHistory: history)
                     let againModel: any OllamaChatting = mode == "live" ? try RetryModel() : ScriptedModel(target: "курс")
                     let before = await history.calls
                     _ = try await ToolLoop(model: againModel, runner: runner).run(text: CommandLine.arguments[4], history: ConversationHistory(), settings: ModelSettings(), context: saved)
@@ -74,7 +78,7 @@ private actor ScriptedModel: OllamaChatting {
         }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let urls = await links.urls, calls = await audit.calls, sources = await audit.sources
-        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "calls": .array(calls.map(ToolValue.string)), "sources": .array(sources.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
+        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "dispatchedBeforeChoice": .boolean(dispatchedBeforeChoice), "aliasSaved": .boolean(aliasSaved), "calls": .array(calls.map(ToolValue.string)), "sources": .array(sources.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }

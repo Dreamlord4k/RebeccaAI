@@ -242,13 +242,14 @@ def main():
                         valid = allowed and not observed['calls'] and not observed['urls'] and observed['outcome'] == 'needs_clarification'
                         route = observed['outcome']
                     elif row['id'] in {'04', '05'}:
-                        valid = allowed and observed['outcome'] == ('selected_second' if row['id'] == '04' else 'selected_and_remembered') and observed['urls'] == ['https://example.org/two'] * (1 if row['id'] == '04' else 2)
+                        selection = next((turn for turn in row['turns'] if turn['type'] == 'select'), {})
+                        valid = selection.get('value') == 'second' and allowed and not observed['dispatchedBeforeChoice'] and observed['outcome'] == ('selected_second' if row['id'] == '04' else 'selected_and_remembered') and observed['urls'] == ['https://example.org/two'] * (1 if row['id'] == '04' else 2) and (row['id'] != '05' or (selection.get('remember') is True and observed['aliasSaved']))
                         route = observed['outcome']
                     else:
                         valid = allowed and not observed['urls'] and (observed['outcome'] == 'failed' or 'Не удалось' in observed['reply'])
                         route = 'failed' if valid else observed['outcome']
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': route,
-                                   'calls': observed['calls'], 'status': ('partial' if row['id'] in {'04', '05'} else 'pass') if valid else 'fail',
+                                   'calls': observed['calls'], 'status': 'pass' if valid else 'fail',
                                    'effect': {'simulated_urls': observed['urls']}, 'reply': observed['reply'],
                                    'reason': 'Dispatch, allowed calls and honest response verified' if valid else 'Unexpected dispatch, tool calls or reply'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
