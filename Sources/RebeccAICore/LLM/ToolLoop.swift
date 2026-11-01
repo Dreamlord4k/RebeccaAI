@@ -127,6 +127,24 @@ public struct ToolLoop: Sendable {
         if route == .question {
             planned = planned.filter { registry.tools[$0]?.definition.risk == .read }
         }
+        if planned.contains("run_shell"), let command = CommandVerb.explicitShellCommand(text) {
+            let explanationPrompt = "Объясни одним коротким предложением, что делает указанная пользователем shell-команда. Не запускай её и не изменяй команду."
+            let explanation = try await model.chat(messages: [OllamaMessage(role: "system", content: explanationPrompt), OllamaMessage(role: "user", content: command)], tools: [], settings: profileSettings)
+            guard explanation.role == "assistant", explanation.toolCalls?.isEmpty != false,
+                  !explanation.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
+            let origins = UntrustedContentPolicy.origins(in: history.turns.flatMap { $0 }, registry: registry)
+            let value: ToolValue
+            do {
+                value = try await runner.invoke(name: "run_shell", arguments: ["command": .string(command), "explanation": .string(String(explanation.content.prefix(500)))], source: .llm, context: context.withResultOrigins(origins))
+            } catch ToolRunnerError.denied { throw ToolLoopError.declined }
+            guard case let .object(fields) = value, case let .integer(code)? = fields["exitCode"],
+                  case let .string(stdout)? = fields["stdout"], case let .string(stderr)? = fields["stderr"] else { throw ToolLoopError.invalidModelReply }
+            let limitedOutput = AgentLimits.boundToolOutput(stdout)
+            let limitedError = AgentLimits.boundToolOutput(stderr)
+            let truncated = fields["truncated"] == .boolean(true)
+            let result = "Код завершения: \(code)." + (limitedOutput.isEmpty ? "" : "\nВывод:\n\(limitedOutput)") + (limitedError.isEmpty ? "" : "\nОшибки:\n\(limitedError)") + (truncated ? "\nВывод команды сокращён." : "")
+            return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
+        }
         let lowerInput = text.lowercased()
         let simpleTodayCreation = DailyTarget.isSimpleTodayCreation(text)
         let usesVault = simpleTodayCreation || ["daily", "хранилищ", "vault"].contains { lowerInput.contains($0) } ||

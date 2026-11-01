@@ -29,6 +29,19 @@ public enum CommandVerb {
         guard let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
         return String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
+    public static func explicitShellCommand(_ text: String) -> String? {
+        guard var subject = executionSubject(text), !subject.isEmpty, subject.count <= 2000,
+              !subject.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
+        let annotation = #"[,;]\s*(?:(?:затем|потом)\s+)?(?:отмена|отмени|отменить|разрешаю|разрешить|подтверждаю|подтвердить)\b.*$"#
+        if let range = subject.range(of: annotation, options: [.regularExpression, .caseInsensitive]) {
+            let command = String(subject[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+            guard command.range(of: #"^[a-zA-Z0-9_./~ -]+$"#, options: .regularExpression) != nil else { return nil }
+            subject = command
+        }
+        guard subject.range(of: #"^[a-zA-Z0-9_./~-]+(?:\s|$)"#, options: .regularExpression) != nil,
+              subject.range(of: #"[\p{Cyrillic}]"#, options: .regularExpression) == nil else { return nil }
+        return subject
+    }
     public static func openingSubject(_ text: String) -> String? {
         let pattern = polite + alternatives(opening) + #"(?:\s+|$)"#
         guard let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }

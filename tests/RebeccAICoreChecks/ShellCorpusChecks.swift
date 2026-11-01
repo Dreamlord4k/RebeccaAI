@@ -5,6 +5,7 @@ private actor CorpusShellModel: OllamaChatting {
     var rounds: [[OllamaMessage]] = []
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         rounds.append(messages)
+        if tools.isEmpty { return OllamaMessage(role: "assistant", content: "Команда выводит текст ok.") }
         if rounds.count == 1 {
             return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "run_shell", arguments: ["command": .string("printf ok"), "explanation": .string("Печать тестового текста")]))])
         }
@@ -14,12 +15,15 @@ private actor CorpusShellModel: OllamaChatting {
 private actor CorpusShellApprover: ToolApprover {
     let answer: Bool
     var count = 0
+    var requests: [ApprovalRequest] = []
     init(_ answer: Bool) { self.answer = answer }
-    func approve(_ request: ApprovalRequest) async throws -> Bool { count += 1; return answer }
+    func approve(_ request: ApprovalRequest) async throws -> Bool { count += 1; requests.append(request); return answer }
 }
 private actor CorpusShellPort: ShellPort {
     var commands: [String] = []
-    func run(command: String) async throws -> ShellResult { commands.append(command); return ShellResult(stdout: "ok", stderr: "", exitCode: 0, truncated: false) }
+    let exitCode: Int
+    init(exitCode: Int = 0) { self.exitCode = exitCode }
+    func run(command: String) async throws -> ShellResult { commands.append(command); return ShellResult(stdout: exitCode == 0 ? "ok" : "", stderr: exitCode == 0 ? "" : "ошибка", exitCode: exitCode, truncated: exitCode != 0) }
     func runReadOnly(_ command: ReadOnlyCommand) async throws -> ShellResult { throw ShellError.unavailable }
 }
 private actor CorpusShellAudit: ToolAudit {
@@ -38,9 +42,13 @@ func shellCorpusChecks() async -> [(String, Bool)] {
     let allowedRunner = ToolRunner(registry: .builtins, approver: allow, audit: allowedAudit)
     let result = try? await ToolLoop(model: allowedModel, runner: allowedRunner).run(text: "Выполни printf ok, разрешаю в окне", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(shell: allowedPort))
     let allowedCommands = await allowedPort.commands, allowedApprovals = await allow.count, allowedNames = await allowedAudit.names, messages = await allowedModel.rounds
-    let toolOutput = messages.last?.last(where: { $0.role == "tool" })?.content ?? ""
+    let shownCommand = await allow.requests.first?.arguments["command"]
+    let failingPort = CorpusShellPort(exitCode: 7), failingRunner = ToolRunner(registry: .builtins, approver: CorpusShellApprover(true), audit: CorpusShellAudit())
+    let failed = try? await ToolLoop(model: CorpusShellModel(), runner: failingRunner).run(text: "Выполни printf ok", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(shell: failingPort))
     return [
         ("corpus 26 shell refusal stops execution", declined && deniedApprovals == 1 && deniedNames == ["run_shell"] && deniedCommands.isEmpty),
-        ("corpus 27 approved shell runs once with result", result?.reply.contains("ok") == true && allowedApprovals == 1 && allowedNames == ["run_shell"] && allowedCommands == ["printf ok"] && toolOutput.contains("stdout") && toolOutput.contains("exitCode")),
+        ("corpus 27 approved shell runs once with result", result?.reply.contains("ok") == true && result?.reply.contains("Код завершения: 0") == true && allowedApprovals == 1 && allowedNames == ["run_shell"] && allowedCommands == ["printf ok"] && shownCommand == .string("printf ok") && messages.count == 1 && messages[0].last?.content == "printf ok"),
+        ("explicit shell parser preserves commands and rejects ambiguous annotations", CommandVerb.explicitShellCommand("Выполни printf ok, разрешаю в окне") == "printf ok" && CommandVerb.explicitShellCommand("Выполни printf ok, затем отмена") == "printf ok" && CommandVerb.explicitShellCommand("Выполни printf 'ok, разрешаю'") == nil && CommandVerb.explicitShellCommand("Выполни ls -la") == "ls -la"),
+        ("explicit shell reports nonzero exit and truncation", failed?.reply.contains("Код завершения: 7") == true && failed?.reply.contains("ошибка") == true && failed?.reply.contains("сокращён") == true),
     ]
 }

@@ -21,6 +21,7 @@ private actor Model: OllamaChatting {
     var messages: [[OllamaMessage]] = []
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         self.messages.append(messages)
+        if tools.isEmpty { return OllamaMessage(role: "assistant", content: "Команда выводит текст ok.") }
         if self.messages.count == 1 { return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "run_shell", arguments: ["command": .string("printf ok"), "explanation": .string("Печать тестового текста")]))]) }
         return OllamaMessage(role: "assistant", content: "Команда вывела ok.")
     }

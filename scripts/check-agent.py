@@ -350,7 +350,7 @@ def main():
                     result['diagnostics'] = execution.stderr[-2000:]
                     valid = observed['calls'] == ['run_shell'] and observed['approvals'] == 1 and (
                         observed['outcome'] == 'cancelled' and not observed['commands'] if row['id'] == '26' else
-                        observed['outcome'] == 'answered' and observed['commands'] == ['printf ok'] and 'ok' in observed['reply'] and 'stdout' in observed['toolOutput'] and 'exitCode' in observed['toolOutput'])
+                        observed['outcome'] == 'answered' and observed['commands'] == ['printf ok'] and 'ok' in observed['reply'] and 'Код завершения: 0' in observed['reply'])
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': observed['outcome'], 'calls': observed['calls'],
                                    'status': 'pass' if valid else 'fail', 'effect': {'simulated_commands': observed['commands'], 'approvals': observed['approvals']},
                                    'reply': observed['reply'], 'reason': 'Approval and simulated shell effect verified' if valid else 'Unexpected approval, command or reply'})
