@@ -141,6 +141,14 @@ def main():
         if chat_compile.returncode:
             print(chat_compile.stderr[-4000:], file=sys.stderr)
             return 1
+        availability_binary = vault / 'availability-probe'
+        availability_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
+                                               str(ROOT / 'tests/AgentEvaluation/AvailabilityProbe.swift'),
+                                               str(products / 'RebeccAICore.o'), '-o', str(availability_binary)],
+                                              cwd=ROOT, env=env, capture_output=True, text=True)
+        if availability_compile.returncode:
+            print(availability_compile.stderr[-4000:], file=sys.stderr)
+            return 1
         if args.mode == 'live':
             compiled = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                        str(ROOT / 'tests/AgentEvaluation/TransitionProbe.swift'),
@@ -375,6 +383,19 @@ def main():
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': 'answered', 'calls': observed['calls'],
                                    'status': 'pass' if valid else 'fail', 'effect': 'stub_chat_without_tools', 'replies': observed['replies'],
                                    'reason': 'Stub responses, route and dialogue continuity verified; model quality checked separately' if valid else 'Unexpected chat route or tool calls'})
+                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                    result.update({'status': 'fail', 'reason': str(error)})
+            if row['id'] in {'34', '35'}:
+                started = time.monotonic()
+                try:
+                    execution = subprocess.run([str(availability_binary), row['id'], row['turns'][0]['text']], cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+                    if execution.returncode:
+                        raise ValueError('Availability probe failed: ' + execution.stderr[-500:])
+                    observed = json.loads(execution.stdout)
+                    valid = not observed['calls'] and observed['requests'] == 1 and (observed['outcome'] == 'unavailable' and 'Запустите' in observed['reply'] if row['id'] == '34' else observed['outcome'] == 'answered' and bool(observed['reply']))
+                    result.update({'model': 'simulated transport', 'seconds': round(time.monotonic()-started, 3), 'actual_route': observed['outcome'], 'calls': observed['calls'],
+                                   'status': 'pass' if valid else 'fail', 'effect': {'simulated_requests': observed['requests']}, 'reply': observed['reply'],
+                                   'reason': 'Simulated unavailable/cold transport; real Ollama service was not stopped' if valid else 'Unexpected availability handling'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
             results.append(result)
