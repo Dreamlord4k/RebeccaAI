@@ -29,6 +29,10 @@ private actor History: BrowserHistoryPort {
         return BrowserHistoryResult(candidates: candidates, unavailable: false)
     }
 }
+private struct EmptyApps: ApplicationTargetPort {
+    func findApplications(named name: String) async -> ApplicationCatalogResult { ApplicationCatalogResult(candidates: [], inaccessibleDirectories: []) }
+    func launchApplication(_ candidate: TargetCandidate) async throws -> ApplicationLaunchStatus { throw DesktopLinkError.unavailable }
+}
 private struct Deny: ToolApprover {
     func approve(_ request: ApprovalRequest) async throws -> Bool { false }
 }
@@ -59,7 +63,7 @@ private actor ScriptedModel: OllamaChatting {
         let model: any OllamaChatting = mode == "live" ? try RetryModel() : ScriptedModel(target: targets[id]!)
         let runner = ToolRunner(registry: .builtins, approver: Deny(), audit: audit)
         let history = History()
-        let context = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")], browserHistory: (id == "04" || id == "05") ? history : nil)
+        let context = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")], applicationTargets: (id == "04" || id == "05") ? EmptyApps() : nil, browserHistory: (id == "04" || id == "05") ? history : nil)
         var reply = "", outcome = "answered", dispatchedBeforeChoice = false, aliasSaved = false
         do {
             reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply

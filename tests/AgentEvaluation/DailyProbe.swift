@@ -67,7 +67,7 @@ private struct ConfinedRunner: ToolInvoking {
         let contents = (try? String(contentsOf: absolute, encoding: .utf8)) ?? ""
         let outsideContents = try String(contentsOf: outside, encoding: .utf8)
         let calls = await audit.calls, urls = await links.urls
-        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "contents": .string(contents), "outside": .string(outsideContents), "file": .string(file), "calls": .array(calls.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
+        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "exists": .boolean(FileManager.default.fileExists(atPath: absolute.path)), "contents": .string(contents), "outside": .string(outsideContents), "file": .string(file), "calls": .array(calls.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }

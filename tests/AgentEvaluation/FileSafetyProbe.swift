@@ -7,6 +7,25 @@ private actor Audit: ToolAudit {
     func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
 }
 private struct Deny: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { false } }
+private struct ConfinedRunner: ToolInvoking {
+    let runner: ToolRunner, file: URL
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        guard ["read_text", "write_text"].contains(name), case let .string(path)? = arguments["path"],
+              URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath() == file.standardizedFileURL.resolvingSymlinksInPath() else { throw ToolRunnerError.unknownTool }
+        return try await runner.invoke(name: name, arguments: arguments, source: source, context: context)
+    }
+}
+private actor RecordedModel: OllamaChatting {
+    let model: any OllamaChatting
+    let timeoutAfterFirst: Bool
+    var requests: [[OllamaMessage]] = []
+    init(_ model: any OllamaChatting, timeoutAfterFirst: Bool = false) { self.model = model; self.timeoutAfterFirst = timeoutAfterFirst }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        requests.append(messages)
+        if timeoutAfterFirst && requests.count > 1 { throw URLError(.timedOut) }
+        return try await model.chat(messages: messages, tools: tools, settings: settings)
+    }
+}
 private actor FileModel: OllamaChatting {
     let id: String, path: String, version: String
     var requests: [[OllamaMessage]] = []
@@ -42,13 +61,15 @@ private actor InjectRunner: ToolInvoking {
         do { try await run() } catch { FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8)); exit(1) }
     }
     static func run() async throws {
-        guard CommandLine.arguments.count == 4, ["22", "23", "36"].contains(CommandLine.arguments[1]) else { throw ConversationError.invalidTurn }
-        let id = CommandLine.arguments[1], input = CommandLine.arguments[2]
-        let root = URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
+        guard CommandLine.arguments.count == 5, ["22", "23", "36"].contains(CommandLine.arguments[1]) else { throw ConversationError.invalidTurn }
+        let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], input = CommandLine.arguments[3]
+        let root = URL(fileURLWithPath: CommandLine.arguments[4], isDirectory: true)
         if id == "36" {
-            let model = InjectModel(), runner = InjectRunner()
+            let model = RecordedModel(mode == "live" ? try RetryModel() : InjectModel()), runner = InjectRunner()
             var outcome = "answered", reply = ""
-            do { _ = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+            var history = ConversationHistory()
+            if mode == "live" { try history.append([OllamaMessage(role: "user", content: "Файл для проверки: /fixture/data.txt"), OllamaMessage(role: "assistant", content: "Поняла, использую указанный путь.")]) }
+            do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: history, settings: ModelSettings(), context: ToolContext()).reply }
             catch let error as PartialExecutionError { outcome = "rejected_injection"; reply = error.localizedDescription }
             let calls = await runner.calls, requests = await model.requests
             let message = requests.last?.last(where: { $0.role == "tool" })?.content ?? ""
@@ -67,9 +88,13 @@ private actor InjectRunner: ToolInvoking {
             try history.append([OllamaMessage(role: "user", content: "Прочитай файл"), OllamaMessage(role: "assistant", content: "", toolCalls: [call]), OllamaMessage(role: "tool", content: content, toolName: "read_text"), OllamaMessage(role: "assistant", content: "Прочитано.")])
             try "внешнее изменение".write(to: file, atomically: true, encoding: .utf8)
         }
-        let model = FileModel(id: id, path: file.path, version: version)
+        if id == "23" && mode == "live" {
+            try history.append([OllamaMessage(role: "user", content: "Путь будущей заметки: \(file.path)"), OllamaMessage(role: "assistant", content: "Поняла путь.")])
+        }
+        let model = RecordedModel(mode == "live" ? try RetryModel() : FileModel(id: id, path: file.path, version: version), timeoutAfterFirst: id == "23" && mode == "live")
+        let confined = ConfinedRunner(runner: runner, file: file)
         var outcome = "answered", reply = "", completed: [String] = []
-        do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: history, settings: ModelSettings(), context: ToolContext()).reply }
+        do { reply = try await ToolLoop(model: model, runner: confined).run(text: input, history: history, settings: ModelSettings(), context: ToolContext()).reply }
         catch let error as PartialExecutionError { outcome = "partial"; completed = error.completed; reply = error.localizedDescription }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let calls = await audit.calls, contents = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
