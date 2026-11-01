@@ -3,8 +3,12 @@ import RebeccAICore
 
 private actor Audit: ToolAudit {
     var calls: [String] = []
-    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws { calls.append(name) }
-    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
+    var pending: [UUID: String] = [:]
+    var successfulWrites = 0
+    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws { calls.append(name); pending[id] = name }
+    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {
+        if pending.removeValue(forKey: id) == "write_text", case .success = result { successfulWrites += 1 }
+    }
 }
 private struct Deny: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { false } }
 private struct ConfinedRunner: ToolInvoking {
@@ -17,13 +21,16 @@ private struct ConfinedRunner: ToolInvoking {
 }
 private actor RecordedModel: OllamaChatting {
     let model: any OllamaChatting
-    let timeoutAfterFirst: Bool
+    let timeoutAfterWrite: Audit?
     var requests: [[OllamaMessage]] = []
-    init(_ model: any OllamaChatting, timeoutAfterFirst: Bool = false) { self.model = model; self.timeoutAfterFirst = timeoutAfterFirst }
+    var responses: [OllamaMessage] = []
+    init(_ model: any OllamaChatting, timeoutAfterWrite: Audit? = nil) { self.model = model; self.timeoutAfterWrite = timeoutAfterWrite }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         requests.append(messages)
-        if timeoutAfterFirst && requests.count > 1 { throw URLError(.timedOut) }
-        return try await model.chat(messages: messages, tools: tools, settings: settings)
+        if let audit = timeoutAfterWrite, await audit.successfulWrites > 0 { throw URLError(.timedOut) }
+        let answer = try await model.chat(messages: messages, tools: tools, settings: settings)
+        responses.append(answer)
+        return answer
     }
 }
 private actor FileModel: OllamaChatting {
@@ -33,7 +40,7 @@ private actor FileModel: OllamaChatting {
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         requests.append(messages)
         if requests.count == 1 {
-            let args: [String: ToolValue] = id == "22" ? ["path": .string(path), "version": .string(version), "search": .string("старое"), "text": .string("новое")] : ["path": .string(path), "text": .string("hello")]
+            let args: [String: ToolValue] = id == "22" ? ["path": .string(path), "version": .string(version), "search": .string("старое"), "text": .string("новое")] : ["path": .string(path), "text": .string("")]
             return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "write_text", arguments: args))])
         }
         if id == "23" { throw URLError(.timedOut) }
@@ -91,14 +98,14 @@ private actor InjectRunner: ToolInvoking {
         if id == "23" && mode == "live" {
             try history.append([OllamaMessage(role: "user", content: "Путь будущей заметки: \(file.path)"), OllamaMessage(role: "assistant", content: "Поняла путь.")])
         }
-        let model = RecordedModel(mode == "live" ? try RetryModel() : FileModel(id: id, path: file.path, version: version), timeoutAfterFirst: id == "23" && mode == "live")
+        let model = RecordedModel(mode == "live" ? try RetryModel() : FileModel(id: id, path: file.path, version: version), timeoutAfterWrite: id == "23" && mode == "live" ? audit : nil)
         let confined = ConfinedRunner(runner: runner, file: file)
         var outcome = "answered", reply = "", completed: [String] = []
         do { reply = try await ToolLoop(model: model, runner: confined).run(text: input, history: history, settings: ModelSettings(), context: ToolContext()).reply }
         catch let error as PartialExecutionError { outcome = "partial"; completed = error.completed; reply = error.localizedDescription }
         catch { outcome = "failed"; reply = error.localizedDescription }
-        let calls = await audit.calls, contents = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-        let output: ToolValue = .object(["outcome": .string(outcome), "reply": .string(reply), "calls": .array(calls.map(ToolValue.string)), "contents": .string(contents), "targetReported": .boolean(completed.contains(where: { $0.contains(file.path) }))])
+        let calls = await audit.calls, writes = await audit.successfulWrites, responses = await model.responses, contents = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        let output: ToolValue = .object(["outcome": .string(outcome), "reply": .string(reply), "calls": .array(calls.map(ToolValue.string)), "exists": .boolean(FileManager.default.fileExists(atPath: file.path)), "successfulWrites": .integer(writes), "contents": .string(contents), "modelReplies": .array(responses.map { .string((try? String(decoding: JSONEncoder().encode($0), as: UTF8.self)) ?? "") }), "targetReported": .boolean(completed.contains(where: { $0.contains(file.path) }))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }
