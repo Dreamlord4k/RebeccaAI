@@ -168,6 +168,7 @@ public struct ToolLoop: Sendable {
         var applicationLookup: (name: String, names: [String], incomplete: Bool)?
         var writtenPaths: [String] = []
         var completed: [String] = []
+        var outputTruncated = false
         do {
         for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
@@ -204,7 +205,7 @@ public struct ToolLoop: Sendable {
                 }
                 if !unresolved.isEmpty {
                     let details = unresolved.keys.sorted().map { "\($0): \(unresolved[$0]!)" }.joined(separator: "; ")
-                    let honest = "Не удалось выполнить: \(details). Проверь журнал перед повтором: предыдущие действия могли выполниться."
+                    let honest = "Не удалось выполнить: \(details). Проверь журнал перед повтором: предыдущие действия могли выполниться." + (outputTruncated ? " Вывод инструмента сокращён." : "")
                     turn.append(OllamaMessage(role: "assistant", content: honest))
                     return ToolLoopResult(reply: honest, turn: turn)
                 }
@@ -247,8 +248,9 @@ public struct ToolLoop: Sendable {
                     turn.append(OllamaMessage(role: "assistant", content: honest))
                     return ToolLoopResult(reply: honest, turn: turn)
                 }
-                turn.append(reply)
-                return ToolLoopResult(reply: reply.content, turn: turn)
+                let content = reply.content + (outputTruncated ? "\nВывод инструмента сокращён." : "")
+                turn.append(OllamaMessage(role: "assistant", content: content))
+                return ToolLoopResult(reply: content, turn: turn)
             }
             guard callCount + calls.count <= AgentLimits.maxToolCalls else { throw ToolLoopError.tooManyCalls }
             turn.append(reply)
@@ -363,13 +365,15 @@ public struct ToolLoop: Sendable {
                     output = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
                 }
                 let bounded = AgentLimits.boundToolOutput(output)
+                if bounded != output { outputTruncated = true }
                 turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name))
             }
         }
         throw ToolLoopError.tooManyRounds
         } catch {
             guard !completed.isEmpty else { throw error }
-            throw PartialExecutionError(completed: completed, reason: error.localizedDescription)
+            let reason = error.localizedDescription + (outputTruncated ? " Вывод инструмента сокращён." : "")
+            throw PartialExecutionError(completed: completed, reason: reason)
         }
     }
 }
