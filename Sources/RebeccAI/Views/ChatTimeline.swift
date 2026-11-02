@@ -1,0 +1,112 @@
+import SwiftUI
+
+private struct ChatBottomKey: PreferenceKey {
+    static var defaultValue: CGFloat { 0 }
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private final class ChatScrollState: ObservableObject {
+    @Published var followsBottom = true
+}
+
+struct ChatTimeline: View {
+    @ObservedObject var chat: ChatViewModel
+    @ObservedObject var approvals: ApprovalCoordinator
+    let theme: InterfaceTheme
+    @StateObject private var scroll = ChatScrollState()
+
+    var body: some View {
+        GeometryReader { geometry in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        if let announcement = chat.announcement {
+                            InterfaceCard(theme: theme) {
+                                Text(announcement).font(.callout).textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        ForEach(chat.lines) { line in lineView(line) }
+                        if !chat.streamedText.isEmpty {
+                            lineView(ChatLine(role: "Ответ", text: chat.streamedText))
+                        }
+                        if let request = approvals.inlineRequest {
+                            ApprovalView(request: request, allow: { approvals.allowInline() },
+                                         cancel: { approvals.cancelInline() }, compact: true)
+                                .frame(height: 260)
+                                .background(theme.background, in: CutCornerShape())
+                                .overlay(CutCornerShape().stroke(theme.danger, lineWidth: 1))
+                        }
+                        choiceCards
+                        Color.clear.frame(height: 1).id("bottom")
+                            .background(GeometryReader { item in
+                                Color.clear.preference(key: ChatBottomKey.self, value: item.frame(in: .named("chat-scroll")).maxY)
+                            })
+                    }.frame(maxWidth: .infinity)
+                }.coordinateSpace(name: "chat-scroll").scrollIndicators(.visible)
+                    .onPreferenceChange(ChatBottomKey.self) { scroll.followsBottom = $0 <= geometry.size.height + 28 }
+                    .onChange(of: chat.lines.count) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: chat.streamedText) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: approvals.inlineRequest?.id) { id in
+                        if id != nil { DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    }
+                    .onChange(of: chat.websiteChoice != nil) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: chat.applicationChoice != nil) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: chat.intentChoice) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+            }
+        }
+    }
+
+    @ViewBuilder private var choiceCards: some View {
+        if chat.intentChoice {
+            InterfaceCard(theme: theme) {
+                HStack {
+                    Button("Поговорить") { chat.send(intent: .conversation) }
+                    Button("Выполнить") { chat.send(intent: .action) }
+                    Button("Отмена") { chat.cancelIntent() }
+                }
+            }
+        }
+        if let choice = chat.websiteChoice {
+            InterfaceCard(theme: theme) {
+                VStack(alignment: .leading) {
+                    ForEach(choice.candidates) { candidate in
+                        Button("\(candidate.label) — \(candidate.address)") { chat.chooseWebsite(candidate) }
+                    }
+                    TextField("https://адрес сайта", text: $chat.websiteAddress)
+                    Toggle("Запомнить адрес", isOn: $chat.rememberWebsite)
+                    HStack {
+                        Button("Открыть") { chat.submitWebsite() }
+                        Button("Отмена") { chat.cancelWebsite() }
+                    }
+                }
+            }
+        }
+        if let choice = chat.applicationChoice {
+            InterfaceCard(theme: theme) {
+                VStack(alignment: .leading) {
+                    ForEach(choice.candidates) { candidate in
+                        Button("\(candidate.label) — \(candidate.address)") { chat.chooseApplication(candidate) }
+                    }
+                    Button("Отмена") { chat.cancelChoice() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func lineView(_ line: ChatLine) -> some View {
+        if line.role == "Инструмент" {
+            InterfaceCard(theme: theme) {
+                Text("ИНСТРУМЕНТ · \(line.text)").font(.caption).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            HStack {
+                if line.role == "Вы" { Spacer(minLength: 24) }
+                Text(line.text).font(.callout).textSelection(.enabled).padding(9)
+                    .background((line.role == "Вы" ? theme.secondary : theme.primary).opacity(0.18), in: CutCornerShape(cut: 6))
+                if line.role != "Вы" { Spacer(minLength: 24) }
+            }
+        }
+    }
+}

@@ -32,11 +32,19 @@ private final class GalleryState: ObservableObject {
     static let example = "Это длинная реплика для проверки: если она не помещается в две строки, её полный текст должен открываться по нажатию на облачко. Кириллица и символы Ёё остаются читаемыми."
     @Published var openedPhrase = ""
     @Published var showHUD = false
+    @Published var showChat = false
+    @Published var inputText = ""
+    @Published var submissions = 0
+    @Published var approvalResult = ""
     let services = ToolServices()
     let metrics = MenuMetricsModel()
+    lazy var chat = ChatViewModel(services: services)
 
     init() {
         services.settings = Settings()
+        services.approvals.inlineEnabled = true
+        chat.lines = [ChatLine(role: "Вы", text: "Покажи результат"),
+                      ChatLine(role: "Инструмент", text: "read_text: данные получены")]
         services.stressLabel = "Нагрузка: 4/4"
         services.stressLevel = 4
         metrics.cpu = "34%"; metrics.cpuRatio = 0.34
@@ -47,6 +55,17 @@ private final class GalleryState: ObservableObject {
         for i in 0...20 {
             metrics.history.append(HUDSample(time: Double(i) * 3, cpu: Double(i % 7) / 10,
                                              memory: 0.5, disk: 0.36))
+        }
+    }
+
+    func requestApproval() {
+        let request = ApprovalRequest(id: UUID(), name: "run_shell", risk: .shell,
+                                      arguments: ["command": .string("printf ok"), "explanation": .string("Тест")],
+                                      preview: "printf ok", source: .llm,
+                                      resultOrigins: [ToolResultOrigin(tool: "read_text", target: "/tmp/example")])
+        Task {
+            do { approvalResult = try await services.approvals.approve(request) ? "Разрешено" : "Отменено" }
+            catch { approvalResult = "Прервано" }
         }
     }
 }
@@ -62,7 +81,22 @@ private struct InterfaceGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Проверка оформления · АБВ Ёё Яя · 0123456789").font(.headline)
-            if state.showHUD {
+            if state.showChat {
+                HStack(alignment: .top) {
+                    VStack {
+                        ChatTimeline(chat: state.chat, approvals: state.services.approvals,
+                                     theme: InterfaceTheme(palette: nil))
+                        ChatInput(text: $state.inputText, submit: { state.submissions += 1 }, escape: {})
+                            .frame(height: 50)
+                    }.frame(width: 340, height: 340).padding(10).background(Color(red: 0.06, green: 0.08, blue: 0.13))
+                    VStack(alignment: .leading) {
+                        Button("Тест подтверждения") { state.requestApproval() }
+                        Text("Отправок: \(state.submissions)")
+                        Text(state.approvalResult)
+                        Button("К палитрам") { state.services.approvals.cancelInline(); state.showChat = false }
+                    }
+                }
+            } else if state.showHUD {
                 HStack(alignment: .top) {
                     MascotHUDView(services: state.services, metrics: state.metrics, openCenter: {})
                         .frame(width: 280, height: 360)
@@ -81,6 +115,7 @@ private struct InterfaceGallery: View {
             }
             Button("Показать облачко", action: showBubble)
             Button("Показать HUD") { state.showHUD = true }
+            Button("Показать чат") { state.showChat = true }
             if !state.openedPhrase.isEmpty { Text(state.openedPhrase).accessibilityIdentifier("openedPhrase") }
             }
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

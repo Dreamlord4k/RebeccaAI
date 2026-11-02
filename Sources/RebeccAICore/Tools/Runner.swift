@@ -23,6 +23,12 @@ public struct ApprovalRequest: Sendable {
     public let preview: String
     public let source: ToolSource
     public let resultOrigins: [ToolResultOrigin]
+
+    public init(id: UUID, name: String, risk: ToolRisk, arguments: [String: ToolValue],
+                preview: String, source: ToolSource, resultOrigins: [ToolResultOrigin] = []) {
+        self.id = id; self.name = name; self.risk = risk; self.arguments = arguments
+        self.preview = preview; self.source = source; self.resultOrigins = resultOrigins
+    }
 }
 
 public protocol ToolApprover: Sendable {

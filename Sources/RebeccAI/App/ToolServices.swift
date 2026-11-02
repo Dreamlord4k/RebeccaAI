@@ -13,6 +13,7 @@ final class ToolServices: ObservableObject {
     @Published var characterPalette: CharacterPalette?
     private let log: ToolLog
     private let runner: ToolRunner
+    let approvals: ApprovalCoordinator
     private let auditWarnings: AuditWarnings
     private let model: OllamaClient
     private let coordinator: OllamaCoordinator
@@ -31,7 +32,9 @@ final class ToolServices: ObservableObject {
         self.log = log
         let warnings = AuditWarnings()
         auditWarnings = warnings
-        runner = ToolRunner(registry: .builtins, approver: ApprovalCoordinator(), audit: log,
+        let approvals = ApprovalCoordinator()
+        self.approvals = approvals
+        runner = ToolRunner(registry: .builtins, approver: approvals, audit: log,
                             auditFailure: { succeeded, error in await warnings.record(succeeded: succeeded, error: error) })
         Task { await refresh() }
     }
@@ -75,7 +78,9 @@ final class ToolServices: ObservableObject {
     func cancel() { task?.cancel() }
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
-              onStatus: @MainActor (String) -> Void = { _ in }) async throws -> ToolLoopResult {
+              onStatus: @MainActor (String) -> Void = { _ in },
+              onDelta: @escaping @Sendable (String) async -> Void = { _ in },
+              onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in }) async throws -> ToolLoopResult {
         let options = settings?.model ?? ModelSettings()
         let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
                                   desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
@@ -83,14 +88,14 @@ final class ToolServices: ObservableObject {
         do {
             let loaded = try await model.isModelLoaded(options.name)
             onStatus(loaded ? "Обрабатываю запрос…" : "Модель загружается; первый ответ может занять время…")
-            let loop = ToolLoop(model: model, runner: runner)
+            let loop = ToolLoop(model: model, runner: ReportedToolRunner(runner: runner, report: onToolEvent))
             let style = speechStyle
             let guidance = conversationGuidance
             let examples = dialogueExamples
             let personaEnabled = settings?.conversationPersonaEnabled ?? true
             let userName = settings?.userNames?.randomElement()
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled)
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, onDelta: onDelta)
             }
             await collectAuditWarning()
             return result

@@ -371,7 +371,7 @@ U1 → U7 после «ок» пользователя; после каждой 
   метрики процесса модели не подменяются нагрузкой всего сервера при невозможности
   определить процесс; status polling не прогревает модель, скрытый HUD не опрашивает свои метрики,
   батарея снижает частоту; цифры не меняют ширину, графики ограничены 60 с.
-- [ ] **U5. Единая лента и настоящий поток.** `Views/ChatViewModel.swift`,
+- [x] **U5. Единая лента и настоящий поток.** `Views/ChatViewModel.swift`,
   `MascotMenuView.swift`, `ApprovalView.swift`, `Windows/ApprovalCoordinator.swift`,
   `App/ToolServices.swift`, `LLM/OllamaClient.swift`, `LocalOllamaTransport.swift`
   и точки передачи событий в текущем `ToolLoop`. Добавлять совместимые события,

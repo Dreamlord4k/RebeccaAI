@@ -2,9 +2,13 @@ import Foundation
 import RebeccAICore
 
 struct ChatLine: Identifiable {
-    let id = UUID()
+    let id: UUID
     let role: String
     let text: String
+
+    init(id: UUID = UUID(), role: String, text: String) {
+        self.id = id; self.role = role; self.text = text
+    }
 }
 
 @MainActor
@@ -13,7 +17,9 @@ final class ChatViewModel: ObservableObject {
     @Published var lines: [ChatLine] = []
     @Published var message = ""
     @Published var announcement: String?
+    @Published var streamedText = ""
     @Published var busy = false
+    @Published var canRetry = false
     @Published var websiteChoice: WebsiteChoiceRequired?
     @Published var websiteAddress = ""
     @Published var rememberWebsite = false
@@ -21,6 +27,8 @@ final class ChatViewModel: ObservableObject {
     @Published var applicationChoice: ApplicationChoiceRequired?
     @Published var intentChoice = false
     private var pendingIntentText: String?
+    private var lastRequestText = ""
+    private var requestHasTools = false
     private let services: ToolServices
     private var history = ConversationHistory()
     private var task: Task<Void, Never>?
@@ -34,8 +42,11 @@ final class ChatViewModel: ObservableObject {
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
         input = ""
+        streamedText = ""
+        canRetry = false
+        lastRequestText = text
+        requestHasTools = false
         if intent == nil {
-            lines = history.visibleMessages.map { ChatLine(role: $0.role == "user" ? "Вы" : "Ответ", text: $0.content) }
             lines.append(ChatLine(role: "Вы", text: text))
         }
         intentChoice = false
@@ -46,13 +57,17 @@ final class ChatViewModel: ObservableObject {
         task = Task {
             defer { busy = false; task = nil }
             do {
-                let response = try await services.chat(text: text, history: history, intent: intent) { [weak self] status in
+                let response = try await services.chat(text: text, history: history, intent: intent, onStatus: { [weak self] status in
                     self?.message = status
-                }
+                }, onDelta: { [weak self] delta in
+                    await MainActor.run { self?.streamedText += delta }
+                }, onToolEvent: { [weak self] event in
+                    await MainActor.run { self?.recordToolEvent(event) }
+                })
+                streamedText = ""
                 lines.append(ChatLine(role: "Ответ", text: response.reply))
                 do {
                     try history.append(response.turn)
-                    lines = history.visibleMessages.map { ChatLine(role: $0.role == "user" ? "Вы" : "Ответ", text: $0.content) }
                     message = services.logError
                 }
                 catch {
@@ -77,14 +92,39 @@ final class ChatViewModel: ObservableObject {
                 message = "Выберите приложение или отмените."
                 services.onPoseChange?(.idle)
             } catch is CancellationError {
+                preservePartialStream()
+                canRetry = !requestHasTools
                 message = "Запрос остановлен. Если были подтверждены действия, проверьте журнал."
                 services.onPoseChange?(.idle)
             } catch {
+                preservePartialStream()
+                canRetry = !requestHasTools
                 message = error.localizedDescription
                 if !services.logError.isEmpty { message += "\n" + services.logError }
                 services.onPoseChange?(.error)
             }
         }
+    }
+    private func recordToolEvent(_ event: ChatToolEvent) {
+        switch event {
+        case let .started(id, name):
+            requestHasTools = true
+            lines.append(ChatLine(id: id, role: "Инструмент", text: "\(name): выполняется…"))
+        case let .finished(id, name, result):
+            let line = ChatLine(id: id, role: "Инструмент", text: "\(name): \(result)")
+            if let index = lines.firstIndex(where: { $0.id == id }) { lines[index] = line }
+            else { lines.append(line) }
+        }
+    }
+    private func preservePartialStream() {
+        guard !streamedText.isEmpty else { return }
+        lines.append(ChatLine(role: "Ответ (не завершён)", text: streamedText))
+        streamedText = ""
+    }
+    func retry() {
+        guard canRetry, !busy else { return }
+        input = lastRequestText
+        send()
     }
     func cancelIntent() { intentChoice = false; pendingIntentText = nil; message = "Выбор отменён." }
     func chooseWebsite(_ candidate: TargetCandidate) {

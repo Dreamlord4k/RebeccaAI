@@ -50,6 +50,10 @@ public protocol OllamaTransport: Sendable {
     func send(_ request: URLRequest) async throws -> OllamaHTTPResponse
 }
 
+public protocol OllamaStreamingTransport: OllamaTransport {
+    func stream(_ request: URLRequest, onLine: @escaping @Sendable (Data) async throws -> Void) async throws -> Int
+}
+
 public struct OllamaClient: Sendable {
     private let base: URL
     private let transport: any OllamaTransport
@@ -64,7 +68,7 @@ public struct OllamaClient: Sendable {
         guard AgentLimits.timeoutRange.contains(settings.requestTimeoutSeconds) else { throw OllamaError.incompatible }
         let body = ChatRequest(model: settings.name, messages: messages, tools: tools,
                                options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens),
-                               keep_alive: "\(settings.idleSeconds)s")
+                               keep_alive: "\(settings.idleSeconds)s", stream: false)
         let data = try JSONEncoder().encode(body)
         let response = try await send(path: "api/chat", method: "POST", body: data, timeout: TimeInterval(settings.requestTimeoutSeconds))
         do {
@@ -73,6 +77,34 @@ public struct OllamaClient: Sendable {
             return result.message
         } catch let error as OllamaError { throw error }
         catch { throw OllamaError.invalidResponse }
+    }
+
+    public func streamChat(messages: [OllamaMessage], settings: ModelSettings,
+                           onDelta: @escaping @Sendable (String) async -> Void) async throws -> OllamaMessage {
+        guard AgentLimits.timeoutRange.contains(settings.requestTimeoutSeconds) else { throw OllamaError.incompatible }
+        guard let streaming = transport as? any OllamaStreamingTransport else {
+            return try await chat(messages: messages, tools: [], settings: settings)
+        }
+        let body = ChatRequest(model: settings.name, messages: messages, tools: [],
+                               options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens),
+                               keep_alive: "\(settings.idleSeconds)s", stream: true)
+        var request = URLRequest(url: base.appendingPathComponent("api/chat"), timeoutInterval: TimeInterval(settings.requestTimeoutSeconds))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONEncoder().encode(body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let collector = OllamaStreamCollector(onDelta: onDelta)
+        let status: Int
+        do { status = try await streaming.stream(request) { line in try await collector.accept(line) } }
+        catch is CancellationError { throw CancellationError() }
+        catch let error as OllamaError { throw error }
+        catch let error as URLError where error.code == .timedOut { throw OllamaError.timeout }
+        catch { if Task.isCancelled { throw CancellationError() }; throw OllamaError.unavailable }
+        switch status {
+        case 200..<300: return try await collector.result()
+        case 404: throw OllamaError.modelNotFound
+        case 400: throw OllamaError.incompatible
+        default: throw OllamaError.server(status)
+        }
     }
     public func unload(model: String) async throws {
         struct UnloadRequest: Encodable {
@@ -123,7 +155,7 @@ private struct ChatRequest: Encodable {
     let tools: [ToolValue]
     let options: Options
     let keep_alive: String
-    let stream = false
+    let stream: Bool
     let think = false
 }
 private struct ChatResponse: Decodable { let message: OllamaMessage; let done: Bool }

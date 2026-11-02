@@ -3,7 +3,11 @@ import Foundation
 public protocol OllamaChatting: Sendable {
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage
 }
-extension OllamaClient: OllamaChatting {}
+public protocol OllamaStreaming: OllamaChatting {
+    func streamChat(messages: [OllamaMessage], settings: ModelSettings,
+                    onDelta: @escaping @Sendable (String) async -> Void) async throws -> OllamaMessage
+}
+extension OllamaClient: OllamaStreaming {}
 
 public protocol ToolInvoking: Sendable {
     func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue
@@ -98,7 +102,8 @@ public struct ToolLoop: Sendable {
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
                     context: ToolContext, speechStyle: String? = nil, userName: String? = nil,
                     intent: RequestIntent? = nil, conversationGuidance: String? = nil,
-                    dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true) async throws -> ToolLoopResult {
+                    dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
+                    onDelta: (@Sendable (String) async -> Void)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let route = RequestIntent.classify(text, selection: intent)
         var profileSettings = settings
@@ -110,7 +115,12 @@ public struct ToolLoop: Sendable {
             let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
             let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil, userName: userName, guidance: personaEnabled ? conversationGuidance : nil, examples: examples, exampleOffset: offset)
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
-            var answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
+            var answer: OllamaMessage
+            if let onDelta, examples?.isEmpty != false, let streaming = model as? any OllamaStreaming {
+                answer = try await streaming.streamChat(messages: messages, settings: profileSettings, onDelta: onDelta)
+            } else {
+                answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
+            }
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             if DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) {

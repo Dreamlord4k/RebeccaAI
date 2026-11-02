@@ -45,10 +45,11 @@ final class MascotMenuController: NSObject {
         let metrics = MenuMetricsModel()
         self.metrics = metrics
         let hosting = NSHostingView(rootView: MascotMenuView(
-            dismiss: { [weak self] in self?.dismiss() }, services: services, chat: chat))
+            dismiss: { [weak self] in self?.dismiss() }, services: services, approvals: services.approvals, chat: chat))
         hosting.sizingOptions = []
         window.contentView = hosting
         panel = window
+        services.approvals.inlineEnabled = true
         let hud = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 360),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         hud.isOpaque = false
@@ -82,7 +83,12 @@ final class MascotMenuController: NSObject {
     }
 
     func dismiss() {
-        if panel != nil { services.cancel() }
+        if panel != nil {
+            services.approvals.cancelInline()
+            services.approvals.inlineEnabled = false
+            chat.cancel()
+            services.cancel()
+        }
         metrics?.stop()
         if let localMouseMonitor { NSEvent.removeMonitor(localMouseMonitor) }
         if let globalMouseMonitor { NSEvent.removeMonitor(globalMouseMonitor) }

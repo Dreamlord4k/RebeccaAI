@@ -5,6 +5,7 @@ struct ApprovalView: View {
     let request: ApprovalRequest
     let allow: () -> Void
     let cancel: () -> Void
+    var compact = false
 
     private var arguments: String {
         let encoder = JSONEncoder()
@@ -20,14 +21,30 @@ struct ApprovalView: View {
             let target = item.target.map { " \($0.debugDescription)" } ?? ""
             return item.tool == "read_text" ? "чтения файла\(target)" : "результата \(item.tool)\(target)"
         }.joined(separator: ", ")
-        return "Происхождение: запрос пользователя через модель; в контексте данные после \(sources)."
+        return "Происхождение: запрос пользователя; в контексте данные после \(sources)."
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Подтвердите действие").font(.title2.weight(.semibold))
-            Text(request.preview).font(.headline).textSelection(.enabled)
-            Text(origin).font(.callout).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
+            Text("Подтвердите действие").font(compact ? .headline : .title2.weight(.semibold))
+            if compact {
+                ScrollView {
+                    Text(compactPreview).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                }.frame(height: 36)
+            } else {
+                Text(request.preview).font(.headline).textSelection(.enabled)
+            }
+            if request.risk == .shell, case let .string(explanation)? = request.arguments["explanation"] {
+                ScrollView {
+                    Text("Объяснение: \(explanation)").font(.callout).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(height: compact ? 32 : 64)
+            }
+            ScrollView {
+                Text(origin).font(compact ? .caption : .callout).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            }.frame(height: compact ? 46 : 64)
             Text("Функция: \(request.name) · \(request.risk == .shell ? "команда" : "изменение")")
                 .font(.caption).foregroundStyle(.secondary)
             ScrollView {
@@ -41,8 +58,15 @@ struct ApprovalView: View {
                 Button("Разрешить", action: allow)
             }
         }
-        .padding(20)
-        .frame(minWidth: 460, minHeight: 320)
+        .padding(compact ? 10 : 20)
+        .frame(minWidth: compact ? 0 : 460, minHeight: compact ? 0 : 320)
         .onExitCommand(perform: cancel)
+    }
+
+    private var compactPreview: String {
+        if request.risk == .shell, case let .string(command)? = request.arguments["command"] {
+            return "Команда: \(command)"
+        }
+        return request.preview
     }
 }

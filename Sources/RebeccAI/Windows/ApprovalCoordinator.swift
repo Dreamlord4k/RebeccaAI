@@ -3,9 +3,11 @@ import RebeccAICore
 import SwiftUI
 
 @MainActor
-final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate {
+final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate, ObservableObject {
     private var panel: NSPanel?
     private var pending: (UUID, CheckedContinuation<Bool, Error>)?
+    @Published private(set) var inlineRequest: ApprovalRequest?
+    var inlineEnabled = false
 
     func approve(_ request: ApprovalRequest) async throws -> Bool {
         try Task.checkCancellation()
@@ -14,6 +16,10 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate {
                 if Task.isCancelled { continuation.resume(throwing: CancellationError()); return }
                 guard pending == nil else { continuation.resume(throwing: ApprovalError.busy); return }
                 pending = (request.id, continuation)
+                if inlineEnabled && request.source == .llm {
+                    inlineRequest = request
+                    return
+                }
                 let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 400),
                                      styleMask: [.titled, .closable], backing: .buffered, defer: false)
                 window.title = "Подтверждение действия"
@@ -36,6 +42,14 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate {
         }
     }
 
+    func allowInline() {
+        if let request = inlineRequest { resolve(id: request.id, result: .success(true)) }
+    }
+
+    func cancelInline() {
+        if let request = inlineRequest { resolve(id: request.id, result: .success(false)) }
+    }
+
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if let pending { resolve(id: pending.0, result: .success(false)) }
         return false
@@ -44,6 +58,7 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate {
     private func resolve(id: UUID, result: Result<Bool, Error>) {
         guard let pending, pending.0 == id else { return }
         self.pending = nil
+        inlineRequest = nil
         panel?.orderOut(nil)
         panel = nil
         pending.1.resume(with: result)
