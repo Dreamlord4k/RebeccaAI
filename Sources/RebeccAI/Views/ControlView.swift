@@ -8,7 +8,7 @@ struct ControlView: View {
         let theme = InterfaceTheme(palette: tools.characterPalette)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Image(systemName: "sparkle").foregroundStyle(theme.primary)
+                Image(systemName: "sparkle").foregroundStyle(theme.stressAccent(tools.stressLevel))
                 Text("RebeccAI").font(.title2.weight(.semibold))
                 Spacer()
                 Text("Центр управления").foregroundStyle(.secondary)

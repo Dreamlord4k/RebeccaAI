@@ -90,7 +90,7 @@ struct MascotMenuView: View {
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(theme.background.opacity(0.97), in: CutCornerShape())
-        .overlay(CutCornerShape().stroke(theme.primary.opacity(0.7), lineWidth: 1))
+        .overlay(CutCornerShape().stroke(theme.stressAccent(services.stressLevel).opacity(0.7), lineWidth: 1))
         .foregroundStyle(.white)
         .onExitCommand(perform: dismiss)
     }

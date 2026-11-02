@@ -9,6 +9,7 @@ final class ToolServices: ObservableObject {
     @Published var busy = false
     @Published var stressLabel = "Нагрузка: нет данных"
     @Published var stressDetails = ""
+    @Published var stressLevel: Int?
     @Published var characterPalette: CharacterPalette?
     private let log: ToolLog
     private let runner: ToolRunner
@@ -38,6 +39,20 @@ final class ToolServices: ObservableObject {
     func refresh() async {
         do { entries = try await log.entries().reversed(); logError = "" }
         catch { logError = "Не удалось прочитать журнал: \(error.localizedDescription)" }
+    }
+
+    func modelStatus() async -> HUDOllamaStatus {
+        guard let settings else { return .unknown }
+        do {
+            let name = settings.model.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if try await model.isModelLoaded(name) { return .loaded }
+            if let last = name.split(separator: "/").last, !last.contains(":"),
+               try await model.isModelLoaded(name + ":latest") { return .loaded }
+            return .unloaded
+        }
+        catch OllamaError.unavailable { return .offline }
+        catch OllamaError.timeout { return .offline }
+        catch { return .unknown }
     }
 
     func start(name: String, arguments: [String: ToolValue]) {

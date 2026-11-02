@@ -361,7 +361,7 @@ U1 → U7 после «ок» пользователя; после каждой 
   **Готово:** длинная фраза, повторный показ, hover/выход, клик и перенос экрана
   проверены; quiet не инициирует речь, живость влияет на частоту, Reduce Motion
   отключает печать; скрытое облачко не держит анимацию/таймер исчезновения.
-- [ ] **U4. HUD и честные метрики.** `Views/MenuMetricsModel.swift`, новые HUD views,
+- [x] **U4. HUD и честные метрики.** `Views/MenuMetricsModel.swift`, новые HUD views,
   существующие `Adapters/SystemAdapter.swift`, `App/StressMonitor.swift`,
   `System/EnergyPolicy.swift`; статус Ollama через существующий локальный transport.
   CPU/температура/GPU/RAM/диск (диск под RAM), минутные графики, стресс, статусы

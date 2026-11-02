@@ -31,15 +31,15 @@ enum PanelPlacement {
             let chatX = chatLeft ? anchor.minX - gap - 340 : anchor.maxX + gap
             let hudX = chatLeft ? anchor.maxX + gap : anchor.minX - gap - 260
             let chatY = max(area.minY, min(anchor.midY - 240, area.maxY - 480))
-            let hudY = max(area.minY, min(anchor.midY - 115, area.maxY - 230))
+            let hudY = max(area.minY, min(anchor.midY - 180, area.maxY - 360))
             return (CGRect(x: chatX, y: chatY, width: 340, height: 480),
-                    CGRect(x: hudX, y: hudY, width: 260, height: 230), chatLeft)
+                    CGRect(x: hudX, y: hudY, width: 260, height: 360), chatLeft)
         }
         let available = max(left, right)
         let width = min(340, available >= 160 ? available : area.width)
         let x = available >= 160 ? (chatLeft ? anchor.minX - gap - width : anchor.maxX + gap) : area.minX
         let spacing = min(gap, max(0, area.height / 4))
-        let hudHeight = min(230, max(0, (area.height - spacing) / 2))
+        let hudHeight = min(360, max(0, (area.height - spacing) / 2))
         let chatHeight = min(480, max(0, area.height - hudHeight - spacing))
         return (CGRect(x: x, y: area.minY + hudHeight + spacing, width: width, height: chatHeight),
                 CGRect(x: x, y: area.minY, width: width, height: hudHeight), chatLeft)

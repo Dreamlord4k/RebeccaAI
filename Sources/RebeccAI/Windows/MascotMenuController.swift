@@ -49,7 +49,7 @@ final class MascotMenuController: NSObject {
         hosting.sizingOptions = []
         window.contentView = hosting
         panel = window
-        let hud = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 230),
+        let hud = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 360),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         hud.isOpaque = false
         hud.backgroundColor = .clear
@@ -70,7 +70,9 @@ final class MascotMenuController: NSObject {
         placePanels(area: area)
         updateHitTesting()
         hud.orderFront(nil)
-        metrics.start(energySaving: services.settings?.energy.enabled ?? true)
+        metrics.start(energySaving: services.settings?.energy.enabled ?? true) { [weak services] in
+            await services?.modelStatus() ?? .unknown
+        }
         window.makeKeyAndOrderFront(nil)
     }
 

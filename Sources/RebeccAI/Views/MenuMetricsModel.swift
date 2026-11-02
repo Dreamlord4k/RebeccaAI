@@ -7,44 +7,63 @@ final class MenuMetricsModel: ObservableObject {
     @Published var memory = "Загрузка…"
     @Published var thermal = "Загрузка…"
     @Published var disk = "Загрузка…"
-    @Published var incoming = "Измеряем…"
-    @Published var outgoing = "Измеряем…"
+    @Published var ollama: HUDOllamaStatus = .checking
+    @Published var history = HUDHistory()
+    @Published var cpuRatio: Double?
+    @Published var memoryRatio: Double?
+    @Published var diskRatio: Double?
 
     private var task: Task<Void, Never>?
     private let system = SystemAdapter()
-    private let network = NetworkCountersAdapter()
     private var previousCPU: [UInt32]?
-    private var previousNetwork: NetworkCounters?
     private var diskAt: TimeInterval = -.infinity
     private var powerAt: TimeInterval = -.infinity
+    private var sampledAt: TimeInterval?
     private var onBattery: Bool?
     private var energySaving = true
 
-    func start(energySaving: Bool) {
+    func start(energySaving: Bool, status: @escaping @MainActor () async -> HUDOllamaStatus) {
         self.energySaving = energySaving
         guard task == nil else { return }
-        previousCPU = nil; previousNetwork = nil; diskAt = -.infinity
+        previousCPU = nil; sampledAt = nil; diskAt = -.infinity; history.reset(); ollama = .checking
         task = Task { [weak self] in
+            var statusAt: TimeInterval = -.infinity
             while !Task.isCancelled {
                 self?.refresh()
+                let now = ProcessInfo.processInfo.systemUptime
+                let conserve = EnergyPolicy.conserving(enabled: self?.energySaving ?? true, onBattery: self?.onBattery)
+                if now - statusAt >= (conserve ? 30 : 15) {
+                    statusAt = now
+                    let result = await status()
+                    guard !Task.isCancelled else { return }
+                    self?.ollama = result
+                }
                 let interval = EnergyPolicy.menuInterval(enabled: self?.energySaving ?? true, onBattery: self?.onBattery)
                 do { try await Task.sleep(for: .seconds(interval)) } catch { break }
             }
         }
     }
-    func stop() { task?.cancel(); task = nil; previousCPU = nil; previousNetwork = nil }
+    func stop() { task?.cancel(); task = nil; previousCPU = nil; sampledAt = nil; history.reset() }
 
     private func refresh() {
         let now = ProcessInfo.processInfo.systemUptime
         if now - powerAt >= 30 { onBattery = system.batteryInfo().onBattery; powerAt = now }
+        let interval = EnergyPolicy.menuInterval(enabled: energySaving, onBattery: onBattery)
+        if let sampledAt, EnergyPolicy.needsReset(elapsed: now - sampledAt, interval: interval) {
+            previousCPU = nil
+            history.reset()
+        }
+        sampledAt = now
         let ticks = system.cpuTicks()
         let value = previousCPU.flatMap { old in ticks.flatMap { SystemParsing.cpuPercent(before: old, after: $0) } }
         previousCPU = ticks
         cpu = value.map { String(format: "%.0f%%", $0) } ?? "Измеряем…"
+        cpuRatio = value.map { min(1, max(0, $0 / 100)) }
         let total = Int64(exactly: ProcessInfo.processInfo.physicalMemory)
         if let used = system.memoryUsage(), let total, total > 0 {
             memory = "Занято \(format(used)) из \(format(total))"
-        } else { memory = "Недоступно" }
+            memoryRatio = min(1, max(0, Double(used) / Double(total)))
+        } else { memory = "Недоступно"; memoryRatio = nil }
         switch ProcessInfo.processInfo.thermalState {
         case .nominal: thermal = "Нормальное"
         case .fair: thermal = "Повышенное"
@@ -58,13 +77,10 @@ final class MenuMetricsModel: ObservableObject {
             if let capacity = volume?.volumeTotalCapacity, let available = volume?.volumeAvailableCapacity, capacity > 0 {
                 let used = max(0, capacity - available)
                 disk = "\(format(Int64(used))) из \(format(Int64(capacity))) (\(Int(Double(used) / Double(capacity) * 100))%)"
-            } else { disk = "Недоступно" }
+                diskRatio = min(1, max(0, Double(used) / Double(capacity)))
+            } else { disk = "Недоступно"; diskRatio = nil }
         }
-        let counters = network.read(now: now)
-        let rate = previousNetwork.flatMap { old in counters.flatMap { NetworkRate.between(old, $0) } }
-        previousNetwork = counters
-        incoming = rate.map { String(format: "%.1f Мбит/с", $0.incomingMbps) } ?? (counters == nil ? "Недоступно" : "Измеряем…")
-        outgoing = rate.map { String(format: "%.1f Мбит/с", $0.outgoingMbps) } ?? (counters == nil ? "Недоступно" : "Измеряем…")
+        history.append(HUDSample(time: now, cpu: cpuRatio, memory: memoryRatio, disk: diskRatio))
     }
 
     private func format(_ bytes: Int64) -> String {

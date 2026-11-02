@@ -60,6 +60,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             stressMonitor.onUpdate = { [weak self, weak view] state, input, onBattery in
                 guard let self, let view else { return }
                 self.tools.stressLabel = state.stale ? "Нагрузка: нет данных" : "Нагрузка: \(state.level)/4"
+                self.tools.stressLevel = state.stale ? nil : state.level
                 let cpu = input.cpuPercent.map { String(format: "%.0f%%", $0) } ?? "нет данных"
                 let swap = input.swapBytesPerSecond.map { String(format: "%.1f МиБ/с", $0 / 1_048_576) } ?? "нет данных"
                 let memory: String

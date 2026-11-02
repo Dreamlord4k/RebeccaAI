@@ -31,6 +31,24 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
 private final class GalleryState: ObservableObject {
     static let example = "Это длинная реплика для проверки: если она не помещается в две строки, её полный текст должен открываться по нажатию на облачко. Кириллица и символы Ёё остаются читаемыми."
     @Published var openedPhrase = ""
+    @Published var showHUD = false
+    let services = ToolServices()
+    let metrics = MenuMetricsModel()
+
+    init() {
+        services.settings = Settings()
+        services.stressLabel = "Нагрузка: 4/4"
+        services.stressLevel = 4
+        metrics.cpu = "34%"; metrics.cpuRatio = 0.34
+        metrics.memory = "8 из 16 ГБ"; metrics.memoryRatio = 0.5
+        metrics.disk = "180 из 500 ГБ"; metrics.diskRatio = 0.36
+        metrics.thermal = "Нормальное"
+        metrics.ollama = .offline
+        for i in 0...20 {
+            metrics.history.append(HUDSample(time: Double(i) * 3, cpu: Double(i % 7) / 10,
+                                             memory: 0.5, disk: 0.36))
+        }
+    }
 }
 
 private struct InterfaceGallery: View {
@@ -44,12 +62,27 @@ private struct InterfaceGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Проверка оформления · АБВ Ёё Яя · 0123456789").font(.headline)
+            if state.showHUD {
+                HStack(alignment: .top) {
+                    MascotHUDView(services: state.services, metrics: state.metrics, openCenter: {})
+                        .frame(width: 280, height: 360)
+                    VStack(alignment: .leading) {
+                        Button("Ollama офлайн") { state.metrics.ollama = .offline }
+                        Button("Модель загружена") { state.metrics.ollama = .loaded }
+                        Button("Модель выгружена") { state.metrics.ollama = .unloaded }
+                        Button("Проверить Ollama") { Task { state.metrics.ollama = await state.services.modelStatus() } }
+                        Button("К палитрам") { state.showHUD = false }
+                    }
+                }
+            } else {
             HStack(alignment: .top, spacing: 20) {
                 sample("Запасная палитра", theme: InterfaceTheme(palette: nil))
                 sample("Другой пак", theme: InterfaceTheme(palette: alternate))
             }
             Button("Показать облачко", action: showBubble)
+            Button("Показать HUD") { state.showHUD = true }
             if !state.openedPhrase.isEmpty { Text(state.openedPhrase).accessibilityIdentifier("openedPhrase") }
+            }
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Color.black).foregroundStyle(.white)
     }

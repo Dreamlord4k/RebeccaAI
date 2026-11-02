@@ -8,6 +8,15 @@ struct InterfaceTheme {
     let background: Color
     let telemetry = Color(red: 1, green: 0.47, blue: 0.40)
 
+    func stressAccent(_ level: Int?) -> Color {
+        switch level {
+        case 2: Color(red: 1, green: 0.79, blue: 0.28)
+        case 3: secondary
+        case 4: danger
+        default: primary
+        }
+    }
+
     init(palette: CharacterPalette?) {
         primary = Self.color(palette?.primary, fallback: 0x5fffd0)
         secondary = Self.color(palette?.secondary, fallback: 0xff4fcb)
@@ -43,11 +52,12 @@ struct CutCornerShape: Shape {
 
 struct InterfaceCard<Content: View>: View {
     let theme: InterfaceTheme
+    var accent: Color? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         content.padding(12)
             .background(theme.background.opacity(0.96), in: CutCornerShape())
-            .overlay(CutCornerShape().stroke(theme.primary.opacity(0.7), lineWidth: 1))
+            .overlay(CutCornerShape().stroke((accent ?? theme.primary).opacity(0.7), lineWidth: 1))
     }
 }
