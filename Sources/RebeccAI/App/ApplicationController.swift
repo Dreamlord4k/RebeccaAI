@@ -50,7 +50,6 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, openCenter: { [weak self] in self?.openControl() })
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
-            view.onDragStart = { [weak self] in self?.mascotMenu?.dismiss() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
             mascotMotion = MascotMotionController(view: view)
             mascotMotion?.onQuietChange = { [weak self] quiet in if quiet { self?.phrasePanel.dismiss() } }
@@ -117,7 +116,6 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     @objc private func restoreMascot() {
         guard let mascot else { return }
-        mascotMenu?.dismiss()
         mascotInteraction?.cancelInertia()
         let area = NSScreen.screens.first?.visibleFrame ?? mascot.frame
         mascot.setFrameOrigin(WindowPlacement.mascotOrigin(in: area, size: mascot.frame.size))
@@ -147,7 +145,6 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         guard let mascot else { return }
-        mascotMenu?.dismiss()
         mascotInteraction?.cancelInertia()
         let restored = MascotPositioning.restored(
             lastPosition,

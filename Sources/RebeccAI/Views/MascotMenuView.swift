@@ -1,57 +1,19 @@
 import SwiftUI
 import RebeccAICore
 
-private final class MascotMenuInput: ObservableObject {
-    @Published var showTools = false
-}
-
 struct MascotMenuView: View {
-    let openCenter: () -> Void
     let dismiss: () -> Void
     @ObservedObject var services: ToolServices
-    @StateObject private var input = MascotMenuInput()
-    @ObservedObject var metrics: MenuMetricsModel
     @ObservedObject var chat: ChatViewModel
 
     var body: some View {
         let theme = InterfaceTheme(palette: services.characterPalette)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Система").font(.headline)
+                Text("Чат").font(.headline)
                 Spacer()
-                Text(services.stressLabel).font(.caption2).foregroundStyle(.secondary)
                 Button(action: dismiss) { Image(systemName: "xmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Закрыть меню")
-            }
-            InterfaceCard(theme: theme) {
-                VStack(alignment: .leading, spacing: 6) {
-                    metric("CPU", metrics.cpu)
-                    metric("Оперативная память", metrics.memory)
-                    metric("Диск", metrics.disk)
-                    metric("Тепловое состояние", metrics.thermal)
-                        .help("Общее тепловое состояние системы, не температура процессора в градусах.")
-                    metric("Входящий трафик", metrics.incoming)
-                    metric("Исходящий трафик", metrics.outgoing)
-                }.foregroundStyle(theme.telemetry)
-            }
-            Text("Скорость текущего трафика, не скорость тарифа")
-                .font(.caption2).foregroundStyle(.secondary)
-            Divider()
-            Button { input.showTools.toggle() } label: {
-                HStack {
-                    Image(systemName: input.showTools ? "chevron.down" : "chevron.right")
-                    Text("Функции")
-                    Spacer()
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            if input.showTools && chat.applicationChoice == nil && chat.websiteChoice == nil {
-                if !ToolRegistry.builtins.diagnostics.isEmpty {
-                    Text("Некоторые функции недоступны: ошибка описания или повторяющееся имя.")
-                        .font(.caption).foregroundStyle(.red)
-                }
-                ScrollView { ToolCatalogView(forms: ToolRegistry.builtins.menuItems, services: services) }
-                    .scrollIndicators(.visible)
-                    .frame(height: 75)
+                    .buttonStyle(.plain).accessibilityLabel("Закрыть чат")
             }
             if !services.status.isEmpty && chat.applicationChoice == nil && chat.websiteChoice == nil {
                 ScrollView {
@@ -59,7 +21,6 @@ struct MascotMenuView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(maxHeight: 70).scrollIndicators(.visible)
             }
-            Button("Открыть центр управления", action: openCenter)
             if !chat.lines.isEmpty && chat.applicationChoice == nil && chat.websiteChoice == nil {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -73,7 +34,7 @@ struct MascotMenuView: View {
                     .onChange(of: chat.lines.count) { _ in
                         if let last = chat.lines.last { proxy.scrollTo(last.id, anchor: .bottom) }
                     }
-                }.frame(height: 65)
+                }.frame(maxHeight: .infinity)
             } else if chat.applicationChoice == nil && chat.websiteChoice == nil { Spacer(minLength: 0) }
             if chat.intentChoice {
                 HStack {
@@ -122,14 +83,10 @@ struct MascotMenuView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.background.opacity(0.97), in: CutCornerShape())
+        .overlay(CutCornerShape().stroke(theme.primary.opacity(0.7), lineWidth: 1))
+        .foregroundStyle(.white)
         .onExitCommand(perform: dismiss)
     }
 
-    private func metric(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label)
-            Spacer(minLength: 4)
-            Text(value).monospacedDigit().multilineTextAlignment(.trailing)
-        }.font(.system(size: 12))
-    }
 }
