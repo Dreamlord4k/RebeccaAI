@@ -9,6 +9,7 @@ final class ToolServices: ObservableObject {
     @Published var busy = false
     @Published var stressLabel = "Нагрузка: нет данных"
     @Published var stressDetails = ""
+    @Published var characterPalette: CharacterPalette?
     private let log: ToolLog
     private let runner: ToolRunner
     private let auditWarnings: AuditWarnings

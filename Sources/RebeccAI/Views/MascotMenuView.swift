@@ -14,6 +14,7 @@ struct MascotMenuView: View {
     @ObservedObject var chat: ChatViewModel
 
     var body: some View {
+        let theme = InterfaceTheme(palette: services.characterPalette)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Система").font(.headline)
@@ -22,14 +23,16 @@ struct MascotMenuView: View {
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть меню")
             }
-            VStack(alignment: .leading, spacing: 6) {
-                metric("CPU", metrics.cpu)
-                metric("Оперативная память", metrics.memory)
-                metric("Тепловое состояние", metrics.thermal)
-                    .help("Общее тепловое состояние системы, не температура процессора в градусах.")
-                metric("Диск", metrics.disk)
-                metric("Входящий трафик", metrics.incoming)
-                metric("Исходящий трафик", metrics.outgoing)
+            InterfaceCard(theme: theme) {
+                VStack(alignment: .leading, spacing: 6) {
+                    metric("CPU", metrics.cpu)
+                    metric("Оперативная память", metrics.memory)
+                    metric("Диск", metrics.disk)
+                    metric("Тепловое состояние", metrics.thermal)
+                        .help("Общее тепловое состояние системы, не температура процессора в градусах.")
+                    metric("Входящий трафик", metrics.incoming)
+                    metric("Исходящий трафик", metrics.outgoing)
+                }.foregroundStyle(theme.telemetry)
             }
             Text("Скорость текущего трафика, не скорость тарифа")
                 .font(.caption2).foregroundStyle(.secondary)
@@ -124,7 +127,7 @@ struct MascotMenuView: View {
 
     private func metric(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label).foregroundStyle(.secondary)
+            Text(label)
             Spacer(minLength: 4)
             Text(value).monospacedDigit().multilineTextAlignment(.trailing)
         }.font(.system(size: 12))

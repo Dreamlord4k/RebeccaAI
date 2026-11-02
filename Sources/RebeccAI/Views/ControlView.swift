@@ -5,14 +5,16 @@ struct ControlView: View {
     @ObservedObject var tools: ToolServices
 
     var body: some View {
+        let theme = InterfaceTheme(palette: tools.characterPalette)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Image(systemName: "sparkle").foregroundStyle(.cyan)
+                Image(systemName: "sparkle").foregroundStyle(theme.primary)
                 Text("RebeccAI").font(.title2.weight(.semibold))
                 Spacer()
                 Text("Центр управления").foregroundStyle(.secondary)
             }
             .padding(20)
+            .background(theme.background.opacity(0.96))
             Divider()
             SettingsForm(model: model, tools: tools)
             Divider()

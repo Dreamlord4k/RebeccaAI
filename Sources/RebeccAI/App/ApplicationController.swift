@@ -181,12 +181,14 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             let pack = CharacterPackLoader.select(root: root, preferredID: settings.characterId)
             if let pack {
                 characterPack = pack
+                tools.characterPalette = pack.manifest.palette
                 tools.speechStyle = pack.manifest.speechStyle
                 tools.conversationGuidance = pack.manifest.conversationGuidance
                 tools.dialogueExamples = pack.manifest.dialogueExamples
                 view.setPack(pack)
             } else if !CharacterPackLoader.keepCurrentOnFailure(currentID: characterPack?.manifest.id, preferredID: settings.characterId) {
                 characterPack = nil
+                tools.characterPalette = nil
                 tools.speechStyle = nil
                 tools.conversationGuidance = nil
                 tools.dialogueExamples = nil
