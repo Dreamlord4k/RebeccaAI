@@ -1,56 +1,117 @@
 import AppKit
 import RebeccAICore
+import SwiftUI
 
 @MainActor
-final class PhrasePanel {
+final class PhrasePanel: NSObject {
+    var onOpen: ((String) -> Void)?
     private var panel: NSPanel?
-    private var dismissTask: Task<Void, Never>?
+    private weak var mascot: NSPanel?
+    private var model: SpeechBubbleModel?
+    private var task: Task<Void, Never>?
+    private var localMonitor: Any?
+    private var globalMonitor: Any?
+    private var hovered = false
 
-    func show(_ text: String, beside mascot: NSPanel) {
+    func show(_ text: String, beside mascot: NSPanel, palette: CharacterPalette?) {
         dismiss()
-        let screens = NSScreen.screens
-        let index = MenuPlacement.screenIndex(mascot: mascot.frame, screens: screens.map(\.frame))
-        let screen = index.map { screens[$0] } ?? mascot.screen ?? NSScreen.main
-        guard let screen else { return }
-        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 82),
+        self.mascot = mascot
+        let bubble = SpeechBubbleModel()
+        model = bubble
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 280, height: 64),
                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.hasShadow = true
+        window.hasShadow = false
         window.level = .floating
-        window.ignoresMouseEvents = true
         window.collectionBehavior = mascot.collectionBehavior
-        let background = NSVisualEffectView(frame: window.contentRect(forFrameRect: window.frame))
-        background.material = .popover
-        background.blendingMode = .behindWindow
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 12
-        background.layer?.masksToBounds = true
-        let label = NSTextField(wrappingLabelWithString: text)
-        label.font = .systemFont(ofSize: 13)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        background.addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 12),
-            label.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -12),
-            label.centerYAnchor.constraint(equalTo: background.centerYAnchor),
-            label.heightAnchor.constraint(lessThanOrEqualTo: background.heightAnchor, constant: -12),
-        ])
-        window.contentView = background
-        window.setFrame(MenuPlacement.frame(mascot: mascot.frame, area: screen.visibleFrame, size: window.frame.size), display: false)
+        window.contentView = NSHostingView(rootView: SpeechBubbleView(model: bubble, theme: InterfaceTheme(palette: palette)) { [weak self] in
+            self?.onOpen?(text)
+            self?.dismiss()
+        })
         panel = window
+        NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSWindow.didMoveNotification, object: mascot)
+        NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+            self?.updateHover()
+            return event
+        }
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in self?.updateHover() }
+        reposition()
+        updateHover()
         window.orderFrontRegardless()
-        dismissTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(7))
+        let visible = String(text.prefix(140)) + (text.count > 140 ? "…" : "")
+        task = Task { [weak self, weak bubble] in
+            guard let bubble else { return }
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                bubble.text = visible
+            } else {
+                for character in visible {
+                    guard !Task.isCancelled else { return }
+                    bubble.text.append(character)
+                    try? await Task.sleep(for: .milliseconds(30))
+                }
+            }
+            var timer = SpeechBubbleTimer()
+            var previous = ProcessInfo.processInfo.systemUptime
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled, let self else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                if timer.advance(seconds: now - previous, hovered: self.hovered) { break }
+                previous = now
+            }
             guard !Task.isCancelled else { return }
             self?.dismiss()
         }
     }
 
+    @objc private func reposition() {
+        guard let panel, let mascot else { return }
+        let screens = NSScreen.screens
+        let index = MenuPlacement.screenIndex(mascot: mascot.frame, screens: screens.map(\.frame))
+        guard let screen = index.map({ screens[$0] }) ?? mascot.screen ?? NSScreen.main else { return }
+        panel.setFrame(SpeechBubblePlacement.frame(mascot: mascot.frame, area: screen.visibleFrame), display: true)
+        updateHover()
+    }
+
+    private func updateHover() {
+        guard let panel else { return }
+        let point = panel.convertPoint(fromScreen: NSEvent.mouseLocation)
+        hovered = PanelPlacement.containsInteractivePoint(point, size: panel.frame.size, inset: 0)
+        panel.ignoresMouseEvents = !hovered
+    }
+
     func dismiss() {
-        dismissTask?.cancel(); dismissTask = nil
+        task?.cancel(); task = nil
+        if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
+        localMonitor = nil; globalMonitor = nil
+        NotificationCenter.default.removeObserver(self)
         panel?.orderOut(nil); panel = nil
+        mascot = nil; model = nil; hovered = false
+    }
+}
+
+@MainActor
+private final class SpeechBubbleModel: ObservableObject {
+    @Published var text = ""
+}
+
+private struct SpeechBubbleView: View {
+    @ObservedObject var model: SpeechBubbleModel
+    let theme: InterfaceTheme
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            Text(model.text.isEmpty ? " " : model.text)
+                .font(.system(size: 13)).foregroundStyle(.white).lineLimit(2)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(theme.background, in: CutCornerShape())
+                .overlay(CutCornerShape().stroke(theme.primary.opacity(0.7), lineWidth: 1))
+        }.buttonStyle(.plain).accessibilityLabel("Открыть реплику в чате")
     }
 }

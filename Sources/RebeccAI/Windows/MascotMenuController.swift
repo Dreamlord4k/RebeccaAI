@@ -74,6 +74,11 @@ final class MascotMenuController: NSObject {
         window.makeKeyAndOrderFront(nil)
     }
 
+    func show() {
+        if let panel { panel.makeKeyAndOrderFront(nil) }
+        else { toggle() }
+    }
+
     func dismiss() {
         if panel != nil { services.cancel() }
         metrics?.stop()

@@ -48,6 +48,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             try await self.settings.saveSiteAlias(name: name, url: url)
         }
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, openCenter: { [weak self] in self?.openControl() })
+        phrasePanel.onOpen = { [weak self] phrase in
+            self?.chat.announcement = phrase
+            self?.mascotMenu?.show()
+        }
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
@@ -218,7 +222,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
               let phrase = PhraseSelector.choose(book: pack.phrases, event: event,
                                                  emotion: event == "cpu_high" ? "irritated" : "neutral",
                                                  userName: settings.userNames?.randomElement()) else { return }
-        phrasePanel.show(phrase, beside: mascot)
+        phrasePanel.show(phrase, beside: mascot, palette: pack.manifest.palette)
     }
 
     private func displayAreas() -> [DisplayArea] {

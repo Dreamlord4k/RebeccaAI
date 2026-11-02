@@ -15,6 +15,12 @@ struct MascotMenuView: View {
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть чат")
             }
+            if let announcement = chat.announcement {
+                ScrollView {
+                    Text(announcement).font(.callout).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: 120)
+            }
             if !services.status.isEmpty && chat.applicationChoice == nil && chat.websiteChoice == nil {
                 ScrollView {
                     Text(services.status).font(.caption).textSelection(.enabled)

@@ -12,6 +12,7 @@ final class ChatViewModel: ObservableObject {
     @Published var input = ""
     @Published var lines: [ChatLine] = []
     @Published var message = ""
+    @Published var announcement: String?
     @Published var busy = false
     @Published var websiteChoice: WebsiteChoiceRequired?
     @Published var websiteAddress = ""
