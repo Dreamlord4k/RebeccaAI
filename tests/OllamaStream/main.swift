@@ -7,6 +7,21 @@ actor Capture {
     func value() -> String { chunks.joined() }
 }
 
+actor MetricsCapture {
+    var estimate: Int?
+    var telemetry: OllamaTelemetry?
+    func setEstimate(_ value: Int) { estimate = value }
+    func setTelemetry(_ value: OllamaTelemetry) { telemetry = value }
+    func values() -> (Int?, OllamaTelemetry?) { (estimate, telemetry) }
+}
+
+struct StaticTransport: OllamaTransport {
+    let body: String
+    func send(_ request: URLRequest) async throws -> OllamaHTTPResponse {
+        OllamaHTTPResponse(status: 200, data: Data(body.utf8))
+    }
+}
+
 actor StreamTransport: OllamaStreamingTransport {
     let lines: [String]
     let status: Int
@@ -39,7 +54,7 @@ actor FakeModel: OllamaStreaming {
     private(set) var streamCount = 0
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         chatCount += 1
-        return OllamaMessage(role: "assistant", content: "Совершенно самостоятельный ответ собеседнику.")
+        return OllamaMessage(role: "assistant", content: "Совершенно самостоятельный ответ собеседнику.", telemetry: OllamaTelemetry(promptTokens: 10, generatedTokens: 5, generationNanoseconds: 1_000_000_000))
     }
     func streamChat(messages: [OllamaMessage], settings: ModelSettings, onDelta: @escaping @Sendable (String) async -> Void) async throws -> OllamaMessage {
         streamCount += 1
@@ -57,7 +72,7 @@ struct NoTools: ToolInvoking {
 @main struct Checks {
     static func main() async throws {
         let first = #"{"message":{"role":"assistant","content":"Привет"},"done":false}"#
-        let last = #"{"message":{"role":"assistant","content":" мир"},"done":true}"#
+        let last = #"{"message":{"role":"assistant","content":" мир"},"done":true,"prompt_eval_count":12,"eval_count":20,"eval_duration":1000000000}"#
         let transport = StreamTransport([first, last])
         let client = try OllamaClient(transport: transport)
         let capture = Capture()
@@ -65,6 +80,9 @@ struct NoTools: ToolInvoking {
         let output = await capture.value()
         let flag = await transport.sentStreamFlag()
         precondition(result.content == "Привет мир" && output == result.content && flag)
+        precondition(result.telemetry?.promptTokens == 12 && result.telemetry?.tokensPerSecond == 20)
+        let encoded = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
+        precondition(!encoded.contains("telemetry") && !encoded.contains("eval_count"), "telemetry leaked into model context")
 
         for lines in [[first], ["not json"], [#"{"message":{"role":"assistant","tool_calls":[{"function":{"name":"run_shell","arguments":{}}}]},"done":true}"#]] {
             let bad = try OllamaClient(transport: StreamTransport(lines))
@@ -74,6 +92,12 @@ struct NoTools: ToolInvoking {
         let missing = try OllamaClient(transport: StreamTransport([], status: 404))
         do { _ = try await missing.streamChat(messages: [], settings: ModelSettings()) { _ in }; preconditionFailure("404 accepted") }
         catch OllamaError.modelNotFound {}
+        let staticClient = try OllamaClient(transport: StaticTransport(body: #"{"done":true,"message":{"role":"assistant","content":"ответ"},"prompt_eval_count":15,"eval_count":6,"eval_duration":2000000000}"#))
+        let bufferedReply = try await staticClient.chat(messages: [])
+        precondition(bufferedReply.telemetry?.promptTokens == 15 && bufferedReply.telemetry?.tokensPerSecond == 3)
+        let runtimeClient = try OllamaClient(transport: StaticTransport(body: #"{"models":[{"name":"example:latest","context_length":4096}]}"#))
+        let runtime = try await runtimeClient.runningModel("example")
+        precondition(runtime?.contextTokens == 4096)
         let timed = try OllamaClient(transport: InterruptedTransport(timeout: true))
         do { _ = try await timed.streamChat(messages: [], settings: ModelSettings()) { _ in }; preconditionFailure("timeout accepted") }
         catch OllamaError.timeout {}
@@ -87,12 +111,16 @@ struct NoTools: ToolInvoking {
         let loop = ToolLoop(model: model, runner: NoTools(), registry: ToolRegistry([]))
         let example = CharacterDialogueExample(user: "тест", assistant: "Этот образец нельзя повторять дословно")
         let buffered = Capture()
+        let metrics = MetricsCapture()
         _ = try await loop.run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(),
                                context: ToolContext(), intent: .conversation, dialogueExamples: [example],
-                               onDelta: { await buffered.add($0) })
+                               onDelta: { await buffered.add($0) }, onEstimate: { await metrics.setEstimate($0) },
+                               onTelemetry: { await metrics.setTelemetry($0) })
         let firstCounts = await model.counts()
         let bufferedOutput = await buffered.value()
         precondition(firstCounts.0 == 1 && firstCounts.1 == 0 && bufferedOutput.isEmpty, "post-filter must buffer")
+        let metricValues = await metrics.values()
+        precondition((metricValues.0 ?? 0) > 0 && metricValues.1?.promptTokens == 10)
         let streamed = Capture()
         _ = try await loop.run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(),
                                context: ToolContext(), intent: .conversation, dialogueExamples: [example],
@@ -100,6 +128,14 @@ struct NoTools: ToolInvoking {
         let secondCounts = await model.counts()
         let streamedOutput = await streamed.value()
         precondition(secondCounts.1 == 1 && streamedOutput == "Живой ответ")
+        var history = ConversationHistory()
+        for _ in 0..<12 {
+            try history.append([OllamaMessage(role: "user", content: String(repeating: "a", count: 1000)),
+                                OllamaMessage(role: "assistant", content: String(repeating: "b", count: 1000))])
+        }
+        let trimmed = try history.requestMessages(system: "system", current: [OllamaMessage(role: "user", content: "now")], tools: [], contextTokens: 2048)
+        let estimate = try ConversationHistory.estimateRequestTokens(messages: trimmed, tools: [])
+        precondition(estimate <= 1536 && trimmed.count < history.turns.count * 2 + 2, "estimate must use trimmed request")
         print("PASS: streamed response, protocol errors and post-filter buffering")
     }
 }

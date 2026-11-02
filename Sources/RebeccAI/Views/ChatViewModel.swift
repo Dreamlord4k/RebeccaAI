@@ -18,6 +18,11 @@ final class ChatViewModel: ObservableObject {
     @Published var message = ""
     @Published var announcement: String?
     @Published var streamedText = ""
+    @Published var estimatedContext: Int?
+    @Published var estimatedContextLimit: Int?
+    @Published var requestModelName: String?
+    @Published var lastTelemetry: OllamaTelemetry?
+    @Published var speedHistory: [Double] = []
     @Published var busy = false
     @Published var canRetry = false
     @Published var websiteChoice: WebsiteChoiceRequired?
@@ -29,6 +34,7 @@ final class ChatViewModel: ObservableObject {
     private var pendingIntentText: String?
     private var lastRequestText = ""
     private var requestHasTools = false
+    private var telemetryModelName: String?
     private let services: ToolServices
     private var history = ConversationHistory()
     private var task: Task<Void, Never>?
@@ -41,8 +47,17 @@ final class ChatViewModel: ObservableObject {
         let text = (intent == nil ? input : pendingIntentText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
+        let modelName = services.settings?.model.name ?? ModelSettings().name
+        if let previous = telemetryModelName, previous != modelName {
+            lastTelemetry = nil
+            speedHistory.removeAll()
+        }
+        telemetryModelName = modelName
         input = ""
         streamedText = ""
+        estimatedContext = nil
+        estimatedContextLimit = nil
+        requestModelName = nil
         canRetry = false
         lastRequestText = text
         requestHasTools = false
@@ -63,6 +78,19 @@ final class ChatViewModel: ObservableObject {
                     await MainActor.run { self?.streamedText += delta }
                 }, onToolEvent: { [weak self] event in
                     await MainActor.run { self?.recordToolEvent(event) }
+                }, onEstimate: { [weak self] estimate, limit, name in
+                    await MainActor.run {
+                        if let previous = self?.telemetryModelName, previous != name {
+                            self?.lastTelemetry = nil
+                            self?.speedHistory.removeAll()
+                        }
+                        self?.telemetryModelName = name
+                        self?.estimatedContext = estimate
+                        self?.estimatedContextLimit = limit
+                        self?.requestModelName = name
+                    }
+                }, onTelemetry: { [weak self] telemetry in
+                    await MainActor.run { self?.recordTelemetry(telemetry) }
                 })
                 streamedText = ""
                 lines.append(ChatLine(role: "Ответ", text: response.reply))
@@ -103,6 +131,13 @@ final class ChatViewModel: ObservableObject {
                 if !services.logError.isEmpty { message += "\n" + services.logError }
                 services.onPoseChange?(.error)
             }
+        }
+    }
+    private func recordTelemetry(_ telemetry: OllamaTelemetry) {
+        lastTelemetry = telemetry
+        if let speed = telemetry.tokensPerSecond {
+            speedHistory.append(speed)
+            if speedHistory.count > 30 { speedHistory.removeFirst(speedHistory.count - 30) }
         }
     }
     private func recordToolEvent(_ event: ChatToolEvent) {

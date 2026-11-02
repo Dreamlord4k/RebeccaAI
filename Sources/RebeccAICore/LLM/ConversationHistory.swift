@@ -51,9 +51,7 @@ public struct ConversationHistory: Sendable {
         var active = current.map(Self.boundedToolMessage)
         func combined() -> [OllamaMessage] { [systemMessage] + older.flatMap { $0 } + active }
         func cost() throws -> Int {
-            let data = try JSONEncoder().encode(combined())
-            let toolData = try JSONEncoder().encode(tools)
-            return Self.estimatedTokens(data) + Self.estimatedTokens(toolData) + combined().count * 16
+            try Self.estimateRequestTokens(messages: combined(), tools: tools)
         }
         while !older.isEmpty {
             if try cost() <= limit { break }
@@ -75,6 +73,12 @@ public struct ConversationHistory: Sendable {
         }
         guard try cost() <= limit else { throw ConversationError.requestBudget }
         return combined()
+    }
+
+    public static func estimateRequestTokens(messages: [OllamaMessage], tools: [ToolValue]) throws -> Int {
+        let data = try JSONEncoder().encode(messages)
+        let toolData = try JSONEncoder().encode(tools)
+        return estimatedTokens(data) + estimatedTokens(toolData) + messages.count * 16
     }
 
     // Approximation only: Cyrillic bytes are generally denser in tokens than ASCII prose.

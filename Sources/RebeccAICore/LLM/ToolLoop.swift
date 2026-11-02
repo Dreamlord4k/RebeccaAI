@@ -103,7 +103,9 @@ public struct ToolLoop: Sendable {
                     context: ToolContext, speechStyle: String? = nil, userName: String? = nil,
                     intent: RequestIntent? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
-                    onDelta: (@Sendable (String) async -> Void)? = nil) async throws -> ToolLoopResult {
+                    onDelta: (@Sendable (String) async -> Void)? = nil,
+                    onEstimate: (@Sendable (Int) async -> Void)? = nil,
+                    onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let route = RequestIntent.classify(text, selection: intent)
         var profileSettings = settings
@@ -115,6 +117,7 @@ public struct ToolLoop: Sendable {
             let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
             let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil, userName: userName, guidance: personaEnabled ? conversationGuidance : nil, examples: examples, exampleOffset: offset)
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
+            if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: []) { await onEstimate?(estimate) }
             var answer: OllamaMessage
             if let onDelta, examples?.isEmpty != false, let streaming = model as? any OllamaStreaming {
                 answer = try await streaming.streamChat(messages: messages, settings: profileSettings, onDelta: onDelta)
@@ -126,11 +129,13 @@ public struct ToolLoop: Sendable {
             if DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) {
                 let retrySystem = system + "\nПредыдущий вариант слишком похож на образец. Сформулируй новый ответ своими словами."
                 let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
+                if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) { await onEstimate?(estimate) }
                 answer = try await model.chat(messages: retryMessages, tools: [], settings: profileSettings)
                 guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
                       !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
                 guard !DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) else { throw ToolLoopError.repeatedDialogueExample }
             }
+            if let telemetry = answer.telemetry { await onTelemetry?(telemetry) }
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
         }
         var planned = plan(text)
@@ -241,8 +246,10 @@ public struct ToolLoop: Sendable {
             }
             let messages = try history.requestMessages(system: system,
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
+            if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: schemas) { await onEstimate?(estimate) }
             let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)
             let reply = try await model.chat(messages: messages, tools: schemas, settings: profileSettings)
+            if let telemetry = reply.telemetry { await onTelemetry?(telemetry) }
             try Task.checkCancellation()
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }
             let calls = reply.toolCalls ?? []

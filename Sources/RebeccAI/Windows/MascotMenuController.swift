@@ -10,6 +10,12 @@ final class MascotMenuController: NSObject {
     private var localMouseMonitor: Any?
     private var globalMouseMonitor: Any?
     private var preferredChatLeft: Bool?
+    private let chatWindowState = ChatWindowState()
+    private var dragStart: CGPoint?
+    private var dragFrame: CGRect?
+    private var nearSlot = false
+    private var ghost: NSPanel?
+    private var landing: Task<Void, Never>?
     private let mascot: NSPanel
     private let openCenter: () -> Void
     private let services: ToolServices
@@ -22,17 +28,23 @@ final class MascotMenuController: NSObject {
         self.openCenter = openCenter
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSWindow.didMoveNotification, object: mascot)
-        NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        chatWindowState.toggleAttachment = { [weak self] in self?.toggleAttachment() }
+        chatWindowState.toggleExpansion = { [weak self] in self?.toggleExpansion() }
+        chatWindowState.drag = { [weak self] phase, point in self?.handleDrag(phase, point: point) }
     }
 
     func toggle() {
-        if panel != nil { dismiss(); return }
+        if panel != nil {
+            if chatWindowState.detached { toggleHUD() } else { dismiss() }
+            return
+        }
         let screens = NSScreen.screens
         let index = MenuPlacement.screenIndex(mascot: mascot.frame, screens: screens.map(\.frame))
         let screen = index.map { screens[$0] } ?? mascot.screen ?? NSScreen.main
         let area = screen?.visibleFrame ?? mascot.frame
         let window = MenuPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 480),
-                               styleMask: [.borderless, .nonactivatingPanel],
+                               styleMask: [.borderless, .nonactivatingPanel, .resizable],
                                backing: .buffered, defer: false, screen: screen)
         window.title = "Чат"
         window.isReleasedWhenClosed = false
@@ -45,7 +57,7 @@ final class MascotMenuController: NSObject {
         let metrics = MenuMetricsModel()
         self.metrics = metrics
         let hosting = NSHostingView(rootView: MascotMenuView(
-            dismiss: { [weak self] in self?.dismiss() }, services: services, approvals: services.approvals, chat: chat))
+            dismiss: { [weak self] in self?.dismiss() }, services: services, approvals: services.approvals, chat: chat, windowState: chatWindowState))
         hosting.sizingOptions = []
         window.contentView = hosting
         panel = window
@@ -90,6 +102,8 @@ final class MascotMenuController: NSObject {
             services.cancel()
         }
         metrics?.stop()
+        services.runningContextTokens = nil
+        services.runningContextModelName = nil
         if let localMouseMonitor { NSEvent.removeMonitor(localMouseMonitor) }
         if let globalMouseMonitor { NSEvent.removeMonitor(globalMouseMonitor) }
         localMouseMonitor = nil
@@ -100,22 +114,163 @@ final class MascotMenuController: NSObject {
         hud?.close()
         hud = nil
         preferredChatLeft = nil
+        landing?.cancel(); landing = nil
+        ghost?.close(); ghost = nil
+        dragStart = nil; dragFrame = nil; nearSlot = false
+        chatWindowState.detached = false
+        chatWindowState.expanded = false
     }
 
     @objc private func reposition() {
         guard panel != nil else { return }
+        landing?.cancel(); landing = nil
         let screens = NSScreen.screens
         let index = MenuPlacement.screenIndex(mascot: mascot.frame, screens: screens.map(\.frame))
         guard let screen = index.map({ screens[$0] }) ?? mascot.screen ?? NSScreen.main else { return }
         placePanels(area: screen.visibleFrame)
     }
 
-    private func placePanels(area: CGRect) {
+    private func placePanels(area: CGRect, animate: Bool = false) {
         guard let panel, let hud else { return }
-        let frames = PanelPlacement.frames(mascot: mascot.frame, area: area, preferredLeft: preferredChatLeft)
+        let size = chatWindowState.expanded ? CGSize(width: 680, height: 640) : CGSize(width: 340, height: 480)
+        let frames = PanelPlacement.frames(mascot: mascot.frame, area: area, preferredLeft: preferredChatLeft, chatSize: size)
         preferredChatLeft = frames.chatLeft
-        panel.setFrame(frames.chat, display: true)
+        if !chatWindowState.detached { setFrame(panel, to: frames.chat, animate: animate) }
         hud.setFrame(frames.hud, display: true)
+    }
+
+    @objc private func screenChanged() {
+        reposition()
+        guard chatWindowState.detached, let panel else { return }
+        let screens = NSScreen.screens
+        let index = MenuPlacement.screenIndex(mascot: panel.frame, screens: screens.map(\.frame))
+        if let screen = index.map({ screens[$0] }) ?? NSScreen.main {
+            panel.setFrame(ChatAttachmentPolicy.clamped(panel.frame, to: screen.visibleFrame), display: true)
+        }
+    }
+
+    private func toggleHUD() {
+        guard let hud, let metrics else { return }
+        if hud.isVisible { hud.orderOut(nil); metrics.stop(); services.runningContextTokens = nil; services.runningContextModelName = nil }
+        else {
+            hud.orderFront(nil)
+            metrics.start(energySaving: services.settings?.energy.enabled ?? true) { [weak services] in
+                await services?.modelStatus() ?? .unknown
+            }
+        }
+    }
+
+    private func toggleAttachment() {
+        if chatWindowState.detached { attach() }
+        else { chatWindowState.detached = true }
+    }
+
+    private func toggleExpansion() {
+        guard let panel else { return }
+        chatWindowState.expanded.toggle()
+        if chatWindowState.detached {
+            let size = chatWindowState.expanded ? CGSize(width: 680, height: 640) : CGSize(width: 340, height: 480)
+            let candidate = CGRect(x: panel.frame.minX, y: panel.frame.maxY - size.height, width: size.width, height: size.height)
+            let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? candidate
+            setFrame(panel, to: ChatAttachmentPolicy.clamped(candidate, to: area), animate: true)
+        } else {
+            let area = (mascot.screen ?? NSScreen.main)?.visibleFrame ?? mascot.frame
+            placePanels(area: area, animate: true)
+        }
+    }
+
+    private func setFrame(_ panel: NSPanel, to frame: CGRect, animate: Bool) {
+        guard animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            panel.setFrame(frame, display: true); return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            panel.animator().setFrame(frame, display: true)
+        }
+    }
+
+    private func handleDrag(_ phase: ChatDragPhase, point: CGPoint) {
+        guard let panel else { return }
+        switch phase {
+        case .began:
+            landing?.cancel(); landing = nil
+            dragStart = point; dragFrame = panel.frame
+        case .changed:
+            guard let start = dragStart, let original = dragFrame else { return }
+            if !chatWindowState.detached {
+                guard ChatAttachmentPolicy.shouldDetach(from: start, to: point) else { return }
+                chatWindowState.detached = true
+            }
+            let proposed = original.offsetBy(dx: point.x - start.x, dy: point.y - start.y)
+            let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? panel.screen ?? NSScreen.main
+            let frame = screen.map { ChatAttachmentPolicy.clamped(proposed, to: $0.visibleFrame) } ?? proposed
+            panel.setFrame(frame, display: true)
+            if let slot = attachmentFrame() {
+                let wasNear = nearSlot
+                nearSlot = ChatAttachmentPolicy.isNearSlot(frame, slot: slot)
+                if nearSlot {
+                    showGhost(at: slot)
+                    if !wasNear { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+                } else { hideGhost() }
+            }
+        case .ended:
+            dragStart = nil; dragFrame = nil
+            if nearSlot { attach() } else { hideGhost() }
+            nearSlot = false
+        }
+    }
+
+    private func attachmentFrame() -> CGRect? {
+        let screens = NSScreen.screens
+        let index = MenuPlacement.screenIndex(mascot: mascot.frame, screens: screens.map(\.frame))
+        guard let screen = index.map({ screens[$0] }) ?? mascot.screen ?? NSScreen.main else { return nil }
+        let size = chatWindowState.expanded ? CGSize(width: 680, height: 640) : CGSize(width: 340, height: 480)
+        return PanelPlacement.frames(mascot: mascot.frame, area: screen.visibleFrame, preferredLeft: preferredChatLeft, chatSize: size).chat
+    }
+
+    private func showGhost(at frame: CGRect) {
+        if ghost == nil {
+            let window = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.isOpaque = false; window.backgroundColor = .clear; window.hasShadow = false
+            window.ignoresMouseEvents = true; window.level = .floating
+            window.collectionBehavior = mascot.collectionBehavior
+            let color = InterfaceTheme(palette: services.characterPalette).primary
+            window.contentView = NSHostingView(rootView: CutCornerShape().stroke(color.opacity(0.8), lineWidth: 2).shadow(color: color.opacity(0.8), radius: 8))
+            ghost = window
+        }
+        ghost?.setFrame(frame, display: true)
+        ghost?.orderFrontRegardless()
+    }
+
+    private func hideGhost() { ghost?.close(); ghost = nil }
+
+    private func attach() {
+        guard let panel, let target = attachmentFrame() else { return }
+        hideGhost()
+        landing?.cancel()
+        chatWindowState.detached = false
+        let start = panel.frame
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            panel.setFrame(target, display: true)
+            return
+        }
+        landing = Task { @MainActor [weak self, weak panel] in
+            for step in 1...12 {
+                guard !Task.isCancelled, let panel else { return }
+                let progress = Double(step) / 12
+                let factor = 1 - exp(-7 * progress) * cos(10 * progress)
+                let frame = CGRect(x: start.minX + (target.minX - start.minX) * factor,
+                                   y: start.minY + (target.minY - start.minY) * factor,
+                                   width: start.width + (target.width - start.width) * factor,
+                                   height: start.height + (target.height - start.height) * factor)
+                panel.setFrame(frame, display: true)
+                try? await Task.sleep(for: .milliseconds(15))
+            }
+            guard !Task.isCancelled else { return }
+            panel?.setFrame(target, display: true)
+            self?.landing = nil
+        }
     }
 
     private func updateHitTesting() {

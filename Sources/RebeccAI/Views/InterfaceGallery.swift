@@ -7,6 +7,8 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
     private var window: NSPanel?
     private let phrasePanel = PhrasePanel()
     private let state = GalleryState()
+    private var anchor: NSPanel?
+    private var panelController: MascotMenuController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 760, height: 460),
@@ -14,14 +16,26 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
         window.title = "UI Gallery"
         window.delegate = self
         phrasePanel.onOpen = { [weak self] text in self?.state.openedPhrase = text }
-        window.contentView = NSHostingView(rootView: InterfaceGallery(state: state) { [weak self, weak window] in
+        window.contentView = NSHostingView(rootView: InterfaceGallery(state: state, showBubble: { [weak self, weak window] in
             guard let self, let window else { return }
             self.phrasePanel.show(GalleryState.example, beside: window, palette: nil)
-        })
+        }, showAttachedChat: { [weak self] in self?.showAttachedChat(approval: false) },
+           showApprovalChat: { [weak self] in self?.showAttachedChat(approval: true) }))
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         self.window = window
+    }
+
+    private func showAttachedChat(approval: Bool) {
+        guard panelController == nil, let area = NSScreen.main?.visibleFrame else { return }
+        let anchor = NSPanel(contentRect: CGRect(x: area.maxX - 176, y: area.minY + 16, width: 160, height: 200),
+                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        self.anchor = anchor
+        let controller = MascotMenuController(mascot: anchor, services: state.services, chat: state.chat, openCenter: {})
+        panelController = controller
+        controller.toggle()
+        if approval { state.requestApproval() }
     }
 
     func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }
@@ -45,6 +59,9 @@ private final class GalleryState: ObservableObject {
         services.approvals.inlineEnabled = true
         chat.lines = [ChatLine(role: "Вы", text: "Покажи результат"),
                       ChatLine(role: "Инструмент", text: "read_text: данные получены")]
+        chat.estimatedContext = 1350
+        chat.lastTelemetry = OllamaTelemetry(promptTokens: 1210, generatedTokens: 96, generationNanoseconds: 3_000_000_000)
+        chat.speedHistory = [26, 28, 25, 32]
         services.stressLabel = "Нагрузка: 4/4"
         services.stressLevel = 4
         metrics.cpu = "34%"; metrics.cpuRatio = 0.34
@@ -73,6 +90,8 @@ private final class GalleryState: ObservableObject {
 private struct InterfaceGallery: View {
     @ObservedObject var state: GalleryState
     let showBubble: () -> Void
+    let showAttachedChat: () -> Void
+    let showApprovalChat: () -> Void
     private var alternate: CharacterPalette? {
         let data = Data(##"{"primary":"#A5D8FF","secondary":"#FFB86C","danger":"#FF5555","background":"#17202A"}"##.utf8)
         return try? JSONDecoder().decode(CharacterPalette.self, from: data)
@@ -116,6 +135,8 @@ private struct InterfaceGallery: View {
             Button("Показать облачко", action: showBubble)
             Button("Показать HUD") { state.showHUD = true }
             Button("Показать чат") { state.showChat = true }
+            Button("Проверить прикрепление") { showAttachedChat() }
+            Button("Проверить прикрепление с подтверждением") { showApprovalChat() }
             if !state.openedPhrase.isEmpty { Text(state.openedPhrase).accessibilityIdentifier("openedPhrase") }
             }
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

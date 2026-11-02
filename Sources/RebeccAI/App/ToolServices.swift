@@ -10,6 +10,8 @@ final class ToolServices: ObservableObject {
     @Published var stressLabel = "Нагрузка: нет данных"
     @Published var stressDetails = ""
     @Published var stressLevel: Int?
+    @Published var runningContextTokens: Int?
+    @Published var runningContextModelName: String?
     @Published var characterPalette: CharacterPalette?
     private let log: ToolLog
     private let runner: ToolRunner
@@ -18,7 +20,7 @@ final class ToolServices: ObservableObject {
     private let model: OllamaClient
     private let coordinator: OllamaCoordinator
     private var task: Task<Void, Never>?
-    var settings: Settings?
+    @Published var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
     var speechStyle: String?
     var conversationGuidance: String?
@@ -45,17 +47,25 @@ final class ToolServices: ObservableObject {
     }
 
     func modelStatus() async -> HUDOllamaStatus {
-        guard let settings else { return .unknown }
+        guard let settings else { runningContextTokens = nil; runningContextModelName = nil; return .unknown }
         do {
             let name = settings.model.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            if try await model.isModelLoaded(name) { return .loaded }
-            if let last = name.split(separator: "/").last, !last.contains(":"),
-               try await model.isModelLoaded(name + ":latest") { return .loaded }
+            let runtime = try await model.runningModel(name)
+            guard self.settings?.model.name == settings.model.name else {
+                runningContextTokens = nil; runningContextModelName = nil; return .unknown
+            }
+            if let runtime {
+                runningContextTokens = runtime.contextTokens
+                runningContextModelName = settings.model.name
+                return .loaded
+            }
+            runningContextTokens = nil
+            runningContextModelName = nil
             return .unloaded
         }
-        catch OllamaError.unavailable { return .offline }
-        catch OllamaError.timeout { return .offline }
-        catch { return .unknown }
+        catch OllamaError.unavailable { runningContextTokens = nil; runningContextModelName = nil; return .offline }
+        catch OllamaError.timeout { runningContextTokens = nil; runningContextModelName = nil; return .offline }
+        catch { runningContextTokens = nil; runningContextModelName = nil; return .unknown }
     }
 
     func start(name: String, arguments: [String: ToolValue]) {
@@ -80,7 +90,9 @@ final class ToolServices: ObservableObject {
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
               onStatus: @MainActor (String) -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
-              onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in }) async throws -> ToolLoopResult {
+              onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
+              onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
+              onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in }) async throws -> ToolLoopResult {
         let options = settings?.model ?? ModelSettings()
         let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
                                   desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
@@ -95,7 +107,9 @@ final class ToolServices: ObservableObject {
             let personaEnabled = settings?.conversationPersonaEnabled ?? true
             let userName = settings?.userNames?.randomElement()
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, onDelta: onDelta)
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, onDelta: onDelta, onEstimate: { estimate in
+                    await onEstimate(estimate, options.contextTokens, options.name)
+                }, onTelemetry: onTelemetry)
             }
             await collectAuditWarning()
             return result

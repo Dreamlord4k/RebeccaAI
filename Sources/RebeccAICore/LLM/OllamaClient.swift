@@ -5,9 +5,10 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
     public let content: String
     public let toolCalls: [OllamaToolCall]?
     public let toolName: String?
+    public let telemetry: OllamaTelemetry?
     enum CodingKeys: String, CodingKey { case role, content, toolCalls = "tool_calls", toolName = "tool_name" }
-    public init(role: String, content: String, toolCalls: [OllamaToolCall]? = nil, toolName: String? = nil) {
-        self.role = role; self.content = content; self.toolCalls = toolCalls; self.toolName = toolName
+    public init(role: String, content: String, toolCalls: [OllamaToolCall]? = nil, toolName: String? = nil, telemetry: OllamaTelemetry? = nil) {
+        self.role = role; self.content = content; self.toolCalls = toolCalls; self.toolName = toolName; self.telemetry = telemetry
     }
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -15,6 +16,7 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
         content = try container.decodeIfPresent(String.self, forKey: .content) ?? ""
         toolCalls = try container.decodeIfPresent([OllamaToolCall].self, forKey: .toolCalls)
         toolName = try container.decodeIfPresent(String.self, forKey: .toolName)
+        telemetry = nil
     }
 }
 public struct OllamaToolCall: Codable, Equatable, Sendable {
@@ -46,6 +48,10 @@ public struct OllamaHTTPResponse: Sendable {
     public let data: Data
     public init(status: Int, data: Data) { self.status = status; self.data = data }
 }
+public struct OllamaModelRuntime: Sendable, Equatable {
+    public let contextTokens: Int?
+    public init(contextTokens: Int?) { self.contextTokens = contextTokens }
+}
 public protocol OllamaTransport: Sendable {
     func send(_ request: URLRequest) async throws -> OllamaHTTPResponse
 }
@@ -74,7 +80,9 @@ public struct OllamaClient: Sendable {
         do {
             let result = try JSONDecoder().decode(ChatResponse.self, from: response)
             guard result.done, result.message.role == "assistant" else { throw OllamaError.invalidResponse }
-            return result.message
+            let message = result.message
+            return OllamaMessage(role: message.role, content: message.content, toolCalls: message.toolCalls, toolName: message.toolName,
+                                 telemetry: result.telemetry)
         } catch let error as OllamaError { throw error }
         catch { throw OllamaError.invalidResponse }
     }
@@ -123,10 +131,19 @@ public struct OllamaClient: Sendable {
         }
     }
     public func isModelLoaded(_ name: String) async throws -> Bool {
+        try await runningModel(name) != nil
+    }
+    public func runningModel(_ name: String) async throws -> OllamaModelRuntime? {
         let data = try await send(path: "api/ps", method: "GET", body: nil, timeout: 3)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let models = json["models"] as? [[String: Any]] else { throw OllamaError.invalidResponse }
-        return models.contains { ($0["name"] as? String) == name || ($0["model"] as? String) == name }
+        let normalized = name.split(separator: "/").last.map { $0.contains(":") ? name : name + ":latest" } ?? name
+        guard let selected = models.first(where: {
+            let value = ($0["name"] as? String) ?? ($0["model"] as? String)
+            return value == name || value == normalized || ($0["model"] as? String) == name || ($0["model"] as? String) == normalized
+        }) else { return nil }
+        let length = (selected["context_length"] as? Int).flatMap { $0 > 0 ? $0 : nil }
+        return OllamaModelRuntime(contextTokens: length)
     }
     private func send(path: String, method: String, body: Data?, timeout: TimeInterval) async throws -> Data {
         var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
@@ -158,4 +175,15 @@ private struct ChatRequest: Encodable {
     let stream: Bool
     let think = false
 }
-private struct ChatResponse: Decodable { let message: OllamaMessage; let done: Bool }
+private struct ChatResponse: Decodable {
+    let message: OllamaMessage
+    let done: Bool
+    let prompt_eval_count: Int?
+    let eval_count: Int?
+    let eval_duration: Int64?
+
+    var telemetry: OllamaTelemetry? {
+        guard prompt_eval_count != nil || eval_count != nil || eval_duration != nil else { return nil }
+        return OllamaTelemetry(promptTokens: prompt_eval_count, generatedTokens: eval_count, generationNanoseconds: eval_duration)
+    }
+}

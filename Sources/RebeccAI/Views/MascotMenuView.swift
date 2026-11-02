@@ -5,17 +5,26 @@ struct MascotMenuView: View {
     @ObservedObject var services: ToolServices
     @ObservedObject var approvals: ApprovalCoordinator
     @ObservedObject var chat: ChatViewModel
+    @ObservedObject var windowState: ChatWindowState
 
     var body: some View {
         let theme = InterfaceTheme(palette: services.characterPalette)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Чат").font(.headline)
+                Text("Чат").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(ChatDragHandle { phase, point in windowState.drag?(phase, point) })
                 Spacer()
+                Button(windowState.expanded ? "Свернуть" : "Развернуть") { windowState.toggleExpansion?() }
+                    .font(.caption)
+                Button(windowState.detached ? "Прикрепить" : "Отделить") { windowState.toggleAttachment?() }
+                    .font(.caption)
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть чат")
             }
-            ChatTimeline(chat: chat, approvals: approvals, theme: theme)
+            HStack(alignment: .top, spacing: 10) {
+                if windowState.expanded { ChatMetricsStrip(chat: chat, services: services, theme: theme) }
+                ChatTimeline(chat: chat, approvals: approvals, theme: theme)
+            }
             if !chat.message.isEmpty {
                 Text(chat.message).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
