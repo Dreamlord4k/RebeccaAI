@@ -2,6 +2,7 @@ import Foundation
 
 public enum SettingsLoadResult: Equatable, Sendable {
     case ready(Settings)
+    case invalid(Settings, errors: [String])
     case recovered(Settings, backup: URL)
     case unsupportedVersion(Int)
 }
@@ -39,9 +40,10 @@ public actor SettingsStore {
         }
         do {
             let settings = try JSONDecoder().decode(Settings.self, from: data)
-            guard settings.validationErrors().isEmpty else { throw SettingsStoreError.invalidSettings(settings.validationErrors()) }
+            let errors = settings.validationErrors()
             loaded = true
             lastRead = data
+            guard errors.isEmpty else { return .invalid(settings, errors: errors) }
             return .ready(settings.normalized())
         } catch {
             let backup = file.deletingLastPathComponent().appendingPathComponent(

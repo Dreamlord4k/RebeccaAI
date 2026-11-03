@@ -20,6 +20,21 @@ func settingsStoreChecks() async -> [(String, Bool)] {
         let restarted = try await SettingsStore(file: file).load()
         let serialized = restarted == .ready(a) || restarted == .ready(b)
 
+        var invalid = Settings(); invalid.liveliness = 5; invalid.model.name = "custom-model"
+        let invalidData = try JSONEncoder().encode(invalid)
+        try invalidData.write(to: file, options: .atomic)
+        let invalidStore = SettingsStore(file: file)
+        let invalidResult = try await invalidStore.load()
+        var invalidPreserved = false
+        if case let .invalid(loaded, errors) = invalidResult, errors == ["liveliness"] {
+            let unchanged = try Data(contentsOf: file) == invalidData
+            invalidPreserved = loaded.liveliness == 5 && loaded.model.name == "custom-model" && unchanged
+            var fixed = loaded; fixed.liveliness = 2
+            try await invalidStore.save(fixed)
+            let fixedReload = try await SettingsStore(file: file).load()
+            invalidPreserved = invalidPreserved && fixedReload == .ready(fixed.normalized())
+        }
+
         let corrupt = Data("{broken".utf8)
         try corrupt.write(to: file, options: .atomic)
         let recoveryStore = SettingsStore(file: file)
@@ -54,6 +69,7 @@ func settingsStoreChecks() async -> [(String, Bool)] {
         return [
             ("missing settings use defaults", first == .ready(Settings())),
             ("concurrent saves persist valid settings across restart", serialized),
+            ("invalid field preserves other settings and can be fixed", invalidPreserved),
             ("corrupt settings preserved in backup", backupPreserved),
             ("future version is read-only", futureResult == .unsupportedVersion(2) && blocked && futurePreserved),
             ("external changes prevent overwrite", conflict),

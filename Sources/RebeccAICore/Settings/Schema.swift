@@ -1,6 +1,9 @@
 import Foundation
 
 public struct Settings: Codable, Equatable, Sendable {
+    // Version policy: add new fields with decodeIfPresent/defaults and keep old
+    // files readable; bump schemaVersion only for a breaking migration. A future
+    // version is loaded read-only and is never overwritten.
     public static let currentVersion = 1
     public var schemaVersion = currentVersion
     public var liveliness = 2

@@ -43,6 +43,12 @@ final class SettingsViewModel: ObservableObject {
                 readOnly = false
                 reset()
                 onApplied?(settings)
+            case .invalid(let settings, let fieldErrors):
+                saved = settings
+                readOnly = false
+                reset()
+                errors = fieldErrors
+                message = "Некоторые поля настроек неверны. Исправьте их и сохраните; исходный файл не изменён."
             case .recovered(let settings, let backup):
                 saved = settings
                 readOnly = false

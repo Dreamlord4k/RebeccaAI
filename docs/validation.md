@@ -846,3 +846,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: отмена approval/выполнения не запускает действие, существующие проверки queue/cancel сохранены; повторный поздний результат не создаёт второй успех (audit завершается один раз).
 - PASS: сообщение timeout по-прежнему говорит, что действие могло частично выполниться; UI не обещает остановку уже переданного OS эффекта.
 - NOT TESTED: ручная отмена в реальном окне подтверждения и системный вызов, игнорирующий cancellation; проверены Runner, подставные approver/tool и ChatViewModel.
+
+## U7.1.14 — Восстановление настроек и миграции (2026-11-03)
+
+- HEAD перед задачей: `c4f3261`. Проверки: `RebeccAICoreChecks` — 342/342 PASS (`.build/u7.1/u7114-after.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7114-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7114-ui.log`).
+- PASS: семантически невалидное поле (`liveliness = 5`) даёт `.invalid(settings, errors)`, а не defaults: остальные поля (`model.name = custom-model`) сохранены, исходный файл не изменён. После исправления поле сохраняется и перечитывается как `.ready`.
+- PASS: синтаксически битый JSON по-прежнему уходит в backup и defaults; future schemaVersion — read-only и не перезаписывается; внешняя запись в файл даёт `changedOnDisk`.
+- PASS: старые fixtures без новых timeout-полей декодируются с defaults; версия схемы остаётся 1, новые поля обязаны использовать `decodeIfPresent`/defaults (комментарий в Schema).
+- NOT TESTED: ручное редактирование `settings.json` и сохранение через реальное окно настроек; проверены Store, ViewModel-ветка и сборка.
