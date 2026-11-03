@@ -100,6 +100,38 @@ public struct ToolLoop: Sendable {
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    private func ensureDailyFolder(relativePath: String, settings: ObsidianSettings,
+                                   context: ToolContext) async throws -> Bool {
+        let folder = (relativePath as NSString).deletingLastPathComponent
+        guard !folder.isEmpty else { return false }
+        var current = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
+        guard current.isDirectory else { throw ObsidianError.unconfigured }
+        var created = false
+        for component in folder.split(separator: "/") {
+            try Task.checkCancellation()
+            let candidate = URL(fileURLWithPath: current.resolvedPath).appendingPathComponent(String(component))
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                let existing = try FileTarget.resolve(candidate.path, allowDirectory: true)
+                guard existing.isDirectory else { throw ObsidianError.invalidFile }
+                current = existing
+                continue
+            }
+            let scope = WriteScope(directoryPaths: [candidate.path])
+            _ = try await runner.invoke(name: "create_directory", arguments: ["path": .string(candidate.path)],
+                                        source: .llm, context: context.withWriteScope(scope))
+            current = try FileTarget.resolve(candidate.path, allowDirectory: true)
+            created = true
+        }
+        return created
+    }
+
+    private func isInsideVault(_ path: String, boundary: FileTarget) -> Bool {
+        guard path.hasPrefix("/") else { return true }
+        let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+        let prefix = boundary.resolvedPath == "/" ? "/" : boundary.resolvedPath + "/"
+        return resolved == boundary.resolvedPath || resolved.hasPrefix(prefix)
+    }
+
     private func aggregate(reply: String, notes: [String], completed: [String],
                            unresolved: [String: String], outputTruncated: Bool,
                            actionRoute: Bool) -> String {
@@ -229,9 +261,22 @@ public struct ToolLoop: Sendable {
             return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
         }
         let dailyPath = (simpleTodayCreation || lowerInput.contains("daily")) ? try DailyTarget.relativePath(settings: context.obsidian) : nil
-        let dailyWrite = dailyPath != nil && ["созда", "запиш", "записа", "добав", "измени"].contains { lowerInput.contains($0) }
+        let dailyWrite = dailyPath != nil && (simpleTodayCreation || CommandVerb.startsWriting(text))
+        var dailyFolderCreated = false
+        var dailyFolderNote: String?
+        if dailyWrite, let dailyPath, let settings = context.obsidian {
+            do {
+                dailyFolderCreated = try await ensureDailyFolder(relativePath: dailyPath, settings: settings, context: context)
+                if !(dailyPath as NSString).deletingLastPathComponent.isEmpty {
+                    dailyFolderNote = dailyFolderCreated ? "Создана папка daily." : "Папка daily уже существует."
+                }
+            } catch {
+                let honest = "Не удалось создать папку daily: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+            }
+        }
         var trustedWritePaths: [String] = []
-        if (simpleTodayCreation || dailyWrite), let dailyPath, let settings = context.obsidian,
+        if dailyWrite, let dailyPath, let settings = context.obsidian,
            let absolute = try? DailyTarget.absolutePath(relative: dailyPath, settings: settings) {
             trustedWritePaths.append(absolute)
         }
@@ -242,7 +287,7 @@ public struct ToolLoop: Sendable {
             let result: String
             do {
                 _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(path), "text": .string("")], source: .llm, context: context.restrictingVault(to: boundary).withWriteScope(writeScope))
-                result = "Создана сегодняшняя заметка: \(path)."
+                result = "Создана сегодняшняя заметка: \(path)." + (dailyFolderNote.map { " \($0)" } ?? "")
             } catch WriteTextError.exists {
                 result = "Не удалось создать заметку: файл уже существует и не изменён."
             }
@@ -292,7 +337,7 @@ public struct ToolLoop: Sendable {
         var applicationLookup: (name: String, names: [String], incomplete: Bool)?
         var writtenPaths: [String] = []
         var completed: [String] = []
-        var notes: [String] = []
+        var notes: [String] = dailyFolderNote.map { [$0] } ?? []
         var outputTruncated = false
         var replanAttempts = 0
         var expandedReadTools: Set<String> = []
@@ -424,21 +469,26 @@ public struct ToolLoop: Sendable {
                     }
                     if usesVault, let settings = context.obsidian {
                         let boundary = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
-                        invocationContext = invocationContext.restrictingVault(to: boundary)
-                        if let dailyPath, ["read_text", "write_text", "write_txt"].contains(invokedName) {
-                            let resolved = try DailyTarget.absolutePath(relative: dailyPath, settings: settings)
-                            guard case let .string(supplied)? = arguments["path"],
-                                  supplied == dailyPath || supplied == resolved || supplied == settings.vaultPath + "/" + dailyPath else { throw ObsidianError.invalidFile }
-                            arguments["path"] = .string(resolved)
-                        }
-                        if let dailyPath, invokedName == "obsidian_open" {
-                            guard case let .string(file)? = arguments["file"], file == dailyPath else { throw ObsidianError.invalidFile }
-                        }
-                        if dailyPath != nil && ["create_directory", "write_txt", "open_file", "reveal_in_finder"].contains(invokedName) {
-                            throw ToolLoopError.disallowedTool(invokedName)
-                        }
-                        if dailyPath == nil && ["read_text", "write_text", "create_directory", "open_file", "reveal_in_finder"].contains(invokedName),
+                        let supplied: String? = {
+                            if case let .string(path)? = arguments["path"] { return path }
+                            if case let .string(file)? = arguments["file"] { return file }
+                            return nil
+                        }()
+                        let inside = invokedName == "find_files" || supplied.map { isInsideVault($0, boundary: boundary) } ?? true
+                        if inside { invocationContext = invocationContext.restrictingVault(to: boundary) }
+                        if let dailyPath, ["read_text", "write_text", "write_txt"].contains(invokedName),
                            case let .string(path)? = arguments["path"] {
+                            let resolved = try DailyTarget.absolutePath(relative: dailyPath, settings: settings)
+                            if path == dailyPath || path == resolved || path == settings.vaultPath + "/" + dailyPath {
+                                arguments["path"] = .string(resolved)
+                            }
+                        }
+                        if let dailyPath, invokedName == "obsidian_open", case let .string(file)? = arguments["file"],
+                           file != dailyPath, !Self.userMentioned(file, in: text) {
+                            throw ToolLoopError.unverifiedTarget
+                        }
+                        if ["read_text", "write_text", "write_txt", "create_directory", "open_file", "reveal_in_finder", "list_directory"].contains(invokedName),
+                           case let .string(path)? = arguments["path"], !path.hasPrefix("/") {
                             arguments["path"] = .string(try VaultTarget.absolutePath(path, settings: settings))
                         }
                     }

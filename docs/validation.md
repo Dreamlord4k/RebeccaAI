@@ -802,3 +802,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: ошибка сохранения alias оставляет `websiteChoice` и адрес для повтора; после успеха карточка очищается.
 - PASS: журнал пишет `needs_selection` вместо `error`; `ReportedToolRunner` отправляет нейтральное «Требуется выбор», без красной ошибки.
 - NOT TESTED: ручной клик по карточке в реальном окне и живая Ollama; проверены ChatViewModel, Core и сборка приложения.
+
+## U7.1.09 — Daily и границы каждого шага (2026-11-03)
+
+- HEAD перед задачей: `8436797`. Проверки: `RebeccAICoreChecks` — 325/325 PASS (`.build/u7.1/u7109-final3.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7109-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7109-ui.log`).
+- PASS: fast path «Создай сегодняшнюю заметку» создаёт отсутствующую вложенную папку `notes/daily` через `create_directory` до `write_text`; при существующей папке результат явно говорит «Папка daily уже существует», заметка не перезаписывается.
+- PASS: «Прочитай daily и внешний файл» читает внешний файл: vault boundary применяется к конкретной цели, а не ко всему запросу. Относительные пути внутри vault по-прежнему разрешаются через `VaultTarget`; `../` в vault-запросе отвергается.
+- PASS: `list_directory` вне явного boundary отвергается, `find_files` фильтрует результаты за границей, legacy `write_txt` проверяет `vaultBoundary` и не пишет вне vault; внутри vault запись проходит.
+- PASS: `dailyWrite` определяется глаголом намерения (`CommandVerb.startsWriting`), а не подстрокой; «не создавай» больше не включает ожидание daily.
+- NOT TESTED: живой Obsidian/UI и ручная папка daily; проверены изолированные временные vault, настоящий Runner и модели без сети.

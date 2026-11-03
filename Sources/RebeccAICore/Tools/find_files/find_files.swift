@@ -1,3 +1,5 @@
+import Foundation
+
 // rebeccai-tool: FindFilesTool
 public enum FindFilesTool: Tool {
     public static let definition = ToolDefinition(
@@ -17,6 +19,16 @@ public enum FindFilesTool: Tool {
         let limit: Int
         if case let .integer(value)? = arguments.values["limit"] { limit = value } else { limit = 20 }
         let result = try await files.findFiles(query: query, limit: limit)
-        return .object(["paths": .array(result.paths.map { .string($0) }), "truncated": .boolean(result.truncated)])
+        let paths: [String]
+        if let boundary = context.vaultBoundary {
+            let prefix = boundary.resolvedPath == "/" ? "/" : boundary.resolvedPath + "/"
+            paths = result.paths.filter { path in
+                let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+                return resolved == boundary.resolvedPath || resolved.hasPrefix(prefix)
+            }
+        } else {
+            paths = result.paths
+        }
+        return .object(["paths": .array(paths.map { .string($0) }), "truncated": .boolean(result.truncated)])
     }
 }

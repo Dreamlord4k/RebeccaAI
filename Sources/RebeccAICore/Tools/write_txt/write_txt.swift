@@ -1,3 +1,5 @@
+import Foundation
+
 // rebeccai-tool: WriteTextTool
 public enum WriteTextTool: Tool {
     public static let definition = ToolDefinition(name: "write_txt", description: "Write UTF-8 text to a .txt file.",
@@ -9,6 +11,15 @@ public enum WriteTextTool: Tool {
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(path)? = arguments.values["path"], case let .string(text)? = arguments.values["text"] else {
             throw WriteTextError.invalidPath
+        }
+        if let boundary = context.vaultBoundary {
+            let parent = try FileTarget.resolve(URL(fileURLWithPath: path).deletingLastPathComponent().path,
+                                                allowDirectory: true)
+            let prefix = boundary.resolvedPath == "/" ? "/" : boundary.resolvedPath + "/"
+            guard parent.resolvedPath == boundary.resolvedPath || parent.resolvedPath.hasPrefix(prefix) else {
+                throw ObsidianError.outsideVault
+            }
+            try boundary.revalidate()
         }
         let overwrite = arguments.values["overwrite"] == .boolean(true)
         let plan = try PreparedTextWrite.prepare(path: path, text: text, overwrite: overwrite)

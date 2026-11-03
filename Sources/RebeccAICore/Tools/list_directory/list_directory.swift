@@ -7,13 +7,18 @@ public enum ListDirectoryTool: Tool {
         ToolField(name: "offset", description: "Index of first entry, default 0.", type: .integer, required: false, minimum: 0, maximum: 5000),
     ], risk: .read, routingKeywords: ["файл", "папк", "каталог", "текст", "заметк", "daily", "obsidian", ".md", ".txt"], ui: ToolUI(title: "Посмотреть папку", fieldLabels: ["path": "Путь", "offset": "Смещение"]))
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
-        try list(arguments: arguments)
+        try list(arguments: arguments, context: context)
     }
-    private static func list(arguments: ToolArguments) throws -> ToolValue {
+    private static func list(arguments: ToolArguments, context: ToolContext) throws -> ToolValue {
         guard case let .string(path)? = arguments.values["path"], path.hasPrefix("/"), !path.utf8.contains(0) else { throw ReadTextError.invalidPath }
         let offset: Int
         if case let .integer(value)? = arguments.values["offset"] { offset = value } else { offset = 0 }
         let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+        if let boundary = context.vaultBoundary {
+            let prefix = boundary.resolvedPath == "/" ? "/" : boundary.resolvedPath + "/"
+            guard url.path == boundary.resolvedPath || url.path.hasPrefix(prefix) else { throw ObsidianError.outsideVault }
+            try boundary.revalidate()
+        }
         guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { throw ReadTextError.invalidPath }
         var accessError: (any Error)?
         guard let iterator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsSubdirectoryDescendants], errorHandler: { _, error in

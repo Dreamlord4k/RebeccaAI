@@ -463,7 +463,7 @@ conventional commit. Делать по одной задаче в порядке
   проходит общий runner/events/history, busy и ошибка alias не теряют карточку.
   **Готово:** read→выбор→оставшийся шаг, cancel, двойной клик, busy, ошибка
   сохранения проверены; нет дублирования действий; needs_selection не красная ошибка.
-- [ ] **U7.1.09 — Daily и границы каждого шага.** `Core/System/{DailyTarget,VaultTarget}.swift`,
+- [x] **U7.1.09 — Daily и границы каждого шага.** `Core/System/{DailyTarget,VaultTarget}.swift`,
   `Core/LLM/ToolLoop.swift`, `Tools/{create_directory,write_text,write_txt,list_directory,find_files}/`.
   Создавать отсутствующую daily-папку безопасно через runner; существующая папка
   имеет явный результат. Scope vault относится к своей цели, не ко всему запросу.
