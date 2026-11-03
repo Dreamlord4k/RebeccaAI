@@ -25,6 +25,19 @@ public enum CommandVerb {
         let pattern = #"(?<![\p{L}\p{N}_])"# + alternatives(verbs) + #"(?![\p{L}\p{N}_])"#
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
+    /// Ordered action-verb matches used to bind paths to their own request clause.
+    static func actionRanges(in text: String) -> [NSRange] {
+        ranges(for: opening + writing + execution + presentation + other, in: text)
+    }
+    static func openingRanges(in text: String) -> [NSRange] {
+        ranges(for: opening, in: text)
+    }
+    private static func ranges(for verbs: [String], in text: String) -> [NSRange] {
+        let pattern = #"(?<![\p{L}\p{N}_])"# + alternatives(verbs) + #"(?![\p{L}\p{N}_])"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        let ns = text as NSString
+        return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range)
+    }
     public static func isHowTo(_ text: String) -> Bool {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return howToStarters.contains { value.hasPrefix($0) }

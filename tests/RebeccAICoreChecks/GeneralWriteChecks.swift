@@ -78,6 +78,26 @@ func generalWriteChecks() async -> [(String, Bool)] {
         let injectionBlocked = !FileManager.default.fileExists(atPath: outside.path) &&
             injectionResult?.reply.contains("не разрешена текущим запросом") == true
 
+        let orderOut = dir.appendingPathComponent("order-out.md")
+        let orderSecret = dir.appendingPathComponent("order-secret.md")
+        let actionSecret = dir.appendingPathComponent("action-secret.md")
+        let orderScope = WriteScope.from(userText: "Запиши в \(orderOut.path), затем прочитай \"\(orderSecret.path)\"")
+        let actionScope = WriteScope.from(userText: "Запиши привет, затем прочитай \(actionSecret.path)")
+        var orderWritten = false, orderBlocked = false, actionBlocked = false
+        do {
+            _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(orderOut.path), "text": .string("ok")],
+                                        source: .llm, context: ToolContext(writeScope: orderScope))
+            orderWritten = true
+        } catch {}
+        do {
+            _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(orderSecret.path), "text": .string("no")],
+                                        source: .llm, context: ToolContext(writeScope: orderScope))
+        } catch ToolRunnerError.unrequestedWrite { orderBlocked = true } catch {}
+        do {
+            _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(actionSecret.path), "text": .string("no")],
+                                        source: .llm, context: ToolContext(writeScope: actionScope))
+        } catch ToolRunnerError.unrequestedWrite { actionBlocked = true } catch {}
+
         let readOnly = WriteScope.from(userText: "Прочитай /tmp/a")
         let explicit = WriteScope.from(userText: "Запиши привет в /tmp/b")
         let compound = WriteScope.from(userText: "Прочитай /tmp/a и сохрани пересказ в /tmp/b")
@@ -86,6 +106,8 @@ func generalWriteChecks() async -> [(String, Bool)] {
         let daily = WriteScope.from(userText: "Создай daily", additionalFilePaths: ["/tmp/daily.md"])
         let negated = WriteScope.from(userText: "Не создавай файл /tmp/b")
         let beforeVerb = WriteScope.from(userText: "В /tmp/b запиши привет")
+        let createOpen = WriteScope.from(userText: "Создай и открой /tmp/create-open.md")
+        let quotedLabel = WriteScope.from(userText: "Запиши в \"файл /tmp/labelled.md\"")
         let scopeRules = beforeVerb.permitsFile("/tmp/b") && !negated.permitsFile("/tmp/b") &&
             !readOnly.permitsFile("/tmp/b") && !readOnly.permitsFile("/tmp/a") &&
             explicit.permitsFile("/tmp/b") && !explicit.permitsFile("/tmp/a") &&
@@ -93,13 +115,17 @@ func generalWriteChecks() async -> [(String, Bool)] {
             directory.permitsDirectory("/tmp/reports") && directory.permitsDirectory("/tmp") &&
             !directory.permitsDirectory("/tmp/other") && !directory.permitsFile("/tmp/reports/note.md") &&
             directoryFile.permitsFile("/tmp/reports/notice.md") && !directoryFile.permitsFile("/tmp/other/notice.md") &&
-            daily.permitsFile("/tmp/daily.md")
+            daily.permitsFile("/tmp/daily.md") && createOpen.permitsFile("/tmp/create-open.md") &&
+            quotedLabel.permitsFile("/tmp/labelled.md")
         return [
             ("write rejects symlink and ambiguous replacement", symlinkRejected && duplicateRejected),
             ("Markdown create and guarded replacement", current == "Привет друг" && duplicateDirectory && noOverwrite && staleRejected && ambiguous && uiDenied),
             ("production runner rejects unrequested file and directory writes", unrequested),
             ("read result cannot grant a new write target", injectionBlocked),
             ("write scope binds explicit paths and daily target", scopeRules),
+            ("write scope keeps textual order and action binding",
+             orderScope.permitsFile(orderOut.path) && !orderScope.permitsFile(orderSecret.path) &&
+             !actionScope.permitsFile(actionSecret.path) && orderWritten && orderBlocked && actionBlocked),
         ]
     } catch { print("General write error: \(error)"); return [("general write fixture", false)] }
 }
