@@ -775,3 +775,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: в UI-проверке реальный `InputTextView` скопировал выделенный текст в NSPasteboard, вставил многострочный текст, выполнил Cmd+A и Cmd+X; Enter (36) и keypad Enter (76) отправляют, Shift+Enter в обоих случаях добавляет новую строку, Esc закрывает; IME marked text не отправляется.
 - PASS: `ChatInput.updateNSView` не трогает текст при marked text и сохраняет selection при внешнем обновлении; поле не отправляет сообщение при вставке, Enter не связан с подтверждением shell (у Allow нет default-action shortcut).
 - NOT TESTED: ручное выделение/копирование длинного ответа в SwiftUI-ленте и контекстное меню в реальном прикреплённом/отдельном окне; проверены Edit menu, InputTextView и сборка приложения.
+
+## U7.1.06 — Quiet без Accessibility (2026-11-03)
+
+- HEAD перед задачей: `94c84ae`. Проверка: `RebeccAICoreChecks` — 315/315 PASS (лог `.build/u7.1/u7106-core.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7106-build.log`).
+- PASS: `FullscreenState.unknown.requiresQuiet` теперь `false`; неизвестное состояние не включает quiet. Явный quiet-app по bundle ID и `quiet.enabled=false` проверены; `liveliness=0` по-прежнему останавливает движение.
+- PASS: `BehaviorPolicy.quietReason` различает активное приложение и fullscreen; HUD показывает «Тихий режим: …» или «Проверка fullscreen недоступна: нет доступа AX».
+- PASS: настройки объясняют отсутствие AX и прямо говорят, что unknown не включает quiet; кнопки запроса/проверки остаются явными, автоматического запроса разрешения нет.
+- NOT TESTED: реальное переключение полноэкранного приложения и выдача/отзыв Accessibility вручную; проверены политика, тексты и сборка.

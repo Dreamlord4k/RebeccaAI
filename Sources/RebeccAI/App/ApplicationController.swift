@@ -63,6 +63,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 if self.tools.interfaceGlitch != offset { self.tools.interfaceGlitch = offset }
             }
             mascotMotion?.onQuietChange = { [weak self] quiet in if quiet { self?.phrasePanel.dismiss() } }
+            mascotMotion?.onQuietStatusChange = { [weak self] status in self?.tools.quietStatus = status }
             stressMonitor.onUpdate = { [weak self, weak view] state, input, onBattery in
                 guard let self, let view else { return }
                 self.tools.stressLabel = state.stale ? "Нагрузка: нет данных" : "Нагрузка: \(state.level)/4"

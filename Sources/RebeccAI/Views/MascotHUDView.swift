@@ -13,6 +13,10 @@ struct MascotHUDView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(services.stressLabel).font(.caption).foregroundStyle(theme.stressAccent(services.stressLevel))
+                        if !services.quietStatus.isEmpty {
+                            Text(services.quietStatus).font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(theme.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
                         gauge("CPU", metrics.cpu, ratio: metrics.cpuRatio, samples: metrics.history.samples, value: \.cpu)
                         row("CPU модели", "Нет данных")
                         row("RAM модели", "Нет данных")

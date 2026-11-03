@@ -10,6 +10,7 @@ final class ToolServices: ObservableObject {
     @Published var stressLabel = "Нагрузка: нет данных"
     @Published var stressDetails = ""
     @Published var stressLevel: Int?
+    @Published var quietStatus = ""
     @Published var interfaceGlitch: CGFloat = 0
     @Published var runningContextTokens: Int?
     @Published var runningContextModelName: String?

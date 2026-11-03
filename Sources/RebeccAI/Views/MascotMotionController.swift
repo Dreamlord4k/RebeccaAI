@@ -8,7 +8,9 @@ final class MascotMotionController {
     private var timer: Timer?
     private var fullscreenTimer: Timer?
     private(set) var quiet = false
+    private(set) var quietStatus = ""
     var onQuietChange: ((Bool) -> Void)?
+    var onQuietStatusChange: ((String) -> Void)?
     var onMotion: ((MascotMotionFrame) -> Void)?
     private var stressLevel = 0
     private var onBattery: Bool?
@@ -52,9 +54,12 @@ final class MascotMotionController {
         observers = []
     }
 
+    private func fullscreenState() -> FullscreenState {
+        settings.quiet.enabled && settings.quiet.fullscreen ? FullscreenAccess.current() : .unknown
+    }
+
     private func currentQuiet() -> Bool {
-        let fullscreen = settings.quiet.enabled && settings.quiet.fullscreen ? FullscreenAccess.current() : .unknown
-        return BehaviorPolicy.isQuiet(settings: settings.quiet, active: activity.current, fullscreen: fullscreen)
+        BehaviorPolicy.isQuiet(settings: settings.quiet, active: activity.current, fullscreen: fullscreenState())
     }
 
     private func checkFullscreen() {
@@ -65,8 +70,22 @@ final class MascotMotionController {
         timer?.invalidate(); timer = nil
         let workspace = NSWorkspace.shared
         let wasQuiet = quiet
-        quiet = currentQuiet()
+        let state = fullscreenState()
+        let reason = BehaviorPolicy.quietReason(settings: settings.quiet, active: activity.current, fullscreen: state)
+        quiet = reason != nil
         if quiet != wasQuiet { onQuietChange?(quiet) }
+        let status: String
+        if let reason {
+            status = "Тихий режим: \(reason.description)"
+        } else if settings.quiet.enabled && settings.quiet.fullscreen && !FullscreenAccess.isTrusted {
+            status = "Проверка fullscreen недоступна: нет доступа AX"
+        } else {
+            status = ""
+        }
+        if status != quietStatus {
+            quietStatus = status
+            onQuietStatusChange?(status)
+        }
         let reduced = workspace.accessibilityDisplayShouldReduceMotion
         let initial = MascotMotion.frame(liveliness: settings.liveliness, quiet: quiet, reduceMotion: reduced, time: 0)
         view?.setMotion(initial)

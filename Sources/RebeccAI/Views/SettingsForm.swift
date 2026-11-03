@@ -55,8 +55,11 @@ struct SettingsForm: View {
             if selection == .quiet { Section("Тихий режим") {
                 Toggle("Включить тихий режим", isOn: $model.draft.quiet.enabled)
                 Toggle("Не отвлекать в полноэкранных приложениях", isOn: $model.draft.quiet.fullscreen)
-                Text(model.fullscreenAccess ? "Доступ к определению полного экрана разрешён." : "Для определения полного экрана нужен доступ в «Универсальном доступе» macOS.")
+                Text(model.fullscreenAccess
+                     ? "Доступ к определению полного экрана разрешён. Неизвестное состояние не включает тихий режим."
+                     : "Проверка полного экрана недоступна без «Универсального доступа» macOS. Неизвестное состояние не включает тихий режим; явные Bundle ID ниже продолжают работать.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Запросить доступ") { FullscreenAccess.request(); model.fullscreenAccess = FullscreenAccess.isTrusted }
                     Button("Проверить доступ") { model.fullscreenAccess = FullscreenAccess.isTrusted }

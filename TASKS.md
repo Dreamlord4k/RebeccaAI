@@ -445,7 +445,7 @@ conventional commit. Делать по одной задаче в порядке
   **Готово:** Cmd+C/V/X/A и контекстное меню проверены в прикреплённом/отдельном
   чате и центре; копия ответа точная, вставка многострочная; Shift+Enter/IME работают;
   вставка не отправляет, выделение не тащит окно, Enter не разрешает shell.
-- [ ] **U7.1.06 — Quiet без AX и объяснение состояния.** `Core/System/{FullscreenState,
+- [x] **U7.1.06 — Quiet без AX и объяснение состояния.** `Core/System/{FullscreenState,
   BehaviorPolicy}.swift`, `App/Adapters/FullscreenAccess.swift`, motion/settings views.
   Unknown fullscreen сам не подавляет поведение (решение пользователя); явные
   quiet-apps сохраняются. Показывать активную причину quiet/недоступности проверки.
