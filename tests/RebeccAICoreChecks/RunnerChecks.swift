@@ -19,6 +19,17 @@ private enum WriteFixture: Tool {
     }
 }
 
+private enum SlowWriteFixture: Tool {
+    static let definition = ToolDefinition(name: "slow_write_fixture", description: "Wait before writing.",
+        fields: [], risk: .write)
+    static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { "Slow write" }
+    static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
+        await RunnerProbe.shared.record(.string("slow_started"))
+        try await Task.sleep(nanoseconds: 150_000_000)
+        return .boolean(true)
+    }
+}
+
 private enum SlowFixture: Tool {
     static let definition = ToolDefinition(name: "slow_fixture", description: "Wait briefly.", fields: [], risk: .read)
     static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
@@ -70,7 +81,7 @@ private func waitUntil(_ predicate: @escaping () async -> Bool) async -> Bool {
 }
 
 func runnerChecks() async -> [(String, Bool)] {
-    let registry = ToolRegistry([RegisteredTool(WriteFixture.self), RegisteredTool(SlowFixture.self)])
+    let registry = ToolRegistry([RegisteredTool(WriteFixture.self), RegisteredTool(SlowFixture.self), RegisteredTool(SlowWriteFixture.self)])
     let approval = TestApprover(answer: true, delay: 100_000_000)
     let audit = TestAudit()
     let runner = ToolRunner(registry: registry, approver: approval, audit: audit)
@@ -96,6 +107,18 @@ func runnerChecks() async -> [(String, Bool)] {
     let failAudit = ToolRunner(registry: registry, approver: TestApprover(answer: true), audit: TestAudit(fail: true))
     do { _ = try await failAudit.invoke(name: "write_fixture", arguments: changed, source: .ui) } catch {}
     let noneAfterAuditFailure = await RunnerProbe.shared.values.isEmpty
+
+    let budgetApproval = TestApprover(answer: true, delay: 80_000_000)
+    let budgetRunner = ToolRunner(registry: registry, approver: budgetApproval,
+                                  audit: TestAudit(), timeoutNanoseconds: 120_000_000)
+    await RunnerProbe.shared.reset()
+    let budgetStart = ProcessInfo.processInfo.systemUptime
+    var budgetTimedOut = false
+    do { _ = try await budgetRunner.invoke(name: "slow_write_fixture", arguments: [:], source: .ui) }
+    catch ToolRunnerError.timeout { budgetTimedOut = true } catch {}
+    let budgetElapsed = ProcessInfo.processInfo.systemUptime - budgetStart
+    let singleDeadline = budgetTimedOut && budgetElapsed < 0.17
+    await RunnerProbe.shared.reset()
 
     let timed = ToolRunner(registry: registry, approver: TestApprover(answer: true, delay: 200_000_000),
                            audit: TestAudit(), timeoutNanoseconds: 20_000_000)
@@ -172,6 +195,7 @@ func runnerChecks() async -> [(String, Bool)] {
         ("denied write does not run", deniedCorrectly && noneAfterDenial),
         ("audit failure prevents action", noneAfterAuditFailure),
         ("approval timeout prevents action", timeout && noneAfterTimeout),
+        ("approval and execution share one deadline", singleDeadline),
         ("tool runner uses configured timeout and rejects invalid value", configuredResult == .boolean(true) && invalidTimeout),
         ("cancelled approval prevents action", approvalStarted && approvalCancelled && noneAfterCancel),
         ("full queue rejects another call", started && overflow),

@@ -838,3 +838,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: negative cache для недоступной директории живёт ограниченное время (тест 20 мс), затем повторный скан; вечного подавления нет.
 - PASS: identity перед запуском по-прежнему проверяется (`candidate.id`, bundle identifier из свежего Info.plist, `FileTarget`).
 - NOT TESTED: реальный запуск Finder/обновлённого приложения и TCC-отказ на пользовательской папке; проверены сканирование, кэш и сборка.
+
+## U7.1.13 — Честные deadlines и отмена (2026-11-03)
+
+- HEAD перед задачей: `b97f5eb`. Проверки: `RebeccAICoreChecks` — 341/341 PASS (`.build/u7.1/u7113-after.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7113-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7113-ui.log`).
+- PASS: approval и execute делят один monotonic deadline; при задержке approval 80 мс и timeout 120 мс медленная запись завершается timeout около 120 мс, а не после второго полного таймаута. Старый двухтаймаутный сценарий не воспроизводится.
+- PASS: отмена approval/выполнения не запускает действие, существующие проверки queue/cancel сохранены; повторный поздний результат не создаёт второй успех (audit завершается один раз).
+- PASS: сообщение timeout по-прежнему говорит, что действие могло частично выполниться; UI не обещает остановку уже переданного OS эффекта.
+- NOT TESTED: ручная отмена в реальном окне подтверждения и системный вызов, игнорирующий cancellation; проверены Runner, подставные approver/tool и ChatViewModel.

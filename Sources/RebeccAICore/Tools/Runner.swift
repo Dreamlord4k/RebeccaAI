@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 
 public enum ToolSource: String, Sendable, Hashable { case ui, text, llm, userSelection, historySelection }
@@ -93,6 +94,7 @@ public struct ToolRunner: Sendable {
             throw ToolRunnerError.invalidArguments("toolTimeoutSeconds")
         }
         let timeout = context.toolTimeoutSeconds.map { UInt64($0) * 1_000_000_000 } ?? timeoutNanoseconds
+        let deadline = DispatchTime.now().uptimeNanoseconds + timeout
         guard let tool = registry.tools[name] else { throw ToolRunnerError.unknownTool }
         let validated: ToolArguments
         do { validated = try tool.definition.validate(arguments) }
@@ -124,12 +126,18 @@ public struct ToolRunner: Sendable {
                                           arguments: validated.values, preview: preview, source: source,
                                           resultOrigins: source == .llm ? context.resultOrigins : [])
             let automatic = tool.definition.risk == .write && tool.definition.automaticApprovalSources.contains(source)
-            let approved = (bypass || automatic) ? true : try await withTimeout(timeout) { try await approver.approve(request) }
+            let approved = (bypass || automatic) ? true : try await withTimeout(remaining(deadline)) { try await approver.approve(request) }
             try Task.checkCancellation()
             guard approved else { throw ToolRunnerError.denied }
         }
         try Task.checkCancellation()
-        return try await withTimeout(timeout) { try await action.execute() }
+        return try await withTimeout(remaining(deadline)) { try await action.execute() }
+    }
+
+    private func remaining(_ deadline: UInt64) throws -> UInt64 {
+        let now = DispatchTime.now().uptimeNanoseconds
+        guard now < deadline else { throw ToolRunnerError.timeout }
+        return deadline - now
     }
 
     private func withTimeout<T: Sendable>(_ timeout: UInt64, _ operation: @escaping @Sendable () async throws -> T) async throws -> T {

@@ -489,7 +489,7 @@ conventional commit. Делать по одной задаче в порядке
   обновлений .app и ограниченный negative cache inaccessible, без повторных сканов.
   **Готово:** Finder найден, обновлённый bundle отражён, permission recovery не
   зависает навечно; identity перед запуском проверяется; один snapshot на запрос.
-- [ ] **U7.1.13 — Честные deadlines и отмена.** `Core/Tools/Runner.swift`, системные
+- [x] **U7.1.13 — Честные deadlines и отмена.** `Core/Tools/Runner.swift`, системные
   async-адаптеры/`ShellExecutor`. Один бюджет запроса инструмента, раздельно показанные
   состояния approval/execute; тест игнорирующего cancel системного вызова.
   **Готово:** нет двух последовательных полных таймаутов, UI отвечает на cancel;
