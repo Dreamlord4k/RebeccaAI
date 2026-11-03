@@ -48,7 +48,7 @@
 | P1-11 | U7.1.13 | Единый deadline, late callback и некооперативные операции явно проверены. **U7.1.13 PASS** (validation#u7113); некооперативный OS-effect остаётся ограничением. |
 | P1-12 | U7.1.08, U7.1.23 | Выбор — нейтральный needs_selection в ленте/журнале. **U7.1.08 PASS** для ленты/журнала (validation#u7108); русские статусы — U7.1.23. |
 | P1-13 | U7.1.14 | Не сбрасывать валидные настройки из-за одного поля. **U7.1.14 PASS** (validation#u7114). |
-| P1-14 | U7.1.16 | Атомарный single-instance lock по storage domain до чтения данных. |
+| P1-14 | U7.1.16 | Атомарный single-instance lock по storage domain до чтения данных. **U7.1.16 PASS** (validation#u7116). |
 | P1-15 | U7.1.10, U7.1.30 | Каталог не возвращать: действия через чат — утверждённое решение, offline обеспечить; удалить ложные обещания. **U7.1.10 PASS** для offline; обещания — U7.1.30. |
 | P1-16 | U7.1.12 | Finder находится и проверяется без запуска CoreServices agents. **U7.1.12 PASS** (validation#u7112). |
 | P2-1 | U7.1.11 | Site/app/file/note и коллизия alias/app разрешаются явно. **U7.1.11 PASS** (validation#u7111). |
@@ -74,7 +74,7 @@
 | P2-21 | U7.1.21 | Новый чат очищает Core/history и UI, безопасно завершает pending. |
 | P2-22 | U7.1.21 | Current/last telemetry раздельны, график соответствует своей подписи. |
 | P2-23 | U7.1.22 | Минимальный размер, ghost cleanup, стабильная сторона. |
-| P2-24 | U7.1.16 | Lock + atomic log/position, тест конфликтующих экземпляров. |
+| P2-24 | U7.1.16 | Lock + atomic log/position, тест конфликтующих экземпляров. **U7.1.16 PASS** (validation#u7116). |
 | P2-25 | U7.1.14 | Версионирование и fixtures старых схем. **U7.1.14 PASS**; схема 1 с decodeIfPresent/defaults (validation#u7114). |
 | P2-26 | U7.1.15 | Legacy temperature только migration fallback, chat/action — активные настройки. **U7.1.15 PASS** (validation#u7115). |
 | P2-27 | U7.1.15 | generatedPhrases/hotkey не выглядят рабочими; S7 не реализуется в этой фазе. **U7.1.15 PASS**: поле помечено и disabled. |
@@ -110,7 +110,7 @@
 | P3-09 | U7.2.08 | Один scanline layer на поверхность, не на каждое сообщение. |
 | P3-10 | U7.2.06 | Bubble deadline учитывает sleep/hover, не искусственное min(dt). |
 | P3-11 | U7.1.23 | Усечение журналируемого текста помечено; confirmation с полным содержимым. |
-| P3-12 | U7.1.16 | Повреждённое native state пробует валидное legacy, исходник сохраняется. |
+| P3-12 | U7.1.16 | Повреждённое native state пробует валидное legacy, исходник сохраняется. **U7.1.16 PASS** по коду; ручной fixture не проверялся. |
 | P3-13 | U7.1.12 | Negative cache inaccessible с TTL/инвалидацией, без вечного подавления изменений. **U7.1.12 PASS** (validation#u7112). |
 | P3-14 | U7.1.30 | WAL — существующее ограничение, не обещать свежесть; sqlite backup/новые разрешения отдельное решение. |
 | P3-15 | U7.1.29 | Явный preflight Apple Silicon/CLT, не расширять поддержку на Intel. |

@@ -29,6 +29,8 @@ simple hud "$ROOT/Sources/RebeccAI/Views/HUDHistory.swift" "$ROOT/tests/HUDHisto
 simple ndjson "$ROOT/Sources/RebeccAICore/LLM/NDJSONFramer.swift" "$ROOT/tests/NDJSON/main.swift"
 simple attachment "$ROOT/Sources/RebeccAI/Windows/ChatAttachmentPolicy.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/ChatAttachment/main.swift"
 simple telemetry "$ROOT/Sources/RebeccAICore/LLM/OllamaTelemetry.swift" "$ROOT/tests/OllamaTelemetry/main.swift"
+simple singleinstance "$ROOT/Sources/RebeccAI/App/SingleInstanceLock.swift" "$ROOT/tests/SingleInstance/main.swift"
+simple appstorage "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/tests/AppStoragePaths/main.swift"
 core stream "$ROOT/tests/OllamaStream/main.swift"
 core reported "$ROOT/tests/ReportedRunner/main.swift" "$ROOT/Sources/RebeccAI/App/ReportedToolRunner.swift"
 core textediting "$ROOT/tests/TextEditing/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatInput.swift" "$ROOT/Sources/RebeccAI/App/ApplicationMenu.swift"

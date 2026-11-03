@@ -14,11 +14,11 @@ final class WindowPositionStore {
         if FileManager.default.fileExists(atPath: file.path) {
             do {
                 let saved = try JSONDecoder().decode(MascotPosition.self, from: Data(contentsOf: file))
-                return saved.isValid ? saved : nil
+                if saved.isValid { return saved }
             } catch {
                 NSLog("Cannot read native mascot position: %@", error.localizedDescription)
-                return nil
             }
+            // Keep the damaged native source and try the valid legacy position below.
         }
         guard let data = try? Data(contentsOf: legacyFile),
               let legacy = try? JSONDecoder().decode(LegacyPosition.self, from: data),

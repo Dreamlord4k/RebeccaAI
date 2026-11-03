@@ -59,7 +59,7 @@ private final class GalleryState: ObservableObject {
     lazy var chat = ChatViewModel(services: services)
 
     init() {
-        galleryRoot = ProcessInfo.processInfo.environment["REBECCAI_GALLERY_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        galleryRoot = AppStoragePaths.native
         services = ToolServices(logFile: galleryRoot?.appendingPathComponent("tool-log.json"))
         services.settings = Settings()
         services.approvals.inlineEnabled = true

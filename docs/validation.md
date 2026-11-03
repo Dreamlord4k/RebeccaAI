@@ -863,3 +863,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: алиасы редактируются структурно (name/url), `a=b` сохраняется и перечитывается без потерь; vault path/name валидируются парой; добавлена кнопка выбора папки и ранняя проверка существования каталога.
 - PASS: S7 hotkey помечен как неактивный и disabled; `generatedPhrases` не показывается как рабочая настройка.
 - NOT TESTED: ручной клик по NSOpenPanel и сохранение через реальное окно; проверены ViewModel, Store и сборка.
+
+## U7.1.16 — Один процесс и целое состояние (2026-11-03)
+
+- HEAD перед задачей: `a5177dc`. Проверки: `RebeccAICoreChecks` — 345/345 PASS (`.build/u7.1/u7116-core.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7116-build2.log`); `sh scripts/check-ui.sh` — PASS, включая single-instance и gallery storage (`.build/u7.1/u7116-ui4.log`).
+- PASS: `SingleInstanceLock` держит `flock` на `instance.lock`; отдельный процесс не получает второй lock, после завершения/убийства процесса lock освобождается. AppMain активирует существующий экземпляр и выходит; при ошибке lock показывает сообщение.
+- PASS: gallery без `REBECCAI_GALLERY_DIR` использует временный `RebeccAI/Gallery`, а не production `Application Support`; тест подтвердил изоляцию.
+- PASS: позиция и журнал пишутся атомарно; повреждённый native `window-state.json` сохраняется, а загрузка пробует валидный legacy.
+- NOT TESTED: ручной второй запуск `.app` в Finder и активация уже открытого окна; проверены два процесса lock и сборка.
