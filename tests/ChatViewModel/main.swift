@@ -55,6 +55,7 @@ enum ChoiceTestError: Error { case save }
         throw OllamaError.timeout
     }
     func recordDiagnostic(_ error: any Error) async {}
+    func cancel() {}
     func startSelectedWebsite(address: String, fromHistory: Bool) {}
     func startSelectedApplication(arguments: [String: ToolValue]) {}
     func select(name: String, arguments: [String: ToolValue], source: ToolSource,
@@ -142,6 +143,14 @@ enum ChoiceTestError: Error { case save }
         try await waitUntil { !chat.choiceBusy }
         precondition(chat.applicationChoice == nil && services.selectedCalls == 2)
         precondition(chat.lines.contains { $0.role == "Инструмент" && $0.text.contains("open_app_choice") })
+        chat.announcement = "старая фраза"
+        services.mode = .cancellable
+        chat.input = "Долгий запрос"
+        chat.send()
+        try await waitUntil { !chat.streamedText.isEmpty }
+        chat.newChat()
+        precondition(chat.lines.isEmpty && chat.input.isEmpty && chat.streamedText.isEmpty && chat.announcement == nil)
+        precondition(!chat.busy && chat.websiteChoice == nil && chat.applicationChoice == nil && !chat.intentChoice)
         print("PASS: selected-result history, partial stream, cancellation and safe retry")
     }
 }

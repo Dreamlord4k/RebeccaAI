@@ -70,9 +70,9 @@
 | P2-17 | U7.1.27 | Canonical names/tags; не путать разных авторов по одному basename. |
 | P2-18 | U7.2.07 | Реальные frames/fps для multi-frame pack. |
 | P2-19 | U7.1.28 | Bounds/alpha кэш на asset/frame, измерение startup. |
-| P2-20 | U7.1.21 | Announcement имеет понятный lifecycle/очистку. |
-| P2-21 | U7.1.21 | Новый чат очищает Core/history и UI, безопасно завершает pending. |
-| P2-22 | U7.1.21 | Current/last telemetry раздельны, график соответствует своей подписи. |
+| P2-20 | U7.1.21 | Announcement имеет понятный lifecycle/очистку. **U7.1.21 PASS** (validation#u7121). |
+| P2-21 | U7.1.21 | Новый чат очищает Core/history и UI, безопасно завершает pending. **U7.1.21 PASS** (validation#u7121). |
+| P2-22 | U7.1.21 | Current/last telemetry раздельны, график соответствует своей подписи. **U7.1.21 PASS** (validation#u7121). |
 | P2-23 | U7.1.22 | Минимальный размер, ghost cleanup, стабильная сторона. |
 | P2-24 | U7.1.16 | Lock + atomic log/position, тест конфликтующих экземпляров. **U7.1.16 PASS** (validation#u7116). |
 | P2-25 | U7.1.14 | Версионирование и fixtures старых схем. **U7.1.14 PASS**; схема 1 с decodeIfPresent/defaults (validation#u7114). |

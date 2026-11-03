@@ -22,6 +22,7 @@ final class ChatViewModel: ObservableObject {
     @Published var estimatedContextLimit: Int?
     @Published var requestModelName: String?
     @Published var lastTelemetry: OllamaTelemetry?
+    @Published var currentTelemetry: OllamaTelemetry?
     @Published var speedHistory: [Double] = []
     @Published var busy = false
     @Published var canRetry = false
@@ -40,6 +41,8 @@ final class ChatViewModel: ObservableObject {
     private let services: ToolServices
     private var history = ConversationHistory()
     private var task: Task<Void, Never>?
+    private var choiceTask: Task<Void, Never>?
+    private var sessionID = UUID()
 
     init(services: ToolServices) { self.services = services }
     func send(intent: RequestIntent? = nil) {
@@ -73,27 +76,39 @@ final class ChatViewModel: ObservableObject {
         }
         intentChoice = false
         pendingIntentText = nil
+        announcement = nil
+        currentTelemetry = nil
         message = "Обрабатываю запрос…"
         busy = true
         services.onPoseChange?(.thinking)
+        let generation = sessionID
         task = Task {
-            defer { busy = false; task = nil }
+            defer { if self.sessionID == generation { busy = false; task = nil } }
             do {
                 let response = try await services.chat(text: text, history: history, intent: intent, onStatus: { status in
-                    self.message = status
+                    if generation == self.sessionID { self.message = status }
                 }, onDelta: { delta in
-                    await self.appendDelta(delta)
+                    await MainActor.run { if generation == self.sessionID { self.appendDelta(delta) } }
                 }, onToolEvent: { event in
-                    await self.recordToolEvent(event)
+                    await MainActor.run { if generation == self.sessionID { self.recordToolEvent(event) } }
                 }, onEstimate: { estimate, limit, name in
-                    await self.recordEstimate(estimate, limit: limit, name: name)
+                    await MainActor.run { if generation == self.sessionID { self.recordEstimate(estimate, limit: limit, name: name) } }
                 }, onTelemetry: { telemetry in
-                    await self.recordTelemetry(telemetry)
+                    await MainActor.run { if generation == self.sessionID { self.recordTelemetry(telemetry) } }
                 }, onProgress: {
-                    await MainActor.run { if self.message == "Обрабатываю запрос…" { self.message = "Печатает…" } }
+                    await MainActor.run { if generation == self.sessionID && self.message == "Обрабатываю запрос…" { self.message = "Печатает…" } }
                 })
+                guard generation == self.sessionID else { return }
                 streamedText = ""
                 lines.append(ChatLine(role: "Ответ", text: response.reply))
+                if let currentTelemetry {
+                    lastTelemetry = currentTelemetry
+                    if let speed = currentTelemetry.tokensPerSecond {
+                        speedHistory.append(speed)
+                        if speedHistory.count > 30 { speedHistory.removeFirst(speedHistory.count - 30) }
+                    }
+                    self.currentTelemetry = nil
+                }
                 do {
                     try history.append(response.turn)
                     message = services.logError
@@ -104,11 +119,13 @@ final class ChatViewModel: ObservableObject {
                 }
                 services.onPoseChange?(.speaking)
             } catch is IntentChoiceRequired {
+                guard generation == self.sessionID else { return }
                 pendingIntentText = text
                 intentChoice = true
                 message = "Поговорить об этом или выполнить действие?"
                 services.onPoseChange?(.idle)
             } catch let partialChoice as PartialChoiceError {
+                guard generation == self.sessionID else { return }
                 pendingChoiceCompleted = partialChoice.completed
                 let prefix = partialChoice.completed.isEmpty ? "" : "Уже выполнено: \(partialChoice.completed.joined(separator: "; ")). "
                 switch partialChoice.choice {
@@ -124,6 +141,7 @@ final class ChatViewModel: ObservableObject {
                 }
                 services.onPoseChange?(.idle)
             } catch let choice as WebsiteChoiceRequired {
+                guard generation == self.sessionID else { return }
                 websiteChoice = choice
                 websiteAddress = ""
                 rememberWebsite = false
@@ -131,20 +149,26 @@ final class ChatViewModel: ObservableObject {
                 if choice.historyUnavailable { message += " Некоторые источники истории недоступны." }
                 services.onPoseChange?(.idle)
             } catch let choice as ApplicationChoiceRequired {
+                guard generation == self.sessionID else { return }
                 applicationChoice = choice
                 message = "Выберите приложение или отмените."
                 services.onPoseChange?(.idle)
             } catch let partial as PartialExecutionError {
+                guard generation == self.sessionID else { return }
                 preservePartialStream()
                 canRetry = false
                 message = partial.errorDescription ?? "Запрос остановлен. Проверьте журнал."
                 services.onPoseChange?(partial.cancelled ? .idle : .error)
             } catch is CancellationError {
+                guard generation == self.sessionID else { return }
+                if generation == self.sessionID { currentTelemetry = nil }
                 preservePartialStream()
                 canRetry = !requestHasTools
                 message = "Запрос остановлен. Если были подтверждены действия, проверьте журнал."
                 services.onPoseChange?(.idle)
             } catch {
+                guard generation == self.sessionID else { return }
+                if generation == self.sessionID { currentTelemetry = nil }
                 preservePartialStream()
                 canRetry = !requestHasTools
                 message = error.localizedDescription
@@ -153,10 +177,45 @@ final class ChatViewModel: ObservableObject {
             }
         }
     }
+
+    func newChat() {
+        task?.cancel()
+        choiceTask?.cancel()
+        services.cancel()
+        sessionID = UUID()
+        task = nil
+        choiceTask = nil
+        busy = false
+        choiceBusy = false
+        history.clear()
+        lines.removeAll()
+        input = ""
+        streamedText = ""
+        announcement = nil
+        message = "Новый чат."
+        estimatedContext = nil
+        estimatedContextLimit = nil
+        requestModelName = nil
+        lastTelemetry = nil
+        currentTelemetry = nil
+        speedHistory.removeAll()
+        canRetry = false
+        requestHasTools = false
+        websiteChoice = nil
+        applicationChoice = nil
+        intentChoice = false
+        pendingIntentText = nil
+        pendingChoiceCompleted = []
+        websiteAddress = ""
+        rememberWebsite = false
+        services.status = ""
+        services.onPoseChange?(.idle)
+    }
     private func appendDelta(_ delta: String) { streamedText += delta }
     private func recordEstimate(_ estimate: Int, limit: Int, name: String) {
         if let previous = telemetryModelName, previous != name {
             lastTelemetry = nil
+            currentTelemetry = nil
             speedHistory.removeAll()
         }
         telemetryModelName = name
@@ -165,11 +224,7 @@ final class ChatViewModel: ObservableObject {
         requestModelName = name
     }
     private func recordTelemetry(_ telemetry: OllamaTelemetry) {
-        lastTelemetry = telemetry
-        if let speed = telemetry.tokensPerSecond {
-            speedHistory.append(speed)
-            if speedHistory.count > 30 { speedHistory.removeFirst(speedHistory.count - 30) }
-        }
+        currentTelemetry = telemetry
     }
     private func recordToolEvent(_ event: ChatToolEvent) {
         switch event {
@@ -211,8 +266,9 @@ final class ChatViewModel: ObservableObject {
         }
         choiceBusy = true
         message = "Выполняю выбор…"
-        Task {
-            defer { choiceBusy = false }
+        let generation = sessionID
+        choiceTask = Task {
+            defer { if self.sessionID == generation { choiceBusy = false; choiceTask = nil } }
             if rememberWebsite {
                 do {
                     guard let saveSiteAlias else { throw SettingsStoreError.loadRequired }
@@ -228,7 +284,8 @@ final class ChatViewModel: ObservableObject {
                     name: "open_url",
                     arguments: ["url": .string(address)],
                     source: fromHistory ? .historySelection : .userSelection,
-                    onToolEvent: { event in await self.recordToolEvent(event) })
+                    onToolEvent: { event in await MainActor.run { if generation == self.sessionID { self.recordToolEvent(event) } } })
+                guard generation == self.sessionID else { return }
                 websiteChoice = nil
                 pendingChoiceCompleted = []
                 let summary = ToolResultText.render(name: "open_url", value: result)
@@ -254,15 +311,17 @@ final class ChatViewModel: ObservableObject {
         }
         choiceBusy = true
         message = "Выполняю выбор…"
-        Task {
-            defer { choiceBusy = false }
+        let generation = sessionID
+        choiceTask = Task {
+            defer { if self.sessionID == generation { choiceBusy = false; choiceTask = nil } }
             do {
                 let result = try await services.select(
                     name: "open_app_choice",
                     arguments: ["name": .string(choice.name), "path": .string(candidate.address),
                                 "bundleId": .string(bundleID), "candidateId": .string(candidate.id)],
                     source: .userSelection,
-                    onToolEvent: { event in await self.recordToolEvent(event) })
+                    onToolEvent: { event in await MainActor.run { if generation == self.sessionID { self.recordToolEvent(event) } } })
+                guard generation == self.sessionID else { return }
                 applicationChoice = nil
                 pendingChoiceCompleted = []
                 let summary = ToolResultText.render(name: "open_app_choice", value: result)

@@ -26,10 +26,17 @@ struct ChatMetricsStrip: View {
                 Text("Сервер: \(actual)").font(.system(size: 9, design: .monospaced))
             }
             Divider()
+            if chat.busy {
+                Text("ТЕКУЩИЙ").font(.system(size: 9, weight: .bold, design: .monospaced))
+                Text("Вход: \(chat.currentTelemetry?.promptTokens.map(String.init) ?? "—")")
+                Text("Выход: \(chat.currentTelemetry?.generatedTokens.map(String.init) ?? "—")")
+                Text(chat.currentTelemetry?.tokensPerSecond.map { String(format: "%.1f ток/с", $0) } ?? "Измеряется…")
+                Divider()
+            }
             Text("ПОСЛ. ОТВЕТ").font(.system(size: 9, weight: .bold, design: .monospaced))
             Text("Вход: \(chat.lastTelemetry?.promptTokens.map(String.init) ?? "—")")
             Text("Выход: \(chat.lastTelemetry?.generatedTokens.map(String.init) ?? "—")")
-            Text(chat.lastTelemetry?.tokensPerSecond.map { String(format: "%.1f ток/с", $0) } ?? (chat.busy ? "Измеряется…" : "— ток/с"))
+            Text(chat.lastTelemetry?.tokensPerSecond.map { String(format: "%.1f ток/с", $0) } ?? "— ток/с")
             ChatSpeedGraph(values: chat.speedHistory).frame(height: 28)
                 .accessibilityLabel("Скорость по последним ответам")
             Text("ПО ОТВЕТАМ").font(.system(size: 9, design: .monospaced))

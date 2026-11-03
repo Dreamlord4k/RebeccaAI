@@ -15,6 +15,7 @@ struct MascotMenuView: View {
             HStack {
                 Text("Чат").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(ChatDragHandle { phase, point in windowState.drag?(phase, point) })
+                    .contextMenu { Button("Новый чат") { chat.newChat() } }
                 Spacer()
                 Button(windowState.expanded ? "Свернуть" : "Развернуть") { windowState.toggleExpansion?() }
                     .buttonStyle(InterfaceButtonStyle(color: theme.primary))

@@ -24,8 +24,12 @@ struct ChatTimeline: View {
                     LazyVStack(alignment: .leading, spacing: 8) {
                         if let announcement = chat.announcement {
                             InterfaceCard(theme: theme) {
-                                Text(announcement).font(.callout).textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                HStack(alignment: .top) {
+                                    Text(announcement).font(.callout).textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Button { chat.announcement = nil } label: { Image(systemName: "xmark") }
+                                        .buttonStyle(.plain).accessibilityLabel("Скрыть фразу")
+                                }
                             }
                         }
                         ForEach(chat.lines) { line in lineView(line) }
