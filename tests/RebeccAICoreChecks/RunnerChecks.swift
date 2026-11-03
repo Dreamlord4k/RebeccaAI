@@ -133,17 +133,23 @@ func runnerChecks() async -> [(String, Bool)] {
     await RunnerProbe.shared.reset()
 
     let uncancellableRunner = ToolRunner(registry: registry, approver: TestApprover(answer: true),
-                                         audit: TestAudit(), timeoutNanoseconds: 50_000_000, queueLimit: 0)
+                                         audit: TestAudit(), timeoutNanoseconds: 50_000_000, queueLimit: 10)
     let uncancellableStart = ProcessInfo.processInfo.systemUptime
+    let uncancellableTask = Task { try await uncancellableRunner.invoke(name: "uncooperative_fixture", arguments: [:], source: .ui) }
+    let uncooperativeStarted = await waitUntil { await RunnerProbe.shared.values.contains(.string("uncancellable_started")) }
+    let waitingTask = Task { try await uncancellableRunner.invoke(name: "write_fixture", arguments: changed, source: .ui) }
+    try? await Task.sleep(nanoseconds: 10_000_000)
     var uncancellableTimedOut = false
-    do { _ = try await uncancellableRunner.invoke(name: "uncooperative_fixture", arguments: [:], source: .ui) }
+    do { _ = try await uncancellableTask.value }
     catch ToolRunnerError.timeout { uncancellableTimedOut = true } catch {}
     let uncancellableElapsed = ProcessInfo.processInfo.systemUptime - uncancellableStart
     var gateHeld = false
     do { _ = try await uncancellableRunner.invoke(name: "write_fixture", arguments: changed, source: .ui) }
-    catch ToolRunnerError.queueFull { gateHeld = true } catch {}
+    catch ToolRunnerError.busy { gateHeld = true } catch {}
+    var waitingRejected = false
+    do { _ = try await waitingTask.value } catch ToolRunnerError.busy { waitingRejected = true } catch {}
     let finishedEventually = await waitUntil { await RunnerProbe.shared.values.contains(.string("uncancellable_finished")) }
-    let responsiveTimeout = uncancellableTimedOut && uncancellableElapsed < 0.14 && gateHeld && finishedEventually
+    let responsiveTimeout = uncooperativeStarted && uncancellableTimedOut && uncancellableElapsed < 0.14 && gateHeld && waitingRejected && finishedEventually
     await RunnerProbe.shared.reset()
 
     let timed = ToolRunner(registry: registry, approver: TestApprover(answer: true, delay: 200_000_000),

@@ -67,12 +67,12 @@ public struct ToolRunner: Sendable {
         try await audit.begin(id: id, name: name, source: source, arguments: arguments)
         let outcome: Result<ToolValue, any Error>
         do {
-            try await gate.acquire()
+            let lease = try await gate.acquire()
             do { try Task.checkCancellation() } catch {
-                await gate.release()
+                await gate.release(lease)
                 throw error
             }
-            let result = try await performWithDeadline(name: name, arguments: arguments, source: source, context: context)
+            let result = try await performWithDeadline(name: name, arguments: arguments, source: source, context: context, lease: lease)
             outcome = .success(result)
         } catch {
             outcome = .failure(error)
@@ -87,7 +87,7 @@ public struct ToolRunner: Sendable {
     }
 
     private func performWithDeadline(name: String, arguments: [String: ToolValue], source: ToolSource,
-                                     context: ToolContext) async throws -> ToolValue {
+                                     context: ToolContext, lease: UUID) async throws -> ToolValue {
         let seconds = context.toolTimeoutSeconds
         let timeout = seconds.flatMap { AgentLimits.timeoutRange.contains($0) ? UInt64($0) * 1_000_000_000 : nil } ?? timeoutNanoseconds
         let race = RunnerDeadline<ToolValue>()
@@ -95,19 +95,23 @@ public struct ToolRunner: Sendable {
             let result: Result<ToolValue, any Error>
             do { result = .success(try await perform(name: name, arguments: arguments, source: source, context: context)) }
             catch { result = .failure(error) }
-            await gate.release()
+            await gate.release(lease)
             _ = await race.finish(result)
         }
         return try await withTaskCancellationHandler {
             let timer = Task {
                 do { try await Task.sleep(nanoseconds: timeout) } catch { return }
+                await gate.quarantine(lease)
                 if await race.finish(.failure(ToolRunnerError.timeout)) { operation.cancel() }
             }
             defer { timer.cancel() }
             return try await race.wait()
         } onCancel: {
             operation.cancel()
-            Task { _ = await race.finish(.failure(CancellationError())) }
+            Task {
+                await gate.quarantine(lease)
+                _ = await race.finish(.failure(CancellationError()))
+            }
         }
     }
 
