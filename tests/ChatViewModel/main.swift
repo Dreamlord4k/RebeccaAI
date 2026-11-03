@@ -22,6 +22,7 @@ enum ChoiceTestError: Error { case save }
     var onPoseChange: ((CharacterPose) -> Void)?
     var invocations = 0
     var selectedCalls = 0
+    var delayedChoiceFailure = false
     var selectResult: ToolValue = .object(["status": .string("launched"), "name": .string("Test")])
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
@@ -62,6 +63,12 @@ enum ChoiceTestError: Error { case save }
                 onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void) async throws -> ToolValue {
         guard !busy else { throw ToolRunnerError.busy }
         selectedCalls += 1
+        if delayedChoiceFailure {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { continuation.resume() }
+            }
+            throw ChoiceTestError.save
+        }
         let id = UUID()
         await onToolEvent(.started(id, name))
         await onToolEvent(.finished(id, name, "Тестовый результат"))
@@ -143,6 +150,15 @@ enum ChoiceTestError: Error { case save }
         try await waitUntil { !chat.choiceBusy }
         precondition(chat.applicationChoice == nil && services.selectedCalls == 2)
         precondition(chat.lines.contains { $0.role == "Инструмент" && $0.text.contains("open_app_choice") })
+        chat.input = "Открой неизвестное приложение"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        services.delayedChoiceFailure = true
+        chat.chooseApplication(ToolServices.appCandidate)
+        try await waitUntil { services.selectedCalls == 3 }
+        chat.newChat()
+        try await Task.sleep(for: .milliseconds(80))
+        precondition(chat.message == "Новый чат.", "late choice error reached new chat")
         chat.announcement = "старая фраза"
         services.mode = .cancellable
         chat.input = "Долгий запрос"

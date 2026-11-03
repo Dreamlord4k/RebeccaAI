@@ -274,6 +274,7 @@ final class ChatViewModel: ObservableObject {
                     guard let saveSiteAlias else { throw SettingsStoreError.loadRequired }
                     try await saveSiteAlias(choice.name, address)
                 } catch {
+                    guard generation == self.sessionID else { return }
                     message = "Не удалось сохранить адрес: \(error.localizedDescription)"
                     services.onPoseChange?(.error)
                     return
@@ -293,6 +294,7 @@ final class ChatViewModel: ObservableObject {
                 appendChoiceHistory(choice: "сайт \(choice.name)", result: summary)
                 services.onPoseChange?(.pleased)
             } catch {
+                guard generation == self.sessionID else { return }
                 message = "Не удалось выполнить выбор: \(error.localizedDescription)"
                 services.onPoseChange?(.error)
             }
@@ -329,6 +331,7 @@ final class ChatViewModel: ObservableObject {
                 appendChoiceHistory(choice: "приложение \(choice.name)", result: summary)
                 services.onPoseChange?(.pleased)
             } catch {
+                guard generation == self.sessionID else { return }
                 message = "Не удалось выполнить выбор: \(error.localizedDescription)"
                 services.onPoseChange?(.error)
             }
