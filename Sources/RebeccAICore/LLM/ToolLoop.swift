@@ -577,6 +577,7 @@ public struct ToolLoop: Sendable {
                    !Self.userMentioned(name, in: text) { throw ToolLoopError.unverifiedTarget }
                 if call.function.name == "open_app_choice" { throw ToolLoopError.unverifiedTarget }
                 if call.function.name == "open_app" { throw ToolLoopError.unverifiedTarget }
+                var proposedApplication: ApplicationChoiceRequired?
                 if call.function.name == "open_app_named" {
                     guard case let .string(name)? = call.function.arguments["name"] else { throw ToolLoopError.unverifiedTarget }
                     let input = text.lowercased()
@@ -588,7 +589,7 @@ public struct ToolLoop: Sendable {
                         guard explicitlyOpen, let applications = context.applicationTargets else { throw ToolLoopError.unverifiedTarget }
                         let proposals = await applications.findApplications(named: name)
                         guard proposals.inaccessibleDirectories.isEmpty, !proposals.candidates.isEmpty else { throw ToolLoopError.unverifiedTarget }
-                        throw ApplicationChoiceRequired(name: name, candidates: proposals.candidates)
+                        proposedApplication = ApplicationChoiceRequired(name: name, candidates: proposals.candidates)
                     }
                 }
                 var invokedName = call.function.name
@@ -598,6 +599,7 @@ public struct ToolLoop: Sendable {
                 }
                 let output: String
                 do {
+                    if let proposedApplication { throw proposedApplication }
                     var arguments = call.function.arguments
                     var invocationContext = context.withResultOrigins(origins).withWriteScope(writeScope)
                     if case let .string(path)? = arguments["path"], path == "~" || path.hasPrefix("~/") {

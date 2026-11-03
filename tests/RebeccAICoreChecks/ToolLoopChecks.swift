@@ -174,6 +174,16 @@ func toolLoopChecks() async -> [(String, Bool)] {
     let resumedMessages = await resumedModel.received
     let resumedAfterChoice = resumed?.reply.contains("Продолжила запрос") == true && resumedMessages.count == 4 &&
         resumedMessages[2].contains { $0.role == "tool" && $0.toolName == "open_site" }
+    let proposedApp = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_app_named", arguments: ["name": .string("TextEdit")]))])
+    let appResumeModel = LoopModel([call("loop_read"), proposedApp, call("loop_read"), OllamaMessage(role: "assistant", content: "Продолжила запрос")])
+    let appResume = try? await ToolLoop(model: appResumeModel, runner: runner, registry: registry, plan: testPlan).run(
+        text: "прочитай и открой неизвестную программу", history: ConversationHistory(), settings: ModelSettings(),
+        context: ToolContext(applicationTargets: SuggestedApplicationPort()), onChoice: { choice, completed in
+            guard case .application = choice, completed == ["loop_read"] else { throw ConversationError.invalidTurn }
+            return .object(["status": .string("active")])
+        })
+    let appResumeMessages = await appResumeModel.received
+    let appResumed = appResume?.reply.contains("Продолжила запрос") == true && appResumeMessages.count == 4
     let openModel = LoopModel([call("obsidian_open"), OllamaMessage(role: "assistant", content: "Заметка открыта")])
     let openResult = try? await ToolLoop(model: openModel, runner: DispatchedInvoker(), registry: registry, plan: testPlan).run(text: "открой", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let dispatchAccurate = openResult?.reply.contains("отображение окна не проверено") == true
@@ -230,6 +240,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("cancellation after a completed step is not an error", cancellationKept),
         ("choice after a completed step keeps results and the card", choiceKept),
         ("choice resumes remaining steps without replaying completed work", resumedAfterChoice),
+        ("suggested application choice resumes the tool loop", appResumed),
         ("nonzero shell exit cannot be reported as success", shellFailure),
         ("Obsidian dispatch does not claim observed window", dispatchAccurate),
         ("invented website URL is blocked", guessBlocked),
