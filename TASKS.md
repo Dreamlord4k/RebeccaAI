@@ -614,7 +614,7 @@ conventional commit. Делать по одной задаче в порядке
   Glitch Goblin как ориентир, Russo One/Rubik Mono One как кандидаты.
   **Готово:** каждый фактический шрифт проверен CoreText без fallback на А–Я/а–я,
   Ё/ё/цифры/№/—/°, long chat и центр показаны; пользователь выбрал вариант.
-- [ ] **U7.2.02 — Применить размеры и шрифты.** `InterfaceTheme`, chat/HUD/settings
+- [x] **U7.2.02 — Применить размеры и шрифты.** `InterfaceTheme`, chat/HUD/settings
   views, pack manifest/font resources. Роли шрифтов/размеров единые, app-local
   registration, лицензия в bundle; никаких системных установок/сетевых загрузок app.
   **Готово:** чат/ввод ≈16 pt, служебные ≥13 pt по выбранному макету; русские строки

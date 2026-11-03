@@ -1022,3 +1022,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `open -na .build/RebeccAI.app --args --ui-gallery-typography` — процесс галереи создан, окно 928×808 присутствует в CGWindowList; скриншот дисплея в сессии недоступен (`screencapture` вернул «could not create image from display»).
 - PASS: пользователь выбрал **вариант B — Rubik Mono One + Rubik 400**. Выбор записан в `docs/design-system.md` и DECISIONS S132.
 - NOT TESTED: системный screenshot реального окна галереи; визуальная проверка выполнена по offscreen-снимкам и открытой пользователем галерее.
+
+## U7.2.02 — Размеры и шрифты в интерфейсе (2026-11-03)
+
+- HEAD перед задачей: `95041a1`. Проверки: `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7202-ui.log`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7202-build.log`).
+- PASS: `ChatTimeline` и `ChatInput` используют Rubik 400 16 pt; `ChatMetricsStrip`, HUD, approval, сообщения и ошибки настроек — 13–14 pt; заголовки центра/чата/разделов — Rubik Mono One 16–18 pt. `InterfaceTypography.nsFont(16)` проверен как `Rubik`/16 в snapshot-тесте.
+- PASS: CoreText-проверка трёх TTF остаётся зелёной; `TypographySnapshot` обновлён и рендерит кириллицу/№/—/° без квадратов. Длинные URL и ошибки получили `fixedSize`/прокрутку в чате, HUD, approval и настройках; `TextEditor`/`TextField` наследуют Rubik 14 pt.
+- PASS: шрифты копируются в `.build/RebeccAI.app/Contents/Resources/fonts` вместе с OFL-текстами; системная установка и сетевые загрузки приложения не используются. Другой пак не меняет типографику: шрифты общие, палитра остаётся pack-driven; существующая gallery-проверка другого пака проходит.
+- NOT TESTED: визуальная проверка реального окна приложения и HUD после увеличения шрифта; системный screenshot в сессии недоступен. Не проверялись вручную длинные URL/ошибки в настоящем окне и внешний вид другого пака после смены шрифта; проверены сборка, CoreText, snapshot и UI-группы.
