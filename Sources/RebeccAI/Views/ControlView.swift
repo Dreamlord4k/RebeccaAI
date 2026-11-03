@@ -14,7 +14,7 @@ struct ControlView: View {
                 Image(systemName: "sparkle").foregroundStyle(theme.stressAccent(tools.stressLevel))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("ЦЕНТР УПРАВЛЕНИЯ").font(typography.header(18))
-                    Text("RebeccAI · локальный помощник").font(typography.body(13)).foregroundStyle(.secondary)
+                    Text("RebeccAI · локальный помощник").font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
@@ -57,7 +57,7 @@ struct ControlView: View {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
                         if !model.message.isEmpty {
-                            Text(model.message).font(typography.body(13)).foregroundStyle(.secondary)
+                            Text(model.message).font(typography.body(13)).foregroundStyle(theme.secondaryText)
                                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
@@ -79,7 +79,8 @@ struct ControlView: View {
             }
         }
         .font(typography.body(14))
-        .foregroundStyle(.white)
+        .foregroundStyle(theme.text)
+        .tint(theme.primary)
         .background {
             ZStack {
                 theme.background.opacity(accessibility.reduceTransparency ? 1 : 0.94)
@@ -99,7 +100,7 @@ struct ControlView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 9).padding(.vertical, 8)
-            .foregroundStyle(selected ? theme.primary : .white.opacity(0.8))
+            .foregroundStyle(selected ? theme.primary : theme.secondaryText)
             .background(selected ? theme.primary.opacity(0.12) : .clear, in: CutCornerShape(cut: 5))
             .overlay(CutCornerShape(cut: 5).stroke(selected ? theme.primary.opacity(0.65) : .clear, lineWidth: 1))
             .contentShape(Rectangle())

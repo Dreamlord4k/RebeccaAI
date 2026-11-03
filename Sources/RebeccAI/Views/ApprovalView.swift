@@ -50,7 +50,7 @@ struct ApprovalView: View {
                     .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             }.frame(height: compact ? 50 : 64)
             Text("Функция: \(request.name) · \(request.risk == .shell ? "команда" : "изменение")")
-                .font(typography.body(13)).foregroundStyle(.secondary)
+                .font(typography.body(13)).foregroundStyle(colors.secondaryText)
             ScrollView {
                 Text(arguments).font(typography.body(13))
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
@@ -67,7 +67,8 @@ struct ApprovalView: View {
         .padding(compact ? 10 : 20)
         .frame(minWidth: compact ? 0 : 460, minHeight: compact ? 0 : 320)
         .background(colors.background)
-        .foregroundStyle(.white)
+        .foregroundStyle(colors.text)
+        .tint(colors.primary)
         .preferredColorScheme(.dark)
         .onExitCommand(perform: cancel)
     }

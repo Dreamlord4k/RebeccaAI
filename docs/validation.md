@@ -1030,3 +1030,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: CoreText-проверка трёх TTF остаётся зелёной; `TypographySnapshot` обновлён и рендерит кириллицу/№/—/° без квадратов. Длинные URL и ошибки получили `fixedSize`/прокрутку в чате, HUD, approval и настройках; `TextEditor`/`TextField` наследуют Rubik 14 pt.
 - PASS: шрифты копируются в `.build/RebeccAI.app/Contents/Resources/fonts` вместе с OFL-текстами; системная установка и сетевые загрузки приложения не используются. Другой пак не меняет типографику: шрифты общие, палитра остаётся pack-driven; существующая gallery-проверка другого пака проходит.
 - NOT TESTED: визуальная проверка реального окна приложения и HUD после увеличения шрифта; системный screenshot в сессии недоступен. Не проверялись вручную длинные URL/ошибки в настоящем окне и внешний вид другого пака после смены шрифта; проверены сборка, CoreText, snapshot и UI-группы.
+
+## U7.2.03 — Контраст центра (2026-11-03)
+
+- HEAD перед задачей: `bd8ae89`. Проверки: `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7203-ui.log`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7203-build.log`).
+- PASS: `InterfaceTheme` получил явные `text`, `secondaryText`, `fieldBackground`, `fieldBorder`, `fieldPlaceholder`, `errorText`, `warningText`, `disabledText` и `selection`. Поля больше не зависят от системного light/dark: непрозрачный фон, белый текст, mint caret/selection; `TextEditor`/`TextField` используют `.interfaceField`.
+- PASS: `ControlView`/`SettingsForm` принудительно тёмные, текст и заголовки имеют явные цвета; ошибки — светло-коралловые, предупреждения — светло-жёлтые, disabled — отдельный приглушённый цвет. `Reduce Transparency` даёт opacity 1 для панели и карточек; поля всегда непрозрачны.
+- PASS: `tests/Contrast` на реальных цветах: text/background 18,36:1; secondary 11,35:1; field text 18,73:1; primary 14,60:1; telemetry 7,10:1; error 8,72:1; warning 12,72:1; text/selection 6,13:1; текст на панели поверх светлого desktop 15,84:1, поверх тёмного 18,55:1; альтернативный пак 16,45/10,86/6,36/7,82:1.
+- NOT TESTED: ручное переключение системного light/dark и Reduce Transparency в реальном окне, а также визуальный обход всех семи разделов; системный screenshot недоступен. Проверены явные цвета, сборка и расчёт контраста на фактических значениях.

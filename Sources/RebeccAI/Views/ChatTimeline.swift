@@ -36,7 +36,8 @@ struct ChatTimeline: View {
                         ForEach(chat.lines) { line in lineView(line) }
                         if !status.isEmpty {
                             InterfaceCard(theme: theme, glitch: glitch) {
-                                Text(status).font(typography.body(13)).textSelection(.enabled)
+                                Text(status).font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                                    .textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
@@ -70,6 +71,7 @@ struct ChatTimeline: View {
             }
         }
         .font(typography.body(14))
+        .foregroundStyle(theme.text)
     }
 
     @ViewBuilder private var choiceCards: some View {
@@ -112,7 +114,8 @@ struct ChatTimeline: View {
     @ViewBuilder private func lineView(_ line: ChatLine) -> some View {
         if line.role == "Инструмент" {
             InterfaceCard(theme: theme, glitch: glitch) {
-                Text("ИНСТРУМЕНТ · \(line.text)").font(InterfaceTypography.shared.body(13)).textSelection(.enabled)
+                Text("ИНСТРУМЕНТ · \(line.text)").font(InterfaceTypography.shared.body(13))
+                    .foregroundStyle(theme.secondaryText).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {

@@ -127,7 +127,8 @@ private struct InterfaceGallery: View {
                     VStack {
                         ChatTimeline(chat: state.chat, approvals: state.services.approvals,
                                      theme: InterfaceTheme(palette: nil), status: state.selectionStatus)
-                        ChatInput(text: $state.inputText, submit: { state.submissions += 1 }, escape: {})
+                        ChatInput(text: $state.inputText, submit: { state.submissions += 1 }, escape: {},
+                                  accent: InterfaceTheme(palette: nil).primary)
                             .frame(height: 50)
                     }.frame(width: 340, height: 340).padding(10).background(Color(red: 0.06, green: 0.08, blue: 0.13))
                     VStack(alignment: .leading) {

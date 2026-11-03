@@ -619,7 +619,7 @@ conventional commit. Делать по одной задаче в порядке
   registration, лицензия в bundle; никаких системных установок/сетевых загрузок app.
   **Готово:** чат/ввод ≈16 pt, служебные ≥13 pt по выбранному макету; русские строки
   не fallback-квадраты, длинные URL/ошибки не обрезаны, другой пак работает.
-- [ ] **U7.2.03 — Исправить контраст центра.** `ControlView`, `SettingsForm`,
+- [x] **U7.2.03 — Исправить контраст центра.** `ControlView`, `SettingsForm`,
   `InterfaceTheme/Accessibility`, AppKit text controls.
   **Готово:** все семь разделов, popups/text editors/selection/disabled/errors
   видимы в light/dark/Reduce Transparency на светлом и тёмном desktop; обычный

@@ -9,8 +9,9 @@ struct SettingsForm: View {
 
     var body: some View {
         let typography = InterfaceTypography.shared
+        let theme = InterfaceTheme(palette: tools.characterPalette)
         Form {
-            if selection == .character { Section(header: Text("Персонаж").font(typography.header(16))) {
+            if selection == .character { Section(header: Text("Персонаж").font(typography.header(16)).foregroundStyle(theme.primary)) {
                 HStack {
                     Text("Живость")
                     Slider(value: Binding(
@@ -22,21 +23,23 @@ struct SettingsForm: View {
                 Toggle("Показывать поверх полноэкранных приложений", isOn: $model.draft.showOverFullscreen)
                 Text("Как к вам обращаться — через запятую или по одному на строку")
                 TextEditor(text: $model.userNames).frame(minHeight: 60)
+                    .scrollContentBackground(.hidden).interfaceField(theme)
                 Text("Персонаж будет выбирать обращение по ситуации; поле можно оставить пустым.")
-                    .font(typography.body(13)).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
                 TextField("ID пака персонажа (необязательно)", text: $model.characterID)
+                    .interfaceField(theme)
             }
             }
-            if selection == .sites { Section(header: Text("Сайты").font(typography.header(16))) {
+            if selection == .sites { Section(header: Text("Сайты").font(typography.header(16)).foregroundStyle(theme.primary)) {
                 Toggle("Искать адреса в истории браузеров", isOn: $model.browserHistoryEnabled)
                 Text("Поиск по запросу в локальной истории Chrome, Firefox и Safari. Выбор адреса остаётся за вами; доступ к некоторым файлам может требовать разрешения macOS.")
-                    .font(typography.body(13)).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 Text("Адреса сайтов")
                 ForEach($model.aliasEntries) { $entry in
                     HStack {
-                        TextField("Название", text: $entry.name)
-                        TextField("https://адрес", text: $entry.url)
+                        TextField("Название", text: $entry.name).interfaceField(theme)
+                        TextField("https://адрес", text: $entry.url).interfaceField(theme)
                         Button { model.removeAlias(entry.id) } label: { Image(systemName: "minus.circle") }
                             .buttonStyle(.plain).accessibilityLabel("Удалить адрес")
                     }
@@ -45,23 +48,23 @@ struct SettingsForm: View {
                 error("siteAliases", "Проверьте названия, повторы и адреса HTTP(S).")
             }
             }
-            if selection == .model { Section(header: Text("Локальная модель").font(typography.header(16))) {
+            if selection == .model { Section(header: Text("Локальная модель").font(typography.header(16)).foregroundStyle(theme.primary)) {
                 Toggle("Манера персонажа в разговоре", isOn: $model.conversationPersonaEnabled)
-                TextField("Имя модели", text: $model.draft.model.name)
+                TextField("Имя модели", text: $model.draft.model.name).interfaceField(theme)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")
-                TextField("Температура разговора (0–2)", text: $model.chatTemperature)
+                TextField("Температура разговора (0–2)", text: $model.chatTemperature).interfaceField(theme)
                 error("model.chatTemperature", "Введите число от 0 до 2.")
-                TextField("Температура действий (0–2)", text: $model.actionTemperature)
+                TextField("Температура действий (0–2)", text: $model.actionTemperature).interfaceField(theme)
                 error("model.actionTemperature", "Введите число от 0 до 2.")
-                TextField("Контекст (2048–32768 токенов)", text: $model.contextTokens)
+                TextField("Контекст (2048–32768 токенов)", text: $model.contextTokens).interfaceField(theme)
                 error("model.contextTokens", "Введите целое число от 2048 до 32768.")
-                TextField("Выгружать после простоя, секунд (30–3600)", text: $model.idleSeconds)
+                TextField("Выгружать после простоя, секунд (30–3600)", text: $model.idleSeconds).interfaceField(theme)
                 error("model.idleSeconds", "Введите целое число от 30 до 3600.")
-                TextField("Ожидание ответа Ollama, секунд (1–3600)", text: $model.requestTimeoutSeconds)
+                TextField("Ожидание ответа Ollama, секунд (1–3600)", text: $model.requestTimeoutSeconds).interfaceField(theme)
                 error("model.requestTimeoutSeconds", "Введите целое число от 1 до 3600.")
-                TextField("Ожидание инструмента, секунд (1–3600)", text: $model.toolTimeoutSeconds)
+                TextField("Ожидание инструмента, секунд (1–3600)", text: $model.toolTimeoutSeconds).interfaceField(theme)
                 error("model.toolTimeoutSeconds", "Введите целое число от 1 до 3600.")
-                TextField("Предел ответа, токенов (1–32768)", text: $model.numPredict)
+                TextField("Предел ответа, токенов (1–32768)", text: $model.numPredict).interfaceField(theme)
                 error("model.numPredict", "Введите целое число от 1 до 32768; по умолчанию 512.")
                 HStack {
                     Button("Проверить Ollama") {
@@ -82,17 +85,17 @@ struct SettingsForm: View {
                     }
                 }
                 if !model.modelMessage.isEmpty {
-                    Text(model.modelMessage).font(typography.body(13)).foregroundStyle(.secondary)
+                    Text(model.modelMessage).font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 }
             }
             }
-            if selection == .quiet { Section(header: Text("Тихий режим").font(typography.header(16))) {
+            if selection == .quiet { Section(header: Text("Тихий режим").font(typography.header(16)).foregroundStyle(theme.primary)) {
                 Toggle("Включить тихий режим", isOn: $model.draft.quiet.enabled)
                 Toggle("Не отвлекать в полноэкранных приложениях", isOn: $model.draft.quiet.fullscreen)
                 Text(model.fullscreenAccess
                      ? "Доступ к определению полного экрана разрешён. Неизвестное состояние не включает тихий режим."
                      : "Проверка полного экрана недоступна без «Универсального доступа» macOS. Неизвестное состояние не включает тихий режим; явные Bundle ID ниже продолжают работать.")
-                    .font(typography.body(13)).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Запросить доступ") { FullscreenAccess.request(); model.fullscreenAccess = FullscreenAccess.isTrusted }
@@ -100,51 +103,55 @@ struct SettingsForm: View {
                 }
                 Text("Bundle ID приложений — по одному на строку")
                 TextEditor(text: $model.bundleIDs).frame(minHeight: 120)
+                    .scrollContentBackground(.hidden).interfaceField(theme)
                 error("quiet.bundleIds", "Допускается до 100 идентификаторов длиной до 200 символов.")
             }
             }
-            if selection == .obsidian { Section(header: Text("Obsidian").font(typography.header(16))) {
-                TextField("Абсолютный путь к хранилищу", text: $model.draft.obsidian.vaultPath)
+            if selection == .obsidian { Section(header: Text("Obsidian").font(typography.header(16)).foregroundStyle(theme.primary)) {
+                TextField("Абсолютный путь к хранилищу", text: $model.draft.obsidian.vaultPath).interfaceField(theme)
                 error("obsidian.vaultPath", "Укажите существующую абсолютную папку или оставьте поле пустым.")
                 HStack {
                     Button("Выбрать папку…") { chooseVaultFolder() }
                     Text("Путь и имя проверяются вместе.")
-                        .font(typography.body(13)).foregroundStyle(.secondary)
+                        .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 }
-                TextField("Имя хранилища", text: $model.draft.obsidian.vaultName)
+                TextField("Имя хранилища", text: $model.draft.obsidian.vaultName).interfaceField(theme)
                 error("obsidian.vaultName", "Укажите имя хранилища вместе с путём (до 200 символов).")
-                TextField("Папка daily относительно хранилища", text: $model.draft.obsidian.dailyFolder)
+                TextField("Папка daily относительно хранилища", text: $model.draft.obsidian.dailyFolder).interfaceField(theme)
                 error("obsidian.dailyFolder", "Укажите относительную папку без . и .. или оставьте поле пустым.")
             }
             }
-            if selection == .system { Section(header: Text("Система").font(typography.header(16))) {
+            if selection == .system { Section(header: Text("Система").font(typography.header(16)).foregroundStyle(theme.primary)) {
                 TextField("Горячая клавиша буфера (S7, пока не активна)", text: $model.draft.hotkeys.clipboard)
-                    .disabled(true)
+                    .interfaceField(theme).disabled(true)
                 Text("Регистрация горячей клавиши появится в S7; сейчас значение только сохраняется.")
-                    .font(typography.body(13)).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 error("hotkeys.clipboard", "Укажите сочетание длиной до 100 символов.")
                 Toggle("Экономить энергию на батарее", isOn: $model.draft.energy.enabled)
                 Toggle("Разрешать команды чтения без подтверждения", isOn: $model.draft.allowReadOnlyShellWithoutConfirmation)
                 Text("Только строго ограниченные команды ls, ps, df и mdfind; остальные требуют подтверждения.")
-                    .font(typography.body(13)).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
             }
             }
-            if selection == .journal { Section(header: Text("Журнал функций").font(typography.header(16))) {
-                if !tools.logError.isEmpty { Text(tools.logError).foregroundStyle(.red) }
+            if selection == .journal { Section(header: Text("Журнал функций").font(typography.header(16)).foregroundStyle(theme.primary)) {
+                if !tools.logError.isEmpty {
+                    Text(tools.logError).foregroundStyle(theme.errorText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack {
                     Button("Экспорт журнала…") { exportJournal() }
                     Button("Очистить журнал") { confirmClearJournal() }
                 }
                 if !model.journalMessage.isEmpty {
-                    Text(model.journalMessage).font(typography.body(13)).foregroundStyle(.secondary)
+                    Text(model.journalMessage).font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 }
                 if !tools.registryDiagnostics.isEmpty {
-                    Text("Диагностика реестра инструментов:").font(typography.body(13)).foregroundStyle(.yellow)
+                    Text("Диагностика реестра инструментов:").font(typography.body(13)).foregroundStyle(theme.warningText)
                     ForEach(Array(tools.registryDiagnostics.enumerated()), id: \.offset) { _, line in
                         Text(line).font(typography.body(13)).textSelection(.enabled)
                     }
                 }
-                if tools.entries.isEmpty { Text("Вызовов пока нет.").foregroundStyle(.secondary) }
+                if tools.entries.isEmpty { Text("Вызовов пока нет.").foregroundStyle(theme.secondaryText) }
                 ForEach(tools.entries) { entry in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(entry.timestamp.formatted()) · \(entry.name)").font(typography.body(14, weight: 500))
@@ -156,6 +163,9 @@ struct SettingsForm: View {
             } }
         }
         .font(typography.body(14))
+        .foregroundStyle(theme.text)
+        .tint(theme.primary)
+        .textFieldStyle(.plain)
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .disabled(selection != .journal && (model.busy || model.readOnly))
@@ -219,7 +229,8 @@ struct SettingsForm: View {
 
     @ViewBuilder private func error(_ field: String, _ text: String) -> some View {
         if model.errors.contains(field) {
-            Text(text).font(InterfaceTypography.shared.body(13)).foregroundStyle(.red)
+            Text(text).font(InterfaceTypography.shared.body(13))
+                .foregroundStyle(InterfaceTheme(palette: tools.characterPalette).errorText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

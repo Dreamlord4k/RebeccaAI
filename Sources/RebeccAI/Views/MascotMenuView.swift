@@ -30,15 +30,15 @@ struct MascotMenuView: View {
                 ChatTimeline(chat: chat, approvals: approvals, theme: theme, status: services.status, glitch: services.interfaceGlitch)
             }
             if !chat.message.isEmpty {
-                Text(chat.message).font(typography.body(13)).foregroundStyle(.secondary)
+                Text(chat.message).font(typography.body(13)).foregroundStyle(theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if chat.canRetry { Button("Повторить запрос") { chat.retry() }.font(typography.body(13)) }
             HStack(alignment: .bottom) {
                 ZStack(alignment: .topLeading) {
-                    ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss)
+                    ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss, accent: theme.primary)
                     if chat.input.isEmpty {
-                        Text("Напишите сообщение").font(typography.body(InterfaceTypeScale.input)).foregroundStyle(.secondary)
+                        Text("Напишите сообщение").font(typography.body(InterfaceTypeScale.input)).foregroundStyle(theme.secondaryText)
                             .padding(.leading, 9).padding(.top, 5).allowsHitTesting(false)
                     }
                 }.frame(minHeight: 42, maxHeight: 72)
@@ -61,7 +61,8 @@ struct MascotMenuView: View {
             }.clipShape(CutCornerShape())
         }
         .overlay(InterfaceBorder(color: theme.stressAccent(services.stressLevel), secondary: theme.secondary, glitch: services.interfaceGlitch))
-        .foregroundStyle(.white)
+        .foregroundStyle(theme.text)
+        .tint(theme.primary)
         .onExitCommand(perform: dismiss)
     }
 }

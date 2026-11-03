@@ -6,6 +6,7 @@ struct ChatInput: NSViewRepresentable {
     @Binding var text: String
     let submit: () -> Void
     let escape: () -> Void
+    var accent: Color = .mint
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -18,7 +19,12 @@ struct ChatInput: NSViewRepresentable {
         view.isRichText = false
         view.drawsBackground = false
         view.textColor = .white
-        view.insertionPointColor = .white
+        let accentColor = NSColor(accent)
+        view.insertionPointColor = accentColor
+        view.selectedTextAttributes = [
+            .backgroundColor: accentColor.withAlphaComponent(0.38),
+            .foregroundColor: NSColor.white,
+        ]
         view.isVerticallyResizable = true
         view.allowsUndo = true
         view.isAutomaticQuoteSubstitutionEnabled = false

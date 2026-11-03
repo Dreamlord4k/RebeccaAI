@@ -7,6 +7,15 @@ struct InterfaceTheme {
     let danger: Color
     let background: Color
     let telemetry = Color(red: 1, green: 0.47, blue: 0.40)
+    let text = Color.white
+    let secondaryText = Color.white.opacity(0.78)
+    let fieldBackground = Color(red: 0.055, green: 0.07, blue: 0.11)
+    let fieldBorder = Color.white.opacity(0.30)
+    let fieldPlaceholder = Color.white.opacity(0.62)
+    let errorText = Color(red: 1, green: 0.58, blue: 0.62)
+    let warningText = Color(red: 1, green: 0.82, blue: 0.38)
+    let disabledText = Color.white.opacity(0.46)
+    var selection: Color { primary.opacity(0.38) }
 
     func stressAccent(_ level: Int?) -> Color {
         switch level {
