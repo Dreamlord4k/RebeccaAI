@@ -6,6 +6,8 @@ struct ApplicationTargetAdapter: ApplicationTargetPort {
         URL(fileURLWithPath: "/Applications"),
         URL(fileURLWithPath: "/System/Applications"),
         URL(fileURLWithPath: "/System/Applications/Utilities"),
+        URL(fileURLWithPath: "/System/Library/CoreServices"),
+        URL(fileURLWithPath: "/System/Library/CoreServices/Applications"),
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
     ])
 
@@ -20,7 +22,7 @@ struct ApplicationTargetAdapter: ApplicationTargetPort {
         let target = try FileTarget.resolve(candidate.address, allowDirectory: true)
         let identity = "\(target.resolvedPath)#\(target.device):\(target.inode)"
         guard target.isDirectory, candidate.id == identity,
-              Bundle(url: URL(fileURLWithPath: target.resolvedPath))?.bundleIdentifier == expectedID else {
+              ApplicationCatalog.bundleIdentifier(at: URL(fileURLWithPath: target.resolvedPath)) == expectedID else {
             throw DesktopFileError.changed
         }
         try target.revalidate()

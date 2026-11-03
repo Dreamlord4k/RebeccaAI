@@ -483,7 +483,7 @@ conventional commit. Делать по одной задаче в порядке
   не-exact совпадение требует выбора даже при одном кандидате.
   **Готово:** Code/Xcode, C/cc, Note/Notes не запускаются ошибочно; file/note/folder
   доходят до своей цели; история браузера не читается для несайтовых запросов.
-- [ ] **U7.1.12 — Полный и свежий каталог приложений.** `Core/Targets/ApplicationCatalogCache.swift`,
+- [x] **U7.1.12 — Полный и свежий каталог приложений.** `Core/Targets/ApplicationCatalogCache.swift`,
   `App/Adapters/ApplicationTargetAdapter.swift`.
   Finder через проверенный CoreServices/LaunchServices; инвалидация внутренних
   обновлений .app и ограниченный negative cache inaccessible, без повторных сканов.

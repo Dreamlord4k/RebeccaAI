@@ -829,3 +829,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: browser history используется только в website-ветке/после неудачного поиска приложения; для file/note/folder счётчик обращений равен нулю.
 - PASS: explicit URL/alias обрабатываются как website; unknown short name с историей даёт выбор, без неё — app semantic suggestion.
 - NOT TESTED: живой каталог приложений с Code/Xcode и реальная история браузера; проверены подставные порты и настоящий ToolLoop.
+
+## U7.1.12 — Полный и свежий каталог приложений (2026-11-03)
+
+- HEAD перед задачей: `2846ae0`. Проверки: `RebeccAICoreChecks` — 340/340 PASS (`.build/u7.1/u7112-after.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7112-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7112-ui.log`).
+- PASS: `ApplicationTargetAdapter` сканирует `/System/Library/CoreServices` и `CoreServices/Applications`; тест реального read-only сканирования нашёл `Finder` (`com.apple.finder`) без запуска. CoreServices-агенты с `LSUIElement`/`LSBackgroundOnly` отфильтровываются.
+- PASS: кэш инвалидируется по mtime/size/inode самого `.app`, `Contents` и `Info.plist`, а не только корневой папки; тест изменил `Info.plist` без изменения корня и увидел `AlphaTwo`.
+- PASS: negative cache для недоступной директории живёт ограниченное время (тест 20 мс), затем повторный скан; вечного подавления нет.
+- PASS: identity перед запуском по-прежнему проверяется (`candidate.id`, bundle identifier из свежего Info.plist, `FileTarget`).
+- NOT TESTED: реальный запуск Finder/обновлённого приложения и TCC-отказ на пользовательской папке; проверены сканирование, кэш и сборка.

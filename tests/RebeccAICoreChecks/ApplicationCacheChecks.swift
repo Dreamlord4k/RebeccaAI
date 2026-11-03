@@ -26,8 +26,26 @@ func applicationCacheChecks() async -> [(String, Bool)] {
         let first = await cache.find(named: "Alpha")
         let second = await cache.find(named: "Alpha")
         let reused = loads.count() == 1 && first.candidates.count == 1 && second.candidates.count == 1
+        let alphaInfo = root.appendingPathComponent("Alpha.app/Contents/Info.plist")
+        let alphaData = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "test.Alpha", "CFBundleName": "AlphaTwo", "CFBundlePackageType": "APPL"], format: .xml, options: 0)
+        try alphaData.write(to: alphaInfo)
+        let renamed = await cache.find(named: "AlphaTwo")
         try add("Beta")
         let updated = await cache.find(named: "Beta")
-        return [("application catalog reuses snapshot and invalidates on directory change", reused && loads.count() == 2 && updated.candidates.count == 1)]
+        let missing = root.appendingPathComponent("blocked")
+        try Data("not a directory".utf8).write(to: missing)
+        let negativeLoads = CatalogLoads()
+        let negative = ApplicationCatalogCache(directories: [missing], negativeCacheSeconds: 0.02, load: { negativeLoads.snapshot($0) })
+        _ = await negative.find(named: "Anything")
+        _ = await negative.find(named: "Anything")
+        let negativeCached = negativeLoads.count() == 1
+        try await Task.sleep(nanoseconds: 40_000_000)
+        _ = await negative.find(named: "Anything")
+        let negativeRetried = negativeLoads.count() == 2
+        let finder = ApplicationCatalog.scan(directories: [URL(fileURLWithPath: "/System/Library/CoreServices")], matching: "Finder")
+        let finderFound = finder.candidates.contains { $0.label == "Finder" && $0.bundleIdentifier == "com.apple.finder" }
+        return [("application catalog refreshes an updated bundle and negative cache",
+                 reused && loads.count() >= 3 && renamed.candidates.first?.label == "AlphaTwo" && updated.candidates.count == 1 && negativeCached && negativeRetried),
+                ("Finder is found in CoreServices without launching it", finderFound)]
     } catch { return [("application catalog cache fixture: \(error)", false)] }
 }

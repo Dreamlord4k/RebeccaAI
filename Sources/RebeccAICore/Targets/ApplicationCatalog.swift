@@ -66,6 +66,18 @@ public enum ApplicationCatalog {
         return result
     }
 
+    public static func bundleIdentifier(at url: URL) -> String? {
+        infoDictionary(at: url)?["CFBundleIdentifier"] as? String
+    }
+
+    private static func infoDictionary(at url: URL) -> [String: Any]? {
+        let plist = url.appendingPathComponent("Contents/Info.plist")
+        guard let data = try? Data(contentsOf: plist),
+              let value = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let dictionary = value as? [String: Any] else { return nil }
+        return dictionary
+    }
+
     public static func scan(directories: [URL], matching name: String) -> ApplicationCatalogResult {
         snapshot(directories: directories).matching(name)
     }
@@ -85,16 +97,20 @@ public enum ApplicationCatalog {
                 }
                 continue
             }
+            let coreServices = directory.path.hasPrefix("/System/Library/CoreServices")
             for entry in entries where entry.pathExtension.lowercased() == "app" {
-                guard let bundle = Bundle(url: entry), let identifier = bundle.bundleIdentifier else { continue }
-                let displayName = (bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String)
-                    ?? (bundle.localizedInfoDictionary?["CFBundleName"] as? String)
-                    ?? (bundle.infoDictionary?["CFBundleDisplayName"] as? String)
-                    ?? (bundle.infoDictionary?["CFBundleName"] as? String)
+                guard let info = infoDictionary(at: entry),
+                      let identifier = info["CFBundleIdentifier"] as? String else { continue }
+                let agent = (info["LSUIElement"] as? Bool) == true ||
+                    (info["LSUIElement"] as? String) == "1" ||
+                    (info["LSBackgroundOnly"] as? Bool) == true
+                if coreServices && agent { continue }
+                let displayName = (info["CFBundleDisplayName"] as? String)
+                    ?? (info["CFBundleName"] as? String)
                     ?? entry.deletingPathExtension().lastPathComponent
                 let fileName = entry.deletingPathExtension().lastPathComponent
                 var names = [displayName, fileName]
-                if let types = bundle.infoDictionary?["CFBundleURLTypes"] as? [[String: Any]] {
+                if let types = info["CFBundleURLTypes"] as? [[String: Any]] {
                     for type in types {
                         if let name = type["CFBundleURLName"] as? String { names.append(name) }
                         if let schemes = type["CFBundleURLSchemes"] as? [String] { names.append(contentsOf: schemes) }
