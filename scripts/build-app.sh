@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+[ "$(uname -m)" = "arm64" ] || { echo "RebeccAI requires Apple Silicon (arm64)." >&2; exit 1; }
+command -v xcrun >/dev/null 2>&1 || { echo "Xcode Command Line Tools are required." >&2; exit 1; }
+xcrun --find swift >/dev/null 2>&1 || { echo "Swift toolchain is unavailable; install Command Line Tools." >&2; exit 1; }
+VERSION="${REBECCAI_VERSION:-0.1.0}"
+BUILD="${REBECCAI_BUILD:-1}"
 mkdir -p "$ROOT/.build/ModuleCache"
 mkdir -p "$ROOT/.build/swiftpm-cache" "$ROOT/.build/swiftpm-config" "$ROOT/.build/swiftpm-security"
 export CLANG_MODULE_CACHE_PATH="$ROOT/.build/ModuleCache"
@@ -17,6 +22,8 @@ mkdir -p "$APP/Contents/MacOS"
 cp "$BIN/RebeccAI" "$APP/Contents/MacOS/RebeccAI.new"
 mv -f "$APP/Contents/MacOS/RebeccAI.new" "$APP/Contents/MacOS/RebeccAI"
 cp "$ROOT/resources/Info.plist" "$APP/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "$BUILD" "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources/characters"
-rsync -r --exclude='.DS_Store' "$ROOT/characters/" "$APP/Contents/Resources/characters/"
+rsync -a --delete --exclude='.DS_Store' "$ROOT/characters/" "$APP/Contents/Resources/characters/"
 printf '%s\n' "$APP"

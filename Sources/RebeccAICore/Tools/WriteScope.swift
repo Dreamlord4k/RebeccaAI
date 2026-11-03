@@ -24,7 +24,8 @@ public struct WriteScope: Sendable, Equatable {
         let fileNoun = matches(#"(?<![\p{L}\p{N}_])(?:файл|заметк|документ|\.md|\.txt)"#, in: lower)
         let fileVerbs = #"(?<![\p{L}\p{N}_])(?:запиши|записать|сохрани|сохранить|перепиши|переписать|замени|заменить|обнови|обновить|допиши|дописать|поправь|поправить|вставь|вставить|измени|изменить|добавь|добавить|исправь|исправить)"#
         let hasFileVerb = matches(fileVerbs, in: lower)
-        let createFile = createVerb && fileNoun && !directoryNoun
+        let hasExplicitPath = !explicitPaths(in: text).isEmpty
+        let createFile = createVerb && (fileNoun || (hasExplicitPath && !directoryNoun))
         let createDirectory = createVerb && directoryNoun
         let fileIntent = hasFileVerb || createFile
         let directoryIntent = createDirectory

@@ -364,31 +364,55 @@ public struct ToolLoop: Sendable {
                 let reply = "Показано в Finder: \(path)."
                 return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
             }
-            _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(path)],
-                                        source: .llm, context: context)
+            do {
+                _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(path)],
+                                            source: .llm, context: context)
+            } catch {
+                let honest = "Не удалось выполнить: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+            }
             let reply = "Документ открыт: \(path)."
             return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
         }
         if case .folder(let path)? = openTarget, OpenTargetParser.isFileLike(path),
            planned.contains("reveal_in_finder") {
-            _ = try await runner.invoke(name: "reveal_in_finder", arguments: ["path": .string(path)],
-                                        source: .llm, context: context)
+            do {
+                _ = try await runner.invoke(name: "reveal_in_finder", arguments: ["path": .string(path)],
+                                            source: .llm, context: context)
+            } catch {
+                let honest = "Не удалось выполнить: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+            }
             let reply = "Показано в Finder: \(path)."
             return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
         }
         if case .note(let name)? = openTarget, planned.contains("obsidian_open") {
-            _ = try await runner.invoke(name: "obsidian_open", arguments: ["file": .string(name)],
-                                        source: .llm, context: context)
+            do {
+                _ = try await runner.invoke(name: "obsidian_open", arguments: ["file": .string(name)],
+                                            source: .llm, context: context)
+            } catch {
+                let honest = "Не удалось выполнить: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+            }
             let reply = "Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено."
             return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
         }
         if case .website(let name)? = openTarget, planned.contains("open_site") {
+            if name.contains("://") && (try? DesktopLinkAction.validatedURL(name)) == nil {
+                let honest = "Не удалось выполнить: недопустимая схема ссылки."
+                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+            }
             let resolved: Bool
             if case .resolved = WebsiteResolver.resolve(name, aliases: context.siteAliases) { resolved = true }
             else { resolved = name.contains("://") && (try? DesktopLinkAction.validatedURL(name)) != nil }
             if resolved {
-                _ = try await runner.invoke(name: "open_site", arguments: ["name": .string(name)],
-                                            source: .llm, context: context)
+                do {
+                    _ = try await runner.invoke(name: "open_site", arguments: ["name": .string(name)],
+                                                source: .llm, context: context)
+                } catch {
+                    let honest = "Не удалось выполнить: \(error.localizedDescription)"
+                    return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+                }
                 let reply = "Ссылка передана браузеру; загрузка страницы не проверена."
                 return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
             }

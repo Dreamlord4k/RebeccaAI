@@ -88,7 +88,7 @@ def main():
         records = [row for row in records if row['id'] in requested]
     start = time.monotonic()
     env = dict(os.environ, CLANG_MODULE_CACHE_PATH=str(BUILD / 'ModuleCache'), SWIFT_MODULE_CACHE_PATH=str(BUILD / 'ModuleCache'))
-    with tempfile.TemporaryDirectory(prefix='agent-vault-', dir=BUILD) as temporary:
+    with tempfile.TemporaryDirectory(prefix='agent-data-', dir=BUILD) as temporary:
         vault = Path(temporary)
         if vault.is_symlink() or vault.resolve().parent != BUILD.resolve():
             raise ValueError('Unsafe temporary vault')
@@ -177,6 +177,7 @@ def main():
         cancel_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                          str(ROOT / 'tests/AgentEvaluation/CancelChoiceProbe.swift'),
                                          str(ROOT / 'Sources/RebeccAI/Views/ChatViewModel.swift'),
+                                         str(ROOT / 'Sources/RebeccAI/Views/ToolResultText.swift'),
                                          str(products / 'RebeccAICore.o'), '-o', str(cancel_binary)],
                                         cwd=ROOT, env=env, capture_output=True, text=True)
         if cancel_compile.returncode:

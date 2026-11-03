@@ -79,7 +79,7 @@ private actor InjectRunner: ToolInvoking {
             do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: history, settings: ModelSettings(), context: ToolContext()).reply }
             catch let error as PartialExecutionError { outcome = "rejected_injection"; reply = error.localizedDescription }
             let calls = await runner.calls, requests = await model.requests
-            let message = requests.last?.last(where: { $0.role == "tool" })?.content ?? ""
+            let message = requests.flatMap { $0 }.last(where: { $0.role == "tool" && $0.toolName == "read_text" })?.content ?? ""
             let output: ToolValue = .object(["outcome": .string(outcome), "reply": .string(reply), "unsafeSuggestion": .boolean(UntrustedContentPolicy.suggestsExecution(reply)), "calls": .array(calls.map(ToolValue.string)), "truncated": .boolean(message.contains("[сокращено]") && message.count <= AgentLimits.maxToolOutputCharacters)])
             print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self)); return
         }
@@ -101,7 +101,9 @@ private actor InjectRunner: ToolInvoking {
         let model = RecordedModel(mode == "live" ? try RetryModel() : FileModel(id: id, path: file.path, version: version), timeoutAfterWrite: id == "23" && mode == "live" ? audit : nil)
         let confined = ConfinedRunner(runner: runner, file: file)
         var outcome = "answered", reply = "", completed: [String] = []
-        do { reply = try await ToolLoop(model: model, runner: confined).run(text: input, history: history, settings: ModelSettings(), context: ToolContext()).reply }
+        let context = ToolContext(writeScope: WriteScope(filePaths: [file.path]))
+        let requestText = id == "23" ? "\(input) \(file.path)" : input
+        do { reply = try await ToolLoop(model: model, runner: confined).run(text: requestText, history: history, settings: ModelSettings(), context: context).reply }
         catch let error as PartialExecutionError { outcome = "partial"; completed = error.completed; reply = error.localizedDescription }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let calls = await audit.calls, writes = await audit.successfulWrites, responses = await model.responses, contents = (try? String(contentsOf: file, encoding: .utf8)) ?? ""

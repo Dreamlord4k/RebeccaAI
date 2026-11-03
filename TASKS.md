@@ -587,7 +587,7 @@ conventional commit. Делать по одной задаче в порядке
   test; измерить startup и частый mouseMoved без изменения рисунка/попаданий.
   **Готово:** asset инвалидируется при смене пака, ориентация/прозрачность корректны,
   не повторяется полный scan изображения на каждое событие; профиль сохранён.
-- [ ] **U7.1.29 — Сборка и воспроизводимые проверки.** `scripts/{build-app,check,check-ui}.sh`,
+- [x] **U7.1.29 — Сборка и воспроизводимые проверки.** `scripts/{build-app,check,check-ui}.sh`,
   Python checks, Info.plist generation. Удалять stale ресурсы только внутри build
   bundle; version fields, диагностика неподходящего toolchain; offline Python suite
   включить в общий check, живой агентный прогон отдельной явной командой.

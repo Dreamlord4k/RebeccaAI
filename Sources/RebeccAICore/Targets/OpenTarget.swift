@@ -24,6 +24,7 @@ public enum OpenTargetParser {
         if lower.hasPrefix("заметк") {
             return .note(noteName(afterNoun(subject) ?? subject))
         }
+        if subject.contains("://") { return .website(subject) }
         if looksLikePath(subject) { return .file(subject) }
         if let site = WebsiteResolver.explicitName(subject, nouns: siteNouns), !site.isEmpty {
             return .website(site)

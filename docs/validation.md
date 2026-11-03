@@ -978,3 +978,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `contains` сначала проверяет bounding box в пикселях и только затем `colorAt`; прозрачный угол real-pack не проходит hit-test. Смена пака заменяет `sprites`, поэтому кэш инвалидируется.
 - PASS: `MascotView` проверяет `bounds` до спрайта; silhouette fallback сохранён. Ориентация проверена несимметричным pixel-тестом U7.1.22.
 - NOT TESTED: профилирование реального потока mouseMoved на слабом Mac и визуальная проверка кликов по голове/прозрачным областям вручную; проверены кэш, real pack и сборка.
+
+## U7.1.29 — Сборка и воспроизводимые проверки (2026-11-03)
+
+- HEAD перед задачей: `7dc5f0c`. Проверка: полный `sh scripts/check.sh` — PASS (`.build/u7.1/u7129-check.log`): 356 core checks, 37 agent fixtures, dialogue metrics, agent runner safety, deterministic corpus 37/37, release .app и 19 UI/quality групп.
+- PASS: `build-app.sh` preflight проверяет arm64 и CLT; версии `CFBundleShortVersionString`/`CFBundleVersion` задаются из `VERSION`/`BUILD` в одном месте и записываются plutil. Stale-ресурс внутри `RebeccAI.app/Contents/Resources/characters` удаляется `rsync --delete`; тест с `__stale` прошёл, файлы вне bundle не изменялись.
+- PASS: offline Python suite (`validate-agent-fixtures.py`, `dialogue_metrics_checks.py`, `agent_runner_safety.py`) и детерминированный агентный корпус входят в `check.sh`; отчёт имеет уникальное имя, live-режим отдельной явной командой не запускается.
+- PASS: `check-agent.py` компилирует актуальный `ChatViewModel` с `ToolResultText`; отсутствие stale-отчёта/checkpoint больше не ломает повторный запуск.
+- NOT TESTED: полный live-корпус и сборка на чистом Mac без Swift/CLT; offline-проверки выполнены на этой машине.
