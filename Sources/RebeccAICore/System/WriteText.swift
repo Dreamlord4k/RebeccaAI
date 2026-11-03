@@ -73,6 +73,13 @@ public struct PreparedTextWrite: Sendable {
         let fd = openat(dir, temp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw WriteTextError.io(errno) }
         defer { close(fd); unlinkat(dir, temp, 0) }
+        if existing != nil {
+            let source = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+            guard source >= 0 else { throw WriteTextError.changed }
+            defer { close(source) }
+            let flags = copyfile_flags_t(COPYFILE_METADATA | COPYFILE_XATTR | COPYFILE_ACL)
+            guard fcopyfile(source, fd, nil, flags) == 0 else { throw WriteTextError.io(errno) }
+        }
         if let existing, fchmod(fd, existing.mode & 0o777) != 0 { throw WriteTextError.io(errno) }
         try bytes.withUnsafeBytes { buffer in
             var offset = 0
@@ -96,6 +103,7 @@ public struct PreparedTextWrite: Sendable {
                 throw WriteTextError.io(errno)
             }
         }
+        guard fsync(dir) == 0 else { throw WriteTextError.io(errno) }
         return bytes.count
     }
 

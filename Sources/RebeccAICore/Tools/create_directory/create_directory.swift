@@ -28,9 +28,21 @@ public enum CreateDirectoryTool: Tool {
             defer { close(fd) }
             var statInfo = stat()
             guard fstat(fd, &statInfo) == 0, UInt64(statInfo.st_dev) == parent.device, UInt64(statInfo.st_ino) == parent.inode else { throw DesktopFileError.changed }
-            guard mkdirat(fd, name, 0o700) == 0 else { throw WriteTextError.io(errno) }
+            guard mkdirat(fd, name, 0o700) == 0 else {
+                if errno == EEXIST { throw CreateDirectoryError.exists }
+                throw WriteTextError.io(errno)
+            }
             return .object(["path": .string(URL(fileURLWithPath: parent.resolvedPath).appendingPathComponent(name).path)])
         }
     }
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue { throw DesktopFileError.approvalRequired }
+}
+
+public enum CreateDirectoryError: Error, LocalizedError, Sendable {
+    case exists
+    public var errorDescription: String? {
+        switch self {
+        case .exists: "Папка уже существует; существующий элемент не изменён."
+        }
+    }
 }

@@ -53,9 +53,9 @@
 | P1-16 | U7.1.12 | Finder находится и проверяется без запуска CoreServices agents. **U7.1.12 PASS** (validation#u7112). |
 | P2-1 | U7.1.11 | Site/app/file/note и коллизия alias/app разрешаются явно. **U7.1.11 PASS** (validation#u7111). |
 | P2-2 | U7.1.12 | Обновление внутри .app инвалидирует stale metadata. **U7.1.12 PASS** (validation#u7112). |
-| P2-3 | U7.1.17 | Metadata/ACL и durability при atomic write; ошибки до замены. |
-| P2-4 | U7.1.09, U7.1.17 | Existing directory имеет ясный результат; 0700 осознанно сохраняется для приватности. **U7.1.09 PASS** для daily-папки; metadata — U7.1.17. |
-| P2-5 | U7.1.17 | Это запрос новой функции, не баг версии: отсутствие undo описать; скрытый backup не добавлять. |
+| P2-3 | U7.1.17 | Metadata/ACL и durability при atomic write; ошибки до замены. **U7.1.17 PASS** для xattr/mode/dir fsync; ACL — код, отдельная фикстура не проверялась. |
+| P2-4 | U7.1.09, U7.1.17 | Existing directory имеет ясный результат; 0700 осознанно сохраняется для приватности. **U7.1.09/17 PASS**: explicit exists и 0700. |
+| P2-5 | U7.1.17 | Это запрос новой функции, не баг версии: отсутствие undo описать; скрытый backup не добавлять. **U7.1.17 PASS**: README документирует отсутствие undo. |
 | P2-6 | U7.1.09 | Explicit vault boundary учитывается в search/list. **U7.1.09 PASS** (validation#u7109). |
 | P2-7 | U7.1.03, U7.1.09 | Legacy write_txt использует те же права/границы либо удалён после usage/migration audit. **U7.1.03/09 PASS**: scope и vault boundary проверены. |
 | P2-8 | U7.1.02, U7.1.09 | Daily write зависит от намерения, «не создавай» не создаёт. **U7.1.02/09 PASS**; daily определяется глаголом. |

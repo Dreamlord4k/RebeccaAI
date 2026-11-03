@@ -871,3 +871,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: gallery без `REBECCAI_GALLERY_DIR` использует временный `RebeccAI/Gallery`, а не production `Application Support`; тест подтвердил изоляцию.
 - PASS: позиция и журнал пишутся атомарно; повреждённый native `window-state.json` сохраняется, а загрузка пробует валидный legacy.
 - NOT TESTED: ручной второй запуск `.app` в Finder и активация уже открытого окна; проверены два процесса lock и сборка.
+
+## U7.1.17 — Сохранность файлов и отсутствие undo (2026-11-03)
+
+- HEAD перед задачей: `320794e`. Проверки: `RebeccAICoreChecks` — 346/346 PASS (`.build/u7.1/u7117-before.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7117-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7117-ui.log`).
+- PASS: при замене существующего файла `write_text` копирует metadata/xattrs/ACL через `fcopyfile`, сохраняет mode и делает `fsync` каталога после rename/link. Тест подтвердил сохранение пользовательского xattr и режима `0640`; ошибки metadata-occur до замены.
+- PASS: no-follow/version/race проверки сохранены; новые файлы `0600`, новые папки `0700`; существующая папка даёт явную `CreateDirectoryError.exists` вместо кода errno.
+- PASS: README явно документирует отсутствие скрытого backup/undo и выбранные права.
+- NOT TESTED: отдельная ACL-фикстура (ACL копируется тем же `COPYFILE_ACL`, но не проверялась отдельным тестом); ручное восстановление после перезаписи отсутствует намеренно.

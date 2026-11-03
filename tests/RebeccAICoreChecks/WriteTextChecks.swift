@@ -45,6 +45,19 @@ func writeTextChecks() async -> [(String, Bool)] {
     let preserved = (try? Data(contentsOf: file)) == Data("external".utf8)
     let overwriteResult = try? await accept.invoke(name: "write_txt", arguments: overwriteArgs, source: .ui)
     let replaced = (try? Data(contentsOf: file)) == Data("new".utf8)
+
+    let tagged = dir.appendingPathComponent("tagged.txt")
+    try? Data("old".utf8).write(to: tagged)
+    let key = "user.rebeccai-test"
+    _ = "tag".withCString { setxattr(tagged.path, key, $0, strlen($0), 0, 0) }
+    _ = chmod(tagged.path, 0o640)
+    let taggedRunner = ToolRunner(registry: .builtins, approver: WriteApprover { _ in true }, audit: WriteAudit())
+    _ = try? await taggedRunner.invoke(name: "write_txt", arguments: ["path": .string(tagged.path), "text": .string("updated"), "overwrite": .boolean(true)], source: .ui)
+    var tagBuffer = [UInt8](repeating: 0, count: 64)
+    let tagLength = getxattr(tagged.path, key, &tagBuffer, tagBuffer.count, 0, 0)
+    let tagPreserved = tagLength > 0 && String(bytes: tagBuffer.prefix(tagLength), encoding: .utf8) == "tag"
+    var taggedStat = stat()
+    let modePreserved = stat(tagged.path, &taggedStat) == 0 && taggedStat.st_mode & 0o777 == 0o640
     return [
         ("write denial creates no file", denied && absent),
         ("new text file preserves UTF-8 bytes", result == .object(["path": .string(file.path), "bytes": .integer(Data("Привет 🌟".utf8).count)]) && correctBytes),
@@ -52,5 +65,6 @@ func writeTextChecks() async -> [(String, Bool)] {
         ("write rejects symlinks, special files and oversized text", symlink && pipeCreated && special && huge),
         ("changed file after approval is preserved", conflict && preserved),
         ("approved overwrite replaces file", overwriteResult != nil && replaced),
+        ("overwrite preserves extended attributes and mode", tagPreserved && modePreserved),
     ]
 }
