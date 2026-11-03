@@ -76,12 +76,12 @@
 | P2-23 | U7.1.22 | Минимальный размер, ghost cleanup, стабильная сторона. |
 | P2-24 | U7.1.16 | Lock + atomic log/position, тест конфликтующих экземпляров. |
 | P2-25 | U7.1.14 | Версионирование и fixtures старых схем. **U7.1.14 PASS**; схема 1 с decodeIfPresent/defaults (validation#u7114). |
-| P2-26 | U7.1.15 | Legacy temperature только migration fallback, chat/action — активные настройки. |
-| P2-27 | U7.1.15 | generatedPhrases/hotkey не выглядят рабочими; S7 не реализуется в этой фазе. |
-| P2-28 | U7.1.15 | Пара vaultPath/vaultName валидируется до действия. |
-| P2-29 | U7.1.15 | Alias с `=` сохраняется без потерь; структурный editor предпочтительнее запрета старых имён. |
-| P2-30 | U7.1.15 | Folder picker и ранняя проверка vault, без обхода TCC. |
-| P2-31 | U7.1.15 | Установить callback до load, тест порядка старта. |
+| P2-26 | U7.1.15 | Legacy temperature только migration fallback, chat/action — активные настройки. **U7.1.15 PASS** (validation#u7115). |
+| P2-27 | U7.1.15 | generatedPhrases/hotkey не выглядят рабочими; S7 не реализуется в этой фазе. **U7.1.15 PASS**: поле помечено и disabled. |
+| P2-28 | U7.1.15 | Пара vaultPath/vaultName валидируется до действия. **U7.1.15 PASS** (validation#u7115). |
+| P2-29 | U7.1.15 | Alias с `=` сохраняется без потерь; структурный editor предпочтительнее запрета старых имён. **U7.1.15 PASS** (validation#u7115). |
+| P2-30 | U7.1.15 | Folder picker и ранняя проверка vault, без обхода TCC. **U7.1.15 PASS** по коду/сборке; ручной клик не проверялся. |
+| P2-31 | U7.1.15 | Установить callback до load, тест порядка старта. **U7.1.15 PASS** (validation#u7115). |
 | P2-32 | U7.1.22, U7.1.30 | Restore на основной экран — допустимая политика; явно описать, не считать багом без иного требования. |
 | P2-33 | U7.1.22 | Drag recovery/clamp с поддержкой межэкранного перехода. |
 | P2-34 | U7.1.28 | Bbox/alpha cache, измерить частоту и затраты global monitor. |

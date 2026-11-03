@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct SettingsForm: View {
@@ -29,8 +30,16 @@ struct SettingsForm: View {
                 Toggle("Искать адреса в истории браузеров", isOn: $model.browserHistoryEnabled)
                 Text("Поиск по запросу в локальной истории Chrome, Firefox и Safari. Выбор адреса остаётся за вами; доступ к некоторым файлам может требовать разрешения macOS.")
                     .font(.caption).foregroundStyle(.secondary)
-                Text("Адреса сайтов — по одному на строку в формате название = https://адрес")
-                TextEditor(text: $model.siteAliases).frame(minHeight: 80)
+                Text("Адреса сайтов")
+                ForEach($model.aliasEntries) { $entry in
+                    HStack {
+                        TextField("Название", text: $entry.name)
+                        TextField("https://адрес", text: $entry.url)
+                        Button { model.removeAlias(entry.id) } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.plain).accessibilityLabel("Удалить адрес")
+                    }
+                }
+                Button("Добавить адрес") { model.addAlias() }
                 error("siteAliases", "Проверьте названия, повторы и адреса HTTP(S).")
             }
             }
@@ -71,15 +80,23 @@ struct SettingsForm: View {
             }
             if selection == .obsidian { Section("Obsidian") {
                 TextField("Абсолютный путь к хранилищу", text: $model.draft.obsidian.vaultPath)
-                error("obsidian.vaultPath", "Укажите абсолютный путь или оставьте поле пустым.")
+                error("obsidian.vaultPath", "Укажите существующую абсолютную папку или оставьте поле пустым.")
+                HStack {
+                    Button("Выбрать папку…") { chooseVaultFolder() }
+                    Text("Путь и имя проверяются вместе.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 TextField("Имя хранилища", text: $model.draft.obsidian.vaultName)
-                error("obsidian.vaultName", "Имя не должно превышать 200 символов.")
+                error("obsidian.vaultName", "Укажите имя хранилища вместе с путём (до 200 символов).")
                 TextField("Папка daily относительно хранилища", text: $model.draft.obsidian.dailyFolder)
                 error("obsidian.dailyFolder", "Укажите относительную папку без . и .. или оставьте поле пустым.")
             }
             }
             if selection == .system { Section("Система") {
-                TextField("Горячая клавиша буфера", text: $model.draft.hotkeys.clipboard)
+                TextField("Горячая клавиша буфера (S7, пока не активна)", text: $model.draft.hotkeys.clipboard)
+                    .disabled(true)
+                Text("Регистрация горячей клавиши появится в S7; сейчас значение только сохраняется.")
+                    .font(.caption).foregroundStyle(.secondary)
                 error("hotkeys.clipboard", "Укажите сочетание длиной до 100 символов.")
                 Toggle("Экономить энергию на батарее", isOn: $model.draft.energy.enabled)
                 Toggle("Разрешать команды чтения без подтверждения", isOn: $model.draft.allowReadOnlyShellWithoutConfirmation)
@@ -103,6 +120,20 @@ struct SettingsForm: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .disabled(selection != .journal && (model.busy || model.readOnly))
+    }
+
+    private func chooseVaultFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Выбрать"
+        if panel.runModal() == .OK, let url = panel.url {
+            model.draft.obsidian.vaultPath = url.path
+            if model.draft.obsidian.vaultName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                model.draft.obsidian.vaultName = url.lastPathComponent
+            }
+        }
     }
 
     @ViewBuilder private func error(_ field: String, _ text: String) -> some View {

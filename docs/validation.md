@@ -854,3 +854,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: синтаксически битый JSON по-прежнему уходит в backup и defaults; future schemaVersion — read-only и не перезаписывается; внешняя запись в файл даёт `changedOnDisk`.
 - PASS: старые fixtures без новых timeout-полей декодируются с defaults; версия схемы остаётся 1, новые поля обязаны использовать `decodeIfPresent`/defaults (комментарий в Schema).
 - NOT TESTED: ручное редактирование `settings.json` и сохранение через реальное окно настроек; проверены Store, ViewModel-ветка и сборка.
+
+## U7.1.15 — Согласованные поля и загрузка настроек (2026-11-03)
+
+- HEAD перед задачей: `4b734c8`. Проверки: `RebeccAICoreChecks` — 345/345 PASS (`.build/u7.1/u7115-after.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7115-build.log`); `sh scripts/check-ui.sh` — PASS, включая новую группу settings apply (`.build/u7.1/u7115-ui2.log`).
+- PASS: `SettingsViewModel` больше не загружает настройки в init при старте приложения; `ApplicationController` вызывает `start()` после установки `onApplied`. UI-тест подтвердил ровно одно применение после загрузки.
+- PASS: базовый `temperature` больше не мёртвое поле: при отсутствии `chatTemperature`/`actionTemperature` он используется как fallback; отдельного нерабочего поля в UI нет.
+- PASS: алиасы редактируются структурно (name/url), `a=b` сохраняется и перечитывается без потерь; vault path/name валидируются парой; добавлена кнопка выбора папки и ранняя проверка существования каталога.
+- PASS: S7 hotkey помечен как неактивный и disabled; `generatedPhrases` не показывается как рабочая настройка.
+- NOT TESTED: ручной клик по NSOpenPanel и сохранение через реальное окно; проверены ViewModel, Store и сборка.

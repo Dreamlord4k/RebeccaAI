@@ -17,7 +17,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var poseReset: Task<Void, Never>?
     private var mascotMenu: MascotMenuController?
     private var statusItem: NSStatusItem?
-    private let settings = SettingsViewModel()
+    private let settings = SettingsViewModel(autoLoad: false)
     private let tools = ToolServices()
     private lazy var chat = ChatViewModel(services: tools)
     private let positionStore = WindowPositionStore()
@@ -104,6 +104,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             mascotInteraction?.onPositionChanged = { [weak self] in self?.saveMascotPosition() }
         }
         mascot.orderFrontRegardless()
+        settings.start()
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "◈"

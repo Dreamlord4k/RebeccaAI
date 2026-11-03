@@ -1,11 +1,20 @@
 import Foundation
 import RebeccAICore
 
+struct AliasEntry: Identifiable, Equatable {
+    let id: UUID
+    var name: String
+    var url: String
+    init(id: UUID = UUID(), name: String = "", url: String = "") {
+        self.id = id; self.name = name; self.url = url
+    }
+}
+
 @MainActor
 final class SettingsViewModel: ObservableObject {
     var onApplied: ((Settings) -> Void)?
     @Published var draft = Settings()
-    @Published var temperature = "0.4"
+    @Published var aliasEntries: [AliasEntry] = []
     @Published var chatTemperature = "0.7"
     @Published var actionTemperature = "0.1"
     @Published var conversationPersonaEnabled = true
@@ -17,7 +26,6 @@ final class SettingsViewModel: ObservableObject {
     @Published var bundleIDs = ""
     @Published var characterID = ""
     @Published var userNames = ""
-    @Published var siteAliases = ""
     @Published var fullscreenAccess = FullscreenAccess.isTrusted
     @Published var errors: [String] = []
     @Published var message = ""
@@ -26,11 +34,23 @@ final class SettingsViewModel: ObservableObject {
 
     private let store: SettingsStore
     private var saved = Settings()
+    private var started = false
+    private let autoLoad: Bool
 
-    init(storeFile: URL? = nil) {
+    init(storeFile: URL? = nil, autoLoad: Bool = true) {
         store = SettingsStore(file: storeFile ?? AppStoragePaths.file("settings.json"))
+        self.autoLoad = autoLoad
+        if autoLoad { start() }
+    }
+
+    func start() {
+        guard !started else { return }
+        started = true
         Task { await load() }
     }
+
+    func addAlias() { aliasEntries.append(AliasEntry()) }
+    func removeAlias(_ id: UUID) { aliasEntries.removeAll { $0.id == id } }
 
     func load() async {
         busy = true
@@ -67,7 +87,6 @@ final class SettingsViewModel: ObservableObject {
 
     func reset() {
         draft = saved
-        temperature = String(saved.model.temperature)
         chatTemperature = String(saved.model.chatTemperature)
         actionTemperature = String(saved.model.actionTemperature)
         conversationPersonaEnabled = saved.conversationPersonaEnabled ?? true
@@ -79,21 +98,21 @@ final class SettingsViewModel: ObservableObject {
         bundleIDs = saved.quiet.bundleIds.joined(separator: "\n")
         characterID = saved.characterId ?? ""
         userNames = (saved.userNames ?? []).joined(separator: "\n")
-        siteAliases = saved.effectiveSiteAliases.map { "\($0.name) = \($0.url)" }.joined(separator: "\n")
+        aliasEntries = saved.effectiveSiteAliases.map { AliasEntry(name: $0.name, url: $0.url) }
         errors = []
     }
 
     func saveSiteAlias(name: String, url: String) async throws {
         guard !readOnly && !busy else { throw SettingsStoreError.loadRequired }
-        let previousAliases = saved.effectiveSiteAliases.map { "\($0.name) = \($0.url)" }.joined(separator: "\n")
-        let aliasesWereUnchanged = siteAliases == previousAliases
+        let previousAliases = saved.effectiveSiteAliases.map { AliasEntry(name: $0.name, url: $0.url) }
+        let aliasesWereUnchanged = aliasEntries == previousAliases
         var candidate = saved
         try candidate.setSiteAlias(name: name, url: url)
         try await store.save(candidate)
         saved = candidate
         draft.siteAliases = candidate.siteAliases
         if aliasesWereUnchanged {
-            siteAliases = candidate.effectiveSiteAliases.map { "\($0.name) = \($0.url)" }.joined(separator: "\n")
+            aliasEntries = candidate.effectiveSiteAliases.map { AliasEntry(name: $0.name, url: $0.url) }
         }
         onApplied?(candidate)
     }
@@ -104,8 +123,6 @@ final class SettingsViewModel: ObservableObject {
         candidate.conversationPersonaEnabled = conversationPersonaEnabled
         candidate.browserHistoryEnabled = browserHistoryEnabled
         errors = []
-        if let value = Double(temperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.temperature = value }
-        else { errors.append("model.temperature") }
         if let value = Double(chatTemperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.chatTemperature = value }
         else { errors.append("model.chatTemperature") }
         if let value = Double(actionTemperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.actionTemperature = value }
@@ -124,15 +141,18 @@ final class SettingsViewModel: ObservableObject {
         candidate.userNames = userNames.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: ",")))
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         var parsedAliases: [SiteAlias] = []
-        for line in siteAliases.components(separatedBy: .newlines) {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty { continue }
-            let parts = trimmed.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard parts.count == 2 else { errors.append("siteAliases"); continue }
-            parsedAliases.append(SiteAlias(name: String(parts[0]).trimmingCharacters(in: .whitespaces),
-                                           url: String(parts[1]).trimmingCharacters(in: .whitespaces)))
+        for entry in aliasEntries {
+            let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let url = entry.url.trimmingCharacters(in: .whitespacesAndNewlines)
+            if name.isEmpty && url.isEmpty { continue }
+            guard !name.isEmpty, !url.isEmpty else { errors.append("siteAliases"); continue }
+            parsedAliases.append(SiteAlias(name: name, url: url))
         }
         candidate.siteAliases = parsedAliases
+        if !candidate.obsidian.vaultPath.isEmpty,
+           (try? FileTarget.resolve(candidate.obsidian.vaultPath, allowDirectory: true))?.isDirectory != true {
+            errors.append("obsidian.vaultPath")
+        }
         candidate = candidate.normalized()
         errors += candidate.validationErrors()
         guard errors.isEmpty else { message = "Исправьте выделенные поля."; return }

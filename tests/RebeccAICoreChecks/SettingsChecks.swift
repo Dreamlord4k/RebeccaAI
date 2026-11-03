@@ -31,6 +31,11 @@ func settingsChecks() -> [(String, Bool)] {
     let savedNames = (try? JSONEncoder().encode(named)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }?.userNames == named.userNames
     var tooMany = defaults; tooMany.userNames = Array(repeating: "x", count: 21)
     let prompt = ConversationPrompt.system(speechStyle: "По делу", userName: "Арсений")
+    var pair = defaults; pair.obsidian.vaultPath = "/tmp/vault"; pair.obsidian.vaultName = ""
+    let vaultPairInvalid = pair.validationErrors().contains("obsidian.vaultName")
+    var equalsAlias = defaults
+    try? equalsAlias.setSiteAlias(name: "a=b", url: "https://example.com")
+    let equalsRoundTrip = (try? JSONEncoder().encode(equalsAlias)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }?.effectiveSiteAliases.contains { $0.name == "a=b" } == true
     var aliases = defaults
     try? aliases.setSiteAlias(name: " ULearn ", url: "https://example.com")
     let replaced = aliases.effectiveSiteAliases == [SiteAlias(name: "ULearn", url: "https://example.com")]
@@ -45,10 +50,20 @@ func settingsChecks() -> [(String, Bool)] {
     oldModel.removeValue(forKey: "requestTimeoutSeconds"); oldModel.removeValue(forKey: "toolTimeoutSeconds")
     oldSettings["model"] = oldModel
     let migrated = (try? JSONSerialization.data(withJSONObject: oldSettings)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+    var baseSettings = defaults
+    baseSettings.model.temperature = 0.33
+    let baseJSON = (try? JSONEncoder().encode(baseSettings)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    var baseMutable = baseJSON
+    var baseModel = baseMutable["model"] as? [String: Any] ?? [:]
+    baseModel.removeValue(forKey: "chatTemperature"); baseModel.removeValue(forKey: "actionTemperature")
+    baseMutable["model"] = baseModel
+    let baseFallback = (try? JSONSerialization.data(withJSONObject: baseMutable)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
     let invalidURL = (try? aliases.setSiteAlias(name: "bad", url: "file:///tmp/a")) == nil
     return [
         ("site aliases migrate, persist, replace and remove", legacy?.effectiveSiteAliases.first?.url == "https://ulearn.me" && replaced && saved == Optional(aliasesWithSiteAlias()) && aliases.effectiveSiteAliases.isEmpty),
         ("site aliases reject conflicts and invalid URLs", conflict.validationErrors().contains("siteAliases") && invalidURL),
+        ("vault path and name are validated as a pair", vaultPairInvalid),
+        ("site alias names with equals survive a round trip", equalsRoundTrip),
         ("user names normalize and persist", normalizedNames && savedNames),
         ("user names have a limit and appear in prompt", tooMany.validationErrors().contains("userNames") && prompt.contains("Арсений")),
         ("settings defaults are valid and safe", defaults.validationErrors().isEmpty && !defaults.showOverFullscreen
@@ -56,8 +71,9 @@ func settingsChecks() -> [(String, Bool)] {
         ("conversation persona setting persists", savedPersonaOff?.conversationPersonaEnabled == false),
         ("settings round trip preserves values", roundTrip == defaults),
         ("old settings retain 120 second timeout defaults", migrated?.model.requestTimeoutSeconds == 120 && migrated?.model.toolTimeoutSeconds == 120),
+        ("legacy base temperature feeds missing chat and action temperatures", baseFallback?.model.chatTemperature == 0.33 && baseFallback?.model.actionTemperature == 0.33),
         ("invalid settings identify each field", Set(invalid.validationErrors()) == Set([
-            "schemaVersion", "liveliness", "model.temperature", "model.contextTokens", "model.idleSeconds",
+            "schemaVersion", "liveliness", "model.contextTokens", "model.idleSeconds",
             "model.name", "model.requestTimeoutSeconds", "model.toolTimeoutSeconds", "obsidian.vaultPath", "obsidian.vaultName", "hotkeys.clipboard", "quiet.bundleIds",
         ])),
         ("boundary settings accepted", boundary.validationErrors().isEmpty),
