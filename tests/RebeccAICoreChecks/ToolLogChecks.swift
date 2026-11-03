@@ -31,6 +31,11 @@ func toolLogChecks() async -> [(String, Bool)] {
         let choiceEntry = try await log.entries().first(where: { $0.id == choiceID })
         let selectionLogged = choiceEntry?.outcome.hasPrefix("needs_selection:") == true &&
             choiceEntry?.outcome.contains("Нужно выбрать адрес сайта") == true
+        let exportFile = dir.appendingPathComponent("export.json")
+        try await log.export(to: exportFile)
+        let exported = (try? JSONDecoder().decode([ToolLogEntry].self, from: Data(contentsOf: exportFile)))?.count == (try await log.entries().count)
+        try await log.clear()
+        let cleared = try await log.entries().isEmpty
         let broken = Data("broken".utf8)
         try broken.write(to: file, options: .atomic)
         var blocked = false
@@ -49,6 +54,7 @@ func toolLogChecks() async -> [(String, Bool)] {
                 ("chat timeout is logged without prompt text", loggedDiagnostic),
                 ("history selections hide private addresses in the audit log", privateHistory),
                 ("target choice is logged as needs_selection", selectionLogged),
+                ("journal exports and clears only on request", exported && cleared),
                 ("log rotates oldest completed entries", rotation),
                 ("corrupt log blocks writes without overwrite", blocked && untouched)]
     } catch {

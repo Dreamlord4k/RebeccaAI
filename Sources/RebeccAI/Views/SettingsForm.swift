@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsForm: View {
     @ObservedObject var model: SettingsViewModel
@@ -61,6 +62,27 @@ struct SettingsForm: View {
                 error("model.toolTimeoutSeconds", "Введите целое число от 1 до 3600.")
                 TextField("Предел ответа, токенов (1–32768)", text: $model.numPredict)
                 error("model.numPredict", "Введите целое число от 1 до 32768; по умолчанию 512.")
+                HStack {
+                    Button("Проверить Ollama") {
+                        Task {
+                            let status = await tools.modelStatus()
+                            model.modelMessage = statusText(status)
+                        }
+                    }
+                    Button("Выгрузить модель") {
+                        Task {
+                            do {
+                                try await tools.unloadModel()
+                                model.modelMessage = "Модель выгружена; активная генерация не прерывалась."
+                            } catch {
+                                model.modelMessage = error.localizedDescription
+                            }
+                        }
+                    }
+                }
+                if !model.modelMessage.isEmpty {
+                    Text(model.modelMessage).font(.caption).foregroundStyle(.secondary)
+                }
             }
             }
             if selection == .quiet { Section("Тихий режим") {
@@ -108,6 +130,13 @@ struct SettingsForm: View {
             }
             if selection == .journal { Section("Журнал функций") {
                 if !tools.logError.isEmpty { Text(tools.logError).foregroundStyle(.red) }
+                HStack {
+                    Button("Экспорт журнала…") { exportJournal() }
+                    Button("Очистить журнал") { confirmClearJournal() }
+                }
+                if !model.journalMessage.isEmpty {
+                    Text(model.journalMessage).font(.caption).foregroundStyle(.secondary)
+                }
                 if !tools.registryDiagnostics.isEmpty {
                     Text("Диагностика реестра инструментов:").font(.caption).foregroundStyle(.yellow)
                     ForEach(Array(tools.registryDiagnostics.enumerated()), id: \.offset) { _, line in
@@ -128,6 +157,48 @@ struct SettingsForm: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .disabled(selection != .journal && (model.busy || model.readOnly))
+    }
+
+    private func statusText(_ status: HUDOllamaStatus) -> String {
+        switch status {
+        case .checking: "Ollama: проверка…"
+        case .loaded: "Ollama онлайн, модель загружена."
+        case .unloaded: "Ollama онлайн, модель выгружена."
+        case .offline: "Ollama недоступна локально."
+        case .unknown: "Статус Ollama неизвестен."
+        }
+    }
+
+    private func exportJournal() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "rebeccai-tool-log.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task {
+            do {
+                try await tools.exportLog(to: url)
+                model.journalMessage = "Журнал экспортирован: \(url.lastPathComponent)."
+            } catch {
+                model.journalMessage = "Не удалось экспортировать журнал: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func confirmClearJournal() {
+        let alert = NSAlert()
+        alert.messageText = "Очистить журнал?"
+        alert.informativeText = "Все записи локального журнала будут удалены. Это действие нельзя отменить."
+        alert.addButton(withTitle: "Очистить")
+        alert.addButton(withTitle: "Отмена")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task {
+            do {
+                try await tools.clearLog()
+                model.journalMessage = "Журнал очищен."
+            } catch {
+                model.journalMessage = "Не удалось очистить журнал: \(error.localizedDescription)"
+            }
+        }
     }
 
     private func chooseVaultFolder() {

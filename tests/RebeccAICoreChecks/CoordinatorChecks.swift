@@ -37,6 +37,8 @@ func coordinatorChecks() async -> [(String, Bool)] {
     do { _ = try await cancellationCoordinator.run(settings: settings) { 0 } }
     catch CoordinatorError.busy { blocked = true } catch {}
     let notDuringRequest = await cancellationRecorder.names.isEmpty
+    var unloadBlocked = false
+    do { try await cancellationCoordinator.unloadNow() } catch CoordinatorError.busy { unloadBlocked = true } catch {}
     request.cancel()
     var cancelled = false
     do { try await request.value } catch is CancellationError { cancelled = true } catch {}
@@ -53,7 +55,7 @@ func coordinatorChecks() async -> [(String, Bool)] {
     return [
         ("Coordinator does not start model in background", noBackground),
         ("Coordinator resets idle timer and unloads once", oneUnload),
-        ("Coordinator blocks concurrent requests and unloads after cancellation", blocked && notDuringRequest && cancelled && unloadedAfterCancel),
+        ("Coordinator blocks concurrent requests and unloads after cancellation", blocked && notDuringRequest && cancelled && unloadedAfterCancel && unloadBlocked),
         ("Ollama unload sends keep_alive zero", explicitUnload),
     ]
 }

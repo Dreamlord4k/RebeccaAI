@@ -63,6 +63,15 @@ public actor ToolLog: ToolAudit {
         try write(items)
     }
 
+    public func clear() throws {
+        try write([])
+    }
+
+    public func export(to url: URL) throws {
+        let data = try JSONEncoder().encode(entries())
+        try data.write(to: url, options: .atomic)
+    }
+
     public func finish(id: UUID, result: Result<ToolValue, any Error>) throws {
         var items = try entries()
         guard let index = items.firstIndex(where: { $0.id == id && $0.outcome == "pending" }) else {

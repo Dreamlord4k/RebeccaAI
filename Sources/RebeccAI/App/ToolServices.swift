@@ -92,6 +92,19 @@ final class ToolServices: ObservableObject {
 
     func cancel() { task?.cancel() }
 
+    func clearLog() async throws {
+        try await log.clear()
+        await refresh()
+    }
+
+    func exportLog(to url: URL) async throws {
+        try await log.export(to: url)
+    }
+
+    func unloadModel() async throws {
+        try await coordinator.unloadNow()
+    }
+
     func select(name: String, arguments: [String: ToolValue], source: ToolSource,
                 onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void) async throws -> ToolValue {
         guard !busy else { throw ToolRunnerError.busy }

@@ -929,3 +929,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: аргументы журнала по-прежнему усекаются с явной пометкой `[truncated]`; подтверждение использует полный `ApprovalRequest`, не усечённый текст.
 - PASS: `ToolServices.registryDiagnostics` выводит диагностику повреждённых/дублированных tools в разделе журнала; `ToolRegistry` уже отключает такие tools.
 - NOT TESTED: ручной просмотр журнала в реальном окне и отдельный визуальный статус для каждого типа ошибки; проверены ToolLog/UI-сборка.
+
+## U7.1.24 — Журнал и управление моделью (2026-11-03)
+
+- HEAD перед задачей: `6a947bd`. Проверки: `RebeccAICoreChecks` — 353/353 PASS (`.build/u7.1/u7124-core.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7124-build3.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7124-ui2.log`).
+- PASS: журнал экспортируется в выбранный JSON-файл только после подтверждения NSSavePanel; отмена не пишет файл. Очистка требует явного подтверждения, после неё `ToolLog.entries()` пуст. Тест export/clear прошёл.
+- PASS: «Проверить Ollama» использует read-only `/api/ps` и не прогревает модель; offline даёт понятный статус. «Выгрузить» вызывает `OllamaCoordinator.unloadNow` и при активном запросе возвращает `busy`, не обрывая генерацию.
+- PASS: `ToolLog.clear`/`export` атомарны; `ToolServices` обновляет журнал после очистки.
+- NOT TESTED: ручные NSSavePanel/NSAlert и выгрузка на живой Ollama; проверены Core, Coordinator, сборка и UI-группы.

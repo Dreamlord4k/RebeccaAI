@@ -91,7 +91,7 @@
 | P2-38 | U7.2.03, U7.2.08 | Vibrancy виден, но не снижает контраст; Reduce Transparency проверен. |
 | P2-39 | U7.1.23 | LocalizedError всех пользовательских ошибок. **U7.1.23 PASS** для пользовательских error types (validation#u7123). |
 | P2-40 | U7.1.23 | Русская причина + код + состояние вместо одного String(describing:). **U7.1.23 PASS** (validation#u7123). |
-| P2-41 | U7.1.24 | Локальные clear/export по явному действию. |
+| P2-41 | U7.1.24 | Локальные clear/export по явному действию. **U7.1.24 PASS** (validation#u7124). |
 | P2-42 | U7.1.23 | Registry diagnostics видны в центре/журнале. **U7.1.23 PASS** (validation#u7123). |
 | P2-43 | U7.1.30 | Usage audit списка legacy; remove/wire/document, не удалять нужные migrations. |
 | P2-44 | U7.1.30 | README/AGENTS актуальны; DECISIONS/validation исторические, новые записи уточняют старые. |
@@ -102,7 +102,7 @@
 | P3-01 | U7.1.30 | onChange обновить для deployment target, релевантный UI build без этих warnings. |
 | P3-02 | U7.1.05 | Keypad Enter с Shift/marked text. **U7.1.05 PASS** (validation#u7105). |
 | P3-03 | U7.1.05 | Внешние text updates сохраняют selection и IME, если не новый документ. **U7.1.05 PASS**; ручная проверка SwiftUI-ленты остаётся. |
-| P3-04 | U7.1.24 | Check Ollama/unload с offline/busy состояниями. |
+| P3-04 | U7.1.24 | Check Ollama/unload с offline/busy состояниями. **U7.1.24 PASS** (validation#u7124). |
 | P3-05 | U7.1.29 | Bundle version fields из одного источника. |
 | P3-06 | U7.1.30 | Убрать try! клиента, предоставить recoverable initialization error. |
 | P3-07 | U7.1.30 | Удалить неиспользуемый MenuPlacement вместе с ложным тестом; реальный PanelPlacement оставить. |
