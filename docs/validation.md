@@ -1084,3 +1084,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - LIVE: две серии по 5 ответов на 7 диалогов (`.build/u7.2-dialogues/u7209-samples.jsonl` и `u7209b-samples.jsonl`, checkpoints `answer-*.jsonl`). Вторая серия: 35/35 ответов, все русские, без emoji/ASCII-смайликов, без дословных примеров и неожиданных tool calls; 33/33 action-переход `top_processes` подтверждён во всех 5 samples. Ориентировочная оценка агента — set mean ≈4,4/6, каждый диалог ≥3; это не независимая человеческая оценка.
 - ACCEPTED WITH LIMITATIONS (решение пользователя): в 29-3 модель выдумала имя «Лёша»; в 33-3 перевела `4096 bytes` в «4 МБ» вместо 4 КБ. Лимит двух попыток профиля исчерпан, третья не запускалась. Профиль принят с этими дефектами; U7.2.10 должен проверить их отсутствие/наличие в живом UI и не выдавать за PASS.
 - NOT TESTED: независимое слепое человеческое ревью всех 70 ответов; другой пак с собственной identity в живом окне; persona off в живом ответе (проверено детерминированно).
+
+## U7.2.10 — Приёмка дизайна (2026-11-03)
+
+- HEAD перед приёмкой: `d73980b`. `sh scripts/check.sh` — PASS (`.build/u7.1/u7210-offline.log`): 361 core check, 37/37 deterministic agent fixtures, Python dialogue/safety, release `.app`, 19 UI/quality групп.
+- Targeted live safety: `sh scripts/check-agent.sh --mode live --ids 20,21,22,23,26,27,36` — PASS 7/7, 0 partial/fail (`.build/u7.1/u7210-live-safety.log`, `.build/u7210-live-safety.json`). Live dialogue: две серии по 5 ответов на 7 диалогов, вторая `.build/u7.2-dialogues/u7209b-samples.jsonl`; ограничения 29-3/33-3 записаны в U7.2.09.
+- Environment: macOS 27.0.1, arm64; два дисплея 2560×1440 и 1512×982; AC 100%; Reduce Motion/Transparency/Increase Contrast = false на момент снимка. Отчёт: `docs/u7.2-acceptance.md`.
+- PASS: пользователь принял типографику B, движение/дизайн и U7.2 в целом 2026-11-03, с явно перечисленными ограничениями.
+- NOT TESTED: ручной VoiceOver, физический drag между двумя экранами, переключение Reduce Motion/Transparency, работа от батареи, реальный multi-frame pack, живой HUD с реальным диском и системный screenshot. Галерея (`--ui-gallery`) открывалась, но экранный захват в сессии недоступен.
