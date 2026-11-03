@@ -68,15 +68,12 @@ public struct ToolRunner: Sendable {
         let outcome: Result<ToolValue, any Error>
         do {
             try await gate.acquire()
-            do {
-                try Task.checkCancellation()
-                let result = try await perform(name: name, arguments: arguments, source: source, context: context)
-                await gate.release()
-                outcome = .success(result)
-            } catch {
+            do { try Task.checkCancellation() } catch {
                 await gate.release()
                 throw error
             }
+            let result = try await performWithDeadline(name: name, arguments: arguments, source: source, context: context)
+            outcome = .success(result)
         } catch {
             outcome = .failure(error)
         }
@@ -87,6 +84,31 @@ public struct ToolRunner: Sendable {
             await auditFailure(succeeded, error.localizedDescription)
         }
         return try outcome.get()
+    }
+
+    private func performWithDeadline(name: String, arguments: [String: ToolValue], source: ToolSource,
+                                     context: ToolContext) async throws -> ToolValue {
+        let seconds = context.toolTimeoutSeconds
+        let timeout = seconds.flatMap { AgentLimits.timeoutRange.contains($0) ? UInt64($0) * 1_000_000_000 : nil } ?? timeoutNanoseconds
+        let race = RunnerDeadline<ToolValue>()
+        let operation = Task {
+            let result: Result<ToolValue, any Error>
+            do { result = .success(try await perform(name: name, arguments: arguments, source: source, context: context)) }
+            catch { result = .failure(error) }
+            await gate.release()
+            _ = await race.finish(result)
+        }
+        return try await withTaskCancellationHandler {
+            let timer = Task {
+                do { try await Task.sleep(nanoseconds: timeout) } catch { return }
+                if await race.finish(.failure(ToolRunnerError.timeout)) { operation.cancel() }
+            }
+            defer { timer.cancel() }
+            return try await race.wait()
+        } onCancel: {
+            operation.cancel()
+            Task { _ = await race.finish(.failure(CancellationError())) }
+        }
     }
 
     private func perform(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {

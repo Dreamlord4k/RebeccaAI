@@ -39,6 +39,18 @@ private enum SlowFixture: Tool {
     }
 }
 
+private enum UncooperativeFixture: Tool {
+    static let definition = ToolDefinition(name: "uncooperative_fixture", description: "Simulate an uncancellable system operation.", fields: [], risk: .read)
+    static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
+        await RunnerProbe.shared.record(.string("uncancellable_started"))
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.18) { continuation.resume() }
+        }
+        await RunnerProbe.shared.record(.string("uncancellable_finished"))
+        return .boolean(true)
+    }
+}
+
 private actor TestApprover: ToolApprover {
     var requests: [ApprovalRequest] = []
     let answer: Bool
@@ -81,7 +93,7 @@ private func waitUntil(_ predicate: @escaping () async -> Bool) async -> Bool {
 }
 
 func runnerChecks() async -> [(String, Bool)] {
-    let registry = ToolRegistry([RegisteredTool(WriteFixture.self), RegisteredTool(SlowFixture.self), RegisteredTool(SlowWriteFixture.self)])
+    let registry = ToolRegistry([RegisteredTool(WriteFixture.self), RegisteredTool(SlowFixture.self), RegisteredTool(SlowWriteFixture.self), RegisteredTool(UncooperativeFixture.self)])
     let approval = TestApprover(answer: true, delay: 100_000_000)
     let audit = TestAudit()
     let runner = ToolRunner(registry: registry, approver: approval, audit: audit)
@@ -118,6 +130,20 @@ func runnerChecks() async -> [(String, Bool)] {
     catch ToolRunnerError.timeout { budgetTimedOut = true } catch {}
     let budgetElapsed = ProcessInfo.processInfo.systemUptime - budgetStart
     let singleDeadline = budgetTimedOut && budgetElapsed < 0.17
+    await RunnerProbe.shared.reset()
+
+    let uncancellableRunner = ToolRunner(registry: registry, approver: TestApprover(answer: true),
+                                         audit: TestAudit(), timeoutNanoseconds: 50_000_000, queueLimit: 0)
+    let uncancellableStart = ProcessInfo.processInfo.systemUptime
+    var uncancellableTimedOut = false
+    do { _ = try await uncancellableRunner.invoke(name: "uncooperative_fixture", arguments: [:], source: .ui) }
+    catch ToolRunnerError.timeout { uncancellableTimedOut = true } catch {}
+    let uncancellableElapsed = ProcessInfo.processInfo.systemUptime - uncancellableStart
+    var gateHeld = false
+    do { _ = try await uncancellableRunner.invoke(name: "write_fixture", arguments: changed, source: .ui) }
+    catch ToolRunnerError.queueFull { gateHeld = true } catch {}
+    let finishedEventually = await waitUntil { await RunnerProbe.shared.values.contains(.string("uncancellable_finished")) }
+    let responsiveTimeout = uncancellableTimedOut && uncancellableElapsed < 0.14 && gateHeld && finishedEventually
     await RunnerProbe.shared.reset()
 
     let timed = ToolRunner(registry: registry, approver: TestApprover(answer: true, delay: 200_000_000),
@@ -195,6 +221,7 @@ func runnerChecks() async -> [(String, Bool)] {
         ("denied write does not run", deniedCorrectly && noneAfterDenial),
         ("audit failure prevents action", noneAfterAuditFailure),
         ("approval timeout prevents action", timeout && noneAfterTimeout),
+        ("uncancellable action times out promptly and retains gate until finished", responsiveTimeout),
         ("approval and execution share one deadline", singleDeadline),
         ("tool runner uses configured timeout and rejects invalid value", configuredResult == .boolean(true) && invalidTimeout),
         ("cancelled approval prevents action", approvalStarted && approvalCancelled && noneAfterCancel),
