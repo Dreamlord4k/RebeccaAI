@@ -1,5 +1,11 @@
+import AppKit
 import Foundation
 import RebeccAICore
+import SwiftUI
+
+enum ChatActivity: Equatable {
+    case idle, waiting, generating
+}
 
 struct ChatLine: Identifiable {
     let id: UUID
@@ -18,6 +24,7 @@ final class ChatViewModel: ObservableObject {
     @Published var message = ""
     @Published var announcement: String?
     @Published var streamedText = ""
+    @Published var activity: ChatActivity = .idle
     @Published var estimatedContext: Int?
     @Published var estimatedContextLimit: Int?
     @Published var requestModelName: String?
@@ -79,17 +86,28 @@ final class ChatViewModel: ObservableObject {
         pendingIntentText = nil
         announcement = nil
         currentTelemetry = nil
-        message = "Обрабатываю запрос…"
+        message = ""
+        activity = .waiting
         busy = true
         services.onPoseChange?(.thinking)
         let generation = sessionID
         task = Task {
-            defer { if self.sessionID == generation { busy = false; task = nil } }
+            defer {
+                if self.sessionID == generation {
+                    busy = false
+                    activity = .idle
+                    task = nil
+                }
+            }
             do {
                 let response = try await services.chat(text: text, history: history, intent: intent, onStatus: { status in
                     if generation == self.sessionID { self.message = status }
                 }, onDelta: { delta in
-                    await MainActor.run { if generation == self.sessionID { self.appendDelta(delta) } }
+                    await MainActor.run {
+                        guard generation == self.sessionID else { return }
+                        self.activity = .generating
+                        self.appendDelta(delta)
+                    }
                 }, onToolEvent: { event in
                     await MainActor.run { if generation == self.sessionID { self.recordToolEvent(event) } }
                 }, onEstimate: { estimate, limit, name in
@@ -97,13 +115,19 @@ final class ChatViewModel: ObservableObject {
                 }, onTelemetry: { telemetry in
                     await MainActor.run { if generation == self.sessionID { self.recordTelemetry(telemetry) } }
                 }, onProgress: {
-                    await MainActor.run { if generation == self.sessionID && self.message == "Обрабатываю запрос…" { self.message = "Печатает…" } }
+                    await MainActor.run { if generation == self.sessionID { self.activity = .generating } }
                 }, onChoice: { choice, completed in
                     try await self.waitForChoice(choice, completed: completed, generation: generation)
                 })
                 guard generation == self.sessionID else { return }
                 streamedText = ""
-                lines.append(ChatLine(role: "Ответ", text: response.reply))
+                activity = .idle
+                let answer = ChatLine(role: "Ответ", text: response.reply)
+                if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                    lines.append(answer)
+                } else {
+                    withAnimation(.easeOut(duration: 0.16)) { lines.append(answer) }
+                }
                 if let currentTelemetry {
                     lastTelemetry = currentTelemetry
                     if let speed = currentTelemetry.tokensPerSecond {
@@ -125,10 +149,12 @@ final class ChatViewModel: ObservableObject {
                 guard generation == self.sessionID else { return }
                 pendingIntentText = text
                 intentChoice = true
+                activity = .idle
                 message = "Поговорить об этом или выполнить действие?"
                 services.onPoseChange?(.idle)
             } catch let partialChoice as PartialChoiceError {
                 guard generation == self.sessionID else { return }
+                activity = .idle
                 pendingChoiceCompleted = partialChoice.completed
                 let prefix = partialChoice.completed.isEmpty ? "" : "Уже выполнено: \(partialChoice.completed.joined(separator: "; ")). "
                 switch partialChoice.choice {
@@ -145,6 +171,7 @@ final class ChatViewModel: ObservableObject {
                 services.onPoseChange?(.idle)
             } catch let choice as WebsiteChoiceRequired {
                 guard generation == self.sessionID else { return }
+                activity = .idle
                 websiteChoice = choice
                 websiteAddress = ""
                 rememberWebsite = false
@@ -153,17 +180,20 @@ final class ChatViewModel: ObservableObject {
                 services.onPoseChange?(.idle)
             } catch let choice as ApplicationChoiceRequired {
                 guard generation == self.sessionID else { return }
+                activity = .idle
                 applicationChoice = choice
                 message = "Выберите приложение или отмените."
                 services.onPoseChange?(.idle)
             } catch let partial as PartialExecutionError {
                 guard generation == self.sessionID else { return }
+                activity = .idle
                 preservePartialStream()
                 canRetry = false
                 message = partial.errorDescription ?? "Запрос остановлен. Проверьте журнал."
                 services.onPoseChange?(partial.cancelled ? .idle : .error)
             } catch is CancellationError {
                 guard generation == self.sessionID else { return }
+                activity = .idle
                 if generation == self.sessionID { currentTelemetry = nil }
                 preservePartialStream()
                 canRetry = !requestHasTools
@@ -171,6 +201,7 @@ final class ChatViewModel: ObservableObject {
                 services.onPoseChange?(.idle)
             } catch {
                 guard generation == self.sessionID else { return }
+                activity = .idle
                 if generation == self.sessionID { currentTelemetry = nil }
                 preservePartialStream()
                 canRetry = !requestHasTools
@@ -195,6 +226,7 @@ final class ChatViewModel: ObservableObject {
         lines.removeAll()
         input = ""
         streamedText = ""
+        activity = .idle
         announcement = nil
         message = "Новый чат."
         estimatedContext = nil
@@ -234,8 +266,10 @@ final class ChatViewModel: ObservableObject {
         switch event {
         case let .started(id, name):
             requestHasTools = true
+            activity = .waiting
             lines.append(ChatLine(id: id, role: "Инструмент", text: "\(name): выполняется…"))
         case let .finished(id, name, result):
+            activity = .generating
             let line = ChatLine(id: id, role: "Инструмент", text: "\(name): \(result)")
             if let index = lines.firstIndex(where: { $0.id == id }) { lines[index] = line }
             else { lines.append(line) }

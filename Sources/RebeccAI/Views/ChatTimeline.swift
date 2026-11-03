@@ -34,6 +34,17 @@ struct ChatTimeline: View {
                             }
                         }
                         ForEach(chat.lines) { line in lineView(line) }
+                        if chat.busy && chat.streamedText.isEmpty {
+                            InterfaceCard(theme: theme, glitch: glitch) {
+                                HStack(spacing: 8) {
+                                    ProgressView().controlSize(.small).tint(theme.primary)
+                                    Text(chat.activity == .generating ? "Печатает…" : "Думает…")
+                                        .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                            .accessibilityLabel(chat.activity == .generating ? "Ассистент печатает" : "Ассистент думает")
+                        }
                         if !status.isEmpty {
                             InterfaceCard(theme: theme, glitch: glitch) {
                                 Text(status).font(typography.body(13)).foregroundStyle(theme.secondaryText)

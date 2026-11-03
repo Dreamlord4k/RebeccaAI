@@ -5,6 +5,7 @@ import SwiftUI
 final class InterfaceAccessibility: ObservableObject {
     static let shared = InterfaceAccessibility()
     @Published private(set) var reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+    @Published private(set) var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     private var observer: NSObjectProtocol?
 
     private init() {
@@ -13,6 +14,7 @@ final class InterfaceAccessibility: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+                self?.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             }
         }
     }

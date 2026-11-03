@@ -1045,3 +1045,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: в шапке остались только drag-зона «Чат» и закрытие; кнопок «Свернуть/Развернуть», «Отделить/Прикрепить» больше нет. Те же действия доступны в context menu и Accessibility action.
 - PASS: drag >40 pt отделяет и автоматически расширяет окно с 340×480 до 680×640 с сохранением верхнего края и clamp по экрану; snap <80 pt показывает compact ghost, прикрепляет и сжимает до 340×480. Тест `ChatAttachment` проверяет 39/41 pt, 79/81 pt, expanded frame, edge clamp и multi-screen placing.
 - NOT TESTED: ручной drag за шапку в реальном окне, resize краями, copy/selection во время генерации, approval и сохранение черновика при detach/attach; проверены политика, геометрия, сборка и UI-группы. Живой жест и два физических экрана остаются в U7.2.10.
+
+## U7.2.05 — Видимое написание ответа (2026-11-03)
+
+- HEAD перед задачей: `3d128fb` (плюс последующие чужие коммиты не затрагивались). Проверки: `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7205-ui.log`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7205-build.log`).
+- PASS: `ChatActivity` разделяет `.waiting`/`.generating`; `ChatTimeline` показывает ненавязчивый «Думает…/Печатает…» с ProgressView, пока нет текста. Начало запроса больше не пишет «Обрабатываю запрос…» в строку сообщения; ошибки/отмена/выборы сбрасывают индикатор.
+- PASS: реальный поток (`onDelta`) обновляет `streamedText` сразу; при активном паке (`onProgress`, без текста) отклонённый/буферизованный ответ не мелькает. Финальный ответ добавляется с коротким fade 160 мс; при Reduce Motion — без анимации, сразу. Полный длинный ответ доступен целиком, selection/copy не пересоздаются.
+- PASS: placeholder «Напишите сообщение» удалён из видимой шапки; accessibility label `InputTextView` сохранён. UI-тест ChatViewModel проверяет waiting→idle и generating→idle.
+- NOT TESTED: живой default pack/cold start/stream/filter retry и визуальный fade в реальном окне; проверены fake-модель, ChatViewModel, сборка и UI-группы. Ручная проверка выделения/копирования во время длинного ответа остаётся в U7.2.10.

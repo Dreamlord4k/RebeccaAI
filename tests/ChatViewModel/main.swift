@@ -13,7 +13,7 @@ enum ChoiceTestError: Error { case save }
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -35,6 +35,10 @@ enum ChoiceTestError: Error { case save }
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         invocations += 1
         await onEstimate(123, 2048, "test")
+        if mode == .waiting {
+            try await Task.sleep(for: .milliseconds(200))
+            throw OllamaError.timeout
+        }
         if mode == .toolFailure {
             let id = UUID()
             await onToolEvent(.started(id, "write_text"))
@@ -112,10 +116,19 @@ enum ChoiceTestError: Error { case save }
         chat.input = "Расскажи"
         chat.send()
         try await waitUntil { !chat.streamedText.isEmpty }
+        precondition(chat.activity == .generating)
         chat.cancel()
         try await waitUntil { !chat.busy }
         precondition(chat.streamedText.isEmpty && chat.lines.filter { $0.role == "Ответ (не завершён)" }.count == 2)
+        precondition(chat.activity == .idle)
         precondition(chat.canRetry && services.invocations == 3)
+
+        services.mode = .waiting
+        chat.input = "Подожди"
+        chat.send()
+        precondition(chat.activity == .waiting)
+        try await waitUntil { !chat.busy }
+        precondition(chat.activity == .idle)
 
         services.mode = .cancelledPartial
         chat.input = "Прочитай"
@@ -180,7 +193,7 @@ enum ChoiceTestError: Error { case save }
         try await waitUntil { !chat.streamedText.isEmpty }
         chat.newChat()
         precondition(chat.lines.isEmpty && chat.input.isEmpty && chat.streamedText.isEmpty && chat.announcement == nil)
-        precondition(!chat.busy && chat.websiteChoice == nil && chat.applicationChoice == nil && !chat.intentChoice)
+        precondition(!chat.busy && chat.activity == .idle && chat.websiteChoice == nil && chat.applicationChoice == nil && !chat.intentChoice)
         print("PASS: selected-result history, partial stream, cancellation and safe retry")
     }
 }

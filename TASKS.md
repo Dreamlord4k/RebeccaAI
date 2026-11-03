@@ -630,7 +630,7 @@ conventional commit. Делать по одной задаче в порядке
   меню/accessibility action для альтернативного доступа, без дублирования ленты.
   **Готово:** 39/41 pt, 79/81 pt, resize, отмена, края/два экрана, copy/selection,
   active generation/approval и возврат сохраняют одно состояние и черновик.
-- [ ] **U7.2.05 — Видимое написание ответа.** `ChatTimeline`, `ChatViewModel`,
+- [x] **U7.2.05 — Видимое написание ответа.** `ChatTimeline`, `ChatViewModel`,
   небольшое presentation state, события U7.1.19. Индикатор waiting/generating,
   реальные дельты и отдельное короткое раскрытие approved-buffer; убрать placeholder.
   **Готово:** default pack/cold start/обычный stream/filter retry/error/cancel

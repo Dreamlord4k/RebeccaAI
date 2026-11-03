@@ -45,13 +45,8 @@ struct MascotMenuView: View {
             }
             if chat.canRetry { Button("Повторить запрос") { chat.retry() }.font(typography.body(13)) }
             HStack(alignment: .bottom) {
-                ZStack(alignment: .topLeading) {
-                    ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss, accent: theme.primary)
-                    if chat.input.isEmpty {
-                        Text("Напишите сообщение").font(typography.body(InterfaceTypeScale.input)).foregroundStyle(theme.secondaryText)
-                            .padding(.leading, 9).padding(.top, 5).allowsHitTesting(false)
-                    }
-                }.frame(minHeight: 42, maxHeight: 72)
+                ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss, accent: theme.primary)
+                    .frame(minHeight: 42, maxHeight: 72)
                     .padding(6).background(theme.primary.opacity(0.1), in: CutCornerShape(cut: 6))
                 if chat.busy { Button("Стоп") { chat.cancel() }.buttonStyle(InterfaceButtonStyle(color: theme.danger)) }
                 else {
