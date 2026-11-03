@@ -525,7 +525,7 @@ conventional commit. Делать по одной задаче в порядке
   Переиспользовать session с локальной сетевой политикой и лимитом ответа.
   **Готово:** UTF-8/фрагменты/bad JSON/done/error/cancel/oversize покрыты; redirect
   наружу запрещён; нет silent drop, побайтовая доставка не плодит UI обновления.
-- [ ] **U7.1.19 — Поток с паком и предел ответа.** `Core/LLM/{ToolLoop,DialogueOverlap,
+- [x] **U7.1.19 — Поток с паком и предел ответа.** `Core/LLM/{ToolLoop,DialogueOverlap,
   OllamaClient}.swift`, настройки, `ChatViewModel`.
   Принимать поток и передавать progress даже при буферизации постфильтром;
   короткая общая фраза не вызывает ложный overlap retry; максимум одна регенерация.

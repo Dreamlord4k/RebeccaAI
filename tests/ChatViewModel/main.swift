@@ -29,7 +29,8 @@ enum ChoiceTestError: Error { case save }
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
-              onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in }) async throws -> ToolLoopResult {
+              onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
+              onProgress: @escaping @Sendable () async -> Void = {}) async throws -> ToolLoopResult {
         invocations += 1
         await onEstimate(123, 2048, "test")
         if mode == .toolFailure {

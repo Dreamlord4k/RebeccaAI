@@ -35,11 +35,13 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let client = try? OllamaClient(baseURL: URL(string: "http://localhost:11434")!, transport: mock)
     let result = try? await client?.chat(messages: [OllamaMessage(role: "user", content: "Привет")])
     let request = await mock.requests.first
-    var customSettings = ModelSettings(); customSettings.requestTimeoutSeconds = 47
+    var customSettings = ModelSettings(); customSettings.requestTimeoutSeconds = 47; customSettings.numPredict = 1024
     _ = try? await client?.chat(messages: [OllamaMessage(role: "user", content: "Тест")], settings: customSettings)
     let customRequest = await mock.requests.last
     let body = request?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     let options = body?["options"] as? [String: Any]
+    let customBody = customRequest?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let customOptions = customBody?["options"] as? [String: Any]
     let payload = request?.url?.absoluteString == "http://127.0.0.1:11434/api/chat" && body?["model"] as? String == "qwen3:8b"
         && body?["think"] as? Bool == false && body?["stream"] as? Bool == false
         && body?["keep_alive"] as? String == "300s" && options?["num_ctx"] as? Int == 8192
@@ -67,6 +69,8 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let huge = try? OllamaClient(transport: MockOllama(body: String(repeating: "a", count: 2 * 1024 * 1024 + 1)))
     var oversized = false
     do { _ = try await huge?.chat(messages: []) } catch OllamaError.responseTooLarge { oversized = true } catch {}
+    let truncatedClient = try? OllamaClient(transport: MockOllama(body: "{\"done\":true,\"done_reason\":\"length\",\"message\":{\"role\":\"assistant\",\"content\":\"обрезано\"}}"))
+    let truncatedReply = try? await truncatedClient?.chat(messages: [])
     let tags = try? OllamaClient(transport: MockOllama(body: "{\"models\":[]}"))
     let ready: Bool
     do { try await tags?.readiness(); ready = tags != nil } catch { ready = false }
@@ -88,12 +92,13 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     return [
         ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
         ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
-        ("Ollama uses configured request timeout", customRequest?.timeoutInterval == 47),
+        ("Ollama uses configured request timeout and num_predict", customRequest?.timeoutInterval == 47 && customOptions?["num_predict"] as? Int == 1024),
         ("Ollama supports tool calls without content", call?.toolCalls?.first?.function.name == "system_stats" && call?.content == "" && call?.toolCalls?.first?.id == "call-1"),
         ("Ollama accepts string tool arguments and keeps correlation id", stringCall?.toolCalls?.first?.id == "call-2" && stringCall?.toolCalls?.first?.function.arguments["path"] == .string("/tmp/x")),
         ("Ollama handles malformed response and missing model", invalid && notFound),
         ("Ollama cancellation propagates", cancelled),
         ("Ollama rejects oversized responses", oversized),
+        ("Ollama marks done_reason length as truncated", truncatedReply?.truncated == true),
         ("Ollama readiness validates tags response", ready),
         ("Ollama distinguishes timeout, unavailable server and loaded model", timeout && unavailable && loaded && OllamaError.timeout.localizedDescription != OllamaError.unavailable.localizedDescription),
         ("Ollama transport bounds a stalled response", boundedWait),

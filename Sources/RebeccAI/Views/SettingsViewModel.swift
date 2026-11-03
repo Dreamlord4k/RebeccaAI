@@ -23,6 +23,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var idleSeconds = "300"
     @Published var requestTimeoutSeconds = "120"
     @Published var toolTimeoutSeconds = "120"
+    @Published var numPredict = "512"
     @Published var bundleIDs = ""
     @Published var characterID = ""
     @Published var userNames = ""
@@ -95,6 +96,7 @@ final class SettingsViewModel: ObservableObject {
         idleSeconds = String(saved.model.idleSeconds)
         requestTimeoutSeconds = String(saved.model.requestTimeoutSeconds)
         toolTimeoutSeconds = String(saved.model.toolTimeoutSeconds)
+        numPredict = String(saved.model.numPredict)
         bundleIDs = saved.quiet.bundleIds.joined(separator: "\n")
         characterID = saved.characterId ?? ""
         userNames = (saved.userNames ?? []).joined(separator: "\n")
@@ -135,6 +137,8 @@ final class SettingsViewModel: ObservableObject {
         else { errors.append("model.requestTimeoutSeconds") }
         if let value = Int(toolTimeoutSeconds) { candidate.model.toolTimeoutSeconds = value }
         else { errors.append("model.toolTimeoutSeconds") }
+        if let value = Int(numPredict) { candidate.model.numPredict = value }
+        else { errors.append("model.numPredict") }
         candidate.quiet.bundleIds = bundleIDs.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         candidate.characterId = characterID.isEmpty ? nil : characterID

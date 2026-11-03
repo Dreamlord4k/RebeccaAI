@@ -9,6 +9,7 @@ actor OllamaStreamCollector {
         }
         let message: Message?
         let done: Bool
+        let done_reason: String?
         let prompt_eval_count: Int?
         let eval_count: Int?
         let eval_duration: Int64?
@@ -18,6 +19,7 @@ actor OllamaStreamCollector {
     private var content = ""
     private var finished = false
     private var telemetry: OllamaTelemetry?
+    private var truncated = false
     private var lineNumber = 0
 
     init(onDelta: @escaping @Sendable (String) async -> Void) { self.onDelta = onDelta }
@@ -34,6 +36,7 @@ actor OllamaStreamCollector {
         content += delta
         if !delta.isEmpty { await onDelta(delta) }
         finished = chunk.done
+        if chunk.done && chunk.done_reason == "length" { truncated = true }
         if chunk.done && (chunk.prompt_eval_count != nil || chunk.eval_count != nil || chunk.eval_duration != nil) {
             telemetry = OllamaTelemetry(promptTokens: chunk.prompt_eval_count, generatedTokens: chunk.eval_count,
                                         generationNanoseconds: chunk.eval_duration)
@@ -42,6 +45,6 @@ actor OllamaStreamCollector {
 
     func result() throws -> OllamaMessage {
         guard finished, !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw OllamaError.invalidResponse }
-        return OllamaMessage(role: "assistant", content: content, telemetry: telemetry)
+        return OllamaMessage(role: "assistant", content: content, telemetry: telemetry, truncated: truncated)
     }
 }

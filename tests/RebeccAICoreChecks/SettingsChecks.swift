@@ -12,6 +12,7 @@ func settingsChecks() -> [(String, Bool)] {
     invalid.model.idleSeconds = 3601
     invalid.model.requestTimeoutSeconds = 0
     invalid.model.toolTimeoutSeconds = 3601
+    invalid.model.numPredict = 0
     invalid.model.name = " "
     invalid.obsidian.vaultPath = "relative/path"
     invalid.obsidian.vaultName = String(repeating: "x", count: 201)
@@ -21,6 +22,7 @@ func settingsChecks() -> [(String, Bool)] {
     boundary.liveliness = 0
     boundary.model.temperature = 2
     boundary.model.contextTokens = 32768
+    boundary.model.numPredict = 32768
     boundary.model.idleSeconds = 30
     boundary.quiet.bundleIds = ["a", "a", "A"]
     var named = defaults
@@ -74,7 +76,7 @@ func settingsChecks() -> [(String, Bool)] {
         ("legacy base temperature feeds missing chat and action temperatures", baseFallback?.model.chatTemperature == 0.33 && baseFallback?.model.actionTemperature == 0.33),
         ("invalid settings identify each field", Set(invalid.validationErrors()) == Set([
             "schemaVersion", "liveliness", "model.contextTokens", "model.idleSeconds",
-            "model.name", "model.requestTimeoutSeconds", "model.toolTimeoutSeconds", "obsidian.vaultPath", "obsidian.vaultName", "hotkeys.clipboard", "quiet.bundleIds",
+            "model.name", "model.requestTimeoutSeconds", "model.toolTimeoutSeconds", "model.numPredict", "obsidian.vaultPath", "obsidian.vaultName", "hotkeys.clipboard", "quiet.bundleIds",
         ])),
         ("boundary settings accepted", boundary.validationErrors().isEmpty),
         ("bundle identifiers deduplicate case sensitively", boundary.normalized().quiet.bundleIds == ["a", "A"]),

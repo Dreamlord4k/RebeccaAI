@@ -7,11 +7,12 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
     public let toolName: String?
     public let toolCallID: String?
     public let telemetry: OllamaTelemetry?
+    public let truncated: Bool
     enum CodingKeys: String, CodingKey { case role, content, toolCalls = "tool_calls", toolName = "tool_name", toolCallID = "tool_call_id" }
     public init(role: String, content: String, toolCalls: [OllamaToolCall]? = nil, toolName: String? = nil,
-                toolCallID: String? = nil, telemetry: OllamaTelemetry? = nil) {
+                toolCallID: String? = nil, telemetry: OllamaTelemetry? = nil, truncated: Bool = false) {
         self.role = role; self.content = content; self.toolCalls = toolCalls; self.toolName = toolName
-        self.toolCallID = toolCallID; self.telemetry = telemetry
+        self.toolCallID = toolCallID; self.telemetry = telemetry; self.truncated = truncated
     }
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -21,6 +22,7 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
         toolName = try container.decodeIfPresent(String.self, forKey: .toolName)
         toolCallID = try container.decodeIfPresent(String.self, forKey: .toolCallID)
         telemetry = nil
+        truncated = false
     }
 }
 public struct OllamaToolCall: Codable, Equatable, Sendable {
@@ -99,7 +101,8 @@ public struct OllamaClient: Sendable {
     public func chat(messages: [OllamaMessage], tools: [ToolValue] = [], settings: ModelSettings = ModelSettings()) async throws -> OllamaMessage {
         guard AgentLimits.timeoutRange.contains(settings.requestTimeoutSeconds) else { throw OllamaError.incompatible }
         let body = ChatRequest(model: settings.name, messages: messages, tools: tools,
-                               options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens),
+                               options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens,
+                                              num_predict: settings.numPredict),
                                keep_alive: "\(settings.idleSeconds)s", stream: false)
         let data = try JSONEncoder().encode(body)
         let response = try await send(path: "api/chat", method: "POST", body: data, timeout: TimeInterval(settings.requestTimeoutSeconds))
@@ -108,7 +111,7 @@ public struct OllamaClient: Sendable {
             guard result.done, result.message.role == "assistant" else { throw OllamaError.invalidResponse }
             let message = result.message
             return OllamaMessage(role: message.role, content: message.content, toolCalls: message.toolCalls, toolName: message.toolName,
-                                 telemetry: result.telemetry)
+                                 toolCallID: message.toolCallID, telemetry: result.telemetry, truncated: result.truncated)
         } catch let error as OllamaError { throw error }
         catch { throw OllamaError.invalidResponse }
     }
@@ -120,7 +123,8 @@ public struct OllamaClient: Sendable {
             return try await chat(messages: messages, tools: [], settings: settings)
         }
         let body = ChatRequest(model: settings.name, messages: messages, tools: [],
-                               options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens),
+                               options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens,
+                                              num_predict: settings.numPredict),
                                keep_alive: "\(settings.idleSeconds)s", stream: true)
         var request = URLRequest(url: base.appendingPathComponent("api/chat"), timeoutInterval: TimeInterval(settings.requestTimeoutSeconds))
         request.httpMethod = "POST"
@@ -192,7 +196,11 @@ public struct OllamaClient: Sendable {
 }
 
 private struct ChatRequest: Encodable {
-    struct Options: Encodable { let temperature: Double; let num_ctx: Int; let num_predict = 512 }
+    struct Options: Encodable {
+        let temperature: Double
+        let num_ctx: Int
+        let num_predict: Int
+    }
     let model: String
     let messages: [OllamaMessage]
     let tools: [ToolValue]
@@ -204,9 +212,12 @@ private struct ChatRequest: Encodable {
 private struct ChatResponse: Decodable {
     let message: OllamaMessage
     let done: Bool
+    let done_reason: String?
     let prompt_eval_count: Int?
     let eval_count: Int?
     let eval_duration: Int64?
+
+    var truncated: Bool { done_reason == "length" }
 
     var telemetry: OllamaTelemetry? {
         guard prompt_eval_count != nil || eval_count != nil || eval_duration != nil else { return nil }

@@ -10,9 +10,12 @@ actor Capture {
 actor MetricsCapture {
     var estimate: Int?
     var telemetry: OllamaTelemetry?
+    var progress = 0
     func setEstimate(_ value: Int) { estimate = value }
     func setTelemetry(_ value: OllamaTelemetry) { telemetry = value }
+    func addProgress() { progress += 1 }
     func values() -> (Int?, OllamaTelemetry?) { (estimate, telemetry) }
+    func progressCount() -> Int { progress }
 }
 
 struct StaticTransport: OllamaTransport {
@@ -59,7 +62,8 @@ actor FakeModel: OllamaStreaming {
     func streamChat(messages: [OllamaMessage], settings: ModelSettings, onDelta: @escaping @Sendable (String) async -> Void) async throws -> OllamaMessage {
         streamCount += 1
         await onDelta("Живой ответ")
-        return OllamaMessage(role: "assistant", content: "Живой ответ")
+        return OllamaMessage(role: "assistant", content: "Живой ответ",
+                             telemetry: OllamaTelemetry(promptTokens: 10, generatedTokens: 5, generationNanoseconds: 1_000_000_000))
     }
     func counts() -> (Int, Int) { (chatCount, streamCount) }
 }
@@ -73,6 +77,7 @@ struct NoTools: ToolInvoking {
     static func main() async throws {
         let first = #"{"message":{"role":"assistant","content":"Привет"},"done":false}"#
         let last = #"{"message":{"role":"assistant","content":" мир"},"done":true,"prompt_eval_count":12,"eval_count":20,"eval_duration":1000000000}"#
+        let truncatedLast = #"{"message":{"role":"assistant","content":" обрезано"},"done":true,"done_reason":"length"}"#
         let transport = StreamTransport([first, last])
         let client = try OllamaClient(transport: transport)
         let capture = Capture()
@@ -81,6 +86,8 @@ struct NoTools: ToolInvoking {
         let flag = await transport.sentStreamFlag()
         precondition(result.content == "Привет мир" && output == result.content && flag)
         precondition(result.telemetry?.promptTokens == 12 && result.telemetry?.tokensPerSecond == 20)
+        let truncatedResult = try await OllamaClient(transport: StreamTransport([first, truncatedLast])).streamChat(messages: [], settings: ModelSettings()) { _ in }
+        precondition(truncatedResult.truncated)
         let encoded = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
         precondition(!encoded.contains("telemetry") && !encoded.contains("eval_count"), "telemetry leaked into model context")
 
@@ -121,19 +128,20 @@ struct NoTools: ToolInvoking {
         _ = try await loop.run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(),
                                context: ToolContext(), intent: .conversation, dialogueExamples: [example],
                                onDelta: { await buffered.add($0) }, onEstimate: { await metrics.setEstimate($0) },
-                               onTelemetry: { await metrics.setTelemetry($0) })
+                               onTelemetry: { await metrics.setTelemetry($0) }, onProgress: { await metrics.addProgress() })
         let firstCounts = await model.counts()
         let bufferedOutput = await buffered.value()
-        precondition(firstCounts.0 == 1 && firstCounts.1 == 0 && bufferedOutput.isEmpty, "post-filter must buffer")
+        precondition(firstCounts.0 == 0 && firstCounts.1 == 1 && bufferedOutput.isEmpty, "post-filter must buffer")
         let metricValues = await metrics.values()
-        precondition((metricValues.0 ?? 0) > 0 && metricValues.1?.promptTokens == 10)
+        let progressCount = await metrics.progressCount()
+        precondition((metricValues.0 ?? 0) > 0 && metricValues.1?.promptTokens == 10 && progressCount > 0)
         let streamed = Capture()
         _ = try await loop.run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(),
                                context: ToolContext(), intent: .conversation, dialogueExamples: [example],
                                personaEnabled: false, onDelta: { await streamed.add($0) })
         let secondCounts = await model.counts()
         let streamedOutput = await streamed.value()
-        precondition(secondCounts.1 == 1 && streamedOutput == "Живой ответ")
+        precondition(secondCounts.1 == 2 && streamedOutput == "Живой ответ")
         var history = ConversationHistory()
         for _ in 0..<12 {
             try history.append([OllamaMessage(role: "user", content: String(repeating: "a", count: 1000)),

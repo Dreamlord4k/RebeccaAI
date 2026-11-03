@@ -887,3 +887,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: некорректная строка потока даёт `invalidStreamLine(N)` с номером; проверены первая и вторая строки, незавершённый поток, error status, UTF-8/фрагменты/лимит.
 - PASS: `LocalOllamaTransport` переиспользует одну URLSession, `send` использует буферизованный `data(for:)`, stream — ограниченный framer; redirect delegate по-прежнему запрещает переходы, proxy отключён.
 - NOT TESTED: реальный redirect-ответ и живая Ollama после смены транспорта; проверены URLProtocol/подставные транспорты, Core и сборка.
+
+## U7.1.19 — Поток с паком и предел ответа (2026-11-03)
+
+- HEAD перед задачей: `3780615`. Проверки: `RebeccAICoreChecks` — 349/349 PASS (`.build/u7.1/u7119-core3.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7119-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7119-ui3.log`).
+- PASS: при активных примерах пака поток читается, но текст не публикуется; `onProgress` вызывается без раскрытия отклонённого/буферизованного текста. Обычный поток с `personaEnabled=false` виден по дельтам.
+- PASS: `num_predict` добавлен в настройки (default 512, диапазон 1–32768), передаётся в Ollama; тест payload с 1024 прошёл.
+- PASS: `done_reason=length` помечает ответ `truncated`; ChatViewModel/ToolLoop добавляют честное «Ответ модели обрезан по лимиту num_predict», а не выдают его за завершённый. Постфильтр/безопасность после read сохранены; повтор не исполняет tools второй раз (существующие проверки).
+- NOT TESTED: живой длинный ответ qwen3:8b и реальный обрыв по num_predict; проверены FakeModel/StreamTransport и сборка.

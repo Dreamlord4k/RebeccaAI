@@ -89,6 +89,8 @@ final class ChatViewModel: ObservableObject {
                     await self.recordEstimate(estimate, limit: limit, name: name)
                 }, onTelemetry: { telemetry in
                     await self.recordTelemetry(telemetry)
+                }, onProgress: {
+                    await MainActor.run { if self.message == "Обрабатываю запрос…" { self.message = "Печатает…" } }
                 })
                 streamedText = ""
                 lines.append(ChatLine(role: "Ответ", text: response.reply))

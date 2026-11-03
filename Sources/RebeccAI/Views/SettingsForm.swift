@@ -59,6 +59,8 @@ struct SettingsForm: View {
                 error("model.requestTimeoutSeconds", "Введите целое число от 1 до 3600.")
                 TextField("Ожидание инструмента, секунд (1–3600)", text: $model.toolTimeoutSeconds)
                 error("model.toolTimeoutSeconds", "Введите целое число от 1 до 3600.")
+                TextField("Предел ответа, токенов (1–32768)", text: $model.numPredict)
+                error("model.numPredict", "Введите целое число от 1 до 32768; по умолчанию 512.")
             }
             }
             if selection == .quiet { Section("Тихий режим") {

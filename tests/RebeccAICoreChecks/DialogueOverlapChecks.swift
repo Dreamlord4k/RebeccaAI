@@ -28,6 +28,7 @@ func dialogueOverlapChecks() async -> [(String, Bool)] {
     let attempts = await repeated.requests.count
     return [
         ("dialogue overlap detects strong copy but not fresh answer", DialogueOverlap.stronglyMatches(copied, examples: [reference]) && !DialogueOverlap.stronglyMatches(fresh, examples: [reference])),
+        ("short common phrases are not treated as copied examples", !DialogueOverlap.stronglyMatches("Привет!", examples: [CharacterDialogueExample(user: "вопрос", assistant: "Привет, как дела?", technique: "коротко")])),
         ("dialogue retries copied response once without tools", result?.reply == fresh && requests.count == 2 && requests.allSatisfy(\.isEmpty) && calls == 0),
         ("dialogue rejects copy after single regeneration", rejected && attempts == 2),
     ]

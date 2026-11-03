@@ -58,6 +58,7 @@ public struct Settings: Codable, Equatable, Sendable {
         if !(30...3600).contains(model.idleSeconds) { errors.append("model.idleSeconds") }
         if !AgentLimits.timeoutRange.contains(model.requestTimeoutSeconds) { errors.append("model.requestTimeoutSeconds") }
         if !AgentLimits.timeoutRange.contains(model.toolTimeoutSeconds) { errors.append("model.toolTimeoutSeconds") }
+        if !(1...32768).contains(model.numPredict) { errors.append("model.numPredict") }
         if hotkeys.clipboard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hotkeys.clipboard.count > 100 {
             errors.append("hotkeys.clipboard")
         }
@@ -111,8 +112,9 @@ public struct ModelSettings: Codable, Equatable, Sendable {
     public var idleSeconds = 300
     public var requestTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
     public var toolTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
+    public var numPredict = 512
     public init() {}
-    private enum CodingKeys: String, CodingKey { case name, temperature, chatTemperature, actionTemperature, contextTokens, idleSeconds, requestTimeoutSeconds, toolTimeoutSeconds }
+    private enum CodingKeys: String, CodingKey { case name, temperature, chatTemperature, actionTemperature, contextTokens, idleSeconds, requestTimeoutSeconds, toolTimeoutSeconds, numPredict }
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         name = try values.decode(String.self, forKey: .name)
@@ -123,6 +125,7 @@ public struct ModelSettings: Codable, Equatable, Sendable {
         idleSeconds = try values.decode(Int.self, forKey: .idleSeconds)
         requestTimeoutSeconds = try values.decodeIfPresent(Int.self, forKey: .requestTimeoutSeconds) ?? AgentLimits.defaultTimeoutSeconds
         toolTimeoutSeconds = try values.decodeIfPresent(Int.self, forKey: .toolTimeoutSeconds) ?? AgentLimits.defaultTimeoutSeconds
+        numPredict = try values.decodeIfPresent(Int.self, forKey: .numPredict) ?? 512
     }
 }
 

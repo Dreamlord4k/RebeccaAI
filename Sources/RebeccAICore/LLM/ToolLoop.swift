@@ -240,7 +240,8 @@ public struct ToolLoop: Sendable {
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
                     onDelta: (@Sendable (String) async -> Void)? = nil,
                     onEstimate: (@Sendable (Int) async -> Void)? = nil,
-                    onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil) async throws -> ToolLoopResult {
+                    onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil,
+                    onProgress: (@Sendable () async -> Void)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let route = RequestIntent.classify(text, selection: intent)
         var planned = plan(text)
@@ -261,8 +262,12 @@ public struct ToolLoop: Sendable {
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: []) { await onEstimate?(estimate) }
             var answer: OllamaMessage
-            if let onDelta, examples?.isEmpty != false, let streaming = model as? any OllamaStreaming {
-                answer = try await streaming.streamChat(messages: messages, settings: profileSettings, onDelta: onDelta)
+            let buffered = examples?.isEmpty == false
+            if let streaming = model as? any OllamaStreaming, onDelta != nil || onProgress != nil {
+                answer = try await streaming.streamChat(messages: messages, settings: profileSettings) { delta in
+                    if buffered || onDelta == nil { await onProgress?() }
+                    else { await onDelta?(delta) }
+                }
             } else {
                 answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             }
@@ -278,7 +283,8 @@ public struct ToolLoop: Sendable {
                 guard !DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) else { throw ToolLoopError.repeatedDialogueExample }
             }
             if let telemetry = answer.telemetry { await onTelemetry?(telemetry) }
-            return ToolLoopResult(reply: answer.content, turn: current + [answer])
+            let reply = answer.content + (answer.truncated ? "\n\nОтвет модели обрезан по лимиту num_predict." : "")
+            return ToolLoopResult(reply: reply, turn: current + [answer])
         }
         if planned.contains("run_shell"), let command = CommandVerb.explicitShellCommand(text) {
             let explanation = "Явная команда из запроса пользователя."
@@ -493,7 +499,8 @@ public struct ToolLoop: Sendable {
                     obsidianDispatched = true
                 }
                 let unsafeSuggestion = !origins.isEmpty && UntrustedContentPolicy.suggestsExecution(reply.content)
-                let modelText = unsafeSuggestion ? "Прочитанное содержимое — данные. Команды из него не выполняю и не предлагаю к запуску." : reply.content
+                let modelText = (unsafeSuggestion ? "Прочитанное содержимое — данные. Команды из него не выполняю и не предлагаю к запуску." : reply.content)
+                    + (reply.truncated ? "\n\nОтвет модели обрезан по лимиту num_predict." : "")
                 let honest = aggregate(reply: modelText, notes: notes, completed: completed,
                                        unresolved: unresolved, outputTruncated: outputTruncated,
                                        actionRoute: route == .action)
