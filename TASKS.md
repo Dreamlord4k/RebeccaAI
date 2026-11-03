@@ -575,7 +575,7 @@ conventional commit. Делать по одной задаче в порядке
   общий GPU не подписан как GPU модели; malformed/missing channels не роняют app,
   скрытый HUD не опрашивается. Если источник невалиден — отчёт и решение пользователя,
   а не фиктивный PASS «показали нет данных».
-- [ ] **U7.1.27 — CPU/RAM выбранной модели.** `App/Adapters/` process sampler,
+- [x] **U7.1.27 — CPU/RAM выбранной модели.** `App/Adapters/` process sampler,
   `MenuMetricsModel`, `MascotHUDView`, `/api/ps` DTO/normalization.
   PID+start identity, измеренные delta CPU и RSS, footprint отдельно; сопоставление
   модели по проверенным данным. API size/size_vram отдельно, не складывать RAM+VRAM.

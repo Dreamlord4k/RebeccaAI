@@ -33,6 +33,7 @@ simple singleinstance "$ROOT/Sources/RebeccAI/App/SingleInstanceLock.swift" "$RO
 simple appstorage "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/tests/AppStoragePaths/main.swift"
 simple gpuprovider "$ROOT/Sources/RebeccAI/Adapters/GPUProvider.swift" "$ROOT/tests/GPUProvider/main.swift"
 core stream "$ROOT/tests/OllamaStream/main.swift"
+core modelprocess "$ROOT/tests/ModelProcess/main.swift" "$ROOT/Sources/RebeccAI/Adapters/ModelProcessSampler.swift"
 core reported "$ROOT/tests/ReportedRunner/main.swift" "$ROOT/Sources/RebeccAI/App/ReportedToolRunner.swift"
 core textediting "$ROOT/tests/TextEditing/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatInput.swift" "$ROOT/Sources/RebeccAI/App/ApplicationMenu.swift"
 core settingsviewmodel "$ROOT/tests/SettingsViewModel/main.swift" "$ROOT/Sources/RebeccAI/Views/SettingsViewModel.swift" "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/Sources/RebeccAI/Adapters/FullscreenAccess.swift"

@@ -80,6 +80,16 @@ public struct OllamaModelRuntime: Sendable, Equatable {
     public let contextTokens: Int?
     public init(contextTokens: Int?) { self.contextTokens = contextTokens }
 }
+
+public struct OllamaLoadedModel: Sendable, Equatable {
+    public let name: String
+    public let sizeBytes: UInt64?
+    public let sizeVRAMBytes: UInt64?
+    public let contextTokens: Int?
+    public init(name: String, sizeBytes: UInt64?, sizeVRAMBytes: UInt64?, contextTokens: Int?) {
+        self.name = name; self.sizeBytes = sizeBytes; self.sizeVRAMBytes = sizeVRAMBytes; self.contextTokens = contextTokens
+    }
+}
 public protocol OllamaTransport: Sendable {
     func send(_ request: URLRequest) async throws -> OllamaHTTPResponse
 }
@@ -164,16 +174,27 @@ public struct OllamaClient: Sendable {
         try await runningModel(name) != nil
     }
     public func runningModel(_ name: String) async throws -> OllamaModelRuntime? {
+        let models = try await runningModels()
+        return Self.selected(models, name: name).map { OllamaModelRuntime(contextTokens: $0.contextTokens) }
+    }
+
+    public func runningModels() async throws -> [OllamaLoadedModel] {
         let data = try await send(path: "api/ps", method: "GET", body: nil, timeout: 3)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let models = json["models"] as? [[String: Any]] else { throw OllamaError.invalidResponse }
-        let normalized = name.split(separator: "/").last.map { $0.contains(":") ? name : name + ":latest" } ?? name
-        guard let selected = models.first(where: {
-            let value = ($0["name"] as? String) ?? ($0["model"] as? String)
-            return value == name || value == normalized || ($0["model"] as? String) == name || ($0["model"] as? String) == normalized
-        }) else { return nil }
-        let length = (selected["context_length"] as? Int).flatMap { $0 > 0 ? $0 : nil }
-        return OllamaModelRuntime(contextTokens: length)
+        return models.compactMap { item in
+            let name = (item["name"] as? String) ?? (item["model"] as? String)
+            guard let name, !name.isEmpty else { return nil }
+            let size = (item["size"] as? NSNumber)?.uint64Value
+            let vram = (item["size_vram"] as? NSNumber)?.uint64Value
+            let length = (item["context_length"] as? Int).flatMap { $0 > 0 ? $0 : nil }
+            return OllamaLoadedModel(name: name, sizeBytes: size, sizeVRAMBytes: vram, contextTokens: length)
+        }
+    }
+
+    public static func selected(_ models: [OllamaLoadedModel], name: String) -> OllamaLoadedModel? {
+        let normalized = name.contains(":") ? name : name + ":latest"
+        return models.first { $0.name == name || $0.name == normalized }
     }
     private func send(path: String, method: String, body: Data?, timeout: TimeInterval) async throws -> Data {
         var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)

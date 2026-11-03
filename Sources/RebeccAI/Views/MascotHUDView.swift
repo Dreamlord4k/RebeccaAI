@@ -18,8 +18,14 @@ struct MascotHUDView: View {
                                 .foregroundStyle(theme.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         gauge("CPU", metrics.cpu, ratio: metrics.cpuRatio, samples: metrics.history.samples, value: \.cpu)
-                        row("CPU модели", "Нет данных")
-                        row("RAM модели", "Нет данных")
+                        row("CPU модели", metrics.modelCPU)
+                            .accessibilityLabel("CPU модели: \(metrics.modelCPU). \(metrics.modelProcessDetail)")
+                        row("RAM модели", metrics.modelRAM)
+                            .accessibilityLabel("RAM модели: \(metrics.modelRAM). \(metrics.modelProcessDetail)")
+                        if !metrics.modelMemoryEstimate.isEmpty {
+                            Text(metrics.modelMemoryEstimate).font(.system(size: 9, design: .monospaced))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         row("Температура", "Нет данных")
                         row("Тепловой статус", metrics.thermal)
                         row("GPU (общий)", metrics.gpu).accessibilityLabel("\(metrics.gpuDetail)")

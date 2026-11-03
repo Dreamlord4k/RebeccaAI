@@ -85,9 +85,11 @@ final class MascotMenuController: NSObject {
         placePanels(area: area)
         updateHitTesting()
         hud.orderFront(nil)
-        metrics.start(energySaving: services.settings?.energy.enabled ?? true) { [weak services] in
+        metrics.start(energySaving: services.settings?.energy.enabled ?? true, status: { [weak services] in
             await services?.modelStatus() ?? .unknown
-        }
+        }, modelSample: { [weak services] in
+            services?.modelProcessSample() ?? .unknown
+        })
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -155,9 +157,11 @@ final class MascotMenuController: NSObject {
         if hud.isVisible { hud.orderOut(nil); metrics.stop(); services.runningContextTokens = nil; services.runningContextModelName = nil }
         else {
             hud.orderFront(nil)
-            metrics.start(energySaving: services.settings?.energy.enabled ?? true) { [weak services] in
+            metrics.start(energySaving: services.settings?.energy.enabled ?? true, status: { [weak services] in
                 await services?.modelStatus() ?? .unknown
-            }
+            }, modelSample: { [weak services] in
+                services?.modelProcessSample() ?? .unknown
+            })
         }
     }
 

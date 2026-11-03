@@ -67,7 +67,7 @@
 | P2-14 | U7.1.18 | Проверить фактический Ollama protocol; object/string args и ID по доступности, не выдумывать OpenAI-поля. **U7.1.18 PASS** (validation#u7118). |
 | P2-15 | U7.1.18 | Ошибка NDJSON с номером строки вместо silent skip. **U7.1.18 PASS** (validation#u7118). |
 | P2-16 | U7.1.18 | Session reuse, ограниченные буферы и coalescing; сохранить localhost/security. **U7.1.18 PASS** для session/limit; живой redirect не проверялся. |
-| P2-17 | U7.1.27 | Canonical names/tags; не путать разных авторов по одному basename. |
+| P2-17 | U7.1.27 | Canonical names/tags; не путать разных авторов по одному basename. **U7.1.27 PASS** для exact/tag и author identity (validation#u7127); полный canonical alias — ограничение. |
 | P2-18 | U7.2.07 | Реальные frames/fps для multi-frame pack. |
 | P2-19 | U7.1.28 | Bounds/alpha кэш на asset/frame, измерение startup. |
 | P2-20 | U7.1.21 | Announcement имеет понятный lifecycle/очистку. **U7.1.21 PASS** (validation#u7121). |
@@ -121,7 +121,7 @@
 | Требование | Задачи |
 |---|---|
 | Копирование/вставка | U7.1.05 |
-| Реальные GPU, CPU/RAM модели | U7.1.25–U7.1.27 | **U7.1.25/26 PASS**: источники и общий GPU provider проверены (validation#u7125, #u7126); CPU/RAM модели — U7.1.27. |
+| Реальные GPU, CPU/RAM модели | U7.1.25–U7.1.27 | **U7.1.25–27 PASS**: источники, GPU и CPU/RAM runner проверены (validation#u7125–#u7127); единицы и ограничения описаны. |
 | Крупнее шрифт, Glitch Goblin/аналог | U7.2.01–U7.2.02 |
 | Невидимый текст центра | U7.2.03 |
 | Отрыв/расширение/прилипание мышью без кнопок | U7.2.04 |

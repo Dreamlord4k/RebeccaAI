@@ -14,6 +14,7 @@ final class ToolServices: ObservableObject {
     @Published var interfaceGlitch: CGFloat = 0
     @Published var runningContextTokens: Int?
     @Published var runningContextModelName: String?
+    @Published var lastLoadedModels: [OllamaLoadedModel] = []
     @Published var characterPalette: CharacterPalette?
     @Published var registryDiagnostics: [String] = []
     private let log: ToolLog
@@ -22,6 +23,7 @@ final class ToolServices: ObservableObject {
     private let auditWarnings: AuditWarnings
     private let model: OllamaClient
     private let coordinator: OllamaCoordinator
+    private let modelProcessSampler = ModelProcessSampler()
     private var task: Task<Void, Never>?
     @Published var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
@@ -55,11 +57,13 @@ final class ToolServices: ObservableObject {
         guard let settings else { runningContextTokens = nil; runningContextModelName = nil; return .unknown }
         do {
             let name = settings.model.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let runtime = try await model.runningModel(name)
+            let models = try await model.runningModels()
             guard self.settings?.model.name == settings.model.name else {
+                lastLoadedModels = []
                 runningContextTokens = nil; runningContextModelName = nil; return .unknown
             }
-            if let runtime {
+            lastLoadedModels = models
+            if let runtime = OllamaClient.selected(models, name: name) {
                 runningContextTokens = runtime.contextTokens
                 runningContextModelName = settings.model.name
                 return .loaded
@@ -103,6 +107,11 @@ final class ToolServices: ObservableObject {
 
     func unloadModel() async throws {
         try await coordinator.unloadNow()
+        lastLoadedModels = []
+    }
+
+    func modelProcessSample() -> ModelProcessSample {
+        modelProcessSampler.sample(models: lastLoadedModels, selectedName: settings?.model.name)
     }
 
     func select(name: String, arguments: [String: ToolValue], source: ToolSource,

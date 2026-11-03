@@ -962,3 +962,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - Живые снимки: idle 12%, во время короткой генерации `qwen3:8b` 10%, после возврата в idle 0% (`.build/u7.1/telemetry/gpu-stats-{idle,generating,recovery}.txt`). Значение является общей загрузкой GPU, не процентом модели; короткая выборка не доказывает точное соответствие Activity Monitor.
 - PASS: HUD подписывает «GPU (общий)», показывает «Нет данных» при недоступном источнике и не опрашивает провайдер после `MenuMetricsModel.stop()`; отдельного таймера нет.
 - NOT TESTED: GPU History Activity Monitor, sleep/resume и IOReport Δactive/Δtotal; IOReport остаётся кандидатом, не включён как зависимость.
+
+## U7.1.27 — CPU/RAM выбранной модели (2026-11-03)
+
+- HEAD перед задачей: `27f2b7c`. Проверки: `RebeccAICoreChecks` — 356/356 PASS (`.build/u7.1/u7127-core2.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7127-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7127-ui.log`).
+- PASS: `ModelProcessSampler` использует PID + start identity, libproc `rusage_info_v4` (user+system delta), RSS и footprint; CPU показывается как доля всех активных CPU, core-scale сохраняется в detail. При нескольких runner/неоднозначной модели подпись «Ollama суммарно», иначе «CPU модели».
+- PASS: `/api/ps` парсит `name/model`, `size`, `size_vram`, `context_length`; `OllamaLoadedModel` не смешивает `size`/`size_vram` с RSS. `selected` не сопоставляет разных авторов по basename.
+- Живой прогон: runner PID 56685/56724 (`llama-server`, parent `ollama serve`), sampler прочитал RSS 2,978,119,680 и 5,277,925,376 байт в двух запросах, CPU 0,1% (delta); `ps` одновременно показал RSS 9,878,912 KiB и 75% lifetime PCpu. Это разные определения/моменты: `ps` PCpu — среднее за жизнь процесса, не delta, а RSS в KiB; значения не выдаются за одно и то же. Сырые файлы: `.build/u7.1/telemetry/model-process-*.txt`, `model-cpu-chat*.json`.
+- NOT TESTED: Activity Monitor, multi-model live, PID reuse fixture, unload/offline/sleep matrix; проверены математика/фикстуры, живой один runner и сборка.
