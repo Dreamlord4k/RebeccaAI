@@ -62,6 +62,7 @@ private final class GalleryState: ObservableObject {
 
     init() {
         galleryRoot = AppStoragePaths.native
+        showTypography = CommandLine.arguments.contains("--ui-gallery-typography")
         services = ToolServices(logFile: galleryRoot?.appendingPathComponent("tool-log.json"))
         services.settings = Settings()
         services.approvals.inlineEnabled = true
@@ -108,7 +109,13 @@ private struct InterfaceGallery: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Проверка оформления · АБВ Ёё Яя · 0123456789").font(.headline)
+            HStack {
+                Text("Проверка оформления · АБВ Ёё Яя · 0123456789").font(.headline)
+                Spacer()
+                if !state.showTypography {
+                    Button("Сравнить типографику A/B") { state.showTypography = true }
+                }
+            }
             if state.showTypography {
                 TypographyGallery(onBack: { state.showTypography = false },
                                   variant: $state.typographyVariant)
@@ -148,7 +155,6 @@ private struct InterfaceGallery: View {
                 sample("Запасная палитра", theme: InterfaceTheme(palette: nil))
                 sample("Другой пак", theme: InterfaceTheme(palette: alternate))
             }
-            Button("Сравнить типографику A/B") { state.showTypography = true }
             Button("Показать облачко", action: showBubble)
             Button("Показать HUD") { state.showHUD = true }
             Button("Показать чат") { state.showChat = true }

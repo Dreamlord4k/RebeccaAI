@@ -20,7 +20,7 @@ struct AppMain {
             exit(1)
         }
         defer { instanceLock.release() }
-        if CommandLine.arguments.contains("--ui-gallery") {
+        if CommandLine.arguments.contains("--ui-gallery") || CommandLine.arguments.contains("--ui-gallery-typography") {
             let gallery = InterfaceGalleryController()
             application.delegate = gallery
             application.setActivationPolicy(.regular)
