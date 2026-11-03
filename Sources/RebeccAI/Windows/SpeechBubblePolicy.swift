@@ -5,7 +5,7 @@ struct SpeechBubbleTimer {
 
     mutating func advance(seconds: Double, hovered: Bool) -> Bool {
         guard seconds.isFinite && seconds > 0 else { return remaining <= 0 }
-        if !hovered { remaining -= min(seconds, 0.2) }
+        if !hovered { remaining = max(0, remaining - seconds) }
         return remaining <= 0
     }
 }

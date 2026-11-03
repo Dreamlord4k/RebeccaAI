@@ -48,6 +48,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             try await self.settings.saveSiteAlias(name: name, url: url)
         }
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, openCenter: { [weak self] in self?.openControl() })
+        tools.previewPhrase = { [weak self] in self?.previewPhrase() }
         phrasePanel.onOpen = { [weak self] phrase in
             self?.chat.announcement = phrase
             self?.mascotMenu?.show()
@@ -215,6 +216,14 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascot.collectionBehavior = settings.showOverFullscreen
             ? [.canJoinAllSpaces, .fullScreenAuxiliary]
             : [.canJoinAllSpaces, .fullScreenNone]
+    }
+
+    private func previewPhrase() {
+        guard let mascot, let pack = characterPack else { return }
+        let phrase = PhraseSelector.choose(book: pack.phrases, event: "idle", emotion: "neutral",
+                                           userName: tools.settings?.userNames?.randomElement())
+            ?? "Я на месте."
+        phrasePanel.show(phrase, beside: mascot, palette: pack.manifest.palette)
     }
 
     private func considerPhrase(cpu: Double?) {

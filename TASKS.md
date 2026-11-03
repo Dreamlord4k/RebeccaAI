@@ -636,7 +636,7 @@ conventional commit. Делать по одной задаче в порядке
   **Готово:** default pack/cold start/обычный stream/filter retry/error/cancel
   показаны; rejected текст не мелькает; Reduce Motion без печати; завершённый
   длинный ответ доступен сразу по клику, выделение/копирование не сбрасывается.
-- [ ] **U7.2.06 — Облачко в обычной жизни.** `Character/PhraseSelector.swift`,
+- [x] **U7.2.06 — Облачко в обычной жизни.** `Character/PhraseSelector.swift`,
   `App/ApplicationController`, `PhrasePanel`, settings preview.
   Idle с общим cooldown по PLAN, priority предупреждений, одна видимая фраза;
   настоящий monotonic deadline после сна вместо накопления `min(dt,0.2)`.

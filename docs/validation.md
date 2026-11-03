@@ -1053,3 +1053,10 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: реальный поток (`onDelta`) обновляет `streamedText` сразу; при активном паке (`onProgress`, без текста) отклонённый/буферизованный ответ не мелькает. Финальный ответ добавляется с коротким fade 160 мс; при Reduce Motion — без анимации, сразу. Полный длинный ответ доступен целиком, selection/copy не пересоздаются.
 - PASS: placeholder «Напишите сообщение» удалён из видимой шапки; accessibility label `InputTextView` сохранён. UI-тест ChatViewModel проверяет waiting→idle и generating→idle.
 - NOT TESTED: живой default pack/cold start/stream/filter retry и визуальный fade в реальном окне; проверены fake-модель, ChatViewModel, сборка и UI-группы. Ручная проверка выделения/копирования во время длинного ответа остаётся в U7.2.10.
+
+## U7.2.06 — Облачко в обычной жизни (2026-11-03)
+
+- HEAD перед задачей: `ccd736e`. Проверки: `RebeccAICoreChecks` — 360/360 PASS (`.build/u7.1/u7206-core.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7206-ui.log`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7206-build.log`).
+- PASS: в пак добавлен `idle`-набор без смайликов. `InitiativePolicy` не показывает idle на старте: первая реплика только после `1800/liveliness` секунд; предупреждения CPU/батареи/диска приоритетнее и могут вытеснить только что показанный idle, повторные предупреждения соблюдают общий cooldown. Fake-clock тест проверяет старт, раннее окно, cooldown и приоритет.
+- PASS: `SpeechBubbleTimer` вычитает фактический monotonic-интервал; сон 10 с сразу закрывает облачко, hover 20 с не уменьшает remaining. Клик/полный текст и замена остаются в `PhrasePanel.show` (dismiss перед новым показом). В настройках персонажа добавлена кнопка «Показать пример облачка» с текущим паком.
+- NOT TESTED: ручной клик по preview, живой idle-показ и hover 10 с в реальном окне; проверены fake-clock, real pack JSON, сборка и UI-группы. Живая проверка облачка остаётся в U7.2.10.

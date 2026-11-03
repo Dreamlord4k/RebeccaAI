@@ -21,6 +21,11 @@ struct SettingsForm: View {
                     Text("\(model.draft.liveliness)").monospacedDigit()
                 }
                 Toggle("Показывать поверх полноэкранных приложений", isOn: $model.draft.showOverFullscreen)
+                HStack {
+                    Button("Показать пример облачка") { tools.previewPhrase?() }
+                    Text("Реплика появится рядом с маскотом.")
+                        .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                }
                 Text("Как к вам обращаться — через запятую или по одному на строку")
                 TextEditor(text: $model.userNames).frame(minHeight: 60)
                     .scrollContentBackground(.hidden).interfaceField(theme)

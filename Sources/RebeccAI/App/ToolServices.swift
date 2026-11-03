@@ -27,6 +27,7 @@ final class ToolServices: ObservableObject {
     private var task: Task<Void, Never>?
     @Published var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
+    var previewPhrase: (() -> Void)?
     var speechStyle: String?
     var conversationGuidance: String?
     var dialogueExamples: [CharacterDialogueExample]?
