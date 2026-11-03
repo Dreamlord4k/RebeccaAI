@@ -43,8 +43,17 @@ public struct WriteScope: Sendable, Equatable {
             let verbs = createFile ? #"(?<![\p{L}\p{N}_])(?:созда|создай|создать|запиши|записать|сохрани|сохранить|перепиши|переписать|замени|заменить|обнови|обновить|допиши|дописать|поправь|поправить|вставь|вставить|измени|изменить|добавь|добавить|исправь|исправить)"# : fileVerbs
             filePaths.formUnion(pathsForIntent(in: text, verbPattern: verbs, includeOpeningTarget: createFile))
         }
-        let roots = fileIntent ? directoryPaths : []
-        return WriteScope(filePaths: filePaths, directoryPaths: directoryPaths, directoryFileRoots: roots)
+        if directoryPaths.count == 1, hasFileVerb,
+           let regex = try? NSRegularExpression(pattern: #"(?i)\b(?:туда|в\s+не[её])\s+([\p{L}\p{N}_.-]+\.(?:txt|md))\b"#),
+           let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)),
+           let root = directoryPaths.first {
+            let prefix = (text as NSString).substring(to: match.range.location)
+            if !isNearNegation(prefix) {
+                let name = (text as NSString).substring(with: match.range(at: 1))
+                filePaths.insert(URL(fileURLWithPath: root).appendingPathComponent(name).path)
+            }
+        }
+        return WriteScope(filePaths: filePaths, directoryPaths: directoryPaths)
     }
 
     public func permitsFile(_ path: String) -> Bool {
@@ -78,6 +87,9 @@ public struct WriteScope: Sendable, Equatable {
         let openings = includeOpeningTarget ? CommandVerb.openingRanges(in: text) : []
         var result: Set<String> = []
         for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let preceding = max(0, match.range.location - 32)
+            let beforeAction = segment(in: ns, from: preceding, to: match.range.location)
+            if beforeAction.range(of: #"(?i)(?:^|[^\p{L}])не\s+$"#, options: .regularExpression) != nil { continue }
             let previousAction = actions.last { $0.upperBound <= match.range.location }
             let clauseStart = previousAction?.upperBound ?? 0
             let clauseEnd = actions.first { $0.location >= match.range.upperBound }?.location ?? ns.length

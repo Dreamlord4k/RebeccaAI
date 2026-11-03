@@ -108,6 +108,8 @@ func generalWriteChecks() async -> [(String, Bool)] {
         let beforeVerb = WriteScope.from(userText: "В /tmp/b запиши привет")
         let createOpen = WriteScope.from(userText: "Создай и открой /tmp/create-open.md")
         let quotedLabel = WriteScope.from(userText: "Запиши в \"файл /tmp/labelled.md\"")
+        let compoundNegation = WriteScope.from(userText: "Прочитай /tmp/a и не создавай файл /tmp/b")
+        let unrelatedDirectory = WriteScope.from(userText: "Создай папку /tmp/reports и запиши в /tmp/b")
         let scopeRules = beforeVerb.permitsFile("/tmp/b") && !negated.permitsFile("/tmp/b") &&
             !readOnly.permitsFile("/tmp/b") && !readOnly.permitsFile("/tmp/a") &&
             explicit.permitsFile("/tmp/b") && !explicit.permitsFile("/tmp/a") &&
@@ -116,7 +118,9 @@ func generalWriteChecks() async -> [(String, Bool)] {
             !directory.permitsDirectory("/tmp/other") && !directory.permitsFile("/tmp/reports/note.md") &&
             directoryFile.permitsFile("/tmp/reports/notice.md") && !directoryFile.permitsFile("/tmp/other/notice.md") &&
             daily.permitsFile("/tmp/daily.md") && createOpen.permitsFile("/tmp/create-open.md") &&
-            quotedLabel.permitsFile("/tmp/labelled.md")
+            quotedLabel.permitsFile("/tmp/labelled.md") && !compoundNegation.permitsFile("/tmp/b") &&
+            unrelatedDirectory.permitsFile("/tmp/b") && !unrelatedDirectory.permitsFile("/tmp/reports/other.md") &&
+            !directoryFile.permitsFile("/tmp/reports/other.md")
         return [
             ("write rejects symlink and ambiguous replacement", symlinkRejected && duplicateRejected),
             ("Markdown create and guarded replacement", current == "Привет друг" && duplicateDirectory && noOverwrite && staleRejected && ambiguous && uiDenied),
