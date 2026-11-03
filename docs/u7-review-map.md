@@ -98,7 +98,7 @@
 | P2-45 | U7.1.29 | Stale resources удаляются только из целевого build bundle. **U7.1.29 PASS** (validation#u7129). |
 | P2-46 | U7.1.29 | Offline Python в check.sh, live отдельный явный запуск с checkpoint. **U7.1.29 PASS** (validation#u7129). |
 | P2-47 | U7.1.01, U7.1.03, U7.1.04 | Проверять настоящий Runner; fake внешние порты не навязывают более строгую policy. **U7.1.03/04 PASS**: write scope и open-file policy проверены на production ToolRunner. |
-| P2-48 | U7.1.02–U7.1.11, U7.1.19, U7.1.31 | Регрессия каждого перечисленного случая с проверкой результатов, не только имён tools. **U7.1.02/03/04/05/07/08/09/10/11/12/19 PASS** для своих случаев; остальные — по задачам. |
+| P2-48 | U7.1.02–U7.1.11, U7.1.19, U7.1.31 | Регрессия каждого перечисленного случая с проверкой результатов, не только имён tools. **U7.1.02–U7.1.31 PASS** для своих случаев (validation#u7131); ручные физические ограничения перечислены в validation. |
 | P3-01 | U7.1.30 | onChange обновить для deployment target, релевантный UI build без этих warnings. **U7.1.30 PASS** (validation#u7130). |
 | P3-02 | U7.1.05 | Keypad Enter с Shift/marked text. **U7.1.05 PASS** (validation#u7105). |
 | P3-03 | U7.1.05 | Внешние text updates сохраняют selection и IME, если не новый документ. **U7.1.05 PASS**; ручная проверка SwiftUI-ленты остаётся. |

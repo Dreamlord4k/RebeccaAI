@@ -995,3 +995,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: README/AGENTS/PLAN отражают фактический порядок S8 → U7.1 → U7.2 → S7 и отсутствие быстрых кнопок; fallback-силуэт помечен как нейтральный, не идентичность персонажа.
 - Актуальный реестр — 19 tools; исторические записи validation «11 tools» относятся к S3 и не переписаны (S104/S118 сохраняют исторический контекст). `BrowserHistory` WAL остаётся документированным ограничением; копирование БД — отдельное решение.
 - NOT TESTED: ручная проверка, что удалённые legacy-элементы нигде не вызываются в старых сборках; проверены usages/grep, Core, сборка и UI-группы.
+
+## U7.1.31 — Приёмка исправлений (2026-11-03)
+
+- HEAD перед задачей: `5ef6021`. Полный offline: `sh scripts/check.sh` — PASS (`.build/u7.1/u7131-offline.log`), 351 core check, 37/37 deterministic agent fixtures, Python fixture/dialogue/safety, release `.app`, 19 UI/quality групп (copy/paste, settings, single instance, GPU, sprite, stream, approval, cancellation).
+- Live: `sh scripts/check-agent.sh --mode live --report u7-final-live.json` — PASS (`.build/u7.1/u7131-live.log`, `.build/u7-final-live.json`), 37/37 PASS, 0 partial/not tested/fail, duration ≈239 с, warmup cold load ≈4,84 с; каждый ответ сохранён в `.build/u7-final-live-checkpoints/`.
+- Новые регрессии ревью: core/UI-тесты покрывают intent/план, write scope, open_file, copy/paste, quiet, составной итог, выбор, daily, offline, target/fuzzy, каталог, deadline, настройки, один процесс, metadata, Ollama stream/transport, поток, факты, сессию, drag/ghost, журнал, GPU, CPU/RAM, sprite cache и сборку. Матрица: все 92 ID имеют PASS или явное ограничение; см. `docs/u7-review-map.md`.
+- Живые GPU/CPU/RAM: IORegistry `Device Utilization %` 8–28% на снимках; CPU/RAM runner измерены через libproc (RSS 2,98 и 5,28 ГБ в двух запросах); `/api/ps` не даёт PID, поэтому атрибуция идёт по process tree. `ps` PCpu — lifetime average, не delta; числа не смешиваются.
+- Ограничения: live-корпус использует изолированные/simulated внешние эффекты, а не реальные запуски приложений, браузерную историю и shell; ручные клики copy/paste в реальных окнах, VoiceOver, физическое отключение монитора, батарея и AX/fullscreen не проверялись. Это зафиксированные ограничения, а не PASS.
+- U7.1 закрыта: все 31 задача отмечены, live и offline прогоны успешны; фаза принимается с указанными ограничениями. Следующая — U7.2; типографика U7.2.01 требует выбора пользователя.
