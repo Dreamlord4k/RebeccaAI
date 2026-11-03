@@ -13,7 +13,7 @@ enum ChoiceTestError: Error { case save }
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -31,7 +31,8 @@ enum ChoiceTestError: Error { case save }
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
-              onProgress: @escaping @Sendable () async -> Void = {}) async throws -> ToolLoopResult {
+              onProgress: @escaping @Sendable () async -> Void = {},
+              onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         invocations += 1
         await onEstimate(123, 2048, "test")
         if mode == .toolFailure {
@@ -52,6 +53,10 @@ enum ChoiceTestError: Error { case save }
         if mode == .choiceAppAfterRead {
             throw PartialChoiceError(completed: ["read_text — /tmp/x"],
                                      choice: .application(ApplicationChoiceRequired(name: "Test", candidates: [Self.appCandidate])))
+        }
+        if mode == .interactiveChoice {
+            guard let onChoice else { throw ConversationError.invalidTurn }
+            _ = try await onChoice(.application(ApplicationChoiceRequired(name: "Test", candidates: [Self.appCandidate])), ["read_text — /tmp/x"])
         }
         throw OllamaError.timeout
     }
@@ -159,6 +164,15 @@ enum ChoiceTestError: Error { case save }
         chat.newChat()
         try await Task.sleep(for: .milliseconds(80))
         precondition(chat.message == "Новый чат.", "late choice error reached new chat")
+        services.delayedChoiceFailure = false
+        services.mode = .interactiveChoice
+        chat.input = "Прочитай и открой приложение"
+        chat.send()
+        try await waitUntil { chat.applicationChoice != nil }
+        precondition(chat.busy && chat.message.contains("read_text — /tmp/x"))
+        chat.chooseApplication(ToolServices.appCandidate)
+        try await waitUntil { !chat.busy }
+        precondition(chat.applicationChoice == nil && services.selectedCalls == 4)
         chat.announcement = "старая фраза"
         services.mode = .cancellable
         chat.input = "Долгий запрос"

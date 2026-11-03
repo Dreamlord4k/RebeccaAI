@@ -241,7 +241,8 @@ public struct ToolLoop: Sendable {
                     onDelta: (@Sendable (String) async -> Void)? = nil,
                     onEstimate: (@Sendable (Int) async -> Void)? = nil,
                     onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil,
-                    onProgress: (@Sendable () async -> Void)? = nil) async throws -> ToolLoopResult {
+                    onProgress: (@Sendable () async -> Void)? = nil,
+                    onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let route = RequestIntent.classify(text, selection: intent)
         var planned = plan(text)
@@ -683,8 +684,18 @@ public struct ToolLoop: Sendable {
                 catch ToolRunnerError.denied { throw ToolLoopError.declined }
                 catch ToolRunnerError.timeout { throw ToolRunnerError.timeout }
                 catch ToolLoopError.repeatedCall { throw ToolLoopError.repeatedCall }
-                catch let choice as ApplicationChoiceRequired { throw choice }
-                catch let choice as WebsiteChoiceRequired { throw choice }
+                catch let choice as ApplicationChoiceRequired {
+                    guard let onChoice else { throw choice }
+                    let result = try await onChoice(.application(choice), completed)
+                    completed.append("Выбрано приложение: \(choice.name)")
+                    output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
+                }
+                catch let choice as WebsiteChoiceRequired {
+                    guard let onChoice else { throw choice }
+                    let result = try await onChoice(.website(choice), completed)
+                    completed.append("Выбран сайт: \(choice.name)")
+                    output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
+                }
                 catch {
                     failures[call.function.name, default: 0] += 1
                     unresolved[failureKey] = error.localizedDescription

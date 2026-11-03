@@ -34,6 +34,7 @@ final class ChatViewModel: ObservableObject {
     @Published var intentChoice = false
     @Published var choiceBusy = false
     private var pendingChoiceCompleted: [String] = []
+    private var pendingChoiceContinuation: CheckedContinuation<ToolValue, any Error>?
     private var pendingIntentText: String?
     private var lastRequestText = ""
     private var requestHasTools = false
@@ -97,6 +98,8 @@ final class ChatViewModel: ObservableObject {
                     await MainActor.run { if generation == self.sessionID { self.recordTelemetry(telemetry) } }
                 }, onProgress: {
                     await MainActor.run { if generation == self.sessionID && self.message == "Обрабатываю запрос…" { self.message = "Печатает…" } }
+                }, onChoice: { choice, completed in
+                    try await self.waitForChoice(choice, completed: completed, generation: generation)
                 })
                 guard generation == self.sessionID else { return }
                 streamedText = ""
@@ -179,6 +182,7 @@ final class ChatViewModel: ObservableObject {
     }
 
     func newChat() {
+        finishPendingChoice(.failure(CancellationError()))
         task?.cancel()
         choiceTask?.cancel()
         services.cancel()
@@ -290,6 +294,11 @@ final class ChatViewModel: ObservableObject {
                 websiteChoice = nil
                 pendingChoiceCompleted = []
                 let summary = ToolResultText.render(name: "open_url", value: result)
+                if pendingChoiceContinuation != nil {
+                    message = "Продолжаю запрос…"
+                    finishPendingChoice(.success(result))
+                    return
+                }
                 message = "Выбор выполнен. \(summary)"
                 appendChoiceHistory(choice: "сайт \(choice.name)", result: summary)
                 services.onPoseChange?(.pleased)
@@ -302,6 +311,7 @@ final class ChatViewModel: ObservableObject {
     }
     func cancelWebsite() {
         guard !choiceBusy else { return }
+        finishPendingChoice(.failure(CancellationError()))
         websiteChoice = nil; pendingChoiceCompleted = []; message = "Выбор отменён."
     }
     func chooseApplication(_ candidate: TargetCandidate) {
@@ -327,6 +337,11 @@ final class ChatViewModel: ObservableObject {
                 applicationChoice = nil
                 pendingChoiceCompleted = []
                 let summary = ToolResultText.render(name: "open_app_choice", value: result)
+                if pendingChoiceContinuation != nil {
+                    message = "Продолжаю запрос…"
+                    finishPendingChoice(.success(result))
+                    return
+                }
                 message = "Выбор выполнен. \(summary)"
                 appendChoiceHistory(choice: "приложение \(choice.name)", result: summary)
                 services.onPoseChange?(.pleased)
@@ -339,9 +354,35 @@ final class ChatViewModel: ObservableObject {
     }
     func cancelChoice() {
         guard !choiceBusy else { return }
+        finishPendingChoice(.failure(CancellationError()))
         applicationChoice = nil; pendingChoiceCompleted = []; message = "Выбор отменён."
     }
-    func cancel() { task?.cancel() }
+    func cancel() { finishPendingChoice(.failure(CancellationError())); task?.cancel() }
+
+    private func waitForChoice(_ choice: PendingChoice, completed: [String], generation: UUID) async throws -> ToolValue {
+        guard generation == sessionID, !Task.isCancelled else { throw CancellationError() }
+        return try await withCheckedThrowingContinuation { continuation in
+            pendingChoiceContinuation = continuation
+            pendingChoiceCompleted = completed
+            let prefix = completed.isEmpty ? "" : "Уже выполнено: \(completed.joined(separator: "; ")). "
+            switch choice {
+            case .website(let website):
+                websiteChoice = website
+                websiteAddress = ""
+                rememberWebsite = false
+                message = prefix + "Выберите адрес сайта или введите другой."
+            case .application(let application):
+                applicationChoice = application
+                message = prefix + "Выберите приложение или отмените."
+            }
+        }
+    }
+
+    private func finishPendingChoice(_ result: Result<ToolValue, any Error>) {
+        let continuation = pendingChoiceContinuation
+        pendingChoiceContinuation = nil
+        continuation?.resume(with: result)
+    }
 
     private func appendChoiceHistory(choice: String, result: String) {
         try? history.append([

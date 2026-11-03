@@ -20,7 +20,8 @@ enum ChatToolEvent: Sendable {
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
-              onProgress: @escaping @Sendable () async -> Void = {}) async throws -> ToolLoopResult { throw ConversationError.invalidTurn }
+              onProgress: @escaping @Sendable () async -> Void = {},
+              onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult { throw ConversationError.invalidTurn }
     func recordDiagnostic(_ error: any Error) async {}
     func cancel() {}
     func startSelectedWebsite(address: String, fromHistory: Bool) { dispatches.append(address) }

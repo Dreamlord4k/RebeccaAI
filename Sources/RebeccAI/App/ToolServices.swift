@@ -150,7 +150,8 @@ final class ToolServices: ObservableObject {
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
-              onProgress: @escaping @Sendable () async -> Void = {}) async throws -> ToolLoopResult {
+              onProgress: @escaping @Sendable () async -> Void = {},
+              onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         let options = settings?.model ?? ModelSettings()
         let context = makeContext(options: options)
         do {
@@ -164,7 +165,7 @@ final class ToolServices: ObservableObject {
             let result = try await coordinator.run(settings: options) {
                 try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
-                }, onTelemetry: onTelemetry, onProgress: onProgress)
+                }, onTelemetry: onTelemetry, onProgress: onProgress, onChoice: onChoice)
             }
             await collectAuditWarning()
             return result
