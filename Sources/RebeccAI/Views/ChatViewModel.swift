@@ -114,6 +114,11 @@ final class ChatViewModel: ObservableObject {
                 applicationChoice = choice
                 message = "Выберите приложение или отмените."
                 services.onPoseChange?(.idle)
+            } catch let partial as PartialExecutionError {
+                preservePartialStream()
+                canRetry = false
+                message = partial.errorDescription ?? "Запрос остановлен. Проверьте журнал."
+                services.onPoseChange?(partial.cancelled ? .idle : .error)
             } catch is CancellationError {
                 preservePartialStream()
                 canRetry = !requestHasTools

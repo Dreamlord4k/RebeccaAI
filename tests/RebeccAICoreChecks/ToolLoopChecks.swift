@@ -34,6 +34,23 @@ private struct FailShellInvoker: ToolInvoking {
         .object(["exitCode": .integer(7), "stdout": .string(""), "stderr": .string("ошибка")])
     }
 }
+private actor CompoundInvoker: ToolInvoking {
+    var names: [String] = []
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        names.append(name)
+        if name == "open_site" { return .object(["urlDispatched": .boolean(true)]) }
+        if name == "top_processes" { return .object(["processes": .array([.object(["name": .string("A")])])]) }
+        return .null
+    }
+}
+private actor CancelAfterReadModel: OllamaChatting {
+    var rounds = 0
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        rounds += 1
+        if rounds == 1 { return call("loop_read") }
+        throw CancellationError()
+    }
+}
 private actor FailingLoopInvoker: ToolInvoking {
     var count = 0
     let succeedFirst: Bool
@@ -45,7 +62,7 @@ private actor FailingLoopInvoker: ToolInvoking {
     }
 }
 private let testPlan: @Sendable (String) -> Set<String> = { _ in
-    ["loop_read", "loop_write", "run_shell", "obsidian_open", "open_app_named", "open_site"]
+    ["loop_read", "loop_write", "run_shell", "obsidian_open", "open_app_named", "open_site", "top_processes"]
 }
 private struct SuggestedApplicationPort: ApplicationTargetPort {
     func findApplications(named name: String) async -> ApplicationCatalogResult {
@@ -114,7 +131,29 @@ func toolLoopChecks() async -> [(String, Bool)] {
     catch ToolLoopError.repeatedFailure { failureStopped = true } catch {}
     let partialModel = LoopModel([call("loop_read"), altered, OllamaMessage(role: "assistant", content: "Всё готово")])
     let partial = try? await ToolLoop(model: partialModel, runner: FailingLoopInvoker(succeedFirst: true), registry: registry, plan: testPlan).run(text: "сделай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
-    let noFalseSuccess = partial?.reply.contains("Не удалось выполнить") == true && partial?.reply.contains("предыдущие действия могли выполниться") == true
+    let noFalseSuccess = partial?.reply.contains("Не удалось выполнить") == true &&
+        partial?.reply.contains("Уже выполнено") == true && partial?.reply.contains("loop_read") == true
+
+    let claimModel = LoopModel([OllamaMessage(role: "assistant", content: "Готово, записала в /tmp/x.md")])
+    let claimResult = try? await ToolLoop(model: claimModel, runner: runner, registry: registry, plan: testPlan).run(text: "запиши привет в /tmp/x.md", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let falseClaimRejected = claimResult?.reply.contains("Не подтверждено") == true && claimResult?.reply.contains("Готово") == true
+
+    let siteCall = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_site", arguments: ["name": .string("ulearn")]))])
+    let processesCall = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "top_processes", arguments: ["sort": .string("cpu"), "limit": .integer(3)]))])
+    let compoundModel = LoopModel([siteCall, processesCall, OllamaMessage(role: "assistant", content: "Вот результат.")])
+    let compoundRunner = CompoundInvoker()
+    let compound = try? await ToolLoop(model: compoundModel, runner: compoundRunner, registry: registry, plan: testPlan).run(text: "Открой ulearn и покажи процессы", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let compoundNames = await compoundRunner.names
+    let compoundKept = compoundNames == ["open_site", "top_processes"] &&
+        compound?.reply.contains("Вот результат") == true && compound?.reply.contains("Ссылка передана") == true &&
+        compound?.reply.contains("Проверенные действия") == true && compound?.reply.contains("top_processes") == true
+
+    let cancelModel = CancelAfterReadModel()
+    var cancelledPartial: PartialExecutionError?
+    do { _ = try await ToolLoop(model: cancelModel, runner: runner, registry: registry, plan: testPlan).run(text: "прочитай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch let error as PartialExecutionError { cancelledPartial = error } catch {}
+    let cancellationKept = cancelledPartial?.cancelled == true && cancelledPartial?.completed == ["loop_read"] &&
+        cancelledPartial?.errorDescription?.contains("Запрос остановлен") == true
     let openModel = LoopModel([call("obsidian_open"), OllamaMessage(role: "assistant", content: "Заметка открыта")])
     let openResult = try? await ToolLoop(model: openModel, runner: DispatchedInvoker(), registry: registry, plan: testPlan).run(text: "открой", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let dispatchAccurate = openResult?.reply.contains("отображение окна не проверено") == true
@@ -165,7 +204,10 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("one read-only expansion does not widen write or shell", readExpanded),
         ("repeated model tool calls are bounded", limited),
         ("consecutive tool failures stop the loop", failureStopped),
-        ("partial failure cannot be reported as success", noFalseSuccess),
+        ("partial failure keeps completed steps and failure reason", noFalseSuccess),
+        ("false success claim without a tool is rejected", falseClaimRejected),
+        ("compound site and process results are both kept", compoundKept),
+        ("cancellation after a completed step is not an error", cancellationKept),
         ("nonzero shell exit cannot be reported as success", shellFailure),
         ("Obsidian dispatch does not claim observed window", dispatchAccurate),
         ("invented website URL is blocked", guessBlocked),

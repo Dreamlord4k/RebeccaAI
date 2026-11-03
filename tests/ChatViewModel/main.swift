@@ -8,7 +8,7 @@ enum ChatToolEvent: Sendable {
 }
 
 @MainActor final class ToolServices {
-    enum Mode { case partialFailure, toolFailure, cancellable }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -33,6 +33,9 @@ enum ChatToolEvent: Sendable {
             await onDelta("Частичный ответ")
         }
         if mode == .cancellable { try await Task.sleep(for: .seconds(30)) }
+        if mode == .cancelledPartial {
+            throw PartialExecutionError(completed: ["read_text — /tmp/x"], reason: "Запрос остановлен пользователем.", cancelled: true)
+        }
         throw OllamaError.timeout
     }
     func recordDiagnostic(_ error: any Error) async {}
@@ -75,6 +78,12 @@ enum ChatToolEvent: Sendable {
         try await waitUntil { !chat.busy }
         precondition(chat.streamedText.isEmpty && chat.lines.filter { $0.role == "Ответ (не завершён)" }.count == 2)
         precondition(chat.canRetry && services.invocations == 3)
+
+        services.mode = .cancelledPartial
+        chat.input = "Прочитай"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(!chat.canRetry && chat.message.contains("Запрос остановлен") && chat.message.contains("read_text — /tmp/x"))
         print("PASS: selected-result history, partial stream, cancellation and safe retry")
     }
 }

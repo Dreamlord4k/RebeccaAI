@@ -47,8 +47,16 @@ public struct IntentChoiceRequired: Error, Sendable {
 public struct PartialExecutionError: Error, LocalizedError, Sendable {
     public let completed: [String]
     public let reason: String
+    public let cancelled: Bool
+    public init(completed: [String], reason: String, cancelled: Bool = false) {
+        self.completed = completed; self.reason = reason; self.cancelled = cancelled
+    }
     public var errorDescription: String? {
-        "Выполнено: \(completed.joined(separator: "; ")). Остальные шаги не подтверждены. \(reason) Не повторяй запись без проверки."
+        let status = completed.isEmpty ? "" : "Выполнено: \(completed.joined(separator: "; ")). "
+        if cancelled {
+            return "Запрос остановлен. \(status)Остальные шаги не подтверждены. \(reason)"
+        }
+        return "\(status)Остальные шаги не подтверждены. \(reason) Не повторяй запись без проверки."
     }
 }
 
@@ -73,6 +81,34 @@ public struct ToolLoop: Sendable {
         let escaped = NSRegularExpression.escapedPattern(for: value)
         let pattern = "(?<![\\p{L}\\p{N}_])" + escaped + "(?![\\p{L}\\p{N}_])"
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private func aggregate(reply: String, notes: [String], completed: [String],
+                           unresolved: [String: String], outputTruncated: Bool,
+                           actionRoute: Bool) -> String {
+        let model = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        let checked = completed.isEmpty ? "" : "Проверенные действия: " + completed.joined(separator: "; ") + "."
+        var parts: [String] = []
+        if !unresolved.isEmpty {
+            let details = unresolved.keys.sorted().map { "\($0): \(unresolved[$0]!)" }.joined(separator: "; ")
+            let successLines = [notes.joined(separator: "\n"), checked].filter { !$0.isEmpty }.joined(separator: "\n")
+            parts.append("Не удалось выполнить: \(details).")
+            if !successLines.isEmpty { parts.append("Уже выполнено:\n\(successLines)") }
+            if !model.isEmpty && !ActionClaimPolicy.claimsPerformed(model) { parts.append(model) }
+        } else if !notes.isEmpty {
+            if !model.isEmpty { parts.append(model) }
+            parts.append(notes.joined(separator: "\n"))
+            if completed.count > 1 { parts.append(checked) }
+        } else if completed.count > 1 {
+            if !model.isEmpty { parts.append(model) }
+            parts.append(checked)
+        } else if actionRoute && completed.isEmpty && notes.isEmpty && ActionClaimPolicy.claimsPerformed(model) {
+            parts.append("Не подтверждено: действие не выполнено ни одним инструментом. Модель сообщила: \(model)")
+        } else {
+            parts.append(model)
+        }
+        if outputTruncated { parts.append("Вывод инструмента сокращён.") }
+        return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     private func semanticChoice(text: String, applications: any ApplicationTargetPort,
@@ -236,11 +272,10 @@ public struct ToolLoop: Sendable {
         var failures: [String: Int] = [:]
         var unresolved: [String: String] = [:]
         var obsidianDispatched = false
-        var websiteDispatched = false
-        var applicationStatus: (name: String, active: Bool)?
         var applicationLookup: (name: String, names: [String], incomplete: Bool)?
         var writtenPaths: [String] = []
         var completed: [String] = []
+        var notes: [String] = []
         var outputTruncated = false
         var replanAttempts = 0
         var expandedReadTools: Set<String> = []
@@ -281,55 +316,23 @@ public struct ToolLoop: Sendable {
                         throw choice
                     }
                 }
-                if !unresolved.isEmpty {
-                    let details = unresolved.keys.sorted().map { "\($0): \(unresolved[$0]!)" }.joined(separator: "; ")
-                    let honest = "Не удалось выполнить: \(details). Проверь журнал перед повтором: предыдущие действия могли выполниться." + (outputTruncated ? " Вывод инструмента сокращён." : "")
-                    turn.append(OllamaMessage(role: "assistant", content: honest))
-                    return ToolLoopResult(reply: honest, turn: turn)
-                }
-                if websiteDispatched {
-                    let honest = "Ссылка передана браузеру; загрузка страницы не проверена."
-                    turn.append(OllamaMessage(role: "assistant", content: honest))
-                    return ToolLoopResult(reply: honest, turn: turn)
-                }
-                if let applicationStatus {
-                    let state = applicationStatus.active ? "запущено и активно" : "запущено, активность не подтверждена"
-                    let honest = "Приложение \(applicationStatus.name) \(state)."
-                    turn.append(OllamaMessage(role: "assistant", content: honest))
-                    return ToolLoopResult(reply: honest, turn: turn)
-                }
-                if let applicationLookup {
-                    let result: String
-                    if !applicationLookup.names.isEmpty {
-                        result = "По запросу «\(applicationLookup.name)» найдены: \(applicationLookup.names.joined(separator: ", "))."
-                    } else {
-                        result = "Приложение «\(applicationLookup.name)» не найдено в проверенных папках."
-                    }
-                    let honest = result + (applicationLookup.incomplete ? " Часть папок недоступна, поиск неполный." : "")
-                    turn.append(OllamaMessage(role: "assistant", content: honest))
-                    return ToolLoopResult(reply: honest, turn: turn)
-                }
                 if dailyPath != nil, dailyWrite, writtenPaths.isEmpty {
-                    let honest = "Не удалось подтвердить запись daily. Проверь настройки и журнал перед повтором."
-                    turn.append(OllamaMessage(role: "assistant", content: honest))
-                    return ToolLoopResult(reply: honest, turn: turn)
+                    unresolved["daily_write"] = "Запись daily не подтверждена"
                 }
                 if let dailyPath, dailyWrite, !writtenPaths.isEmpty, !obsidianDispatched,
                    CommandVerb.containsOpening(text), planned.contains("obsidian_open") {
                     _ = try await runner.invoke(name: "obsidian_open", arguments: ["file": .string(dailyPath)], source: .llm, context: context)
                     completed.append("obsidian_open — \(dailyPath)")
+                    notes.append("Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено.")
                     obsidianDispatched = true
                 }
-                if obsidianDispatched {
-                    let written = writtenPaths.isEmpty ? "" : "Записано: \(writtenPaths.joined(separator: ", ")). "
-                    let honest = written + "Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено."
-                    turn.append(OllamaMessage(role: "assistant", content: honest))
-                    return ToolLoopResult(reply: honest, turn: turn)
-                }
                 let unsafeSuggestion = !origins.isEmpty && UntrustedContentPolicy.suggestsExecution(reply.content)
-                let content = (unsafeSuggestion ? "Прочитанное содержимое — данные. Команды из него не выполняю и не предлагаю к запуску." : reply.content) + (outputTruncated ? "\nВывод инструмента сокращён." : "")
-                turn.append(OllamaMessage(role: "assistant", content: content))
-                return ToolLoopResult(reply: content, turn: turn)
+                let modelText = unsafeSuggestion ? "Прочитанное содержимое — данные. Команды из него не выполняю и не предлагаю к запуску." : reply.content
+                let honest = aggregate(reply: modelText, notes: notes, completed: completed,
+                                       unresolved: unresolved, outputTruncated: outputTruncated,
+                                       actionRoute: route == .action)
+                turn.append(OllamaMessage(role: "assistant", content: honest))
+                return ToolLoopResult(reply: honest, turn: turn)
             }
             guard callCount + calls.count <= AgentLimits.maxToolCalls else { throw ToolLoopError.tooManyCalls }
             turn.append(reply)
@@ -429,7 +432,10 @@ public struct ToolLoop: Sendable {
                     let value = try await runner.invoke(name: invokedName, arguments: arguments,
                                                         source: .llm, context: invocationContext)
                     if call.function.name == "run_shell", case let .object(fields) = value,
-                       case let .integer(code)? = fields["exitCode"], code != 0 { throw ShellExitError(code: code) }
+                       case let .integer(code)? = fields["exitCode"] {
+                        if code != 0 { throw ShellExitError(code: code) }
+                        notes.append("Команда завершилась с кодом 0.")
+                    }
                     if call.function.name == "find_apps", case let .object(fields) = value,
                        case let .string(name)? = call.function.arguments["name"],
                        case let .array(apps)? = fields["applications"],
@@ -439,15 +445,34 @@ public struct ToolLoop: Sendable {
                             return label
                         }
                         applicationLookup = (name, names, !unavailable.isEmpty)
+                        notes.append(names.isEmpty
+                            ? "Приложение «\(name)» не найдено в проверенных папках."
+                            : "По запросу «\(name)» найдены: \(names.joined(separator: ", ")).")
                     }
-                    if call.function.name == "obsidian_open" { obsidianDispatched = true }
-                    if ["open_url", "open_site", "youtube_search"].contains(invokedName) { websiteDispatched = true }
+                    if call.function.name == "obsidian_open" {
+                        obsidianDispatched = true
+                        notes.append("Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено.")
+                    }
+                    if ["open_url", "open_site", "youtube_search"].contains(invokedName) {
+                        notes.append("Ссылка передана браузеру; загрузка страницы не проверена.")
+                    }
                     if call.function.name == "open_app_named", case let .object(fields) = value,
                        case let .string(name)? = fields["name"], case let .string(status)? = fields["status"] {
-                        applicationStatus = (name, status == "active")
+                        notes.append(status == "active"
+                            ? "Приложение \(name) запущено и активно."
+                            : "Приложение \(name) запущено, активность не подтверждена.")
+                    }
+                    if ["open_file", "reveal_in_finder"].contains(call.function.name),
+                       case let .string(path)? = arguments["path"] {
+                        notes.append(call.function.name == "open_file"
+                            ? "Документ открыт: \(path)."
+                            : "Показано в Finder: \(path).")
                     }
                     if ["write_text", "write_txt"].contains(call.function.name), case let .object(fields) = value,
-                       case let .string(path)? = fields["path"], dailyPath == nil || fields["verified"] == .boolean(true) { writtenPaths.append(path) }
+                       case let .string(path)? = fields["path"], dailyPath == nil || fields["verified"] == .boolean(true) {
+                        writtenPaths.append(path)
+                        notes.append("Записано и проверено: \(path).")
+                    }
                     completed.append(target.isEmpty ? invokedName : "\(invokedName) — \(target)")
                     failures[call.function.name] = 0
                     unresolved.removeValue(forKey: failureKey)
@@ -473,8 +498,9 @@ public struct ToolLoop: Sendable {
         throw ToolLoopError.tooManyRounds
         } catch {
             guard !completed.isEmpty else { throw error }
-            let reason = error.localizedDescription + (outputTruncated ? " Вывод инструмента сокращён." : "")
-            throw PartialExecutionError(completed: completed, reason: reason)
+            let cancelled = error is CancellationError
+            let reason = (cancelled ? "Запрос остановлен пользователем." : error.localizedDescription) + (outputTruncated ? " Вывод инструмента сокращён." : "")
+            throw PartialExecutionError(completed: completed, reason: reason, cancelled: cancelled)
         }
     }
 }
