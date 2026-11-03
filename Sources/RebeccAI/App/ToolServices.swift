@@ -122,8 +122,7 @@ final class ToolServices: ObservableObject {
         let options = settings?.model ?? ModelSettings()
         let context = makeContext(options: options)
         do {
-            let loaded = try await model.isModelLoaded(options.name)
-            onStatus(loaded ? "Обрабатываю запрос…" : "Модель загружается; первый ответ может занять время…")
+            onStatus("Обрабатываю запрос…")
             let loop = ToolLoop(model: model, runner: ReportedToolRunner(runner: runner, report: onToolEvent))
             let style = speechStyle
             let guidance = conversationGuidance

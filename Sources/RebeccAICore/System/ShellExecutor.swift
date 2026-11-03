@@ -58,7 +58,12 @@ private final class ShellJob: @unchecked Sendable {
         ]
         if let error = setup.first(where: { $0 != 0 }) { close(out[1]); close(err[1]); throw ShellError.spawn(error) }
         let args = [executable] + arguments
-        let environment = ["PATH=/usr/bin:/bin:/usr/sbin:/sbin", "HOME=\(home)", "LANG=C", "LC_ALL=C"]
+        let user = ProcessInfo.processInfo.environment["USER"] ?? NSUserName()
+        let environment = [
+            "PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "HOME=\(home)", "TMPDIR=\(NSTemporaryDirectory())", "USER=\(user)", "SHELL=/bin/zsh",
+            "LANG=C.UTF-8", "LC_ALL=C.UTF-8",
+        ]
         var argv = args.map { strdup($0) } + [nil]
         var envp = environment.map { strdup($0) } + [nil]
         defer { for item in argv + envp { free(item) } }

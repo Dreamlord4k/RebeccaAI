@@ -100,6 +100,56 @@ public struct ToolLoop: Sendable {
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    private func localSystemAction(_ text: String) -> (String, [String: ToolValue])? {
+        let lower = text.lowercased()
+        guard !CommandVerb.containsOpening(text), !CommandVerb.startsWriting(text),
+              CommandVerb.executionSubject(text) == nil else { return nil }
+        if lower.contains("процесс") || lower.contains("топ ") {
+            let sort = lower.contains("памят") && !lower.contains("cpu") ? "memory" : "cpu"
+            let numbers = lower.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+            let limit = min(50, max(1, numbers.first ?? 5))
+            return ("top_processes", ["sort": .string(sort), "limit": .integer(limit)])
+        }
+        if ["памят", "оперативн", "диск", "место", "батаре", "заряд", "аккумулятор", "cpu", "нагруз", "температур"].contains(where: { lower.contains($0) }) {
+            return ("system_stats", [:])
+        }
+        return nil
+    }
+
+    private func formatLocalSystem(name: String, value: ToolValue) -> String {
+        func percent(_ item: ToolValue?) -> String {
+            switch item {
+            case .number(let number): return String(format: "%.1f%%", number)
+            case .integer(let number): return "\(number)%"
+            default: return "нет данных"
+            }
+        }
+        func bytes(_ item: ToolValue?) -> String {
+            guard case let .integer(number)? = item else { return "нет данных" }
+            return ByteCountFormatter.string(fromByteCount: Int64(number), countStyle: .memory)
+        }
+        if name == "system_stats", case let .object(fields) = value {
+            var lines = ["CPU: \(percent(fields["cpu_percent"]))",
+                         "RAM: \(bytes(fields["memory_used_bytes"])) из \(bytes(fields["memory_total_bytes"]))",
+                         "Диск: свободно \(bytes(fields["disk_available_bytes"])) из \(bytes(fields["disk_total_bytes"]))"]
+            if fields["battery_percent"] != .null {
+                let power = fields["on_battery"] == .boolean(true) ? " · от батареи" : ""
+                lines.append("Батарея: \(percent(fields["battery_percent"]))\(power)")
+            }
+            return lines.joined(separator: "\n")
+        }
+        if name == "top_processes", case let .array(items) = value {
+            guard !items.isEmpty else { return "Процессы не найдены." }
+            return items.compactMap { item -> String? in
+                guard case let .object(fields) = item, case let .string(process)? = fields["name"],
+                      case let .integer(pid)? = fields["pid"] else { return nil }
+                return "\(process) (\(pid)) · CPU \(percent(fields["cpu_percent"])) · RAM \(bytes(fields["memory_bytes"]))"
+            }.joined(separator: "\n")
+        }
+        guard let data = try? JSONEncoder().encode(value) else { return "Результат недоступен." }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     private func ensureDailyFolder(relativePath: String, settings: ObsidianSettings,
                                    context: ToolContext) async throws -> Bool {
         let folder = (relativePath as NSString).deletingLastPathComponent
@@ -231,14 +281,11 @@ public struct ToolLoop: Sendable {
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
         }
         if planned.contains("run_shell"), let command = CommandVerb.explicitShellCommand(text) {
-            let explanationPrompt = "Объясни одним коротким предложением, что делает указанная пользователем shell-команда. Не запускай её и не изменяй команду."
-            let explanation = try await model.chat(messages: [OllamaMessage(role: "system", content: explanationPrompt), OllamaMessage(role: "user", content: command)], tools: [], settings: profileSettings)
-            guard explanation.role == "assistant", explanation.toolCalls?.isEmpty != false,
-                  !explanation.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
+            let explanation = "Явная команда из запроса пользователя."
             let origins = UntrustedContentPolicy.origins(in: history.turns.flatMap { $0 }, registry: registry)
             let value: ToolValue
             do {
-                value = try await runner.invoke(name: "run_shell", arguments: ["command": .string(command), "explanation": .string(String(explanation.content.prefix(500)))], source: .llm, context: context.withResultOrigins(origins))
+                value = try await runner.invoke(name: "run_shell", arguments: ["command": .string(command), "explanation": .string(explanation)], source: .llm, context: context.withResultOrigins(origins))
             } catch ToolRunnerError.denied { throw ToolLoopError.declined }
             guard case let .object(fields) = value, case let .integer(code)? = fields["exitCode"],
                   case let .string(stdout)? = fields["stdout"], case let .string(stderr)? = fields["stderr"] else { throw ToolLoopError.invalidModelReply }
@@ -356,7 +403,15 @@ public struct ToolLoop: Sendable {
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: schemas) { await onEstimate?(estimate) }
             let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)
-            let reply = try await model.chat(messages: messages, tools: schemas, settings: profileSettings)
+            let reply: OllamaMessage
+            do {
+                reply = try await model.chat(messages: messages, tools: schemas, settings: profileSettings)
+            } catch OllamaError.unavailable where turn.count == 1 {
+                guard let action = localSystemAction(text), planned.contains(action.0) else { throw OllamaError.unavailable }
+                let value = try await runner.invoke(name: action.0, arguments: action.1, source: .llm, context: context)
+                let answer = formatLocalSystem(name: action.0, value: value)
+                return ToolLoopResult(reply: answer, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: answer)])
+            }
             if let telemetry = reply.telemetry { await onTelemetry?(telemetry) }
             try Task.checkCancellation()
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }

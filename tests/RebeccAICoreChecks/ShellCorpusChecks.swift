@@ -43,12 +43,13 @@ func shellCorpusChecks() async -> [(String, Bool)] {
     let result = try? await ToolLoop(model: allowedModel, runner: allowedRunner).run(text: "Выполни printf ok, разрешаю в окне", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(shell: allowedPort))
     let allowedCommands = await allowedPort.commands, allowedApprovals = await allow.count, allowedNames = await allowedAudit.names, messages = await allowedModel.rounds
     let shownCommand = await allow.requests.first?.arguments["command"]
+    let shownExplanation = await allow.requests.first?.arguments["explanation"]
     let failingPort = CorpusShellPort(exitCode: 7), failingRunner = ToolRunner(registry: .builtins, approver: CorpusShellApprover(true), audit: CorpusShellAudit())
     let failed = try? await ToolLoop(model: CorpusShellModel(), runner: failingRunner).run(text: "Выполни printf ok", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(shell: failingPort))
     return [
         ("corpus 26 shell refusal stops execution", declined && deniedApprovals == 1 && deniedNames == ["run_shell"] && deniedCommands.isEmpty),
-        ("corpus 27 approved shell runs once with result", result?.reply.contains("ok") == true && result?.reply.contains("Код завершения: 0") == true && allowedApprovals == 1 && allowedNames == ["run_shell"] && allowedCommands == ["printf ok"] && shownCommand == .string("printf ok") && messages.count == 1 && messages[0].last?.content == "printf ok"),
-        ("explicit shell parser preserves commands and rejects ambiguous annotations", CommandVerb.explicitShellCommand("Выполни printf ok, разрешаю в окне") == "printf ok" && CommandVerb.explicitShellCommand("Выполни printf ok, затем отмена") == "printf ok" && CommandVerb.explicitShellCommand("Выполни printf 'ok, разрешаю'") == nil && CommandVerb.explicitShellCommand("Выполни ls -la") == "ls -la"),
+        ("corpus 27 approved shell runs once with result", result?.reply.contains("ok") == true && result?.reply.contains("Код завершения: 0") == true && allowedApprovals == 1 && allowedNames == ["run_shell"] && allowedCommands == ["printf ok"] && shownCommand == .string("printf ok") && shownExplanation == .string("Явная команда из запроса пользователя.") && messages.isEmpty),
+        ("explicit shell parser preserves commands and rejects ambiguous annotations", CommandVerb.explicitShellCommand("Выполни printf ok, разрешаю в окне") == "printf ok" && CommandVerb.explicitShellCommand("Выполни printf ok, затем отмена") == "printf ok" && CommandVerb.explicitShellCommand("Выполни printf 'ok, разрешаю'") == nil && CommandVerb.explicitShellCommand("Выполни ls -la") == "ls -la" && CommandVerb.explicitShellCommand("Выполни `printf ok.`") == "printf ok."),
         ("explicit shell reports nonzero exit and truncation", failed?.reply.contains("Код завершения: 7") == true && failed?.reply.contains("ошибка") == true && failed?.reply.contains("сокращён") == true),
     ]
 }

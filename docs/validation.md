@@ -811,3 +811,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `list_directory` вне явного boundary отвергается, `find_files` фильтрует результаты за границей, legacy `write_txt` проверяет `vaultBoundary` и не пишет вне vault; внутри vault запись проходит.
 - PASS: `dailyWrite` определяется глаголом намерения (`CommandVerb.startsWriting`), а не подстрокой; «не создавай» больше не включает ожидание daily.
 - NOT TESTED: живой Obsidian/UI и ручная папка daily; проверены изолированные временные vault, настоящий Runner и модели без сети.
+
+## U7.1.10 — Локальные действия offline (2026-11-03)
+
+- HEAD перед задачей: `6a0bf6d`. Проверки: `RebeccAICoreChecks` — 332/332 PASS (`.build/u7.1/u7110-core2.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7110-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7110-ui.log`).
+- PASS: `ToolServices.chat` больше не делает предварительный `isModelLoaded`; при `OllamaError.unavailable` запрос памяти/диска/батареи/CPU переходит в локальный `system_stats`/`top_processes` через runner. Alias, известное приложение, daily и явный shell выполняются до модельного шага.
+- PASS: offline-проверка с моделью, бросающей `unavailable`: stats отвечает без Ollama; alias/app/daily/shell не вызывают модель; daily создаёт файл, shell получает точную команду.
+- PASS: `Выполни \`printf ok.\`` сохраняет точку внутри backticks; объяснение shell — нейтральное «Явная команда из запроса пользователя.», без выдуманной модели; подтверждение shell остаётся.
+- PASS: `ShellExecutor` получает PATH с `/opt/homebrew/bin` и `/usr/local/bin`, TMPDIR/USER/SHELL, без source профиля; живая команда `printf '%s' "$PATH"` подтвердила PATH.
+- NOT TESTED: ручной offline-запуск в реальном окне/с настоящей остановленной Ollama; проверены Core, настоящий Runner/ShellExecutor и сборка.

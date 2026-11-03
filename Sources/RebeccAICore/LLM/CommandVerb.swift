@@ -60,6 +60,12 @@ public enum CommandVerb {
         return String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
     public static func explicitShellCommand(_ text: String) -> String? {
+        if let range = text.range(of: #"`([^`\n]+)`"#, options: .regularExpression) {
+            let command = String(text[range].dropFirst().dropLast())
+            guard !command.isEmpty, command.count <= 2000,
+                  !command.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
+            return command
+        }
         guard var subject = executionSubject(text), !subject.isEmpty, subject.count <= 2000,
               !subject.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
         let annotation = #"[,;]\s*(?:(?:затем|потом)\s+)?(?:отмена|отмени|отменить|разрешаю|разрешить|подтверждаю|подтвердить)\b.*$"#
