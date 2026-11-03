@@ -937,3 +937,20 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: «Проверить Ollama» использует read-only `/api/ps` и не прогревает модель; offline даёт понятный статус. «Выгрузить» вызывает `OllamaCoordinator.unloadNow` и при активном запросе возвращает `busy`, не обрывая генерацию.
 - PASS: `ToolLog.clear`/`export` атомарны; `ToolServices` обновляет журнал после очистки.
 - NOT TESTED: ручные NSSavePanel/NSAlert и выгрузка на живой Ollama; проверены Core, Coordinator, сборка и UI-группы.
+
+## U7.1.25 — Исследование источников GPU/модели (2026-11-03)
+
+- HEAD: `39b7b3c`. Сырые снимки: `.build/u7.1/telemetry/` (`system.txt`, `ollama-idle.txt`, `ollama-during.json`, `ollama-processes-during.txt`, `chat-response.json`, `gpu-stats-idle.txt`, `ioreg-gpu.txt`). sudo не использовался.
+- Среда: macOS 27.0.1 (26A434), Apple M1 Pro, 14 GPU cores, Metal 4; Ollama 0.40.13; `/api/ps` idle — `{"models":[]}`. Для одного запроса загружена настроенная `qwen3:8b` (`num_predict=1`, `keep_alive=5s`): cold load ≈5,1 с, ответ `ок`, после запроса `/api/ps` снова пуст.
+
+| Источник | Поле/канал | Единица | Доступность | Формула/использование | Живой результат | Fallback |
+|---|---|---|---|---|---|---|
+| `AGXAcceleratorG13X` / `PerformanceStatistics` | `Device Utilization %` | целое % (0–100) | read-only IORegistry, без sudo | прямое значение для общего GPU | 9% в момент снимка | `unknown`, если ключ/сервис отсутствует |
+| то же | `Renderer Utilization %`, `Tiler Utilization %` | целое % | доступно | не суммировать с Device % | 8% / 8% | не использовать как общий GPU |
+| то же | `In use system memory`, `Alloc system memory` | байты | доступно | не является GPU% и не RSS модели | 509 МБ / 13,8 ГБ | не показывать как память модели |
+| `AGXAccelerator` `IOReportLegend` | `GPU Active Time`, `GPU Idle Time`, `GPU Energy` | канал IOReport, unit в legend | `IOReportLegendPublic=Yes`; private API, не проверялся вызовом | кандидат для Δactive/Δtotal; не использовать без capability check | не считалось | unknown/reset baseline |
+| Ollama `/api/ps` | `name/model`, `size`, `size_vram`, `context_length` | байты/токены | локальный HTTP | состояние загрузки и оценка памяти Ollama; не CPU/GPU% | idle пусто; во время запроса API-снимок остался пустым | unknown, не ноль |
+| process tree | `ollama serve` PID 96786 → `llama-server` PID 55338 | PID + start | `ps`, без env | атрибуция runner по executable/`--model` path | runner запущен на blob `sha256-a3de86…`; после запроса завершился | суммарно «Ollama», если mapping неоднозначен |
+
+- Вывод: `Device Utilization %` — проверенный кандидат для общего GPU; `size_vram/size` нельзя выдавать за GPU%; `/api/ps` не доказывает PID и может быть пустым при живом runner. Для CPU/RAM модели нужен PID+start и libproc (`U7.1.27`); IOReport требует отдельного capability-check (`U7.1.26`).
+- NOT TESTED: IOReport call, GPU History Activity Monitor, несколько одновременно загруженных моделей и поведение после sleep; для них нужен отдельный provider/фикстуры.
