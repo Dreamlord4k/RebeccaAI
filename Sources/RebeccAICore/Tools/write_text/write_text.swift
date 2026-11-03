@@ -9,7 +9,7 @@ public enum GeneralTextWriteTool: Tool {
         ToolField(name: "text", description: "New file content, or replacement text when search is specified.", type: .string, maxLength: 65536),
         ToolField(name: "version", description: "SHA-256 version from read_text; required for changing an existing file.", type: .string, required: false, minLength: 64, maxLength: 64),
         ToolField(name: "search", description: "Exact existing text to replace once; omit for full replacement.", type: .string, required: false, minLength: 1, maxLength: 65536),
-    ], risk: .write, routingKeywords: ["файл", "папк", "каталог", "текст", "заметк", "daily", "obsidian", ".md", ".txt"], routingOnWriting: true, automaticApprovalSources: [.llm], ui: ToolUI(title: "Записать текст", fieldLabels: ["path": "Путь", "text": "Текст", "version": "Версия", "search": "Что заменить"]))
+    ], risk: .write, routingKeywords: ["файл", "папк", "каталог", "текст", "заметк", "daily", "obsidian", ".md", ".txt"], routingOnWriting: true, automaticApprovalSources: [.llm], requiredWriteTarget: .file, ui: ToolUI(title: "Записать текст", fieldLabels: ["path": "Путь", "text": "Текст", "version": "Версия", "search": "Что заменить"]))
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(path)? = arguments.values["path"], case let .string(text)? = arguments.values["text"] else { throw WriteTextError.invalidPath }
         let boundary = context.vaultBoundary

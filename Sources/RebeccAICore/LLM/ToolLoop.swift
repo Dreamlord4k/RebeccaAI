@@ -177,12 +177,18 @@ public struct ToolLoop: Sendable {
         }
         let dailyPath = (simpleTodayCreation || lowerInput.contains("daily")) ? try DailyTarget.relativePath(settings: context.obsidian) : nil
         let dailyWrite = dailyPath != nil && ["созда", "запиш", "записа", "добав", "измени"].contains { lowerInput.contains($0) }
+        var trustedWritePaths: [String] = []
+        if (simpleTodayCreation || dailyWrite), let dailyPath, let settings = context.obsidian,
+           let absolute = try? DailyTarget.absolutePath(relative: dailyPath, settings: settings) {
+            trustedWritePaths.append(absolute)
+        }
+        let writeScope = WriteScope.from(userText: text, additionalFilePaths: trustedWritePaths)
         if simpleTodayCreation, let dailyPath, let settings = context.obsidian, planned.contains("write_text") {
             let path = try DailyTarget.absolutePath(relative: dailyPath, settings: settings)
             let boundary = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
             let result: String
             do {
-                _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(path), "text": .string("")], source: .llm, context: context.restrictingVault(to: boundary))
+                _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(path), "text": .string("")], source: .llm, context: context.restrictingVault(to: boundary).withWriteScope(writeScope))
                 result = "Создана сегодняшняя заметка: \(path)."
             } catch WriteTextError.exists {
                 result = "Не удалось создать заметку: файл уже существует и не изменён."
@@ -392,7 +398,7 @@ public struct ToolLoop: Sendable {
                 let output: String
                 do {
                     var arguments = call.function.arguments
-                    var invocationContext = context.withResultOrigins(origins)
+                    var invocationContext = context.withResultOrigins(origins).withWriteScope(writeScope)
                     if case let .string(path)? = arguments["path"], path == "~" || path.hasPrefix("~/") {
                         arguments["path"] = .string(DailyTarget.resolveHome(path))
                     }

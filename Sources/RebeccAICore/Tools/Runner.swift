@@ -2,7 +2,7 @@ import Foundation
 
 public enum ToolSource: String, Sendable, Hashable { case ui, text, llm, userSelection, historySelection }
 public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
-    case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull
+    case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull, unrequestedWrite(String)
     public var errorDescription: String? {
         switch self {
         case .unknownTool: "Инструмент не найден."
@@ -11,6 +11,7 @@ public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
         case .denied: "Действие отменено пользователем."
         case .timeout: "Время ожидания действия истекло; оно могло частично выполниться."
         case .queueFull: "Очередь действий переполнена."
+        case .unrequestedWrite(let path): "Запись по пути \(path) не разрешена текущим запросом. Уточните путь или попросите запись явно."
         }
     }
 }
@@ -95,6 +96,13 @@ public struct ToolRunner: Sendable {
         let validated: ToolArguments
         do { validated = try tool.definition.validate(arguments) }
         catch let error as ToolValidationError { throw ToolRunnerError.invalidArguments(error.field) }
+        if let target = tool.definition.requiredWriteTarget, source == .llm {
+            guard let scope = context.writeScope, case let .string(path)? = validated.values["path"] else {
+                throw ToolRunnerError.unrequestedWrite("<нет пути>")
+            }
+            let permitted = target == .file ? scope.permitsFile(path) : scope.permitsDirectory(path)
+            guard permitted else { throw ToolRunnerError.unrequestedWrite(path) }
+        }
         let action = try tool.prepare(validated, context)
         if tool.definition.risk != .read {
             if tool.definition.risk == .shell {

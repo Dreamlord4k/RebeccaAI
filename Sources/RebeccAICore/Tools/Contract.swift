@@ -1,6 +1,7 @@
 import Foundation
 
 public enum ToolRisk: String, Codable, Sendable { case read, write, shell }
+public enum ToolWriteTarget: String, Codable, Sendable { case file, directory }
 public enum ToolFieldType: String, Codable, Sendable { case string, integer, number, boolean }
 
 public enum ToolValue: Codable, Equatable, Sendable {
@@ -75,16 +76,17 @@ public struct ToolDefinition: Sendable {
     public let routingRequiresCommand: Bool
     public let routingOnWriting: Bool
     public let automaticApprovalSources: Set<ToolSource>
+    public let requiredWriteTarget: ToolWriteTarget?
 
     public init(name: String, description: String, fields: [ToolField], risk: ToolRisk,
                 routingKeywords: [String] = [], routingTargetNouns: [String] = [], routingOnOpening: Bool = false, routingRequiresOpening: Bool = false,
                 routingOnCommand: Bool = false, routingRequiresCommand: Bool = false, routingOnWriting: Bool = false,
-                automaticApprovalSources: Set<ToolSource> = [], ui: ToolUI? = nil) {
+                automaticApprovalSources: Set<ToolSource> = [], requiredWriteTarget: ToolWriteTarget? = nil, ui: ToolUI? = nil) {
         self.name = name; self.description = description; self.fields = fields; self.risk = risk; self.ui = ui
         self.routingKeywords = routingKeywords; self.routingTargetNouns = routingTargetNouns; self.routingOnOpening = routingOnOpening
         self.routingRequiresOpening = routingRequiresOpening; self.automaticApprovalSources = automaticApprovalSources
         self.routingOnCommand = routingOnCommand; self.routingRequiresCommand = routingRequiresCommand
-        self.routingOnWriting = routingOnWriting
+        self.routingOnWriting = routingOnWriting; self.requiredWriteTarget = requiredWriteTarget
     }
 }
 
@@ -107,22 +109,30 @@ public struct ToolContext: Sendable {
     public let toolTimeoutSeconds: Int?
     public let browserHistory: (any BrowserHistoryPort)?
     public let resultOrigins: [ToolResultOrigin]
+    public let writeScope: WriteScope?
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil, resultOrigins: [ToolResultOrigin] = []) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory; self.resultOrigins = resultOrigins
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil, resultOrigins: [ToolResultOrigin] = [], writeScope: WriteScope? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory; self.resultOrigins = resultOrigins; self.writeScope = writeScope
     }
 
     public func restrictingVault(to boundary: FileTarget) -> ToolContext {
         ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
                     siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: boundary, toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins)
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: boundary, toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins, writeScope: writeScope)
     }
 
     public func withResultOrigins(_ origins: [ToolResultOrigin]) -> ToolContext {
         ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
                     siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
                     shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: origins)
+                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: origins, writeScope: writeScope)
+    }
+
+    public func withWriteScope(_ scope: WriteScope?) -> ToolContext {
+        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
+                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
+                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins, writeScope: scope)
     }
 }
 

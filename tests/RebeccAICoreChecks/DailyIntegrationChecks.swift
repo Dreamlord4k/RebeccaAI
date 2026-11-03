@@ -24,7 +24,7 @@ func dailyIntegrationChecks() async -> [(String, Bool)] {
         let path = try DailyTarget.absolutePath(relative: relative, settings: settings)
         try "before".write(toFile: path, atomically: true, encoding: .utf8)
         let link = DailyLink(), boundary = try FileTarget.resolve(vault.path, allowDirectory: true)
-        let context = ToolContext(desktopLinks: link, obsidian: settings, vaultBoundary: boundary)
+        let context = ToolContext(desktopLinks: link, obsidian: settings, vaultBoundary: boundary, writeScope: WriteScope(filePaths: [path]))
         let runner = ToolRunner(registry: .builtins, approver: DailyDeny(), audit: DailyAudit())
         let read = try await runner.invoke(name: "read_text", arguments: ["path": .string(path)], source: .llm, context: context)
         guard case let .object(fields) = read, case let .string(version)? = fields["version"] else { return [("daily read version", false)] }

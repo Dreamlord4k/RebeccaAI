@@ -30,9 +30,11 @@ func toolAcceptanceChecks() async -> [(String, Bool)] {
     } catch { return [("acceptance fixtures created", false)] }
     defer { try? FileManager.default.removeItem(at: dir) }
     let log = ToolLog(file: dir.appendingPathComponent("audit.json")), desktop = AcceptanceDesktop()
+    let automaticText = dir.appendingPathComponent("automatic.txt")
     var vault = ObsidianSettings(); vault.vaultPath = dir.path; vault.vaultName = "test"
     let context = ToolContext(system: AcceptanceSystem(), files: AcceptanceSearch(), desktopFiles: desktop,
-                              desktopLinks: desktop, obsidian: vault, shell: desktop)
+                              desktopLinks: desktop, obsidian: vault, shell: desktop,
+                              writeScope: WriteScope(filePaths: [text.path, automaticText.path]))
     let runner = ToolRunner(registry: .builtins, approver: AcceptanceApproval(allow: true), audit: log)
     let calls: [(String, [String: ToolValue])] = [
         ("system_stats", [:]), ("top_processes", [:]), ("find_files", ["query": .string("none")]),
@@ -50,7 +52,6 @@ func toolAcceptanceChecks() async -> [(String, Bool)] {
     catch ToolRunnerError.denied { denied = true } catch {}
     do { _ = try await runner.invoke(name: "open_url", arguments: ["url": .string("file:///tmp/test")], source: .ui, context: context) }
     catch DesktopLinkError.invalidURL { invalid = true } catch {}
-    let automaticText = dir.appendingPathComponent("automatic.txt")
     let modelCalls: [(String, [String: ToolValue])] = [
         ("open_file", ["path": .string(note.path)]), ("reveal_in_finder", ["path": .string(note.path)]),
         ("open_app", ["bundleId": .string("com.apple.TextEdit")]), ("open_url", ["url": .string("https://example.com")]),
