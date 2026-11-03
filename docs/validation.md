@@ -1038,3 +1038,10 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `ControlView`/`SettingsForm` принудительно тёмные, текст и заголовки имеют явные цвета; ошибки — светло-коралловые, предупреждения — светло-жёлтые, disabled — отдельный приглушённый цвет. `Reduce Transparency` даёт opacity 1 для панели и карточек; поля всегда непрозрачны.
 - PASS: `tests/Contrast` на реальных цветах: text/background 18,36:1; secondary 11,35:1; field text 18,73:1; primary 14,60:1; telemetry 7,10:1; error 8,72:1; warning 12,72:1; text/selection 6,13:1; текст на панели поверх светлого desktop 15,84:1, поверх тёмного 18,55:1; альтернативный пак 16,45/10,86/6,36/7,82:1.
 - NOT TESTED: ручное переключение системного light/dark и Reduce Transparency в реальном окне, а также визуальный обход всех семи разделов; системный screenshot недоступен. Проверены явные цвета, сборка и расчёт контраста на фактических значениях.
+
+## U7.2.04 — Управление чатом только drag (2026-11-03)
+
+- HEAD перед задачей: `4c4b6c7`. Проверки: `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7204-ui.log`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7204-build.log`).
+- PASS: в шапке остались только drag-зона «Чат» и закрытие; кнопок «Свернуть/Развернуть», «Отделить/Прикрепить» больше нет. Те же действия доступны в context menu и Accessibility action.
+- PASS: drag >40 pt отделяет и автоматически расширяет окно с 340×480 до 680×640 с сохранением верхнего края и clamp по экрану; snap <80 pt показывает compact ghost, прикрепляет и сжимает до 340×480. Тест `ChatAttachment` проверяет 39/41 pt, 79/81 pt, expanded frame, edge clamp и multi-screen placing.
+- NOT TESTED: ручной drag за шапку в реальном окне, resize краями, copy/selection во время генерации, approval и сохранение черновика при detach/attach; проверены политика, геометрия, сборка и UI-группы. Живой жест и два физических экрана остаются в U7.2.10.

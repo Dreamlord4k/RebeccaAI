@@ -135,7 +135,7 @@ final class MascotMenuController: NSObject {
 
     private func placePanels(area: CGRect, animate: Bool = false) {
         guard let panel, let hud else { return }
-        let size = chatWindowState.expanded ? CGSize(width: 680, height: 640) : CGSize(width: 340, height: 480)
+        let size = ChatAttachmentPolicy.attachedSize
         let frames = PanelPlacement.frames(mascot: mascot.frame, area: area, preferredLeft: preferredChatLeft, chatSize: size)
         preferredChatLeft = frames.chatLeft
         if !chatWindowState.detached { setFrame(panel, to: frames.chat, animate: animate) }
@@ -167,21 +167,25 @@ final class MascotMenuController: NSObject {
 
     private func toggleAttachment() {
         if chatWindowState.detached { attach() }
-        else { chatWindowState.detached = true }
+        else { detachAndExpand() }
+    }
+
+    private func detachAndExpand() {
+        guard let panel else { return }
+        chatWindowState.detached = true
+        chatWindowState.expanded = true
+        let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
+        setFrame(panel, to: ChatAttachmentPolicy.expandedFrame(from: panel.frame, area: area), animate: true)
     }
 
     private func toggleExpansion() {
         guard let panel else { return }
+        guard chatWindowState.detached else { detachAndExpand(); return }
         chatWindowState.expanded.toggle()
-        if chatWindowState.detached {
-            let size = chatWindowState.expanded ? CGSize(width: 680, height: 640) : CGSize(width: 340, height: 480)
-            let candidate = CGRect(x: panel.frame.minX, y: panel.frame.maxY - size.height, width: size.width, height: size.height)
-            let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? candidate
-            setFrame(panel, to: ChatAttachmentPolicy.clamped(candidate, to: area), animate: true)
-        } else {
-            let area = (mascot.screen ?? NSScreen.main)?.visibleFrame ?? mascot.frame
-            placePanels(area: area, animate: true)
-        }
+        let size = chatWindowState.expanded ? ChatAttachmentPolicy.detachedSize : ChatAttachmentPolicy.attachedSize
+        let candidate = CGRect(x: panel.frame.minX, y: panel.frame.maxY - size.height, width: size.width, height: size.height)
+        let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? candidate
+        setFrame(panel, to: ChatAttachmentPolicy.clamped(candidate, to: area), animate: true)
     }
 
     private func setFrame(_ panel: NSPanel, to frame: CGRect, animate: Bool) {
@@ -201,10 +205,18 @@ final class MascotMenuController: NSObject {
             landing?.cancel(); landing = nil
             dragStart = point; dragFrame = panel.frame
         case .changed:
-            guard let start = dragStart, let original = dragFrame else { return }
+            guard var start = dragStart, var original = dragFrame else { return }
             if !chatWindowState.detached {
                 guard ChatAttachmentPolicy.shouldDetach(from: start, to: point) else { return }
                 chatWindowState.detached = true
+                chatWindowState.expanded = true
+                let area = (NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? panel.screen ?? NSScreen.main)?.visibleFrame
+                    ?? panel.frame
+                original = ChatAttachmentPolicy.expandedFrame(from: original, area: area)
+                panel.setFrame(original, display: true)
+                dragFrame = original
+                dragStart = point
+                start = point
             }
             let proposed = original.offsetBy(dx: point.x - start.x, dy: point.y - start.y)
             let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? panel.screen ?? NSScreen.main
@@ -231,8 +243,9 @@ final class MascotMenuController: NSObject {
         let screens = NSScreen.screens
         let index = MenuPlacement.screenIndex(mascot: mascot.frame, screens: screens.map(\.frame))
         guard let screen = index.map({ screens[$0] }) ?? mascot.screen ?? NSScreen.main else { return nil }
-        let size = chatWindowState.expanded ? CGSize(width: 680, height: 640) : CGSize(width: 340, height: 480)
-        return PanelPlacement.frames(mascot: mascot.frame, area: screen.visibleFrame, preferredLeft: preferredChatLeft, chatSize: size).chat
+        return PanelPlacement.frames(mascot: mascot.frame, area: screen.visibleFrame,
+                                     preferredLeft: preferredChatLeft,
+                                     chatSize: ChatAttachmentPolicy.attachedSize).chat
     }
 
     private func showGhost(at frame: CGRect) {
@@ -256,6 +269,7 @@ final class MascotMenuController: NSObject {
         guard let panel, let target = attachmentFrame() else { hideGhost(); return }
         hideGhost()
         landing?.cancel()
+        chatWindowState.expanded = false
         chatWindowState.detached = false
         let start = panel.frame
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {

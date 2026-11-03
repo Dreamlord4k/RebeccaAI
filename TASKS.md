@@ -624,7 +624,7 @@ conventional commit. Делать по одной задаче в порядке
   **Готово:** все семь разделов, popups/text editors/selection/disabled/errors
   видимы в light/dark/Reduce Transparency на светлом и тёмном desktop; обычный
   текст ≥4,5:1; невидимые поля со второго скриншота воспроизведены и исправлены.
-- [ ] **U7.2.04 — Только drag для основного управления чатом.** `MascotMenuController`,
+- [x] **U7.2.04 — Только drag для основного управления чатом.** `MascotMenuController`,
   `MascotMenuView` и существующая логика detach/snap, найденная по символу в Windows/.
   Убрать три кнопки шапки, detach автоматически расширяет, snap сжимает; контекстное
   меню/accessibility action для альтернативного доступа, без дублирования ленты.

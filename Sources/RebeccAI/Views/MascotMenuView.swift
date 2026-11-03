@@ -16,12 +16,22 @@ struct MascotMenuView: View {
             HStack {
                 Text("Чат").font(typography.header(18)).frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(ChatDragHandle { phase, point in windowState.drag?(phase, point) })
-                    .contextMenu { Button("Новый чат") { chat.newChat() } }
+                    .contextMenu {
+                        Button(windowState.detached ? "Прикрепить и сжать" : "Отделить и расширить") {
+                            windowState.toggleAttachment?()
+                        }
+                        if windowState.detached {
+                            Button(windowState.expanded ? "Свернуть" : "Развернуть") {
+                                windowState.toggleExpansion?()
+                            }
+                        }
+                        Divider()
+                        Button("Новый чат") { chat.newChat() }
+                    }
+                    .accessibilityAction(named: Text(windowState.detached ? "Прикрепить и сжать" : "Отделить и расширить")) {
+                        windowState.toggleAttachment?()
+                    }
                 Spacer()
-                Button(windowState.expanded ? "Свернуть" : "Развернуть") { windowState.toggleExpansion?() }
-                    .buttonStyle(InterfaceButtonStyle(color: theme.primary))
-                Button(windowState.detached ? "Прикрепить" : "Отделить") { windowState.toggleAttachment?() }
-                    .buttonStyle(InterfaceButtonStyle(color: theme.primary))
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть чат")
             }
