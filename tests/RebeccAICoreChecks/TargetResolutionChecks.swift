@@ -28,6 +28,8 @@ func targetResolutionChecks() -> [(String, Bool)] {
             ("site resolver accepts explicit URLs and unique aliases only", alias == .resolved(URL(string: "https://ulearn.me")!) && explicit == .resolved(URL(string: "https://example.com/a")!) && unknown == .needsClarification && badScheme == .needsClarification && ambiguous == .needsClarification),
             ("site noun is removed before alias resolution", siteName == "ulearn" && WebsiteResolver.resolve(siteName ?? "", aliases: aliases) == alias),
             ("application catalog keeps distinct copies", found.candidates.count == 2 && Set(found.candidates.map(\.address)).count == 2 && found.inaccessibleDirectories.isEmpty),
+            ("fuzzy application matching does not steal Code, C or Note", !ApplicationCatalog.equivalent("Code", "Xcode") && !ApplicationCatalog.equivalent("C", "cc") && !ApplicationCatalog.equivalent("Note", "Notes") && ApplicationCatalog.equivalent("Notes", "Notes")),
+            ("open target separates file, note, folder, site and application", OpenTargetParser.parse("файл /tmp/test.txt") == .file("/tmp/test.txt") && OpenTargetParser.parse("папку /tmp/work") == .folder("/tmp/work") && OpenTargetParser.parse("заметку test") == .note("test.md") && OpenTargetParser.parse("example.com") == .website("example.com") && OpenTargetParser.parse("Code") == .application("Code")),
         ]
     } catch { return [("target catalog fixture", false)] }
 }

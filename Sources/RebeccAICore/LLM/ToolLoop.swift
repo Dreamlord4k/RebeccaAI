@@ -344,35 +344,84 @@ public struct ToolLoop: Sendable {
         let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
         var attemptedSemanticSuggestion = false
         let rememberChoiceSubject = CommandVerb.openingSubjectAfterRememberChoice(input)
-        if let subject = CommandVerb.openingSubject(input), planned.contains("open_site"),
-           context.siteAliases.contains(where: { $0.name.caseInsensitiveCompare(subject) == .orderedSame }),
-           case .resolved = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
-            _ = try await runner.invoke(name: "open_site", arguments: ["name": .string(subject)], source: .llm, context: context)
-            let reply = "Ссылка передана браузеру; загрузка страницы не проверена."
+        let subject = CommandVerb.openingSubject(input) ?? rememberChoiceSubject
+        let openTarget = subject.map {
+            OpenTargetParser.parse($0, aliases: context.siteAliases, siteNouns: siteNouns)
+        }
+
+        if case .file(let path)? = openTarget, OpenTargetParser.isFileLike(path),
+           planned.contains("open_file") || planned.contains("reveal_in_finder") {
+            let isDirectory = (try? FileTarget.resolve(path, allowDirectory: true))?.isDirectory == true
+            if isDirectory {
+                _ = try await runner.invoke(name: "reveal_in_finder", arguments: ["path": .string(path)],
+                                            source: .llm, context: context)
+                let reply = "Показано в Finder: \(path)."
+                return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+            }
+            _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(path)],
+                                        source: .llm, context: context)
+            let reply = "Документ открыт: \(path)."
             return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
         }
-        if let subject = CommandVerb.openingSubject(input) ?? rememberChoiceSubject,
-           let applications = context.applicationTargets {
-            if !subject.isEmpty, WebsiteResolver.explicitName(subject, nouns: siteNouns) == nil,
-               case .needsClarification = WebsiteResolver.resolve(subject, aliases: context.siteAliases) {
-                let matches = await applications.findApplications(named: subject)
-                if !matches.inaccessibleDirectories.isEmpty { throw ApplicationResolutionError.incomplete }
-                if !matches.candidates.isEmpty {
-                    if rememberChoiceSubject != nil { throw ApplicationChoiceRequired(name: subject, candidates: matches.candidates) }
-                    let value = try await runner.invoke(name: "open_app_named", arguments: ["name": .string(subject)], source: .llm, context: context)
-                    guard case let .object(fields) = value, case let .string(name)? = fields["name"],
-                          case let .string(status)? = fields["status"] else { throw ToolLoopError.invalidModelReply }
-                    let result = "Приложение \(name) " + (status == "active" ? "запущено и активно." : "запущено, активность не подтверждена.")
-                    return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
+        if case .folder(let path)? = openTarget, OpenTargetParser.isFileLike(path),
+           planned.contains("reveal_in_finder") {
+            _ = try await runner.invoke(name: "reveal_in_finder", arguments: ["path": .string(path)],
+                                        source: .llm, context: context)
+            let reply = "Показано в Finder: \(path)."
+            return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+        }
+        if case .note(let name)? = openTarget, planned.contains("obsidian_open") {
+            _ = try await runner.invoke(name: "obsidian_open", arguments: ["file": .string(name)],
+                                        source: .llm, context: context)
+            let reply = "Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено."
+            return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+        }
+        if case .website(let name)? = openTarget, planned.contains("open_site") {
+            let resolved: Bool
+            if case .resolved = WebsiteResolver.resolve(name, aliases: context.siteAliases) { resolved = true }
+            else { resolved = name.contains("://") && (try? DesktopLinkAction.validatedURL(name)) != nil }
+            if resolved {
+                _ = try await runner.invoke(name: "open_site", arguments: ["name": .string(name)],
+                                            source: .llm, context: context)
+                let reply = "Ссылка передана браузеру; загрузка страницы не проверена."
+                return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+            }
+            throw await WebsiteResolver.clarification(name: name, history: context.browserHistory)
+        }
+
+        let applicationName: String?
+        switch openTarget {
+        case .application(let name)?, .unknown(let name)?: applicationName = name
+        default: applicationName = nil
+        }
+        if let applicationName, let applications = context.applicationTargets {
+            let matches = await applications.findApplications(named: applicationName)
+            if !matches.inaccessibleDirectories.isEmpty { throw ApplicationResolutionError.incomplete }
+            if !matches.candidates.isEmpty {
+                if rememberChoiceSubject != nil {
+                    throw ApplicationChoiceRequired(name: applicationName, candidates: matches.candidates)
                 }
-                if context.browserHistory != nil {
-                    let choice = await WebsiteResolver.clarification(name: subject, history: context.browserHistory)
-                    if !choice.candidates.isEmpty || choice.historyUnavailable { throw choice }
+                let exact = matches.candidates.contains { candidate in
+                    ApplicationCatalog.equivalent(applicationName, candidate.label) ||
+                        ApplicationCatalog.equivalent(applicationName, URL(fileURLWithPath: candidate.address).deletingPathExtension().lastPathComponent)
                 }
-                attemptedSemanticSuggestion = true
-                if let choice = try await semanticChoice(text: text, applications: applications, settings: profileSettings) {
-                    throw choice
+                guard exact else {
+                    throw ApplicationChoiceRequired(name: applicationName, candidates: matches.candidates)
                 }
+                let value = try await runner.invoke(name: "open_app_named", arguments: ["name": .string(applicationName)],
+                                                    source: .llm, context: context)
+                guard case let .object(fields) = value, case let .string(name)? = fields["name"],
+                      case let .string(status)? = fields["status"] else { throw ToolLoopError.invalidModelReply }
+                let result = "Приложение \(name) " + (status == "active" ? "запущено и активно." : "запущено, активность не подтверждена.")
+                return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
+            }
+            if let history = context.browserHistory, !applicationName.contains(" ") {
+                let choice = await WebsiteResolver.clarification(name: applicationName, history: history)
+                if !choice.candidates.isEmpty || choice.historyUnavailable { throw choice }
+            }
+            attemptedSemanticSuggestion = true
+            if let choice = try await semanticChoice(text: text, applications: applications, settings: profileSettings) {
+                throw choice
             }
         }
         var turn = [OllamaMessage(role: "user", content: text)]

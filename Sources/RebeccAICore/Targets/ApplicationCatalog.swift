@@ -12,7 +12,25 @@ public struct ApplicationCatalogResult: Sendable {
 
 public enum ApplicationCatalog {
     public static func equivalent(_ first: String, _ second: String) -> Bool {
-        matchDistance(Array(normalized(first)), Array(normalized(second))) != nil
+        let strictFirst = strictNormalized(first), strictSecond = strictNormalized(second)
+        if strictFirst == strictSecond { return true }
+        guard !strictFirst.isEmpty, !strictSecond.isEmpty,
+              strictFirst.first == strictSecond.first,
+              min(strictFirst.count, strictSecond.count) >= 4,
+              !isPluralPair(strictFirst, strictSecond) else { return false }
+        return matchDistance(Array(normalized(first)), Array(normalized(second))) != nil
+    }
+
+    private static func strictNormalized(_ value: String) -> String {
+        let latin = value.applyingTransform(.toLatin, reverse: false) ?? value
+        let folded = latin.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        return String(folded.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
+    }
+
+    private static func isPluralPair(_ first: String, _ second: String) -> Bool {
+        let short = first.count <= second.count ? first : second
+        let long = first.count <= second.count ? second : first
+        return (long == short + "s" || long == short + "es") && short.count <= 6
     }
 
     fileprivate static func matchDistance(_ a: [Character], _ b: [Character]) -> Int? {

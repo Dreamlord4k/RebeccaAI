@@ -820,3 +820,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `Выполни \`printf ok.\`` сохраняет точку внутри backticks; объяснение shell — нейтральное «Явная команда из запроса пользователя.», без выдуманной модели; подтверждение shell остаётся.
 - PASS: `ShellExecutor` получает PATH с `/opt/homebrew/bin` и `/usr/local/bin`, TMPDIR/USER/SHELL, без source профиля; живая команда `printf '%s' "$PATH"` подтвердила PATH.
 - NOT TESTED: ручной offline-запуск в реальном окне/с настоящей остановленной Ollama; проверены Core, настоящий Runner/ShellExecutor и сборка.
+
+## U7.1.11 — Тип цели и fuzzy-выбор (2026-11-03)
+
+- HEAD перед задачей: `5f7ab64`. Проверки: `RebeccAICoreChecks` — 339/339 PASS (`.build/u7.1/u7111-final3.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7111-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7111-ui.log`).
+- PASS: `OpenTargetParser` различает file/folder/note/site/application до app-прероутера. «Открой файл /tmp/doc.txt» открывает документ, «Открой заметку test» — `test.md` через Obsidian, «Открой папку …» — Finder; эти ветки не читают browser history.
+- PASS: app fast path при одном fuzzy-кандидате требует выбора, если имя не exact. `Code`/`Xcode`, `C`/`cc`, `Note`/`Notes` не запускаются; `Notes`/`Notes` и русские варианты Telegram по-прежнему разрешаются. Тест `OpenTargetChecks` подтвердил `ApplicationChoiceRequired` и ноль запусков.
+- PASS: browser history используется только в website-ветке/после неудачного поиска приложения; для file/note/folder счётчик обращений равен нулю.
+- PASS: explicit URL/alias обрабатываются как website; unknown short name с историей даёт выбор, без неё — app semantic suggestion.
+- NOT TESTED: живой каталог приложений с Code/Xcode и реальная история браузера; проверены подставные порты и настоящий ToolLoop.

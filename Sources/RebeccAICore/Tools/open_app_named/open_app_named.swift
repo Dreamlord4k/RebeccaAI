@@ -18,6 +18,10 @@ public enum OpenNamedApplicationTool: Tool {
                 throw ApplicationChoiceRequired(name: name, candidates: result.candidates)
             }
             let candidate = result.candidates[0]
+            let fileName = URL(fileURLWithPath: candidate.address).deletingPathExtension().lastPathComponent
+            guard ApplicationCatalog.equivalent(name, candidate.label) || ApplicationCatalog.equivalent(name, fileName) else {
+                throw ApplicationChoiceRequired(name: name, candidates: result.candidates)
+            }
             let launched = try await port.launchApplication(candidate)
             return .object(["status": .string(launched.isActive ? "active" : "launched"),
                             "name": .string(candidate.label), "pid": .integer(Int(launched.processID))])

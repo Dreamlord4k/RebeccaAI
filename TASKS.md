@@ -477,7 +477,7 @@ conventional commit. Делать по одной задаче в порядке
   **Готово:** offline stats/daily/известный alias/app/shell работают через runner;
   неоднозначное уточняется; точный текст в backticks не меняется (включая `.`);
   без модели не появляется выдуманное объяснение; подтверждения сохранены.
-- [ ] **U7.1.11 — Тип цели и fuzzy-выбор.** `Core/LLM/ToolLoop.swift`,
+- [x] **U7.1.11 — Тип цели и fuzzy-выбор.** `Core/LLM/ToolLoop.swift`,
   `Core/Targets/{ApplicationCatalog,WebsiteResolver}.swift`, `Tools/open_app_named/`.
   Путь/заметка не идут в semantic app search; неоднозначный site/app уточняется;
   не-exact совпадение требует выбора даже при одном кандидате.
