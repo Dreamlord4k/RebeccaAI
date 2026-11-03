@@ -76,7 +76,7 @@ func requestRoutingChecks() async -> [(String, Bool)] {
     let transition = try? await ToolLoop(model: transitionModel, runner: transitionRunner).run(text: "Хватит игры, покажи топ процессов", history: scene, settings: ModelSettings(), context: ToolContext())
     let transitionNames = await transitionRunner.names, transitionMessages = await transitionModel.requests
     let plainModel = RoutingModel()
-    _ = try? await ToolLoop(model: plainModel, runner: runner).run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(), speechStyle: "Уникальный стиль", conversationGuidance: "Уникальная манера", personaEnabled: false)
+    _ = try? await ToolLoop(model: plainModel, runner: runner).run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(), speechStyle: "Уникальный стиль", identity: "Уникальный персонаж", conversationGuidance: "Уникальная манера", personaEnabled: false)
     let plainMessages = await plainModel.messages
     let systemModel = RoutingModel()
     _ = try? await ToolLoop(model: systemModel, runner: runner).run(text: "Какие процессы потребляют память?", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
@@ -119,7 +119,7 @@ func requestRoutingChecks() async -> [(String, Bool)] {
         ("conversation examples rotate between independent requests", offsets == [0, 1, 2, 3, 4, 0]),
         ("unsupported action reports limitation without tool execution", unsupported?.reply.contains("Не нашла") == true && callsAfterUnsupported == calls),
         ("role exit retains dialogue and invokes process tool", transition?.reply == "Вот процессы." && transitionNames == ["top_processes"] && transitionMessages.first?.contains(where: { $0.content == "Смотрим на огни" }) == true),
-        ("conversation persona can be disabled", !plainMessages.contains(where: { $0.content.contains("Уникальный стиль") || $0.content.contains("Уникальная манера") })),
+        ("conversation persona can be disabled", !plainMessages.contains(where: { $0.content.contains("Уникальный стиль") || $0.content.contains("Уникальная манера") || $0.content.contains("Уникальный персонаж") })),
         ("system question has read-only process tools", names.contains("top_processes") && !names.contains("run_shell") && !names.contains("write_text") && actionTemperature == 0.1),
         ("memory question receives read-only system tools", memoryNames.contains("system_stats") && !memoryNames.contains("run_shell") && !memoryNames.contains("write_text")),
         ("data questions receive only read tools", readQuestionRouting),

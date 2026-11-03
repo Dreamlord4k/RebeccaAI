@@ -196,6 +196,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 characterPack = pack
                 tools.characterPalette = pack.manifest.palette
                 tools.approvals.palette = pack.manifest.palette
+                tools.characterIdentity = pack.manifest.identity
                 tools.speechStyle = pack.manifest.speechStyle
                 tools.conversationGuidance = pack.manifest.conversationGuidance
                 tools.dialogueExamples = pack.manifest.dialogueExamples
@@ -204,6 +205,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 characterPack = nil
                 tools.characterPalette = nil
                 tools.approvals.palette = nil
+                tools.characterIdentity = nil
                 tools.speechStyle = nil
                 tools.conversationGuidance = nil
                 tools.dialogueExamples = nil

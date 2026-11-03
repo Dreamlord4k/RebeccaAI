@@ -34,7 +34,7 @@ func characterPackChecks() -> [(String, Bool)] {
         let oversized = (try? CharacterPackLoader.load(root: base, id: "other")) == nil
         return [
             ("other character pack and phrases load", other),
-            ("character pack contains validated dialogue examples", actual?.manifest.dialogueExamples?.count == 5 && actual?.manifest.conversationGuidance?.isEmpty == false),
+            ("character pack contains validated dialogue examples", actual?.manifest.dialogueExamples?.count == 5 && actual?.manifest.conversationGuidance?.isEmpty == false && actual?.manifest.identity?.isEmpty == false),
             ("character selection handles default and missing ID", selection),
             ("failed reload keeps current character unless another was selected",
              CharacterPackLoader.keepCurrentOnFailure(currentID: "other", preferredID: nil)

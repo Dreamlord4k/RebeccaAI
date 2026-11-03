@@ -105,7 +105,7 @@ private actor ProbeRunner: ToolInvoking {
             #if BASELINE
             result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle)
             #else
-            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples)
+            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, identity: pack.manifest.identity, conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples)
             #endif
             answers.append(result.reply)
             if let path = ProcessInfo.processInfo.environment["REBECCAI_ANSWER_CHECKPOINT"] {

@@ -44,6 +44,7 @@ public struct CharacterManifest: Codable, Equatable, Sendable {
     public let id: String
     public let displayName: String
     public let palette: CharacterPalette
+    public let identity: String?
     public let speechStyle: String
     public let conversationGuidance: String?
     public let dialogueExamples: [CharacterDialogueExample]?
@@ -53,7 +54,7 @@ public struct CharacterManifest: Codable, Equatable, Sendable {
         guard schemaVersion == 1, id == directoryID,
               id.range(of: "^[a-z0-9][a-z0-9_-]{0,63}$", options: .regularExpression) != nil,
               !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, displayName.count <= 100,
-              speechStyle.count <= 500, (conversationGuidance?.count ?? 0) <= 1000,
+              (identity?.count ?? 0) <= 600, speechStyle.count <= 500, (conversationGuidance?.count ?? 0) <= 1000,
               (dialogueExamples?.count ?? 0) <= 5,
               dialogueExamples?.allSatisfy({ !$0.user.isEmpty && !$0.assistant.isEmpty && $0.user.count <= 400 && $0.assistant.count <= 600 && ($0.technique?.count ?? 0) <= 400 }) != false, palette.valid,
               sprites.allSatisfy({ CharacterPose(rawValue: $0.key) != nil && $0.value.valid }) else {

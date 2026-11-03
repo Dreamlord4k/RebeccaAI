@@ -235,7 +235,7 @@ public struct ToolLoop: Sendable {
     }
 
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
-                    context: ToolContext, speechStyle: String? = nil, userName: String? = nil,
+                    context: ToolContext, speechStyle: String? = nil, identity: String? = nil, userName: String? = nil,
                     intent: RequestIntent? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
                     onDelta: (@Sendable (String) async -> Void)? = nil,
@@ -259,7 +259,11 @@ public struct ToolLoop: Sendable {
             let current = [OllamaMessage(role: "user", content: text)]
             let examples = personaEnabled ? dialogueExamples : nil
             let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
-            let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil, userName: userName, guidance: personaEnabled ? conversationGuidance : nil, examples: examples, exampleOffset: offset)
+            let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil,
+                                                 identity: personaEnabled ? identity : nil,
+                                                 userName: userName,
+                                                 guidance: personaEnabled ? conversationGuidance : nil,
+                                                 examples: examples, exampleOffset: offset)
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: []) { await onEstimate?(estimate) }
             var answer: OllamaMessage
@@ -477,7 +481,11 @@ public struct ToolLoop: Sendable {
             var allowed = planned.union(expandedReadTools)
             if dailyWrite && writtenPaths.isEmpty { allowed.remove("obsidian_open") }
             let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
-            var system = ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: usesVault ? context.obsidian : nil, availableTools: allowed)
+            var system = ConversationPrompt.system(speechStyle: speechStyle,
+                                                   identity: personaEnabled ? identity : nil,
+                                                   userName: userName,
+                                                   obsidian: usesVault ? context.obsidian : nil,
+                                                   availableTools: allowed)
             if let dailyPath {
                 system += "\nОтносительная цель daily внутри vault: \(dailyPath.debugDescription)."
                 if dailyWrite && writtenPaths.isEmpty { system += " Сначала запиши запрошенный текст в эту заметку, затем можно будет открыть её." }

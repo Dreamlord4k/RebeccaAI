@@ -28,6 +28,7 @@ final class ToolServices: ObservableObject {
     @Published var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
     var previewPhrase: (() -> Void)?
+    var characterIdentity: String?
     var speechStyle: String?
     var conversationGuidance: String?
     var dialogueExamples: [CharacterDialogueExample]?
@@ -164,7 +165,7 @@ final class ToolServices: ObservableObject {
             let personaEnabled = settings?.conversationPersonaEnabled ?? true
             let userName = settings?.userNames?.randomElement()
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, onDelta: onDelta, onEstimate: { estimate in
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
                 }, onTelemetry: onTelemetry, onProgress: onProgress, onChoice: onChoice)
             }

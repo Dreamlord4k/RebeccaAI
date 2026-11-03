@@ -38,6 +38,10 @@ func conversationChecks() -> [(String, Bool)] {
     let chatProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 0,
                                               now: chatClock, timeZone: TimeZone(secondsFromGMT: 0)!)
     let chatFacts = chatProfile.contains("1970-01-01 00:00:00") && chatProfile.contains("GMT") && !chatProfile.contains("/tmp/vault")
+    let identityProfile = ConversationPrompt.chat(speechStyle: "Сдержанно", identity: "Ты Ребекка из Найт-Сити.", userName: nil)
+    let neutralProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil)
+    let identityOnlyInPersona = identityProfile.contains("Ребекка") && identityProfile.contains("emoji") &&
+        !neutralProfile.contains("Ребекка") && neutralProfile.contains("Ты локальный помощник")
     let firstProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 0)
     let secondProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 1)
     let rotated = firstProfile.contains("technique-0") && firstProfile.contains("technique-1") && !firstProfile.contains("technique-2") && !secondProfile.contains("technique-0") && secondProfile.contains("technique-2") && !firstProfile.contains("answer-0") && secondProfile.contains("перефразируй, не копируй")
@@ -58,6 +62,7 @@ func conversationChecks() -> [(String, Bool)] {
         ("chat history preserves dialogue and excludes technical turns", filtered),
         ("conversation examples rotate and request paraphrasing", rotated),
         ("chat prompt contains local clock and no private vault", chatFacts),
+        ("pack identity is included only when persona is enabled", identityOnlyInPersona),
         ("history limit differs from request budget", historyLimit && requestBudget),
     ]
 }
