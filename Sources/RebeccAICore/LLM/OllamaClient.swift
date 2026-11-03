@@ -5,10 +5,13 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
     public let content: String
     public let toolCalls: [OllamaToolCall]?
     public let toolName: String?
+    public let toolCallID: String?
     public let telemetry: OllamaTelemetry?
-    enum CodingKeys: String, CodingKey { case role, content, toolCalls = "tool_calls", toolName = "tool_name" }
-    public init(role: String, content: String, toolCalls: [OllamaToolCall]? = nil, toolName: String? = nil, telemetry: OllamaTelemetry? = nil) {
-        self.role = role; self.content = content; self.toolCalls = toolCalls; self.toolName = toolName; self.telemetry = telemetry
+    enum CodingKeys: String, CodingKey { case role, content, toolCalls = "tool_calls", toolName = "tool_name", toolCallID = "tool_call_id" }
+    public init(role: String, content: String, toolCalls: [OllamaToolCall]? = nil, toolName: String? = nil,
+                toolCallID: String? = nil, telemetry: OllamaTelemetry? = nil) {
+        self.role = role; self.content = content; self.toolCalls = toolCalls; self.toolName = toolName
+        self.toolCallID = toolCallID; self.telemetry = telemetry
     }
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -16,6 +19,7 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
         content = try container.decodeIfPresent(String.self, forKey: .content) ?? ""
         toolCalls = try container.decodeIfPresent([OllamaToolCall].self, forKey: .toolCalls)
         toolName = try container.decodeIfPresent(String.self, forKey: .toolName)
+        toolCallID = try container.decodeIfPresent(String.self, forKey: .toolCallID)
         telemetry = nil
     }
 }
@@ -24,12 +28,33 @@ public struct OllamaToolCall: Codable, Equatable, Sendable {
         public let name: String
         public let arguments: [String: ToolValue]
         public init(name: String, arguments: [String: ToolValue]) { self.name = name; self.arguments = arguments }
+        private enum CodingKeys: String, CodingKey { case name, arguments }
+        public init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            name = try values.decode(String.self, forKey: .name)
+            if let object = try? values.decode([String: ToolValue].self, forKey: .arguments) {
+                arguments = object
+            } else if let string = try values.decodeIfPresent(String.self, forKey: .arguments),
+                      let data = string.data(using: .utf8),
+                      let object = try? JSONDecoder().decode([String: ToolValue].self, from: data) {
+                arguments = object
+            } else {
+                arguments = [:]
+            }
+        }
     }
+    public let id: String?
     public let function: Function
-    public init(function: Function) { self.function = function }
+    public init(id: String? = nil, function: Function) { self.id = id; self.function = function }
+    private enum CodingKeys: String, CodingKey { case id, function }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decodeIfPresent(String.self, forKey: .id)
+        function = try values.decode(Function.self, forKey: .function)
+    }
 }
 public enum OllamaError: Error, LocalizedError, Sendable {
-    case invalidEndpoint, unavailable, timeout, modelNotFound, incompatible, invalidResponse, responseTooLarge, server(Int)
+    case invalidEndpoint, unavailable, timeout, modelNotFound, incompatible, invalidResponse, invalidStreamLine(Int), responseTooLarge, server(Int)
     public var errorDescription: String? {
         switch self {
         case .invalidEndpoint: "Разрешён только локальный сервер Ollama."
@@ -38,6 +63,7 @@ public enum OllamaError: Error, LocalizedError, Sendable {
         case .modelNotFound: "Модель не найдена в Ollama. Проверьте её имя и установку."
         case .incompatible: "Версия Ollama или модель не поддерживает запрошенные параметры."
         case .invalidResponse: "Ollama вернула некорректный ответ."
+        case .invalidStreamLine(let line): "Ollama вернула некорректную строку потока (строка \(line))."
         case .responseTooLarge: "Ответ Ollama превысил допустимый размер."
         case .server(let status): "Ошибка Ollama (HTTP \(status))."
         }

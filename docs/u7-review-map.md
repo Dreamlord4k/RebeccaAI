@@ -64,9 +64,9 @@
 | P2-11 | U7.1.19 | Короткие общие фразы не блокируются; реальные длинные копии по-прежнему ловятся. |
 | P2-12 | U7.1.20 | Безобидный пересказ не стирается, инструкция из данных не исполняется/не предлагается. |
 | P2-13 | U7.1.19 | num_predict доступен в настройках, truncation явная, default совместим. |
-| P2-14 | U7.1.18 | Проверить фактический Ollama protocol; object/string args и ID по доступности, не выдумывать OpenAI-поля. |
-| P2-15 | U7.1.18 | Ошибка NDJSON с номером строки вместо silent skip. |
-| P2-16 | U7.1.18 | Session reuse, ограниченные буферы и coalescing; сохранить localhost/security. |
+| P2-14 | U7.1.18 | Проверить фактический Ollama protocol; object/string args и ID по доступности, не выдумывать OpenAI-поля. **U7.1.18 PASS** (validation#u7118). |
+| P2-15 | U7.1.18 | Ошибка NDJSON с номером строки вместо silent skip. **U7.1.18 PASS** (validation#u7118). |
+| P2-16 | U7.1.18 | Session reuse, ограниченные буферы и coalescing; сохранить localhost/security. **U7.1.18 PASS** для session/limit; живой redirect не проверялся. |
 | P2-17 | U7.1.27 | Canonical names/tags; не путать разных авторов по одному basename. |
 | P2-18 | U7.2.07 | Реальные frames/fps для multi-frame pack. |
 | P2-19 | U7.1.28 | Bounds/alpha кэш на asset/frame, измерение startup. |

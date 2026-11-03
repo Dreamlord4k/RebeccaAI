@@ -521,7 +521,7 @@ public struct ToolLoop: Sendable {
                     let encoded = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
                     let bounded = AgentLimits.boundToolOutput(encoded)
                     if bounded != encoded { outputTruncated = true }
-                    turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name))
+                    turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name, toolCallID: call.id))
                     continue
                 }
                 if call.function.name == "run_shell", !origins.isEmpty {
@@ -663,7 +663,7 @@ public struct ToolLoop: Sendable {
                 }
                 let bounded = AgentLimits.boundToolOutput(output)
                 if bounded != output { outputTruncated = true }
-                turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name))
+                turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name, toolCallID: call.id))
             }
         }
         throw ToolLoopError.tooManyRounds

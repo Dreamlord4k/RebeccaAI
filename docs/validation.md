@@ -879,3 +879,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: no-follow/version/race проверки сохранены; новые файлы `0600`, новые папки `0700`; существующая папка даёт явную `CreateDirectoryError.exists` вместо кода errno.
 - PASS: README явно документирует отсутствие скрытого backup/undo и выбранные права.
 - NOT TESTED: отдельная ACL-фикстура (ACL копируется тем же `COPYFILE_ACL`, но не проверялась отдельным тестом); ручное восстановление после перезаписи отсутствует намеренно.
+
+## U7.1.18 — Протокол и транспорт Ollama (2026-11-03)
+
+- HEAD перед задачей: `550cfa7`. Проверки: `RebeccAICoreChecks` — 347/347 PASS (`.build/u7.1/u7118-core.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7118-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7118-ui.log`).
+- PASS: tool calls принимают `arguments` и объектом, и JSON-строкой; `id`/`tool_call_id` сохраняются в `OllamaToolCall`/`OllamaMessage`; tool-result получает correlation id.
+- PASS: некорректная строка потока даёт `invalidStreamLine(N)` с номером; проверены первая и вторая строки, незавершённый поток, error status, UTF-8/фрагменты/лимит.
+- PASS: `LocalOllamaTransport` переиспользует одну URLSession, `send` использует буферизованный `data(for:)`, stream — ограниченный framer; redirect delegate по-прежнему запрещает переходы, proxy отключён.
+- NOT TESTED: реальный redirect-ответ и живая Ollama после смены транспорта; проверены URLProtocol/подставные транспорты, Core и сборка.

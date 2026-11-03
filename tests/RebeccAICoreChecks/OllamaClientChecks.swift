@@ -43,9 +43,12 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let payload = request?.url?.absoluteString == "http://127.0.0.1:11434/api/chat" && body?["model"] as? String == "qwen3:8b"
         && body?["think"] as? Bool == false && body?["stream"] as? Bool == false
         && body?["keep_alive"] as? String == "300s" && options?["num_ctx"] as? Int == 8192
-    let callsMock = MockOllama(body: "{\"done\":true,\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"function\":{\"name\":\"system_stats\",\"arguments\":{}}}]}}")
+    let callsMock = MockOllama(body: "{\"done\":true,\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call-1\",\"function\":{\"name\":\"system_stats\",\"arguments\":{}}}]}}")
     let callsClient = try? OllamaClient(transport: callsMock)
     let call = try? await callsClient?.chat(messages: [])
+    let stringCallsMock = MockOllama(body: "{\"done\":true,\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call-2\",\"function\":{\"name\":\"read_text\",\"arguments\":\"{\\\"path\\\":\\\"/tmp/x\\\"}\"}}]}}")
+    let stringCallsClient = try? OllamaClient(transport: stringCallsMock)
+    let stringCall = try? await stringCallsClient?.chat(messages: [])
     let broken = try? OllamaClient(transport: MockOllama(body: "not-json"))
     var invalid = false
     do { _ = try await broken?.chat(messages: []) } catch OllamaError.invalidResponse { invalid = true } catch {}
@@ -86,7 +89,8 @@ func ollamaClientChecks() async -> [(String, Bool)] {
         ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
         ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
         ("Ollama uses configured request timeout", customRequest?.timeoutInterval == 47),
-        ("Ollama supports tool calls without content", call?.toolCalls?.first?.function.name == "system_stats" && call?.content == ""),
+        ("Ollama supports tool calls without content", call?.toolCalls?.first?.function.name == "system_stats" && call?.content == "" && call?.toolCalls?.first?.id == "call-1"),
+        ("Ollama accepts string tool arguments and keeps correlation id", stringCall?.toolCalls?.first?.id == "call-2" && stringCall?.toolCalls?.first?.function.arguments["path"] == .string("/tmp/x")),
         ("Ollama handles malformed response and missing model", invalid && notFound),
         ("Ollama cancellation propagates", cancelled),
         ("Ollama rejects oversized responses", oversized),

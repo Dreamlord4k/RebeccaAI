@@ -18,13 +18,18 @@ actor OllamaStreamCollector {
     private var content = ""
     private var finished = false
     private var telemetry: OllamaTelemetry?
+    private var lineNumber = 0
 
     init(onDelta: @escaping @Sendable (String) async -> Void) { self.onDelta = onDelta }
 
     func accept(_ line: Data) async throws {
-        guard !finished, let chunk = try? JSONDecoder().decode(Chunk.self, from: line),
-              let message = chunk.message, message.role == nil || message.role == "assistant",
-              message.tool_calls?.isEmpty != false else { throw OllamaError.invalidResponse }
+        lineNumber += 1
+        guard !finished else { throw OllamaError.invalidStreamLine(lineNumber) }
+        let chunk: Chunk
+        do { chunk = try JSONDecoder().decode(Chunk.self, from: line) }
+        catch { throw OllamaError.invalidStreamLine(lineNumber) }
+        guard let message = chunk.message, message.role == nil || message.role == "assistant",
+              message.tool_calls?.isEmpty != false else { throw OllamaError.invalidStreamLine(lineNumber) }
         let delta = message.content ?? ""
         content += delta
         if !delta.isEmpty { await onDelta(delta) }

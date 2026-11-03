@@ -518,7 +518,7 @@ conventional commit. Делать по одной задаче в порядке
   **Готово:** tags/ACL на temp-файле сохранены либо отказ до изменения; race test
   проходит; 0600/0700 объяснены. Undo/backup отсутствует — явно документировать,
   не вводить скрытую копию пользовательских данных без отдельного решения.
-- [ ] **U7.1.18 — Протокол и транспорт Ollama.** `Core/LLM/{OllamaClient,
+- [x] **U7.1.18 — Протокол и транспорт Ollama.** `Core/LLM/{OllamaClient,
   OllamaStreamCollector,LocalOllamaTransport}.swift`.
   Строгий NDJSON с номером плохой строки, полный tool call, object/string arguments
   по фактическому протоколу; сохранить correlation fields, если версия их поддерживает.

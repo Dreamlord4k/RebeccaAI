@@ -84,11 +84,17 @@ struct NoTools: ToolInvoking {
         let encoded = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
         precondition(!encoded.contains("telemetry") && !encoded.contains("eval_count"), "telemetry leaked into model context")
 
-        for lines in [[first], ["not json"], [#"{"message":{"role":"assistant","tool_calls":[{"function":{"name":"run_shell","arguments":{}}}]},"done":true}"#]] {
+        let unfinished = try OllamaClient(transport: StreamTransport([first]))
+        do { _ = try await unfinished.streamChat(messages: [], settings: ModelSettings()) { _ in }; preconditionFailure("unfinished stream accepted") }
+        catch OllamaError.invalidResponse {}
+        for lines in [["not json"], [#"{"message":{"role":"assistant","tool_calls":[{"function":{"name":"run_shell","arguments":{}}}]},"done":true}"#]] {
             let bad = try OllamaClient(transport: StreamTransport(lines))
             do { _ = try await bad.streamChat(messages: [], settings: ModelSettings()) { _ in }; preconditionFailure("invalid stream accepted") }
-            catch OllamaError.invalidResponse {}
+            catch OllamaError.invalidStreamLine(let line) { precondition(line == 1) }
         }
+        let badSecond = try OllamaClient(transport: StreamTransport([first, "not json"]))
+        do { _ = try await badSecond.streamChat(messages: [], settings: ModelSettings()) { _ in }; preconditionFailure("bad second line accepted") }
+        catch OllamaError.invalidStreamLine(let line) { precondition(line == 2) }
         let missing = try OllamaClient(transport: StreamTransport([], status: 404))
         do { _ = try await missing.streamChat(messages: [], settings: ModelSettings()) { _ in }; preconditionFailure("404 accepted") }
         catch OllamaError.modelNotFound {}
