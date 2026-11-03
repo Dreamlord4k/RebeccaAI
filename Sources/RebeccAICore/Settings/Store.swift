@@ -79,12 +79,19 @@ public actor SettingsStore {
             do {
                 let settings = try JSONDecoder().decode(Settings.self, from: encoded)
                 return (settings, fields + settings.validationErrors())
-            } catch let DecodingError.typeMismatch(_, context) {
-                let path = context.codingPath.map(\.stringValue)
+            } catch {
+                let path: [String]
+                switch error {
+                case let DecodingError.typeMismatch(_, context), let DecodingError.valueNotFound(_, context):
+                    path = context.codingPath.map(\.stringValue)
+                case let DecodingError.keyNotFound(key, context):
+                    path = context.codingPath.map(\.stringValue) + [key.stringValue]
+                default: return nil
+                }
                 guard !path.isEmpty, !fields.contains(path.joined(separator: ".")),
                       replaceInvalid(&object, defaults: defaults, path: path[...]) else { return nil }
                 fields.append(path.joined(separator: "."))
-            } catch { return nil }
+            }
         }
         return nil
     }
@@ -92,7 +99,7 @@ public actor SettingsStore {
     private static func replaceInvalid(_ value: inout Any, defaults: Any, path: ArraySlice<String>) -> Bool {
         guard let key = path.first, var current = value as? [String: Any],
               let fallback = (defaults as? [String: Any])?[key] else { return false }
-        if path.count == 1 { current[key] = fallback }
+        if path.count == 1 || fallback is [Any] { current[key] = fallback }
         else {
             guard var child = current[key], replaceInvalid(&child, defaults: fallback, path: path.dropFirst()) else { return false }
             current[key] = child
