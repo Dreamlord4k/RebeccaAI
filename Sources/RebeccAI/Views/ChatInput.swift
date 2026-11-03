@@ -1,4 +1,5 @@
 import AppKit
+import RebeccAICore
 import SwiftUI
 
 struct ChatInput: NSViewRepresentable {
@@ -19,6 +20,10 @@ struct ChatInput: NSViewRepresentable {
         view.textColor = .white
         view.insertionPointColor = .white
         view.isVerticallyResizable = true
+        view.allowsUndo = true
+        view.isAutomaticQuoteSubstitutionEnabled = false
+        view.isAutomaticDashSubstitutionEnabled = false
+        view.isAutomaticTextReplacementEnabled = false
         view.textContainerInset = NSSize(width: 4, height: 4)
         view.textContainer?.widthTracksTextView = true
         view.setAccessibilityLabel("Напишите сообщение")
@@ -34,7 +39,18 @@ struct ChatInput: NSViewRepresentable {
         guard let view = scroll.documentView as? InputTextView else { return }
         view.submit = submit
         view.escape = escape
-        if view.string != text { view.string = text }
+        guard view.string != text, !view.hasMarkedText() else { return }
+        let previous = view.string
+        let selection = view.selectedRange()
+        view.string = text
+        let length = (view.string as NSString).length
+        if text.hasPrefix(previous) || previous.hasPrefix(text) {
+            let location = min(selection.location, length)
+            let selected = min(selection.length, max(0, length - location))
+            view.setSelectedRange(NSRange(location: location, length: selected))
+        } else {
+            view.setSelectedRange(NSRange(location: length, length: 0))
+        }
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -46,15 +62,41 @@ struct ChatInput: NSViewRepresentable {
     }
 }
 
-private final class InputTextView: NSTextView {
+final class InputTextView: NSTextView {
     var submit: (() -> Void)?
     var escape: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 36 && !hasMarkedText() {
-            if event.modifierFlags.contains(.shift) { insertNewline(nil) }
-            else { submit?() }
-        } else if event.keyCode == 53 && !hasMarkedText() { escape?() }
-        else { super.keyDown(with: event) }
+        let flags = event.modifierFlags
+        switch ChatInputKeyPolicy.action(keyCode: event.keyCode,
+                                         shift: flags.contains(.shift),
+                                         command: flags.contains(.command),
+                                         option: flags.contains(.option),
+                                         control: flags.contains(.control),
+                                         hasMarkedText: hasMarkedText()) {
+        case .submit: submit?()
+        case .newline: insertNewline(nil)
+        case .escape: escape?()
+        case .passThrough: super.keyDown(with: event)
+        }
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        guard event.modifierFlags.contains(.command),
+              !event.modifierFlags.contains(.control),
+              !event.modifierFlags.contains(.option),
+              let key = event.charactersIgnoringModifiers?.lowercased() else { return false }
+        switch key {
+        case "c": copy(nil); return true
+        case "v": paste(nil); return true
+        case "x": cut(nil); return true
+        case "a": selectAll(nil); return true
+        case "z":
+            if event.modifierFlags.contains(.shift) { undoManager?.redo() }
+            else { undoManager?.undo() }
+            return true
+        default: return false
+        }
     }
 }

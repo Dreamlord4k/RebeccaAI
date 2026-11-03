@@ -18,3 +18,15 @@ func requestIntentChecks() -> [(String, Bool)] {
         ("discussion about a film is conversation", RequestIntent.classify("Дискуссия о кино") == .conversation),
     ]
 }
+
+func chatInputKeyPolicyChecks() -> [(String, Bool)] {
+    [
+        ("Enter and keypad Enter submit", ChatInputKeyPolicy.action(keyCode: 36, shift: false, command: false, option: false, control: false, hasMarkedText: false) == .submit &&
+            ChatInputKeyPolicy.action(keyCode: 76, shift: false, command: false, option: false, control: false, hasMarkedText: false) == .submit),
+        ("Shift+Enter inserts a newline in both Enter forms", ChatInputKeyPolicy.action(keyCode: 36, shift: true, command: false, option: false, control: false, hasMarkedText: false) == .newline &&
+            ChatInputKeyPolicy.action(keyCode: 76, shift: true, command: false, option: false, control: false, hasMarkedText: false) == .newline),
+        ("IME marked text is never submitted", ChatInputKeyPolicy.action(keyCode: 36, shift: false, command: false, option: false, control: false, hasMarkedText: true) == .passThrough),
+        ("Escape closes without modifiers", ChatInputKeyPolicy.action(keyCode: 53, shift: false, command: false, option: false, control: false, hasMarkedText: false) == .escape),
+        ("modified Enter passes through", ChatInputKeyPolicy.action(keyCode: 36, shift: false, command: true, option: false, control: false, hasMarkedText: false) == .passThrough),
+    ]
+}

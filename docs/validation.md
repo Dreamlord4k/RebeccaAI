@@ -767,3 +767,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: обычный `.txt` проходит политику, fake `DesktopFilePort` получает ровно один resolved path; unsafe-файлы не вызывают порт. Preview/повторная проверка цели сохранены.
 - PASS: adapter дополнительно проверяет `contentType`/`isExecutable` и bundle identifier обработчика (Terminal/iTerm/Script Editor/Automator/Installer) перед `NSWorkspace.open`; app target собирается.
 - NOT TESTED: реальный запуск документа через NSWorkspace и окно Terminal вручную не наблюдались; проверка выполнена на Core-политике и подставном порту, adapter проверен сборкой.
+
+## U7.1.05 — Копирование, вставка и редактор (2026-11-03)
+
+- HEAD перед задачей: `157d4ce`. Проверки: `RebeccAICoreChecks` — 314/314 PASS (лог `.build/u7.1/u7105-core.txt`); `sh scripts/check-ui.sh` — PASS, включая новую группу `standard AppKit menu and input editing actions` (лог `.build/u7.1/u7105-ui.log`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7105-build2.log`).
+- PASS: добавлено главное меню «Правка» с `undo/redo/cut/copy/paste/selectAll` и стандартными Cmd-эквивалентами; `InputTextView.performKeyEquivalent` дублирует C/V/X/A/Z через responder chain, контекстное меню остаётся стандартным NSTextView.
+- PASS: в UI-проверке реальный `InputTextView` скопировал выделенный текст в NSPasteboard, вставил многострочный текст, выполнил Cmd+A и Cmd+X; Enter (36) и keypad Enter (76) отправляют, Shift+Enter в обоих случаях добавляет новую строку, Esc закрывает; IME marked text не отправляется.
+- PASS: `ChatInput.updateNSView` не трогает текст при marked text и сохраняет selection при внешнем обновлении; поле не отправляет сообщение при вставке, Enter не связан с подтверждением shell (у Allow нет default-action shortcut).
+- NOT TESTED: ручное выделение/копирование длинного ответа в SwiftUI-ленте и контекстное меню в реальном прикреплённом/отдельном окне; проверены Edit menu, InputTextView и сборка приложения.

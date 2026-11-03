@@ -438,7 +438,7 @@ conventional commit. Делать по одной задаче в порядке
   типы не запускать автоматически. Предложить безопасный редактор/явный shell-путь.
   **Готово:** `.command/.sh/.scpt/.workflow/.terminal`, executable без расширения
   и symlink не обходят shell; отказ не обходится новым tool; обычный документ открыт.
-- [ ] **U7.1.05 — Copy/paste и редактор.** `App/Views/{ChatInput,ChatTimeline}.swift`,
+- [x] **U7.1.05 — Copy/paste и редактор.** `App/Views/{ChatInput,ChatTimeline}.swift`,
   `App/App/`, `App/Windows/` только responder/menu/key handling.
   Добавить стандартные edit actions, сохранить focus/selection/marked text;
   Enter keypad 76 = Enter 36. Не перехватывать глобально клавиатуру.

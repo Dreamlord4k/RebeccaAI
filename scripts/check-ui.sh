@@ -31,6 +31,7 @@ simple attachment "$ROOT/Sources/RebeccAI/Windows/ChatAttachmentPolicy.swift" "$
 simple telemetry "$ROOT/Sources/RebeccAICore/LLM/OllamaTelemetry.swift" "$ROOT/tests/OllamaTelemetry/main.swift"
 core stream "$ROOT/tests/OllamaStream/main.swift"
 core reported "$ROOT/tests/ReportedRunner/main.swift" "$ROOT/Sources/RebeccAI/App/ReportedToolRunner.swift"
+core textediting "$ROOT/tests/TextEditing/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatInput.swift" "$ROOT/Sources/RebeccAI/App/ApplicationMenu.swift"
 core viewmodel "$ROOT/tests/ChatViewModel/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel.swift"
 core approval "$ROOT/tests/InlineApproval/main.swift" "$ROOT/Sources/RebeccAI/Windows/ApprovalCoordinator.swift" "$ROOT/Sources/RebeccAI/Views/ApprovalView.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift"
 xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" "$ROOT/tests/AgentEvaluation/CancelChoiceProbe.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel.swift" "$OBJECTS"/*.o -o "$OUT/selection"

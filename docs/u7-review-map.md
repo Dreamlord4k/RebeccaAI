@@ -98,10 +98,10 @@
 | P2-45 | U7.1.29 | Stale resources удаляются только из целевого build bundle. |
 | P2-46 | U7.1.29 | Offline Python в check.sh, live отдельный явный запуск с checkpoint. |
 | P2-47 | U7.1.01, U7.1.03, U7.1.04 | Проверять настоящий Runner; fake внешние порты не навязывают более строгую policy. **U7.1.03/04 PASS**: write scope и open-file policy проверены на production ToolRunner. |
-| P2-48 | U7.1.02–U7.1.11, U7.1.19, U7.1.31 | Регрессия каждого перечисленного случая с проверкой результатов, не только имён tools. |
+| P2-48 | U7.1.02–U7.1.11, U7.1.19, U7.1.31 | Регрессия каждого перечисленного случая с проверкой результатов, не только имён tools. **U7.1.02/03/04/05 PASS** для своих случаев; остальные — по задачам. |
 | P3-01 | U7.1.30 | onChange обновить для deployment target, релевантный UI build без этих warnings. |
-| P3-02 | U7.1.05 | Keypad Enter с Shift/marked text. |
-| P3-03 | U7.1.05 | Внешние text updates сохраняют selection и IME, если не новый документ. |
+| P3-02 | U7.1.05 | Keypad Enter с Shift/marked text. **U7.1.05 PASS** (validation#u7105). |
+| P3-03 | U7.1.05 | Внешние text updates сохраняют selection и IME, если не новый документ. **U7.1.05 PASS**; ручная проверка SwiftUI-ленты остаётся. |
 | P3-04 | U7.1.24 | Check Ollama/unload с offline/busy состояниями. |
 | P3-05 | U7.1.29 | Bundle version fields из одного источника. |
 | P3-06 | U7.1.30 | Убрать try! клиента, предоставить recoverable initialization error. |
