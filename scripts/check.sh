@@ -16,3 +16,4 @@ BIN=$(xcrun swift build --package-path "$ROOT" --scratch-path "$ROOT/.build/swif
   -c debug --show-bin-path)
 "$BIN/RebeccAICoreChecks"
 sh "$ROOT/scripts/build-app.sh"
+sh "$ROOT/scripts/check-ui.sh"

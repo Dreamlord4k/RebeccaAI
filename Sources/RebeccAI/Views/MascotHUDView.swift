@@ -7,7 +7,7 @@ struct MascotHUDView: View {
 
     var body: some View {
         let theme = InterfaceTheme(palette: services.characterPalette)
-        InterfaceCard(theme: theme, accent: theme.stressAccent(services.stressLevel)) {
+        InterfaceCard(theme: theme, accent: theme.stressAccent(services.stressLevel), glitch: services.interfaceGlitch) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("ТЕЛЕМЕТРИЯ").font(.system(size: 12, weight: .bold, design: .monospaced))
                 ScrollView {
@@ -28,6 +28,7 @@ struct MascotHUDView: View {
                 row("Ollama", serverStatus)
                 row("Модель", modelStatus)
                 Button("Открыть центр управления", action: openCenter)
+                    .buttonStyle(InterfaceButtonStyle(color: theme.secondary))
             }.foregroundStyle(theme.telemetry)
         }.padding(4)
     }

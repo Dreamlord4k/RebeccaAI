@@ -8,6 +8,7 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate, Obser
     private var pending: (UUID, CheckedContinuation<Bool, Error>)?
     @Published private(set) var inlineRequest: ApprovalRequest?
     var inlineEnabled = false
+    var palette: CharacterPalette?
 
     func approve(_ request: ApprovalRequest) async throws -> Bool {
         try Task.checkCancellation()
@@ -30,7 +31,8 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate, Obser
                 window.contentView = NSHostingView(rootView: ApprovalView(
                     request: request,
                     allow: { [weak self] in self?.resolve(id: request.id, result: .success(true)) },
-                    cancel: { [weak self] in self?.resolve(id: request.id, result: .success(false)) }
+                    cancel: { [weak self] in self?.resolve(id: request.id, result: .success(false)) },
+                    theme: InterfaceTheme(palette: palette)
                 ))
                 panel = window
                 window.center()

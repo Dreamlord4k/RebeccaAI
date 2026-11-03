@@ -9,6 +9,7 @@ final class MascotMotionController {
     private var fullscreenTimer: Timer?
     private(set) var quiet = false
     var onQuietChange: ((Bool) -> Void)?
+    var onMotion: ((MascotMotionFrame) -> Void)?
     private var stressLevel = 0
     private var onBattery: Bool?
     private var observers: [NSObjectProtocol] = []
@@ -67,14 +68,18 @@ final class MascotMotionController {
         quiet = currentQuiet()
         if quiet != wasQuiet { onQuietChange?(quiet) }
         let reduced = workspace.accessibilityDisplayShouldReduceMotion
-        view?.setMotion(MascotMotion.frame(liveliness: settings.liveliness, quiet: quiet, reduceMotion: reduced, time: 0))
+        let initial = MascotMotion.frame(liveliness: settings.liveliness, quiet: quiet, reduceMotion: reduced, time: 0)
+        view?.setMotion(initial)
+        onMotion?(initial)
         guard !quiet, !reduced, settings.liveliness > 0 else { return }
         guard let interval = EnergyPolicy.animationInterval(liveliness: settings.liveliness, enabled: settings.energy.enabled, onBattery: onBattery) else { return }
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.view?.setMotion(MascotMotion.frame(liveliness: self.settings.liveliness, quiet: false,
-                                                         reduceMotion: false, time: ProcessInfo.processInfo.systemUptime, stress: self.stressLevel))
+                let frame = MascotMotion.frame(liveliness: self.settings.liveliness, quiet: false,
+                                              reduceMotion: false, time: ProcessInfo.processInfo.systemUptime, stress: self.stressLevel)
+                self.view?.setMotion(frame)
+                self.onMotion?(frame)
             }
         }
         self.timer = timer

@@ -3,10 +3,11 @@ import SwiftUI
 struct SettingsForm: View {
     @ObservedObject var model: SettingsViewModel
     @ObservedObject var tools: ToolServices
+    let selection: ControlSection
 
     var body: some View {
         Form {
-            Section("Персонаж") {
+            if selection == .character { Section("Персонаж") {
                 HStack {
                     Text("Живость")
                     Slider(value: Binding(
@@ -23,7 +24,8 @@ struct SettingsForm: View {
                 error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
                 TextField("ID пака персонажа (необязательно)", text: $model.characterID)
             }
-            Section("Сайты") {
+            }
+            if selection == .sites { Section("Сайты") {
                 Toggle("Искать адреса в истории браузеров", isOn: $model.browserHistoryEnabled)
                 Text("Поиск по запросу в локальной истории Chrome, Firefox и Safari. Выбор адреса остаётся за вами; доступ к некоторым файлам может требовать разрешения macOS.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -31,7 +33,8 @@ struct SettingsForm: View {
                 TextEditor(text: $model.siteAliases).frame(minHeight: 80)
                 error("siteAliases", "Проверьте названия, повторы и адреса HTTP(S).")
             }
-            Section("Локальная модель") {
+            }
+            if selection == .model { Section("Локальная модель") {
                 Toggle("Манера персонажа в разговоре", isOn: $model.conversationPersonaEnabled)
                 TextField("Имя модели", text: $model.draft.model.name)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")
@@ -48,7 +51,8 @@ struct SettingsForm: View {
                 TextField("Ожидание инструмента, секунд (1–3600)", text: $model.toolTimeoutSeconds)
                 error("model.toolTimeoutSeconds", "Введите целое число от 1 до 3600.")
             }
-            Section("Тихий режим") {
+            }
+            if selection == .quiet { Section("Тихий режим") {
                 Toggle("Включить тихий режим", isOn: $model.draft.quiet.enabled)
                 Toggle("Не отвлекать в полноэкранных приложениях", isOn: $model.draft.quiet.fullscreen)
                 Text(model.fullscreenAccess ? "Доступ к определению полного экрана разрешён." : "Для определения полного экрана нужен доступ в «Универсальном доступе» macOS.")
@@ -61,7 +65,8 @@ struct SettingsForm: View {
                 TextEditor(text: $model.bundleIDs).frame(minHeight: 120)
                 error("quiet.bundleIds", "Допускается до 100 идентификаторов длиной до 200 символов.")
             }
-            Section("Obsidian") {
+            }
+            if selection == .obsidian { Section("Obsidian") {
                 TextField("Абсолютный путь к хранилищу", text: $model.draft.obsidian.vaultPath)
                 error("obsidian.vaultPath", "Укажите абсолютный путь или оставьте поле пустым.")
                 TextField("Имя хранилища", text: $model.draft.obsidian.vaultName)
@@ -69,7 +74,8 @@ struct SettingsForm: View {
                 TextField("Папка daily относительно хранилища", text: $model.draft.obsidian.dailyFolder)
                 error("obsidian.dailyFolder", "Укажите относительную папку без . и .. или оставьте поле пустым.")
             }
-            Section("Система") {
+            }
+            if selection == .system { Section("Система") {
                 TextField("Горячая клавиша буфера", text: $model.draft.hotkeys.clipboard)
                 error("hotkeys.clipboard", "Укажите сочетание длиной до 100 символов.")
                 Toggle("Экономить энергию на батарее", isOn: $model.draft.energy.enabled)
@@ -77,7 +83,8 @@ struct SettingsForm: View {
                 Text("Только строго ограниченные команды ls, ps, df и mdfind; остальные требуют подтверждения.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("Журнал функций") {
+            }
+            if selection == .journal { Section("Журнал функций") {
                 if !tools.logError.isEmpty { Text(tools.logError).foregroundStyle(.red) }
                 if tools.entries.isEmpty { Text("Вызовов пока нет.").foregroundStyle(.secondary) }
                 ForEach(tools.entries) { entry in
@@ -88,10 +95,11 @@ struct SettingsForm: View {
                     }
                 }
                 Button("Обновить журнал") { Task { await tools.refresh() } }
-            }
+            } }
         }
         .formStyle(.grouped)
-        .disabled(model.busy || model.readOnly)
+        .scrollContentBackground(.hidden)
+        .disabled(selection != .journal && (model.busy || model.readOnly))
     }
 
     @ViewBuilder private func error(_ field: String, _ text: String) -> some View {

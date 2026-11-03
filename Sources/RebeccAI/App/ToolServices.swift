@@ -10,6 +10,7 @@ final class ToolServices: ObservableObject {
     @Published var stressLabel = "Нагрузка: нет данных"
     @Published var stressDetails = ""
     @Published var stressLevel: Int?
+    @Published var interfaceGlitch: CGFloat = 0
     @Published var runningContextTokens: Int?
     @Published var runningContextModelName: String?
     @Published var characterPalette: CharacterPalette?
@@ -26,11 +27,11 @@ final class ToolServices: ObservableObject {
     var conversationGuidance: String?
     var dialogueExamples: [CharacterDialogueExample]?
 
-    init() {
+    init(logFile: URL? = nil) {
         let model = try! OllamaClient()
         self.model = model
         self.coordinator = OllamaCoordinator(model: model)
-        let log = ToolLog(file: AppStoragePaths.file("tool-log.json"))
+        let log = ToolLog(file: logFile ?? AppStoragePaths.file("tool-log.json"))
         self.log = log
         let warnings = AuditWarnings()
         auditWarnings = warnings

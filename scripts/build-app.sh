@@ -14,7 +14,8 @@ BIN=$(xcrun swift build --package-path "$ROOT" --scratch-path "$ROOT/.build/swif
   --security-path "$ROOT/.build/swiftpm-security" --disable-sandbox -c release --show-bin-path)
 APP="$ROOT/.build/RebeccAI.app"
 mkdir -p "$APP/Contents/MacOS"
-cp "$BIN/RebeccAI" "$APP/Contents/MacOS/RebeccAI"
+cp "$BIN/RebeccAI" "$APP/Contents/MacOS/RebeccAI.new"
+mv -f "$APP/Contents/MacOS/RebeccAI.new" "$APP/Contents/MacOS/RebeccAI"
 cp "$ROOT/resources/Info.plist" "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources/characters"
 rsync -r --exclude='.DS_Store' "$ROOT/characters/" "$APP/Contents/Resources/characters/"

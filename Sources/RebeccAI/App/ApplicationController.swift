@@ -56,6 +56,12 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
             mascotMotion = MascotMotionController(view: view)
+            mascotMotion?.onMotion = { [weak self] frame in
+                guard let self else { return }
+                let visible = self.control?.isVisible == true || self.mascotMenu?.isVisible == true
+                let offset = visible ? frame.glitchOffset : 0
+                if self.tools.interfaceGlitch != offset { self.tools.interfaceGlitch = offset }
+            }
             mascotMotion?.onQuietChange = { [weak self] quiet in if quiet { self?.phrasePanel.dismiss() } }
             stressMonitor.onUpdate = { [weak self, weak view] state, input, onBattery in
                 guard let self, let view else { return }
@@ -184,6 +190,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             if let pack {
                 characterPack = pack
                 tools.characterPalette = pack.manifest.palette
+                tools.approvals.palette = pack.manifest.palette
                 tools.speechStyle = pack.manifest.speechStyle
                 tools.conversationGuidance = pack.manifest.conversationGuidance
                 tools.dialogueExamples = pack.manifest.dialogueExamples
@@ -191,6 +198,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             } else if !CharacterPackLoader.keepCurrentOnFailure(currentID: characterPack?.manifest.id, preferredID: settings.characterId) {
                 characterPack = nil
                 tools.characterPalette = nil
+                tools.approvals.palette = nil
                 tools.speechStyle = nil
                 tools.conversationGuidance = nil
                 tools.dialogueExamples = nil

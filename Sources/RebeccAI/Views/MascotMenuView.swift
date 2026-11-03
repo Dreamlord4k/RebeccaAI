@@ -6,24 +6,26 @@ struct MascotMenuView: View {
     @ObservedObject var approvals: ApprovalCoordinator
     @ObservedObject var chat: ChatViewModel
     @ObservedObject var windowState: ChatWindowState
+    @ObservedObject private var accessibility = InterfaceAccessibility.shared
 
     var body: some View {
         let theme = InterfaceTheme(palette: services.characterPalette)
+        let inputEmpty = chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Чат").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(ChatDragHandle { phase, point in windowState.drag?(phase, point) })
                 Spacer()
                 Button(windowState.expanded ? "Свернуть" : "Развернуть") { windowState.toggleExpansion?() }
-                    .font(.caption)
+                    .buttonStyle(InterfaceButtonStyle(color: theme.primary))
                 Button(windowState.detached ? "Прикрепить" : "Отделить") { windowState.toggleAttachment?() }
-                    .font(.caption)
+                    .buttonStyle(InterfaceButtonStyle(color: theme.primary))
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть чат")
             }
             HStack(alignment: .top, spacing: 10) {
                 if windowState.expanded { ChatMetricsStrip(chat: chat, services: services, theme: theme) }
-                ChatTimeline(chat: chat, approvals: approvals, theme: theme)
+                ChatTimeline(chat: chat, approvals: approvals, theme: theme, status: services.status, glitch: services.interfaceGlitch)
             }
             if !chat.message.isEmpty {
                 Text(chat.message).font(.caption).foregroundStyle(.secondary)
@@ -39,17 +41,23 @@ struct MascotMenuView: View {
                     }
                 }.frame(minHeight: 42, maxHeight: 72)
                     .padding(6).background(theme.primary.opacity(0.1), in: CutCornerShape(cut: 6))
-                if chat.busy { Button("Стоп") { chat.cancel() } }
+                if chat.busy { Button("Стоп") { chat.cancel() }.buttonStyle(InterfaceButtonStyle(color: theme.danger)) }
                 else {
                     Button("Отправить") { chat.send() }
-                        .disabled(chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .buttonStyle(InterfaceButtonStyle(color: theme.secondary, enabled: !inputEmpty))
+                        .disabled(inputEmpty)
                 }
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(theme.background.opacity(0.97), in: CutCornerShape())
-        .overlay(CutCornerShape().stroke(theme.stressAccent(services.stressLevel).opacity(0.7), lineWidth: 1))
+        .background {
+            ZStack {
+                theme.background.opacity(accessibility.reduceTransparency ? 1 : 0.97)
+                InterfaceScanlines()
+            }.clipShape(CutCornerShape())
+        }
+        .overlay(InterfaceBorder(color: theme.stressAccent(services.stressLevel), secondary: theme.secondary, glitch: services.interfaceGlitch))
         .foregroundStyle(.white)
         .onExitCommand(perform: dismiss)
     }

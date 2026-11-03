@@ -47,6 +47,10 @@ final class ChatViewModel: ObservableObject {
         let text = (intent == nil ? input : pendingIntentText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
+        if !services.busy && !services.status.isEmpty {
+            lines.append(ChatLine(role: "Инструмент", text: services.status))
+            services.status = ""
+        }
         let modelName = services.settings?.model.name ?? ModelSettings().name
         if let previous = telemetryModelName, previous != modelName {
             lastTelemetry = nil
@@ -72,25 +76,16 @@ final class ChatViewModel: ObservableObject {
         task = Task {
             defer { busy = false; task = nil }
             do {
-                let response = try await services.chat(text: text, history: history, intent: intent, onStatus: { [weak self] status in
-                    self?.message = status
-                }, onDelta: { [weak self] delta in
-                    await MainActor.run { self?.streamedText += delta }
-                }, onToolEvent: { [weak self] event in
-                    await MainActor.run { self?.recordToolEvent(event) }
-                }, onEstimate: { [weak self] estimate, limit, name in
-                    await MainActor.run {
-                        if let previous = self?.telemetryModelName, previous != name {
-                            self?.lastTelemetry = nil
-                            self?.speedHistory.removeAll()
-                        }
-                        self?.telemetryModelName = name
-                        self?.estimatedContext = estimate
-                        self?.estimatedContextLimit = limit
-                        self?.requestModelName = name
-                    }
-                }, onTelemetry: { [weak self] telemetry in
-                    await MainActor.run { self?.recordTelemetry(telemetry) }
+                let response = try await services.chat(text: text, history: history, intent: intent, onStatus: { status in
+                    self.message = status
+                }, onDelta: { delta in
+                    await self.appendDelta(delta)
+                }, onToolEvent: { event in
+                    await self.recordToolEvent(event)
+                }, onEstimate: { estimate, limit, name in
+                    await self.recordEstimate(estimate, limit: limit, name: name)
+                }, onTelemetry: { telemetry in
+                    await self.recordTelemetry(telemetry)
                 })
                 streamedText = ""
                 lines.append(ChatLine(role: "Ответ", text: response.reply))
@@ -132,6 +127,17 @@ final class ChatViewModel: ObservableObject {
                 services.onPoseChange?(.error)
             }
         }
+    }
+    private func appendDelta(_ delta: String) { streamedText += delta }
+    private func recordEstimate(_ estimate: Int, limit: Int, name: String) {
+        if let previous = telemetryModelName, previous != name {
+            lastTelemetry = nil
+            speedHistory.removeAll()
+        }
+        telemetryModelName = name
+        estimatedContext = estimate
+        estimatedContextLimit = limit
+        requestModelName = name
     }
     private func recordTelemetry(_ telemetry: OllamaTelemetry) {
         lastTelemetry = telemetry

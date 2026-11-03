@@ -2,11 +2,24 @@ import Foundation
 import Combine
 import RebeccAICore
 
+enum ChatToolEvent: Sendable {
+    case started(UUID, String)
+    case finished(UUID, String, String)
+}
+
 @MainActor final class ToolServices {
     var onPoseChange: ((CharacterPose) -> Void)?
     var logError = ""
+    var status = ""
+    var busy = false
     var dispatches: [String] = []
-    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil, onStatus: @MainActor (String) -> Void = { _ in }) async throws -> ToolLoopResult { throw ConversationError.invalidTurn }
+    var settings: Settings?
+    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+              onStatus: @MainActor (String) -> Void = { _ in },
+              onDelta: @escaping @Sendable (String) async -> Void = { _ in },
+              onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
+              onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
+              onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in }) async throws -> ToolLoopResult { throw ConversationError.invalidTurn }
     func recordDiagnostic(_ error: any Error) async {}
     func startSelectedWebsite(address: String, fromHistory: Bool) { dispatches.append(address) }
     func startSelectedApplication(arguments: [String: ToolValue]) {}
@@ -21,7 +34,14 @@ import RebeccAICore
         chat.saveSiteAlias = { _, _ in saves += 1 }
         chat.cancelWebsite()
         await Task.yield()
-        let output: ToolValue = .object(["cancelled": .boolean(chat.websiteChoice == nil), "message": .string(chat.message), "dispatches": .array(services.dispatches.map(ToolValue.string)), "saves": .integer(saves)])
+        let cancelled = chat.websiteChoice == nil
+        let cancelledMessage = chat.message
+        services.status = "Сайт открыт: https://example.com"
+        chat.input = "Привет"
+        chat.send()
+        let statusRecorded = chat.lines.first?.text == "Сайт открыт: https://example.com" && services.status.isEmpty
+        chat.cancel()
+        let output: ToolValue = .object(["cancelled": .boolean(cancelled), "message": .string(cancelledMessage), "dispatches": .array(services.dispatches.map(ToolValue.string)), "saves": .integer(saves), "statusRecorded": .boolean(statusRecorded)])
         if let data = try? JSONEncoder().encode(output) { print(String(decoding: data, as: UTF8.self)) }
     }
 }

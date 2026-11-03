@@ -5,6 +5,7 @@ __pycache__/
 node_modules/
 .npm/
 .cache/
+.superdesign/
 .vite/
 coverage/
 *.tsbuildinfo

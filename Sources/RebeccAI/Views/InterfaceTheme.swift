@@ -52,12 +52,38 @@ struct CutCornerShape: Shape {
 
 struct InterfaceCard<Content: View>: View {
     let theme: InterfaceTheme
-    var accent: Color? = nil
-    @ViewBuilder var content: Content
+    let accent: Color?
+    let glitch: CGFloat
+    let content: Content
+    @ObservedObject private var accessibility = InterfaceAccessibility.shared
+
+    init(theme: InterfaceTheme, accent: Color? = nil, glitch: CGFloat = 0, @ViewBuilder content: () -> Content) {
+        self.theme = theme; self.accent = accent; self.glitch = glitch; self.content = content()
+    }
 
     var body: some View {
         content.padding(12)
-            .background(theme.background.opacity(0.96), in: CutCornerShape())
-            .overlay(CutCornerShape().stroke((accent ?? theme.primary).opacity(0.7), lineWidth: 1))
+            .background {
+                ZStack {
+                    theme.background.opacity(accessibility.reduceTransparency ? 1 : 0.96)
+                    InterfaceScanlines()
+                }.clipShape(CutCornerShape())
+            }
+            .overlay(InterfaceBorder(color: accent ?? theme.primary, secondary: theme.secondary, glitch: glitch))
+    }
+}
+
+struct InterfaceButtonStyle: ButtonStyle {
+    let color: Color
+    var enabled = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11, weight: .medium))
+            .padding(.horizontal, 9).padding(.vertical, 6)
+            .foregroundStyle(color)
+            .background(color.opacity(configuration.isPressed ? 0.25 : 0.10), in: CutCornerShape(cut: 5))
+            .overlay(CutCornerShape(cut: 5).stroke(color.opacity(0.65), lineWidth: 1))
+            .opacity(enabled ? 1 : 0.4)
     }
 }

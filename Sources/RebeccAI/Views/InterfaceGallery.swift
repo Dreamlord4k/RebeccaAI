@@ -11,7 +11,7 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
     private var panelController: MascotMenuController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 760, height: 460),
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 780, height: 650),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "UI Gallery"
         window.delegate = self
@@ -47,14 +47,20 @@ private final class GalleryState: ObservableObject {
     @Published var openedPhrase = ""
     @Published var showHUD = false
     @Published var showChat = false
+    @Published var showControl = false
     @Published var inputText = ""
     @Published var submissions = 0
     @Published var approvalResult = ""
-    let services = ToolServices()
+    @Published var selectionStatus = ""
+    let services: ToolServices
     let metrics = MenuMetricsModel()
+    let galleryRoot: URL?
+    lazy var settingsModel: SettingsViewModel? = galleryRoot.map { SettingsViewModel(storeFile: $0.appendingPathComponent("settings.json")) }
     lazy var chat = ChatViewModel(services: services)
 
     init() {
+        galleryRoot = ProcessInfo.processInfo.environment["REBECCAI_GALLERY_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        services = ToolServices(logFile: galleryRoot?.appendingPathComponent("tool-log.json"))
         services.settings = Settings()
         services.approvals.inlineEnabled = true
         chat.lines = [ChatLine(role: "Вы", text: "Покажи результат"),
@@ -100,16 +106,20 @@ private struct InterfaceGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Проверка оформления · АБВ Ёё Яя · 0123456789").font(.headline)
-            if state.showChat {
+            if state.showControl, let settings = state.settingsModel {
+                Button("К галерее") { state.showControl = false }
+                ControlView(model: settings, tools: state.services).frame(height: 520)
+            } else if state.showChat {
                 HStack(alignment: .top) {
                     VStack {
                         ChatTimeline(chat: state.chat, approvals: state.services.approvals,
-                                     theme: InterfaceTheme(palette: nil))
+                                     theme: InterfaceTheme(palette: nil), status: state.selectionStatus)
                         ChatInput(text: $state.inputText, submit: { state.submissions += 1 }, escape: {})
                             .frame(height: 50)
                     }.frame(width: 340, height: 340).padding(10).background(Color(red: 0.06, green: 0.08, blue: 0.13))
                     VStack(alignment: .leading) {
                         Button("Тест подтверждения") { state.requestApproval() }
+                        Button("Тест результата выбора") { state.selectionStatus = "Сайт открыт: https://example.com" }
                         Text("Отправок: \(state.submissions)")
                         Text(state.approvalResult)
                         Button("К палитрам") { state.services.approvals.cancelInline(); state.showChat = false }
@@ -135,6 +145,7 @@ private struct InterfaceGallery: View {
             Button("Показать облачко", action: showBubble)
             Button("Показать HUD") { state.showHUD = true }
             Button("Показать чат") { state.showChat = true }
+            if state.galleryRoot != nil { Button("Показать центр") { state.showControl = true } }
             Button("Проверить прикрепление") { showAttachedChat() }
             Button("Проверить прикрепление с подтверждением") { showApprovalChat() }
             if !state.openedPhrase.isEmpty { Text(state.openedPhrase).accessibilityIdentifier("openedPhrase") }

@@ -13,6 +13,8 @@ struct ChatTimeline: View {
     @ObservedObject var chat: ChatViewModel
     @ObservedObject var approvals: ApprovalCoordinator
     let theme: InterfaceTheme
+    var status: String = ""
+    var glitch: CGFloat = 0
     @StateObject private var scroll = ChatScrollState()
 
     var body: some View {
@@ -27,15 +29,21 @@ struct ChatTimeline: View {
                             }
                         }
                         ForEach(chat.lines) { line in lineView(line) }
+                        if !status.isEmpty {
+                            InterfaceCard(theme: theme, glitch: glitch) {
+                                Text(status).font(.caption).textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
                         if !chat.streamedText.isEmpty {
                             lineView(ChatLine(role: "Ответ", text: chat.streamedText))
                         }
                         if let request = approvals.inlineRequest {
                             ApprovalView(request: request, allow: { approvals.allowInline() },
-                                         cancel: { approvals.cancelInline() }, compact: true)
+                                         cancel: { approvals.cancelInline() }, compact: true, theme: theme)
                                 .frame(height: 260)
                                 .background(theme.background, in: CutCornerShape())
-                                .overlay(CutCornerShape().stroke(theme.danger, lineWidth: 1))
+                                .overlay(InterfaceBorder(color: theme.danger, secondary: theme.secondary, glitch: glitch))
                         }
                         choiceCards
                         Color.clear.frame(height: 1).id("bottom")
@@ -46,6 +54,7 @@ struct ChatTimeline: View {
                 }.coordinateSpace(name: "chat-scroll").scrollIndicators(.visible)
                     .onPreferenceChange(ChatBottomKey.self) { scroll.followsBottom = $0 <= geometry.size.height + 28 }
                     .onChange(of: chat.lines.count) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: status) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
                     .onChange(of: chat.streamedText) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
                     .onChange(of: approvals.inlineRequest?.id) { id in
                         if id != nil { DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) } }
@@ -59,16 +68,16 @@ struct ChatTimeline: View {
 
     @ViewBuilder private var choiceCards: some View {
         if chat.intentChoice {
-            InterfaceCard(theme: theme) {
+            InterfaceCard(theme: theme, glitch: glitch) {
                 HStack {
                     Button("Поговорить") { chat.send(intent: .conversation) }
                     Button("Выполнить") { chat.send(intent: .action) }
                     Button("Отмена") { chat.cancelIntent() }
-                }
+                }.buttonStyle(InterfaceButtonStyle(color: theme.primary))
             }
         }
         if let choice = chat.websiteChoice {
-            InterfaceCard(theme: theme) {
+            InterfaceCard(theme: theme, glitch: glitch) {
                 VStack(alignment: .leading) {
                     ForEach(choice.candidates) { candidate in
                         Button("\(candidate.label) — \(candidate.address)") { chat.chooseWebsite(candidate) }
@@ -79,24 +88,24 @@ struct ChatTimeline: View {
                         Button("Открыть") { chat.submitWebsite() }
                         Button("Отмена") { chat.cancelWebsite() }
                     }
-                }
+                }.buttonStyle(InterfaceButtonStyle(color: theme.primary))
             }
         }
         if let choice = chat.applicationChoice {
-            InterfaceCard(theme: theme) {
+            InterfaceCard(theme: theme, glitch: glitch) {
                 VStack(alignment: .leading) {
                     ForEach(choice.candidates) { candidate in
                         Button("\(candidate.label) — \(candidate.address)") { chat.chooseApplication(candidate) }
                     }
                     Button("Отмена") { chat.cancelChoice() }
-                }
+                }.buttonStyle(InterfaceButtonStyle(color: theme.primary))
             }
         }
     }
 
     @ViewBuilder private func lineView(_ line: ChatLine) -> some View {
         if line.role == "Инструмент" {
-            InterfaceCard(theme: theme) {
+            InterfaceCard(theme: theme, glitch: glitch) {
                 Text("ИНСТРУМЕНТ · \(line.text)").font(.caption).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

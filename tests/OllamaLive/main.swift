@@ -4,14 +4,16 @@ import RebeccAICore
 actor Output {
     private var text = ""
     private var count = 0
+    private var saveError: String?
     private let path: String
     init(path: String) { self.path = path }
     func add(_ delta: String) {
         count += 1
         text += delta
-        try? Data(text.utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
+        do { try Data(text.utf8).write(to: URL(fileURLWithPath: path), options: .atomic) }
+        catch { saveError = error.localizedDescription }
     }
-    func result() -> (String, Int) { (text, count) }
+    func result() -> (String, Int, String?) { (text, count, saveError) }
 }
 
 @main struct Check {
@@ -26,7 +28,8 @@ actor Output {
         let result = try await client.streamChat(messages: [OllamaMessage(role: "user", content: prompt)], settings: settings) {
             await output.add($0)
         }
-        let (assembled, count) = await output.result()
+        let (assembled, count, saveError) = await output.result()
+        guard saveError == nil else { fatalError("could not save live output: \(saveError!)") }
         guard count > 1, assembled == result.content, !assembled.isEmpty else { fatalError("stream did not deliver multiple matching chunks") }
         guard let telemetry = result.telemetry, (telemetry.promptTokens ?? 0) > 0,
               (telemetry.generatedTokens ?? 0) > 0, (telemetry.tokensPerSecond ?? 0) > 0 else { fatalError("missing model telemetry") }

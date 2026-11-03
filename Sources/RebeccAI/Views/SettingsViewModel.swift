@@ -27,8 +27,8 @@ final class SettingsViewModel: ObservableObject {
     private let store: SettingsStore
     private var saved = Settings()
 
-    init() {
-        store = SettingsStore(file: AppStoragePaths.file("settings.json"))
+    init(storeFile: URL? = nil) {
+        store = SettingsStore(file: storeFile ?? AppStoragePaths.file("settings.json"))
         Task { await load() }
     }
 

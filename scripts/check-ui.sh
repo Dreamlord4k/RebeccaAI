@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+CACHE="$ROOT/.build/ModuleCache"
+PRODUCTS="$ROOT/.build/swiftpm/out/Products/Release"
+OBJECTS="$ROOT/.build/swiftpm/out/Intermediates.noindex/RebeccAI.build/Release/RebeccAICore-t.build/Objects-normal/arm64"
+OUT="$ROOT/.build/ui-checks"
+mkdir -p "$OUT" "$CACHE"
+export CLANG_MODULE_CACHE_PATH="$CACHE"
+export SWIFT_MODULE_CACHE_PATH="$CACHE"
+
+simple() {
+    name=$1
+    shift
+    xcrun swiftc -module-cache-path "$CACHE" "$@" -o "$OUT/$name"
+    "$OUT/$name"
+}
+
+core() {
+    name=$1
+    shift
+    xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" "$@" "$OBJECTS"/*.o -o "$OUT/$name"
+    "$OUT/$name"
+}
+
+simple panels "$ROOT/Sources/RebeccAICore/MenuPlacement.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/PanelPlacement/main.swift"
+simple bubble "$ROOT/Sources/RebeccAI/Windows/SpeechBubblePolicy.swift" "$ROOT/tests/SpeechBubble/main.swift"
+simple hud "$ROOT/Sources/RebeccAI/Views/HUDHistory.swift" "$ROOT/tests/HUDHistory/main.swift"
+simple ndjson "$ROOT/Sources/RebeccAICore/LLM/NDJSONFramer.swift" "$ROOT/tests/NDJSON/main.swift"
+simple attachment "$ROOT/Sources/RebeccAI/Windows/ChatAttachmentPolicy.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/ChatAttachment/main.swift"
+simple telemetry "$ROOT/Sources/RebeccAICore/LLM/OllamaTelemetry.swift" "$ROOT/tests/OllamaTelemetry/main.swift"
+core stream "$ROOT/tests/OllamaStream/main.swift"
+core reported "$ROOT/tests/ReportedRunner/main.swift" "$ROOT/Sources/RebeccAI/App/ReportedToolRunner.swift"
+core viewmodel "$ROOT/tests/ChatViewModel/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel.swift"
+core approval "$ROOT/tests/InlineApproval/main.swift" "$ROOT/Sources/RebeccAI/Windows/ApprovalCoordinator.swift" "$ROOT/Sources/RebeccAI/Views/ApprovalView.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift"
+xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" "$ROOT/tests/AgentEvaluation/CancelChoiceProbe.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel.swift" "$OBJECTS"/*.o -o "$OUT/selection"
+"$OUT/selection" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["cancelled"] and d["statusRecorded"] and not d["dispatches"] and d["saves"] == 0; print("PASS: cancellation and selected-result history")'

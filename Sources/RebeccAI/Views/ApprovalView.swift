@@ -6,6 +6,7 @@ struct ApprovalView: View {
     let allow: () -> Void
     let cancel: () -> Void
     var compact = false
+    var theme: InterfaceTheme? = nil
 
     private var arguments: String {
         let encoder = JSONEncoder()
@@ -25,6 +26,7 @@ struct ApprovalView: View {
     }
 
     var body: some View {
+        let colors = theme ?? InterfaceTheme(palette: nil)
         VStack(alignment: .leading, spacing: compact ? 6 : 14) {
             Text("Подтвердите действие").font(compact ? .headline : .title2.weight(.semibold))
             if compact {
@@ -51,15 +53,20 @@ struct ApprovalView: View {
                 Text(arguments).font(.system(.body, design: .monospaced))
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+            .padding(10).background(.quaternary, in: CutCornerShape(cut: 6))
             HStack {
                 Spacer()
-                Button("Отмена", action: cancel).keyboardShortcut(.cancelAction)
+                Button("Отмена", action: cancel).buttonStyle(InterfaceButtonStyle(color: colors.primary))
+                    .keyboardShortcut(.cancelAction)
                 Button("Разрешить", action: allow)
+                    .buttonStyle(InterfaceButtonStyle(color: colors.secondary))
             }
         }
         .padding(compact ? 10 : 20)
         .frame(minWidth: compact ? 0 : 460, minHeight: compact ? 0 : 320)
+        .background(colors.background)
+        .foregroundStyle(.white)
+        .preferredColorScheme(.dark)
         .onExitCommand(perform: cancel)
     }
 

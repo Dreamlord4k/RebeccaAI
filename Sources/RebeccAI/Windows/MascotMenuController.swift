@@ -20,6 +20,7 @@ final class MascotMenuController: NSObject {
     private let openCenter: () -> Void
     private let services: ToolServices
     private let chat: ChatViewModel
+    var isVisible: Bool { panel?.isVisible == true || hud?.isVisible == true }
 
     init(mascot: NSPanel, services: ToolServices, chat: ChatViewModel, openCenter: @escaping () -> Void) {
         self.mascot = mascot
@@ -71,7 +72,7 @@ final class MascotMenuController: NSObject {
         hud.hidesOnDeactivate = false
         hud.collectionBehavior = mascot.collectionBehavior
         hud.contentView = NSHostingView(rootView: MascotHUDView(services: services, metrics: metrics,
-            openCenter: { [weak self] in self?.dismiss(); self?.openCenter() }))
+            openCenter: { [weak self] in self?.openCenter() }))
         self.hud = hud
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
             self?.updateHitTesting()
