@@ -1060,3 +1060,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: в пак добавлен `idle`-набор без смайликов. `InitiativePolicy` не показывает idle на старте: первая реплика только после `1800/liveliness` секунд; предупреждения CPU/батареи/диска приоритетнее и могут вытеснить только что показанный idle, повторные предупреждения соблюдают общий cooldown. Fake-clock тест проверяет старт, раннее окно, cooldown и приоритет.
 - PASS: `SpeechBubbleTimer` вычитает фактический monotonic-интервал; сон 10 с сразу закрывает облачко, hover 20 с не уменьшает remaining. Клик/полный текст и замена остаются в `PhrasePanel.show` (dismiss перед новым показом). В настройках персонажа добавлена кнопка «Показать пример облачка» с текущим паком.
 - NOT TESTED: ручной клик по preview, живой idle-показ и hover 10 с в реальном окне; проверены fake-clock, real pack JSON, сборка и UI-группы. Живая проверка облачка остаётся в U7.2.10.
+
+## U7.2.07 — Кадры и состояния маскота (2026-11-03)
+
+- HEAD перед задачей: `9cd8a74`. Проверки: `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7207-ui.log`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7207-build.log`).
+- PASS: новый `MascotSpriteSet` валидирует sheet (`width == frameWidth × frames`, `height == frameHeight`), вырезает все кадры, хранит fps и выбирает кадр по monotonic time. `MascotView` переключает thinking/speaking/error через существующий pose, а scheduler использует `1/fps` не реже motion interval.
+- PASS: синтетический pack 2 кадра × 32 px, fps 10: `frame(at: 0)` → 0, `0.15` → 1, `0.25` → 0; реальный pack с одним кадром загружается как статичный. Кэш bounds/hit-test сохранён.
+- PASS: quiet/Reduce Motion/liveliness=0/батарея остаются на существующих guard'ах `MascotMotionController`, поэтому много-кадровый pack не запускает цикл в этих режимах. Смена позы не создаёт новый sprite set.
+- NOT TESTED: реальный multi-frame pack (в текущем паке все позы одно-кадровые) и ручная проверка quiet/battery/hidden в живом окне; проверены синтетический sheet, real pack, сборка и UI-группы.

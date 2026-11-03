@@ -91,7 +91,8 @@ final class MascotMotionController {
         view?.setMotion(initial)
         onMotion?(initial)
         guard !quiet, !reduced, settings.liveliness > 0 else { return }
-        guard let interval = EnergyPolicy.animationInterval(liveliness: settings.liveliness, enabled: settings.energy.enabled, onBattery: onBattery) else { return }
+        guard let motionInterval = EnergyPolicy.animationInterval(liveliness: settings.liveliness, enabled: settings.energy.enabled, onBattery: onBattery) else { return }
+        let interval = min(motionInterval, view?.desiredFrameInterval ?? motionInterval)
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }

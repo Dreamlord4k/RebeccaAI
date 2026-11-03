@@ -22,7 +22,7 @@ struct MascotSprite {
         self.init(frame: frame)
     }
 
-    private init(frame: CGImage) {
+    init(frame: CGImage) {
         self.frame = frame
         width = frame.width; height = frame.height
         bitmap = NSBitmapImageRep(cgImage: frame)
@@ -101,5 +101,52 @@ struct MascotSprite {
         guard visibleBounds.contains(CGPoint(x: pixel.x, y: pixel.y)) else { return false }
         guard let color = bitmap.colorAt(x: pixel.x, y: pixel.y) else { return false }
         return SpriteHitTesting.isInteractive(alpha: color.alphaComponent)
+    }
+}
+
+struct MascotSpriteSet {
+    let frames: [MascotSprite]
+    let fps: Int
+
+    init(frames: [MascotSprite], fps: Int) {
+        self.frames = frames
+        self.fps = max(1, fps)
+    }
+
+    init?(pack: CharacterPack, pose: CharacterPose) {
+        guard let sprite = pack.manifest.sprites[pose.rawValue], let url = pack.spriteURL(for: pose),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let metadata = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = metadata[kCGImagePropertyPixelWidth] as? Int,
+              let h = metadata[kCGImagePropertyPixelHeight] as? Int,
+              (1...4096).contains(w), (1...4096).contains(h),
+              w == sprite.frameWidth * sprite.frames, h == sprite.frameHeight,
+              let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        var frames: [MascotSprite] = []
+        for index in 0..<sprite.frames {
+            let rect = CGRect(x: index * sprite.frameWidth, y: 0,
+                              width: sprite.frameWidth, height: sprite.frameHeight)
+            guard let frame = sheet.cropping(to: rect) else { return nil }
+            frames.append(MascotSprite(frame: frame))
+        }
+        self.init(frames: frames, fps: sprite.fps)
+    }
+
+    var width: Int { frames.first?.width ?? 0 }
+    var height: Int { frames.first?.height ?? 0 }
+    var visibleBounds: CGRect {
+        frames.reduce(CGRect.null) { $0.union($1.visibleBounds) }
+    }
+
+    func frame(at time: TimeInterval) -> (index: Int, sprite: MascotSprite) {
+        guard frames.count > 1, fps > 1, time.isFinite else { return (0, frames[0]) }
+        let index = Int((max(0, time) * Double(fps)).rounded(.down)) % frames.count
+        return (index, frames[index])
+    }
+
+    func cropped(to rect: CGRect) -> MascotSpriteSet? {
+        let cropped = frames.compactMap { $0.cropped(to: rect) }
+        guard cropped.count == frames.count else { return nil }
+        return MascotSpriteSet(frames: cropped, fps: fps)
     }
 }

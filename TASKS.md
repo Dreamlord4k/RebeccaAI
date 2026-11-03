@@ -642,7 +642,7 @@ conventional commit. Делать по одной задаче в порядке
   настоящий monotonic deadline после сна вместо накопления `min(dt,0.2)`.
   **Готово:** fake clock проверяет 0–4/quiet/priorities, живой preview и обычный
   idle проверены; hover 10 с, клик/полный текст, замена и сон не оставляют старую фразу.
-- [ ] **U7.2.07 — Кадры и состояния маскота.** `MascotSprite`, `MascotMotionController`,
+- [x] **U7.2.07 — Кадры и состояния маскота.** `MascotSprite`, `MascotMotionController`,
   pack loader. Поддержать frames/fps через существующий scheduler, валидировать
   геометрию sheets, кэш из U7.1.28; one-frame pack сохраняет idle motion.
   **Готово:** синтетический multi-frame pack реально меняет кадры; thinking/speaking/

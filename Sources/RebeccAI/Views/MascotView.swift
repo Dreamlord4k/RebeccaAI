@@ -8,7 +8,7 @@ final class MascotView: NSView {
     var onRelease: ((CGPoint) -> Void)?
     var onPointerMove: (() -> Void)?
 
-    private var sprites: [CharacterPose: MascotSprite] = [:]
+    private var sprites: [CharacterPose: MascotSpriteSet] = [:]
     private var styledSprites: [String: NSImage] = [:]
     private var pose: CharacterPose = .idle
     private var stressLevel = 0
@@ -42,13 +42,13 @@ final class MascotView: NSView {
                                     green: CGFloat((rgb >> 8) & 255) / 255,
                                     blue: CGFloat(rgb & 255) / 255, alpha: 1)
             }
-            for pose in CharacterPose.allCases { sprites[pose] = MascotSprite(pack: pack, pose: pose) }
+            for pose in CharacterPose.allCases { sprites[pose] = MascotSpriteSet(pack: pack, pose: pose) }
             if let first = sprites.values.first, sprites.values.allSatisfy({ $0.width == first.width && $0.height == first.height }) {
                 let union = sprites.values.reduce(CGRect.null) { $0.union($1.visibleBounds) }
                 if !union.isNull {
                     let frame = CGRect(x: 0, y: 0, width: first.width, height: first.height)
                     let padded = union.insetBy(dx: -8, dy: -8).intersection(frame).integral
-                    for (pose, sprite) in sprites { sprites[pose] = sprite.cropped(to: padded) }
+                    for (pose, sprite) in sprites { sprites[pose] = sprite.cropped(to: padded) ?? sprite }
                 }
             }
         }
@@ -70,9 +70,19 @@ final class MascotView: NSView {
         onPointerMove?()
     }
 
-    private var currentSprite: MascotSprite? {
+    private var currentSpriteSet: MascotSpriteSet? {
         let displayed = pose == .idle && stressLevel >= 3 ? CharacterPose.breakdown : pose
         return sprites[displayed] ?? sprites[.idle]
+    }
+
+    var desiredFrameInterval: TimeInterval? {
+        sprites.values.compactMap { set in
+            set.frames.count > 1 ? 1 / Double(set.fps) : nil
+        }.min()
+    }
+
+    private func currentSprite(at time: TimeInterval) -> (index: Int, sprite: MascotSprite)? {
+        currentSpriteSet?.frame(at: time)
     }
 
     private var pressedAt: NSPoint?
@@ -97,7 +107,9 @@ final class MascotView: NSView {
 
     func containsMascot(_ point: NSPoint) -> Bool {
         guard bounds.contains(point) else { return false }
-        if let sprite = currentSprite { return sprite.contains(point, in: animatedBounds) }
+        if let current = currentSprite(at: ProcessInfo.processInfo.systemUptime) {
+            return current.sprite.contains(point, in: animatedBounds)
+        }
         return silhouette().contains(point)
     }
 
@@ -107,7 +119,8 @@ final class MascotView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        if let sprite = currentSprite {
+        if let current = currentSprite(at: ProcessInfo.processInfo.systemUptime) {
+            let sprite = current.sprite
             NSGraphicsContext.current?.imageInterpolation = .none
             NSGraphicsContext.saveGraphicsState()
             if motion.glowOpacity > 0 {
@@ -119,7 +132,7 @@ final class MascotView: NSView {
             }
             let rect = sprite.destination(in: animatedBounds)
             let displayed = pose == .idle && stressLevel >= 3 ? CharacterPose.breakdown : pose
-            let key = "\(displayed.rawValue):\(stressLevel)"
+            let key = "\(displayed.rawValue):\(stressLevel):\(current.index)"
             if styledSprites[key] == nil {
                 styledSprites[key] = sprite.styled(glow: glowColor, danger: dangerColor, stress: stressLevel)
             }
