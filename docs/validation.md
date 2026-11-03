@@ -954,3 +954,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 
 - Вывод: `Device Utilization %` — проверенный кандидат для общего GPU; `size_vram/size` нельзя выдавать за GPU%; `/api/ps` не доказывает PID и может быть пустым при живом runner. Для CPU/RAM модели нужен PID+start и libproc (`U7.1.27`); IOReport требует отдельного capability-check (`U7.1.26`).
 - NOT TESTED: IOReport call, GPU History Activity Monitor, несколько одновременно загруженных моделей и поведение после sleep; для них нужен отдельный provider/фикстуры.
+
+## U7.1.26 — Экспериментальная загрузка GPU (2026-11-03)
+
+- HEAD перед задачей: `46e7f3a`. Проверки: `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7126-build.log`); `sh scripts/check-ui.sh` — PASS, группа GPU provider (`.build/u7.1/u7126-ui2.log`).
+- PASS: `IORegistryGPUProvider` читает `AGXAccelerator/PerformanceStatistics/Device Utilization %` без sudo и без private API; значение 0…100, иначе `unknown` с причиной. Synthetic fixtures missing/malformed/NaN/out-of-range не падают.
+- Живые снимки: idle 12%, во время короткой генерации `qwen3:8b` 10%, после возврата в idle 0% (`.build/u7.1/telemetry/gpu-stats-{idle,generating,recovery}.txt`). Значение является общей загрузкой GPU, не процентом модели; короткая выборка не доказывает точное соответствие Activity Monitor.
+- PASS: HUD подписывает «GPU (общий)», показывает «Нет данных» при недоступном источнике и не опрашивает провайдер после `MenuMetricsModel.stop()`; отдельного таймера нет.
+- NOT TESTED: GPU History Activity Monitor, sleep/resume и IOReport Δactive/Δtotal; IOReport остаётся кандидатом, не включён как зависимость.

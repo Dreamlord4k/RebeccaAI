@@ -74,6 +74,7 @@ private final class GalleryState: ObservableObject {
         metrics.memory = "8 из 16 ГБ"; metrics.memoryRatio = 0.5
         metrics.disk = "180 из 500 ГБ"; metrics.diskRatio = 0.36
         metrics.thermal = "Нормальное"
+        metrics.gpu = "9%"
         metrics.ollama = .offline
         for i in 0...20 {
             metrics.history.append(HUDSample(time: Double(i) * 3, cpu: Double(i % 7) / 10,

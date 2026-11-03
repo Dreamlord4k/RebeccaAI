@@ -22,7 +22,7 @@ struct MascotHUDView: View {
                         row("RAM модели", "Нет данных")
                         row("Температура", "Нет данных")
                         row("Тепловой статус", metrics.thermal)
-                        row("GPU", "Нет данных")
+                        row("GPU (общий)", metrics.gpu).accessibilityLabel("\(metrics.gpuDetail)")
                         gauge("RAM", metrics.memory, ratio: metrics.memoryRatio, samples: metrics.history.samples, value: \.memory)
                         gauge("Диск занято", metrics.disk, ratio: metrics.diskRatio, samples: metrics.history.samples, value: \.disk)
                         Text("Графики — последние 60 с").font(.system(size: 9))

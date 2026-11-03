@@ -7,6 +7,8 @@ final class MenuMetricsModel: ObservableObject {
     @Published var memory = "Загрузка…"
     @Published var thermal = "Загрузка…"
     @Published var disk = "Загрузка…"
+    @Published var gpu = "Нет данных"
+    @Published var gpuDetail = "Общая загрузка GPU"
     @Published var ollama: HUDOllamaStatus = .checking
     @Published var history = HUDHistory()
     @Published var cpuRatio: Double?
@@ -15,6 +17,7 @@ final class MenuMetricsModel: ObservableObject {
 
     private var task: Task<Void, Never>?
     private let system = SystemAdapter()
+    private let gpuProvider: any GPUProviding
     private var previousCPU: [UInt32]?
     private var diskAt: TimeInterval = -.infinity
     private var powerAt: TimeInterval = -.infinity
@@ -22,10 +25,14 @@ final class MenuMetricsModel: ObservableObject {
     private var onBattery: Bool?
     private var energySaving = true
 
+    init(gpuProvider: any GPUProviding = IORegistryGPUProvider()) {
+        self.gpuProvider = gpuProvider
+    }
+
     func start(energySaving: Bool, status: @escaping @MainActor () async -> HUDOllamaStatus) {
         self.energySaving = energySaving
         guard task == nil else { return }
-        previousCPU = nil; sampledAt = nil; diskAt = -.infinity; history.reset(); ollama = .checking
+        previousCPU = nil; sampledAt = nil; diskAt = -.infinity; history.reset(); ollama = .checking; gpu = "Нет данных"
         task = Task { [weak self] in
             var statusAt: TimeInterval = -.infinity
             while !Task.isCancelled {
@@ -43,7 +50,10 @@ final class MenuMetricsModel: ObservableObject {
             }
         }
     }
-    func stop() { task?.cancel(); task = nil; previousCPU = nil; sampledAt = nil; history.reset() }
+    func stop() {
+        task?.cancel(); task = nil; previousCPU = nil; sampledAt = nil; history.reset()
+        gpu = "Нет данных"; gpuDetail = "Общая загрузка GPU"
+    }
 
     private func refresh() {
         let now = ProcessInfo.processInfo.systemUptime
@@ -64,6 +74,14 @@ final class MenuMetricsModel: ObservableObject {
             memory = "Занято \(format(used)) из \(format(total))"
             memoryRatio = min(1, max(0, Double(used) / Double(total)))
         } else { memory = "Недоступно"; memoryRatio = nil }
+        let gpuSample = gpuProvider.sample()
+        if let value = gpuSample.value {
+            gpu = String(format: "%.0f%%", value)
+            gpuDetail = "Общая загрузка GPU (IORegistry)"
+        } else {
+            gpu = "Нет данных"
+            gpuDetail = gpuSample.unavailableReason ?? "Источник GPU недоступен"
+        }
         switch ProcessInfo.processInfo.thermalState {
         case .nominal: thermal = "Нормальное"
         case .fair: thermal = "Повышенное"
