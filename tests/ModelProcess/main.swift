@@ -4,6 +4,13 @@ import RebeccAICore
 @main
 struct ModelProcessChecks {
     static func main() {
+        let first = ModelProcessReading(cpuNanoseconds: 1, residentBytes: 4, footprintBytes: 5)
+        let second = ModelProcessReading(cpuNanoseconds: 2, residentBytes: 6, footprintBytes: 7)
+        let complete = ModelProcessSampler.summedMemory([first, second])
+        let incomplete = ModelProcessSampler.summedMemory([first, nil])
+        precondition(complete.resident == 10 && complete.footprint == 12)
+        precondition(incomplete.resident == nil && incomplete.footprint == nil)
+
         let sampler = ModelProcessSampler()
         let models = [OllamaLoadedModel(name: "qwen3:8b", sizeBytes: nil, sizeVRAMBytes: nil, contextTokens: nil)]
         var last: ModelProcessSample?
@@ -11,6 +18,7 @@ struct ModelProcessChecks {
             let sample = sampler.sample(models: models, selectedName: "qwen3:8b")
             if let cpu = sample.cpuPercent { precondition(cpu.isFinite && cpu >= 0 && cpu <= 100) }
             if let rss = sample.residentBytes { precondition(rss > 0) }
+            if let footprint = sample.footprintBytes { precondition(footprint > 0) }
             last = sample
             Thread.sleep(forTimeInterval: 0.4)
         }

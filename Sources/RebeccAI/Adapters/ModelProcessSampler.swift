@@ -17,6 +17,12 @@ struct ModelProcessSample: Equatable, Sendable {
                                             loadedSizeBytes: nil, loadedVRAMBytes: nil)
 }
 
+struct ModelProcessReading: Equatable, Sendable {
+    let cpuNanoseconds: UInt64
+    let residentBytes: UInt64
+    let footprintBytes: UInt64
+}
+
 /// Read-only libproc sampler. It only attributes a process when the Ollama
 /// server has one loaded model and one llama-server runner; otherwise it shows
 /// an explicitly labelled sum of Ollama runners instead of guessing.
@@ -46,27 +52,41 @@ final class ModelProcessSampler: @unchecked Sendable {
         }
         var cpuDelta: UInt64 = 0
         var cpuKnown = true
-        var resident: UInt64 = 0
-        var footprint: UInt64 = 0
+        var usageMissing = false
+        var readings: [ModelProcessReading?] = []
         var seen = Set<pid_t>()
         for process in runners {
             seen.insert(process.identity.pid)
             let usage = rusage(pid: process.identity.pid)
-            let cpu = (usage?.ri_user_time ?? 0) + (usage?.ri_system_time ?? 0)
-            if let old = previous[process.identity.pid], old.identity == process.identity {
-                if cpu >= old.cpuNanoseconds, now > old.wall {
-                    cpuDelta += cpu - old.cpuNanoseconds
+            let reading = usage.map {
+                ModelProcessReading(cpuNanoseconds: $0.ri_user_time + $0.ri_system_time,
+                                    residentBytes: $0.ri_resident_size,
+                                    footprintBytes: $0.ri_phys_footprint)
+            }
+            readings.append(reading)
+            if let reading {
+                if let old = previous[process.identity.pid], old.identity == process.identity {
+                    if reading.cpuNanoseconds >= old.cpuNanoseconds, now > old.wall {
+                        cpuDelta += reading.cpuNanoseconds - old.cpuNanoseconds
+                    } else {
+                        cpuKnown = false
+                    }
                 } else {
                     cpuKnown = false
                 }
+                previous[process.identity.pid] = Previous(identity: process.identity,
+                                                          cpuNanoseconds: reading.cpuNanoseconds, wall: now)
             } else {
+                // The runner may have exited between discovery and rusage.
+                // Drop its baseline and keep every metric unknown rather than
+                // presenting a false zero.
+                usageMissing = true
                 cpuKnown = false
+                previous.removeValue(forKey: process.identity.pid)
             }
-            previous[process.identity.pid] = Previous(identity: process.identity, cpuNanoseconds: cpu, wall: now)
-            resident += usage?.ri_resident_size ?? 0
-            footprint += usage?.ri_phys_footprint ?? 0
         }
         previous = previous.filter { seen.contains($0.key) }
+        let memory = Self.summedMemory(readings)
         let selected = selectedName.flatMap { name in OllamaClient.selected(models, name: name) }
         let singleModel = runners.count == 1 && models.count == 1 && selected != nil
         let label = singleModel ? "CPU модели" : "Ollama суммарно"
@@ -75,15 +95,23 @@ final class ModelProcessSampler: @unchecked Sendable {
                                                           activeCPUs: ProcessInfo.processInfo.activeProcessorCount) : nil
         let core = cpuKnown ? ModelProcessMath.corePercent(deltaCPU: cpuDelta, deltaWall: deltaWall) : nil
         let detail: String
-        if singleModel, let selected {
+        if singleModel, let selected, usageMissing {
+            detail = "\(selected.name), PID \(runners[0].identity.pid); метрики процесса недоступны (процесс завершился или rusage недоступен)."
+        } else if singleModel, let selected {
             detail = "\(selected.name), PID \(runners[0].identity.pid), start \(runners[0].identity.startSec). RSS и footprint — libproc."
         } else {
-            detail = "Сумма \(runners.count) процессов llama-server; связь с выбранной моделью неоднозначна."
+            let suffix = usageMissing ? " Часть метрик недоступна." : ""
+            detail = "Сумма \(runners.count) процессов llama-server; связь с выбранной моделью неоднозначна.\(suffix)"
         }
-        return ModelProcessSample(cpuPercent: cpu, corePercent: core, residentBytes: resident,
-                                  footprintBytes: footprint, label: label, detail: detail,
+        return ModelProcessSample(cpuPercent: cpu, corePercent: core, residentBytes: memory.resident,
+                                  footprintBytes: memory.footprint, label: label, detail: detail,
                                   loadedSizeBytes: singleModel ? selected?.sizeBytes : nil,
                                   loadedVRAMBytes: singleModel ? selected?.sizeVRAMBytes : nil)
+    }
+
+    static func summedMemory(_ readings: [ModelProcessReading?]) -> (resident: UInt64?, footprint: UInt64?) {
+        (ModelProcessMath.sum(readings.map { $0?.residentBytes }),
+         ModelProcessMath.sum(readings.map { $0?.footprintBytes }))
     }
 
     private struct Runner {

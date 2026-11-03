@@ -14,4 +14,18 @@ public enum ModelProcessMath {
         let value = 100.0 * (Double(deltaCPU) / 1_000_000_000.0) / deltaWall
         return value.isFinite ? min(100 * 1024, max(0, value)) : nil
     }
+
+    /// Sums readings only when every process was measured; an unavailable
+    /// process must stay "no data" instead of being counted as zero bytes.
+    public static func sum(_ values: [UInt64?]) -> UInt64? {
+        guard !values.isEmpty else { return nil }
+        var total: UInt64 = 0
+        for value in values {
+            guard let value else { return nil }
+            let (next, overflow) = total.addingReportingOverflow(value)
+            guard !overflow else { return nil }
+            total = next
+        }
+        return total
+    }
 }
