@@ -11,6 +11,11 @@ struct TypographySnapshot {
             FileHandle.standardError.write(Data("FAIL: fonts unavailable: \(typography.loadErrors.joined(separator: " "))\n".utf8))
             exit(1)
         }
+        let inputFont = typography.nsFont(16)
+        guard inputFont.familyName == "Rubik", abs(inputFont.pointSize - 16) < 0.1 else {
+            FileHandle.standardError.write(Data("FAIL: input font is \(inputFont.familyName ?? "?") \(inputFont.pointSize)\n".utf8))
+            exit(1)
+        }
         let directory = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? ".build/u7.2", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

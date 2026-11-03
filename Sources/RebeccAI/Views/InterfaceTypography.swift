@@ -40,6 +40,7 @@ enum InterfaceTypeScale {
 @MainActor
 final class InterfaceTypography {
     static let shared = InterfaceTypography()
+    static let selectedVariant: InterfaceTypographyVariant = .b
     private(set) var loadErrors: [String] = []
     private var bodyDescriptor: CTFontDescriptor?
     private var headerDescriptors: [InterfaceTypographyVariant: CTFontDescriptor] = [:]
@@ -84,6 +85,10 @@ final class InterfaceTypography {
         }
     }
 
+    func header(_ size: CGFloat) -> Font {
+        header(size, variant: Self.selectedVariant)
+    }
+
     func header(_ size: CGFloat, variant: InterfaceTypographyVariant) -> Font {
         guard let descriptor = headerDescriptors[variant] else {
             return .system(size: size, weight: .bold)
@@ -94,6 +99,11 @@ final class InterfaceTypography {
     func body(_ size: CGFloat, weight: CGFloat = 400) -> Font {
         guard let descriptor = bodyDescriptor else { return .system(size: size) }
         return Font(CTFontCreateWithFontDescriptor(Self.weighted(descriptor, weight: weight), size, nil))
+    }
+
+    func nsFont(_ size: CGFloat, weight: CGFloat = 400) -> NSFont {
+        guard let descriptor = bodyDescriptor else { return .systemFont(ofSize: size) }
+        return CTFontCreateWithFontDescriptor(Self.weighted(descriptor, weight: weight), size, nil) as NSFont
     }
 
     private static func weighted(_ descriptor: CTFontDescriptor, weight: CGFloat) -> CTFontDescriptor {

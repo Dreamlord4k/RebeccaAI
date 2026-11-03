@@ -7,44 +7,51 @@ struct ChatMetricsStrip: View {
     let theme: InterfaceTheme
 
     var body: some View {
+        let typography = InterfaceTypography.shared
+        let label = typography.body(13, weight: 500)
+        let value = typography.body(13)
         let requested = chat.estimatedContextLimit ?? services.settings?.model.contextTokens ?? ModelSettings().contextTokens
-        VStack(alignment: .leading, spacing: 7) {
-            Text("КОНТЕКСТ").font(.system(size: 9, weight: .bold, design: .monospaced))
-            Text(chat.estimatedContext.map { "≈\($0) / \(requested)" } ?? "≈ — / \(requested)")
-                .font(.system(size: 10, design: .monospaced)).monospacedDigit()
-            GeometryReader { geometry in
-                ZStack(alignment: .bottom) {
-                    Rectangle().fill(theme.telemetry.opacity(0.15))
-                    if let estimate = chat.estimatedContext, requested > 0 {
-                        Rectangle().fill(theme.telemetry).frame(height: geometry.size.height * min(1, max(0, CGFloat(estimate) / CGFloat(requested))))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("КОНТЕКСТ").font(label)
+                Text(chat.estimatedContext.map { "≈\($0) / \(requested)" } ?? "≈ — / \(requested)")
+                    .font(value).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                GeometryReader { geometry in
+                    ZStack(alignment: .bottom) {
+                        Rectangle().fill(theme.telemetry.opacity(0.15))
+                        if let estimate = chat.estimatedContext, requested > 0 {
+                            Rectangle().fill(theme.telemetry).frame(height: geometry.size.height * min(1, max(0, CGFloat(estimate) / CGFloat(requested))))
+                        }
                     }
+                }.frame(width: 8).frame(maxHeight: 80)
+                    .accessibilityLabel("Оценка контекста \(chat.estimatedContext.map(String.init) ?? "нет данных") из \(requested)")
+                if let actual = services.runningContextTokens, actual != requested,
+                   services.runningContextModelName == (chat.requestModelName ?? services.settings?.model.name) {
+                    Text("Сервер: \(actual)").font(value).fixedSize(horizontal: false, vertical: true)
                 }
-            }.frame(width: 8).frame(maxHeight: 100)
-                .accessibilityLabel("Оценка контекста \(chat.estimatedContext.map(String.init) ?? "нет данных") из \(requested)")
-            if let actual = services.runningContextTokens, actual != requested,
-               services.runningContextModelName == (chat.requestModelName ?? services.settings?.model.name) {
-                Text("Сервер: \(actual)").font(.system(size: 9, design: .monospaced))
-            }
-            Divider()
-            if chat.busy {
-                Text("ТЕКУЩИЙ").font(.system(size: 9, weight: .bold, design: .monospaced))
-                Text("Вход: \(chat.currentTelemetry?.promptTokens.map(String.init) ?? "—")")
-                Text("Выход: \(chat.currentTelemetry?.generatedTokens.map(String.init) ?? "—")")
-                Text(chat.currentTelemetry?.tokensPerSecond.map { String(format: "%.1f ток/с", $0) } ?? "Измеряется…")
                 Divider()
+                if chat.busy {
+                    Text("ТЕКУЩИЙ").font(label)
+                    Text("Вход: \(chat.currentTelemetry?.promptTokens.map(String.init) ?? "—")").font(value)
+                    Text("Выход: \(chat.currentTelemetry?.generatedTokens.map(String.init) ?? "—")").font(value)
+                    Text(chat.currentTelemetry?.tokensPerSecond.map { String(format: "%.1f ток/с", $0) } ?? "Измеряется…")
+                        .font(value).fixedSize(horizontal: false, vertical: true)
+                    Divider()
+                }
+                Text("ПОСЛ. ОТВЕТ").font(label)
+                Text("Вход: \(chat.lastTelemetry?.promptTokens.map(String.init) ?? "—")").font(value)
+                Text("Выход: \(chat.lastTelemetry?.generatedTokens.map(String.init) ?? "—")").font(value)
+                Text(chat.lastTelemetry?.tokensPerSecond.map { String(format: "%.1f ток/с", $0) } ?? "— ток/с")
+                    .font(value).fixedSize(horizontal: false, vertical: true)
+                ChatSpeedGraph(values: chat.speedHistory).frame(height: 28)
+                    .accessibilityLabel("Скорость по последним ответам")
+                Text("ПО ОТВЕТАМ").font(label)
             }
-            Text("ПОСЛ. ОТВЕТ").font(.system(size: 9, weight: .bold, design: .monospaced))
-            Text("Вход: \(chat.lastTelemetry?.promptTokens.map(String.init) ?? "—")")
-            Text("Выход: \(chat.lastTelemetry?.generatedTokens.map(String.init) ?? "—")")
-            Text(chat.lastTelemetry?.tokensPerSecond.map { String(format: "%.1f ток/с", $0) } ?? "— ток/с")
-            ChatSpeedGraph(values: chat.speedHistory).frame(height: 28)
-                .accessibilityLabel("Скорость по последним ответам")
-            Text("ПО ОТВЕТАМ").font(.system(size: 9, design: .monospaced))
-            Spacer(minLength: 0)
         }
-        .font(.system(size: 10, design: .monospaced)).monospacedDigit()
+        .scrollIndicators(.hidden)
+        .monospacedDigit()
         .foregroundStyle(theme.telemetry)
-        .frame(width: 96, alignment: .leading)
+        .frame(width: 112, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 }

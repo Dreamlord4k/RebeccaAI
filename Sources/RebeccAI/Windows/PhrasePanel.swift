@@ -107,7 +107,7 @@ private struct SpeechBubbleView: View {
     var body: some View {
         Button(action: open) {
             Text(model.text.isEmpty ? " " : model.text)
-                .font(.system(size: 13)).foregroundStyle(.white).lineLimit(2)
+                .font(InterfaceTypography.shared.body(14)).foregroundStyle(.white).lineLimit(2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(.horizontal, 12)
                 .background(theme.background, in: CutCornerShape())

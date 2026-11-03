@@ -7,14 +7,17 @@ struct MascotHUDView: View {
 
     var body: some View {
         let theme = InterfaceTheme(palette: services.characterPalette)
+        let typography = InterfaceTypography.shared
         InterfaceCard(theme: theme, accent: theme.stressAccent(services.stressLevel), glitch: services.interfaceGlitch) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("ТЕЛЕМЕТРИЯ").font(.system(size: 12, weight: .bold, design: .monospaced))
+                Text("ТЕЛЕМЕТРИЯ").font(typography.header(16))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text(services.stressLabel).font(.caption).foregroundStyle(theme.stressAccent(services.stressLevel))
+                        Text(services.stressLabel).font(typography.body(13, weight: 500))
+                            .foregroundStyle(theme.stressAccent(services.stressLevel))
+                            .fixedSize(horizontal: false, vertical: true)
                         if !services.quietStatus.isEmpty {
-                            Text(services.quietStatus).font(.system(size: 10, design: .monospaced))
+                            Text(services.quietStatus).font(typography.body(13))
                                 .foregroundStyle(theme.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         gauge("CPU", metrics.cpu, ratio: metrics.cpuRatio, samples: metrics.history.samples, value: \.cpu)
@@ -23,7 +26,7 @@ struct MascotHUDView: View {
                         row("RAM модели", metrics.modelRAM)
                             .accessibilityLabel("RAM модели: \(metrics.modelRAM). \(metrics.modelProcessDetail)")
                         if !metrics.modelMemoryEstimate.isEmpty {
-                            Text(metrics.modelMemoryEstimate).font(.system(size: 9, design: .monospaced))
+                            Text(metrics.modelMemoryEstimate).font(typography.body(13))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         row("Температура", "Нет данных")
@@ -31,7 +34,7 @@ struct MascotHUDView: View {
                         row("GPU (общий)", metrics.gpu).accessibilityLabel("\(metrics.gpuDetail)")
                         gauge("RAM", metrics.memory, ratio: metrics.memoryRatio, samples: metrics.history.samples, value: \.memory)
                         gauge("Диск занято", metrics.disk, ratio: metrics.diskRatio, samples: metrics.history.samples, value: \.disk)
-                        Text("Графики — последние 60 с").font(.system(size: 9))
+                        Text("Графики — последние 60 с").font(typography.body(13))
                     }
                 }
                 Divider()
@@ -78,10 +81,11 @@ struct MascotHUDView: View {
 
     private func row(_ name: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(name)
+            Text(name).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Text(value).monospacedDigit().multilineTextAlignment(.trailing)
-        }.font(.system(size: 11, design: .monospaced))
+                .fixedSize(horizontal: false, vertical: true)
+        }.font(InterfaceTypography.shared.body(13))
     }
 }
 

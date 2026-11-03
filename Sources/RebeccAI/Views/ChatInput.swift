@@ -14,7 +14,7 @@ struct ChatInput: NSViewRepresentable {
         view.frame = NSRect(x: 0, y: 0, width: 200, height: 42)
         view.autoresizingMask = [.width]
         view.delegate = context.coordinator
-        view.font = .systemFont(ofSize: 13)
+        view.font = InterfaceTypography.shared.nsFont(InterfaceTypeScale.input)
         view.isRichText = false
         view.drawsBackground = false
         view.textColor = .white

@@ -79,7 +79,7 @@ struct InterfaceButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 11, weight: .medium))
+            .font(InterfaceTypography.shared.body(13, weight: 500))
             .padding(.horizontal, 9).padding(.vertical, 6)
             .foregroundStyle(color)
             .background(color.opacity(configuration.isPressed ? 0.25 : 0.10), in: CutCornerShape(cut: 5))

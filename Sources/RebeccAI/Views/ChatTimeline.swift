@@ -18,6 +18,7 @@ struct ChatTimeline: View {
     @StateObject private var scroll = ChatScrollState()
 
     var body: some View {
+        let typography = InterfaceTypography.shared
         GeometryReader { geometry in
             ScrollViewReader { proxy in
                 ScrollView {
@@ -25,7 +26,7 @@ struct ChatTimeline: View {
                         if let announcement = chat.announcement {
                             InterfaceCard(theme: theme) {
                                 HStack(alignment: .top) {
-                                    Text(announcement).font(.callout).textSelection(.enabled)
+                                    Text(announcement).font(typography.body(14)).textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     Button { chat.announcement = nil } label: { Image(systemName: "xmark") }
                                         .buttonStyle(.plain).accessibilityLabel("Скрыть фразу")
@@ -35,7 +36,7 @@ struct ChatTimeline: View {
                         ForEach(chat.lines) { line in lineView(line) }
                         if !status.isEmpty {
                             InterfaceCard(theme: theme, glitch: glitch) {
-                                Text(status).font(.caption).textSelection(.enabled)
+                                Text(status).font(typography.body(13)).textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
@@ -45,7 +46,7 @@ struct ChatTimeline: View {
                         if let request = approvals.inlineRequest {
                             ApprovalView(request: request, allow: { approvals.allowInline() },
                                          cancel: { approvals.cancelInline() }, compact: true, theme: theme)
-                                .frame(height: 260)
+                                .frame(height: 300)
                                 .background(theme.background, in: CutCornerShape())
                                 .overlay(InterfaceBorder(color: theme.danger, secondary: theme.secondary, glitch: glitch))
                         }
@@ -68,6 +69,7 @@ struct ChatTimeline: View {
                     .onChange(of: chat.intentChoice) { if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
             }
         }
+        .font(typography.body(14))
     }
 
     @ViewBuilder private var choiceCards: some View {
@@ -110,13 +112,13 @@ struct ChatTimeline: View {
     @ViewBuilder private func lineView(_ line: ChatLine) -> some View {
         if line.role == "Инструмент" {
             InterfaceCard(theme: theme, glitch: glitch) {
-                Text("ИНСТРУМЕНТ · \(line.text)").font(.caption).textSelection(.enabled)
+                Text("ИНСТРУМЕНТ · \(line.text)").font(InterfaceTypography.shared.body(13)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {
             HStack {
                 if line.role == "Вы" { Spacer(minLength: 24) }
-                Text(line.text).font(.callout).textSelection(.enabled).padding(9)
+                Text(line.text).font(InterfaceTypography.shared.body(InterfaceTypeScale.chat)).textSelection(.enabled).padding(9)
                     .background((line.role == "Вы" ? theme.secondary : theme.primary).opacity(0.18), in: CutCornerShape(cut: 6))
                 if line.role != "Вы" { Spacer(minLength: 24) }
             }

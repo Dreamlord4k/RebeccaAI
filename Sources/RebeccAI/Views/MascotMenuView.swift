@@ -10,10 +10,11 @@ struct MascotMenuView: View {
 
     var body: some View {
         let theme = InterfaceTheme(palette: services.characterPalette)
+        let typography = InterfaceTypography.shared
         let inputEmpty = chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Чат").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Чат").font(typography.header(18)).frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(ChatDragHandle { phase, point in windowState.drag?(phase, point) })
                     .contextMenu { Button("Новый чат") { chat.newChat() } }
                 Spacer()
@@ -29,15 +30,15 @@ struct MascotMenuView: View {
                 ChatTimeline(chat: chat, approvals: approvals, theme: theme, status: services.status, glitch: services.interfaceGlitch)
             }
             if !chat.message.isEmpty {
-                Text(chat.message).font(.caption).foregroundStyle(.secondary)
+                Text(chat.message).font(typography.body(13)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if chat.canRetry { Button("Повторить запрос") { chat.retry() }.font(.caption) }
+            if chat.canRetry { Button("Повторить запрос") { chat.retry() }.font(typography.body(13)) }
             HStack(alignment: .bottom) {
                 ZStack(alignment: .topLeading) {
                     ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss)
                     if chat.input.isEmpty {
-                        Text("Напишите сообщение").font(.callout).foregroundStyle(.secondary)
+                        Text("Напишите сообщение").font(typography.body(InterfaceTypeScale.input)).foregroundStyle(.secondary)
                             .padding(.leading, 9).padding(.top, 5).allowsHitTesting(false)
                     }
                 }.frame(minHeight: 42, maxHeight: 72)
@@ -50,6 +51,7 @@ struct MascotMenuView: View {
                 }
             }
         }
+        .font(typography.body(14))
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {

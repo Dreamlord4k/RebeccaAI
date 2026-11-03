@@ -27,30 +27,32 @@ struct ApprovalView: View {
 
     var body: some View {
         let colors = theme ?? InterfaceTheme(palette: nil)
+        let typography = InterfaceTypography.shared
         VStack(alignment: .leading, spacing: compact ? 6 : 14) {
-            Text("Подтвердите действие").font(compact ? .headline : .title2.weight(.semibold))
+            Text("Подтвердите действие").font(typography.header(compact ? 16 : 18))
             if compact {
                 ScrollView {
-                    Text(compactPreview).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    Text(compactPreview).font(typography.body(13)).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                }.frame(height: 36)
+                }.frame(height: 40)
             } else {
-                Text(request.preview).font(.headline).textSelection(.enabled)
+                Text(request.preview).font(typography.body(16)).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if request.risk == .shell, case let .string(explanation)? = request.arguments["explanation"] {
                 ScrollView {
-                    Text("Объяснение: \(explanation)").font(.callout).textSelection(.enabled)
+                    Text("Объяснение: \(explanation)").font(typography.body(14)).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(height: compact ? 32 : 64)
+                }.frame(height: compact ? 36 : 64)
             }
             ScrollView {
-                Text(origin).font(compact ? .caption : .callout).textSelection(.enabled)
+                Text(origin).font(typography.body(13)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            }.frame(height: compact ? 46 : 64)
+            }.frame(height: compact ? 50 : 64)
             Text("Функция: \(request.name) · \(request.risk == .shell ? "команда" : "изменение")")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(typography.body(13)).foregroundStyle(.secondary)
             ScrollView {
-                Text(arguments).font(.system(.body, design: .monospaced))
+                Text(arguments).font(typography.body(13))
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(10).background(.quaternary, in: CutCornerShape(cut: 6))

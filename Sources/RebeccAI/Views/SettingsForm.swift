@@ -8,8 +8,9 @@ struct SettingsForm: View {
     let selection: ControlSection
 
     var body: some View {
+        let typography = InterfaceTypography.shared
         Form {
-            if selection == .character { Section("Персонаж") {
+            if selection == .character { Section(header: Text("Персонаж").font(typography.header(16))) {
                 HStack {
                     Text("Живость")
                     Slider(value: Binding(
@@ -22,15 +23,15 @@ struct SettingsForm: View {
                 Text("Как к вам обращаться — через запятую или по одному на строку")
                 TextEditor(text: $model.userNames).frame(minHeight: 60)
                 Text("Персонаж будет выбирать обращение по ситуации; поле можно оставить пустым.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(.secondary)
                 error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
                 TextField("ID пака персонажа (необязательно)", text: $model.characterID)
             }
             }
-            if selection == .sites { Section("Сайты") {
+            if selection == .sites { Section(header: Text("Сайты").font(typography.header(16))) {
                 Toggle("Искать адреса в истории браузеров", isOn: $model.browserHistoryEnabled)
                 Text("Поиск по запросу в локальной истории Chrome, Firefox и Safari. Выбор адреса остаётся за вами; доступ к некоторым файлам может требовать разрешения macOS.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(.secondary)
                 Text("Адреса сайтов")
                 ForEach($model.aliasEntries) { $entry in
                     HStack {
@@ -44,7 +45,7 @@ struct SettingsForm: View {
                 error("siteAliases", "Проверьте названия, повторы и адреса HTTP(S).")
             }
             }
-            if selection == .model { Section("Локальная модель") {
+            if selection == .model { Section(header: Text("Локальная модель").font(typography.header(16))) {
                 Toggle("Манера персонажа в разговоре", isOn: $model.conversationPersonaEnabled)
                 TextField("Имя модели", text: $model.draft.model.name)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")
@@ -81,17 +82,17 @@ struct SettingsForm: View {
                     }
                 }
                 if !model.modelMessage.isEmpty {
-                    Text(model.modelMessage).font(.caption).foregroundStyle(.secondary)
+                    Text(model.modelMessage).font(typography.body(13)).foregroundStyle(.secondary)
                 }
             }
             }
-            if selection == .quiet { Section("Тихий режим") {
+            if selection == .quiet { Section(header: Text("Тихий режим").font(typography.header(16))) {
                 Toggle("Включить тихий режим", isOn: $model.draft.quiet.enabled)
                 Toggle("Не отвлекать в полноэкранных приложениях", isOn: $model.draft.quiet.fullscreen)
                 Text(model.fullscreenAccess
                      ? "Доступ к определению полного экрана разрешён. Неизвестное состояние не включает тихий режим."
                      : "Проверка полного экрана недоступна без «Универсального доступа» macOS. Неизвестное состояние не включает тихий режим; явные Bundle ID ниже продолжают работать.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Запросить доступ") { FullscreenAccess.request(); model.fullscreenAccess = FullscreenAccess.isTrusted }
@@ -102,13 +103,13 @@ struct SettingsForm: View {
                 error("quiet.bundleIds", "Допускается до 100 идентификаторов длиной до 200 символов.")
             }
             }
-            if selection == .obsidian { Section("Obsidian") {
+            if selection == .obsidian { Section(header: Text("Obsidian").font(typography.header(16))) {
                 TextField("Абсолютный путь к хранилищу", text: $model.draft.obsidian.vaultPath)
                 error("obsidian.vaultPath", "Укажите существующую абсолютную папку или оставьте поле пустым.")
                 HStack {
                     Button("Выбрать папку…") { chooseVaultFolder() }
                     Text("Путь и имя проверяются вместе.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(typography.body(13)).foregroundStyle(.secondary)
                 }
                 TextField("Имя хранилища", text: $model.draft.obsidian.vaultName)
                 error("obsidian.vaultName", "Укажите имя хранилища вместе с путём (до 200 символов).")
@@ -116,37 +117,37 @@ struct SettingsForm: View {
                 error("obsidian.dailyFolder", "Укажите относительную папку без . и .. или оставьте поле пустым.")
             }
             }
-            if selection == .system { Section("Система") {
+            if selection == .system { Section(header: Text("Система").font(typography.header(16))) {
                 TextField("Горячая клавиша буфера (S7, пока не активна)", text: $model.draft.hotkeys.clipboard)
                     .disabled(true)
                 Text("Регистрация горячей клавиши появится в S7; сейчас значение только сохраняется.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(.secondary)
                 error("hotkeys.clipboard", "Укажите сочетание длиной до 100 символов.")
                 Toggle("Экономить энергию на батарее", isOn: $model.draft.energy.enabled)
                 Toggle("Разрешать команды чтения без подтверждения", isOn: $model.draft.allowReadOnlyShellWithoutConfirmation)
                 Text("Только строго ограниченные команды ls, ps, df и mdfind; остальные требуют подтверждения.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(typography.body(13)).foregroundStyle(.secondary)
             }
             }
-            if selection == .journal { Section("Журнал функций") {
+            if selection == .journal { Section(header: Text("Журнал функций").font(typography.header(16))) {
                 if !tools.logError.isEmpty { Text(tools.logError).foregroundStyle(.red) }
                 HStack {
                     Button("Экспорт журнала…") { exportJournal() }
                     Button("Очистить журнал") { confirmClearJournal() }
                 }
                 if !model.journalMessage.isEmpty {
-                    Text(model.journalMessage).font(.caption).foregroundStyle(.secondary)
+                    Text(model.journalMessage).font(typography.body(13)).foregroundStyle(.secondary)
                 }
                 if !tools.registryDiagnostics.isEmpty {
-                    Text("Диагностика реестра инструментов:").font(.caption).foregroundStyle(.yellow)
+                    Text("Диагностика реестра инструментов:").font(typography.body(13)).foregroundStyle(.yellow)
                     ForEach(Array(tools.registryDiagnostics.enumerated()), id: \.offset) { _, line in
-                        Text(line).font(.caption).textSelection(.enabled)
+                        Text(line).font(typography.body(13)).textSelection(.enabled)
                     }
                 }
                 if tools.entries.isEmpty { Text("Вызовов пока нет.").foregroundStyle(.secondary) }
                 ForEach(tools.entries) { entry in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(entry.timestamp.formatted()) · \(entry.name)").font(.headline)
+                        Text("\(entry.timestamp.formatted()) · \(entry.name)").font(typography.body(14, weight: 500))
                         Text("Аргументы: \(entry.arguments)").textSelection(.enabled)
                         Text("Результат: \(outcome(entry.outcome))").textSelection(.enabled)
                     }
@@ -154,6 +155,7 @@ struct SettingsForm: View {
                 Button("Обновить журнал") { Task { await tools.refresh() } }
             } }
         }
+        .font(typography.body(14))
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .disabled(selection != .journal && (model.busy || model.readOnly))
@@ -216,7 +218,10 @@ struct SettingsForm: View {
     }
 
     @ViewBuilder private func error(_ field: String, _ text: String) -> some View {
-        if model.errors.contains(field) { Text(text).font(.caption).foregroundStyle(.red) }
+        if model.errors.contains(field) {
+            Text(text).font(InterfaceTypography.shared.body(13)).foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func outcome(_ value: String) -> String {

@@ -8,18 +8,20 @@ struct ControlView: View {
 
     var body: some View {
         let theme = InterfaceTheme(palette: tools.characterPalette)
+        let typography = InterfaceTypography.shared
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "sparkle").foregroundStyle(theme.stressAccent(tools.stressLevel))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ЦЕНТР УПРАВЛЕНИЯ").font(.system(size: 16, weight: .bold, design: .monospaced))
-                    Text("RebeccAI · локальный помощник").font(.caption).foregroundStyle(.secondary)
+                    Text("ЦЕНТР УПРАВЛЕНИЯ").font(typography.header(18))
+                    Text("RebeccAI · локальный помощник").font(typography.body(13)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(tools.settings?.model.name ?? "Модель не выбрана")
-                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(theme.telemetry)
-                    Text(tools.stressLabel).font(.caption).foregroundStyle(theme.stressAccent(tools.stressLevel))
+                        .font(typography.body(13).monospacedDigit()).foregroundStyle(theme.telemetry)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(tools.stressLabel).font(typography.body(13)).foregroundStyle(theme.stressAccent(tools.stressLevel))
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
@@ -32,7 +34,7 @@ struct ControlView: View {
                 }
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("РАЗДЕЛЫ").font(.system(size: 10, weight: .bold, design: .monospaced))
+                    Text("РАЗДЕЛЫ").font(typography.body(13, weight: 500))
                         .foregroundStyle(theme.telemetry).padding(.bottom, 7)
                     ForEach(ControlSection.allCases) { section in
                         navigationButton(section, theme: theme)
@@ -45,17 +47,18 @@ struct ControlView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text(navigation.selection.title.uppercased())
-                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                            .font(typography.header(16))
                             .foregroundStyle(theme.primary)
                         Spacer()
                         Text("НАСТРОЙКИ / \(navigation.selection.title.uppercased())")
-                            .font(.system(size: 9, design: .monospaced)).foregroundStyle(theme.telemetry)
+                            .font(typography.body(13)).foregroundStyle(theme.telemetry)
                     }.padding(.horizontal, 18).padding(.top, 16)
                     SettingsForm(model: model, tools: tools, selection: navigation.selection)
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
                         if !model.message.isEmpty {
-                            Text(model.message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text(model.message).font(typography.body(13)).foregroundStyle(.secondary)
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         }
                         HStack {
                             if model.readOnly {
@@ -75,6 +78,7 @@ struct ControlView: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .font(typography.body(14))
         .foregroundStyle(.white)
         .background {
             ZStack {
@@ -91,7 +95,7 @@ struct ControlView: View {
         return Button { navigation.selection = section } label: {
             HStack(spacing: 8) {
                 Image(systemName: section.icon).frame(width: 16)
-                Text(section.title).font(.system(size: 12, weight: selected ? .semibold : .regular))
+                Text(section.title).font(InterfaceTypography.shared.body(14, weight: selected ? 500 : 400))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 9).padding(.vertical, 8)
