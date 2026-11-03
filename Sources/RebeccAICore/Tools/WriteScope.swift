@@ -89,7 +89,7 @@ public struct WriteScope: Sendable, Equatable {
         for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             let preceding = max(0, match.range.location - 32)
             let beforeAction = segment(in: ns, from: preceding, to: match.range.location)
-            if beforeAction.range(of: #"(?i)(?:^|[^\p{L}])не\s+$"#, options: .regularExpression) != nil { continue }
+            if beforeAction.range(of: #"(?i)(?:^|[^\p{L}])(?:не|нет)\s+(?:(?:надо|нужно|стоит|хочу)\s+)?(?:(?:ты|вы)\s+)?$"#, options: .regularExpression) != nil { continue }
             let previousAction = actions.last { $0.upperBound <= match.range.location }
             let clauseStart = previousAction?.upperBound ?? 0
             let clauseEnd = actions.first { $0.location >= match.range.upperBound }?.location ?? ns.length
