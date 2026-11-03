@@ -1,8 +1,9 @@
 import Foundation
 
 public enum DialogueOverlap {
-    private static let expression = try! NSRegularExpression(pattern: #"[\p{L}\p{N}]+"#)
+    private static let expression = try? NSRegularExpression(pattern: #"[\p{L}\p{N}]+"#)
     private static func words(_ text: String) -> [String] {
+        guard let expression else { return [] }
         let value = text.lowercased() as NSString
         return expression.matches(in: value as String, range: NSRange(location: 0, length: value.length)).map { value.substring(with: $0.range) }
     }

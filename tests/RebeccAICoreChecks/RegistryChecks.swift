@@ -30,8 +30,6 @@ func registryChecks() async -> [(String, Bool)] {
         ("schema comes from parameter description", function?["name"] as? String == "fixture"
             && count?["type"] as? String == "integer" && count?["maximum"] as? Double == 5
             && parameters?["required"] as? [String] == ["count"]),
-        ("menu uses same tool definition", registry.menuItems.first?.fields.first?.label == "Количество"
-            && registry.menuItems.first?.fields.first?.type == .integer),
         ("validated argument reaches handler", output == .integer(3)),
         ("invalid arguments rejected", missing && outside && extra),
         ("duplicate tools disabled", duplicate.tools.isEmpty && !duplicate.diagnostics.isEmpty),

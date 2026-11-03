@@ -6,7 +6,7 @@ func conversationChecks() -> [(String, Bool)] {
     for i in 0..<14 {
         try? history.append([OllamaMessage(role: "user", content: "question \(i)"), OllamaMessage(role: "assistant", content: "answer \(i)")])
     }
-    let capped = history.turns.count == 12 && history.turns.first?.first?.content == "question 2" && history.visibleMessages.count == 24 && history.visibleMessages.first?.content == "question 2"
+    let capped = history.turns.count == 12 && history.turns.first?.first?.content == "question 2" && history.turns.count == 12 && history.turns.first?.first?.content == "question 2"
     let invalid = (try? ConversationHistory.validateUserText("  ")) == nil &&
         (try? ConversationHistory.validateUserText(String(repeating: "x", count: 4001))) == nil
     let system = ConversationPrompt.system(speechStyle: "Сухая ирония")

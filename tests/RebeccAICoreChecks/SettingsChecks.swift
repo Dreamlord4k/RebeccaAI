@@ -69,7 +69,7 @@ func settingsChecks() -> [(String, Bool)] {
         ("user names normalize and persist", normalizedNames && savedNames),
         ("user names have a limit and appear in prompt", tooMany.validationErrors().contains("userNames") && prompt.contains("Арсений")),
         ("settings defaults are valid and safe", defaults.validationErrors().isEmpty && !defaults.showOverFullscreen
-            && !defaults.allowReadOnlyShellWithoutConfirmation && !defaults.generatedPhrases),
+            && !defaults.allowReadOnlyShellWithoutConfirmation),
         ("conversation persona setting persists", savedPersonaOff?.conversationPersonaEnabled == false),
         ("settings round trip preserves values", roundTrip == defaults),
         ("old settings retain 120 second timeout defaults", migrated?.model.requestTimeoutSeconds == 120 && migrated?.model.toolTimeoutSeconds == 120),

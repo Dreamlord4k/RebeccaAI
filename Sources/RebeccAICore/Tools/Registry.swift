@@ -25,32 +25,9 @@ public struct ToolRegistry: Sendable {
 
     public static var builtins: ToolRegistry { ToolRegistry(GeneratedToolRegistry.tools) }
 
-    public var menuItems: [ToolFormDescriptor] {
-        tools.values.map(\.definition).sorted { $0.name < $1.name }.compactMap { definition in
-            guard let ui = definition.ui else { return nil }
-            return ToolFormDescriptor(name: definition.name, title: ui.title, fields: definition.fields.map {
-                ToolFormField(name: $0.name, label: ui.fieldLabels[$0.name] ?? $0.name,
-                              type: $0.type, required: $0.required)
-            })
-        }
-    }
-
     public var ollamaSchemas: [ToolValue] {
         tools.values.map(\.definition).sorted { $0.name < $1.name }.map(\.ollamaSchema)
     }
-}
-
-public struct ToolFormDescriptor: Sendable {
-    public let name: String
-    public let title: String
-    public let fields: [ToolFormField]
-}
-
-public struct ToolFormField: Sendable {
-    public let name: String
-    public let label: String
-    public let type: ToolFieldType
-    public let required: Bool
 }
 
 extension ToolDefinition {

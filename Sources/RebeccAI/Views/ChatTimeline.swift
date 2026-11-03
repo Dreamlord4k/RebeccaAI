@@ -57,15 +57,15 @@ struct ChatTimeline: View {
                     }.frame(maxWidth: .infinity)
                 }.coordinateSpace(name: "chat-scroll").scrollIndicators(.visible)
                     .onPreferenceChange(ChatBottomKey.self) { scroll.followsBottom = $0 <= geometry.size.height + 28 }
-                    .onChange(of: chat.lines.count) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
-                    .onChange(of: status) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
-                    .onChange(of: chat.streamedText) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
-                    .onChange(of: approvals.inlineRequest?.id) { id in
+                    .onChange(of: chat.lines.count) { if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: status) { if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: chat.streamedText) { if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: approvals.inlineRequest?.id) { _, id in
                         if id != nil { DispatchQueue.main.async { proxy.scrollTo("bottom", anchor: .bottom) } }
                     }
-                    .onChange(of: chat.websiteChoice != nil) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
-                    .onChange(of: chat.applicationChoice != nil) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
-                    .onChange(of: chat.intentChoice) { _ in if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: chat.websiteChoice != nil) { if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: chat.applicationChoice != nil) { if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: chat.intentChoice) { if scroll.followsBottom { proxy.scrollTo("bottom", anchor: .bottom) } }
             }
         }
     }

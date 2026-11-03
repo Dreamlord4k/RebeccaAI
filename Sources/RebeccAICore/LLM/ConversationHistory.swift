@@ -16,10 +16,6 @@ public struct ConversationHistory: Sendable {
     public private(set) var turns: [[OllamaMessage]] = []
     public init() {}
 
-    public var visibleMessages: [OllamaMessage] {
-        turns.flatMap { turn in [turn.first, turn.last].compactMap { $0 } }
-    }
-
     public static func validateUserText(_ text: String) throws {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 4000 else {
             throw ConversationError.inputTooLong

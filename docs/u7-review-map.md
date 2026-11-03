@@ -93,26 +93,26 @@
 | P2-40 | U7.1.23 | Русская причина + код + состояние вместо одного String(describing:). **U7.1.23 PASS** (validation#u7123). |
 | P2-41 | U7.1.24 | Локальные clear/export по явному действию. **U7.1.24 PASS** (validation#u7124). |
 | P2-42 | U7.1.23 | Registry diagnostics видны в центре/журнале. **U7.1.23 PASS** (validation#u7123). |
-| P2-43 | U7.1.30 | Usage audit списка legacy; remove/wire/document, не удалять нужные migrations. |
-| P2-44 | U7.1.30 | README/AGENTS актуальны; DECISIONS/validation исторические, новые записи уточняют старые. |
+| P2-43 | U7.1.30 | Usage audit списка legacy; remove/wire/document, не удалять нужные migrations. **U7.1.30 PASS** (validation#u7130); open_app/write_txt оставлены как legacy-контракты. |
+| P2-44 | U7.1.30 | README/AGENTS актуальны; DECISIONS/validation исторические, новые записи уточняют старые. **U7.1.30 PASS** (validation#u7130). |
 | P2-45 | U7.1.29 | Stale resources удаляются только из целевого build bundle. **U7.1.29 PASS** (validation#u7129). |
 | P2-46 | U7.1.29 | Offline Python в check.sh, live отдельный явный запуск с checkpoint. **U7.1.29 PASS** (validation#u7129). |
 | P2-47 | U7.1.01, U7.1.03, U7.1.04 | Проверять настоящий Runner; fake внешние порты не навязывают более строгую policy. **U7.1.03/04 PASS**: write scope и open-file policy проверены на production ToolRunner. |
 | P2-48 | U7.1.02–U7.1.11, U7.1.19, U7.1.31 | Регрессия каждого перечисленного случая с проверкой результатов, не только имён tools. **U7.1.02/03/04/05/07/08/09/10/11/12/19 PASS** для своих случаев; остальные — по задачам. |
-| P3-01 | U7.1.30 | onChange обновить для deployment target, релевантный UI build без этих warnings. |
+| P3-01 | U7.1.30 | onChange обновить для deployment target, релевантный UI build без этих warnings. **U7.1.30 PASS** (validation#u7130). |
 | P3-02 | U7.1.05 | Keypad Enter с Shift/marked text. **U7.1.05 PASS** (validation#u7105). |
 | P3-03 | U7.1.05 | Внешние text updates сохраняют selection и IME, если не новый документ. **U7.1.05 PASS**; ручная проверка SwiftUI-ленты остаётся. |
 | P3-04 | U7.1.24 | Check Ollama/unload с offline/busy состояниями. **U7.1.24 PASS** (validation#u7124). |
 | P3-05 | U7.1.29 | Bundle version fields из одного источника. **U7.1.29 PASS** (validation#u7129). |
-| P3-06 | U7.1.30 | Убрать try! клиента, предоставить recoverable initialization error. |
-| P3-07 | U7.1.30 | Удалить неиспользуемый MenuPlacement вместе с ложным тестом; реальный PanelPlacement оставить. |
-| P3-08 | U7.1.30 | Fallback цвета при отсутствии пака описать как fallback; не хардкодить Ребекку. |
+| P3-06 | U7.1.30 | Убрать try! клиента, предоставить recoverable initialization error. **U7.1.30 PASS** (validation#u7130). |
+| P3-07 | U7.1.30 | Удалить неиспользуемый MenuPlacement вместе с ложным тестом; реальный PanelPlacement оставить. **U7.1.30 PASS** (validation#u7130). |
+| P3-08 | U7.1.30 | Fallback цвета при отсутствии пака описать как fallback; не хардкодить Ребекку. **U7.1.30 PASS** (validation#u7130). |
 | P3-09 | U7.2.08 | Один scanline layer на поверхность, не на каждое сообщение. |
 | P3-10 | U7.2.06 | Bubble deadline учитывает sleep/hover, не искусственное min(dt). |
 | P3-11 | U7.1.23 | Усечение журналируемого текста помечено; confirmation с полным содержимым. **U7.1.23 PASS** (validation#u7123). |
 | P3-12 | U7.1.16 | Повреждённое native state пробует валидное legacy, исходник сохраняется. **U7.1.16 PASS** по коду; ручной fixture не проверялся. |
 | P3-13 | U7.1.12 | Negative cache inaccessible с TTL/инвалидацией, без вечного подавления изменений. **U7.1.12 PASS** (validation#u7112). |
-| P3-14 | U7.1.30 | WAL — существующее ограничение, не обещать свежесть; sqlite backup/новые разрешения отдельное решение. |
+| P3-14 | U7.1.30 | WAL — существующее ограничение, не обещать свежесть; sqlite backup/новые разрешения отдельное решение. **U7.1.30 PASS** для документации (validation#u7130). |
 | P3-15 | U7.1.29 | Явный preflight Apple Silicon/CLT, не расширять поддержку на Intel. **U7.1.29 PASS** (validation#u7129). |
 | P3-16 | U7.1.01, U7.1.30 | .superdesign уже ignored; review/s5-acceptance — пользовательские untracked, не удалять/коммитить без просьбы. |
 

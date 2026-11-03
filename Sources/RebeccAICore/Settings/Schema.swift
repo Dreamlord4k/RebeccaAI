@@ -14,7 +14,6 @@ public struct Settings: Codable, Equatable, Sendable {
     public var hotkeys = HotkeySettings()
     public var energy = EnergySettings()
     public var allowReadOnlyShellWithoutConfirmation = false
-    public var generatedPhrases = false
     public var conversationPersonaEnabled: Bool? = nil
     public var browserHistoryEnabled: Bool? = nil
     public var characterId: String? = nil

@@ -127,6 +127,8 @@ final class MascotView: NSView {
             NSGraphicsContext.restoreGraphicsState()
             return
         }
+        // Neutral fallback silhouette only when the pack has no sprite; normal
+        // rendering uses the pack palette. These colors are not a character identity.
         let path = silhouette()
         NSColor(calibratedRed: 0.07, green: 0.20, blue: 0.26, alpha: 0.95).setFill()
         path.fill()

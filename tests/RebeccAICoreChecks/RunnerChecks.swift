@@ -95,7 +95,7 @@ func runnerChecks() async -> [(String, Bool)] {
     let outcome = try? await invocation.value
     let approvedArgs = await approval.requests.first?.arguments
     let recorded = await RunnerProbe.shared.values
-    let secondOutcome = try? await runner.invoke(name: "write_fixture", arguments: changed, source: .text)
+    let secondOutcome = try? await runner.invoke(name: "write_fixture", arguments: changed, source: .ui)
     let approvalCount = await approval.requests.count
 
     let denied = ToolRunner(registry: registry, approver: TestApprover(answer: false), audit: TestAudit())

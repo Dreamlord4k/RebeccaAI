@@ -32,7 +32,13 @@ final class ToolServices: ObservableObject {
     var dialogueExamples: [CharacterDialogueExample]?
 
     init(logFile: URL? = nil) {
-        let model = try! OllamaClient()
+        let model: OllamaClient
+        if let created = try? OllamaClient() {
+            model = created
+        } else {
+            NSLog("RebeccAI: local Ollama client initialization failed; using a recoverable transport.")
+            model = OllamaClient(trustedTransport: LocalOllamaTransport())
+        }
         self.model = model
         self.coordinator = OllamaCoordinator(model: model)
         let log = ToolLog(file: logFile ?? AppStoragePaths.file("tool-log.json"))

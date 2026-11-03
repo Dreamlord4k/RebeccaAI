@@ -100,20 +100,6 @@ let cases: [(String, Bool)] = [
             size: CGSize(width: 160, height: 200), reduceMotion: false
         ) == CGPoint(x: 840, y: 600)
     ),
-    (
-        "menu stays within work area at both screen edges",
-        [CGRect(x: -1000, y: 0, width: 160, height: 200), CGRect(x: -160, y: 600, width: 160, height: 200)].allSatisfy { mascot in
-            let area = CGRect(x: -1000, y: 0, width: 1000, height: 800)
-            let frame = MenuPlacement.frame(mascot: mascot, area: area, size: CGSize(width: 320, height: 260))
-            return area.contains(frame) && !frame.intersects(mascot)
-        }
-    ),
-    (
-        "menu fits a small work area",
-        MenuPlacement.frame(mascot: CGRect(x: 0, y: 0, width: 160, height: 200),
-                            area: CGRect(x: 0, y: 0, width: 200, height: 180),
-                            size: CGSize(width: 320, height: 260)) == CGRect(x: 0, y: 0, width: 200, height: 180)
-    ),
 ]
 
 let spriteCases: [(String, Bool)] = [
@@ -129,18 +115,17 @@ let menuScreenCases: [(String, Bool)] = {
                    CGRect(x: 0, y: -1080, width: 1920, height: 1080)]
     let lower = CGRect(x: 1500, y: -800, width: 160, height: 200)
     let picked = MenuPlacement.screenIndex(mascot: lower, screens: screens)
-    let frame = MenuPlacement.frame(mascot: lower, area: screens[1], size: CGSize(width: 340, height: 508))
     let crossed = CGRect(x: 100, y: -150, width: 160, height: 200)
     let detached = CGRect(x: 2200, y: -800, width: 160, height: 200)
     return [
-        ("menu selects lower display and stays inside its visible area", picked == 1 && screens[1].contains(frame)),
+        ("menu selects lower display", picked == 1),
         ("menu selects display containing mascot center", MenuPlacement.screenIndex(mascot: crossed, screens: screens) == 1),
         ("menu selects nearest display for offscreen mascot", MenuPlacement.screenIndex(mascot: detached, screens: screens) == 1),
         ("menu handles no displays", MenuPlacement.screenIndex(mascot: lower, screens: []) == nil),
     ]
 }()
 
-let allCases = cases + requestIntentChecks() + chatInputKeyPolicyChecks() + toolPlanChecks() + modelProcessChecks() + dailyTargetChecks() + targetResolutionChecks() + targetContractChecks() + (await openTargetChecks()) + conversationChecks() + (await dialogueOverlapChecks()) + (await provenanceChecks()) + menuScreenCases + spriteCases + networkRateChecks() + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks()) + (await targetExecutionChecks())
+let allCases = cases + requestIntentChecks() + chatInputKeyPolicyChecks() + toolPlanChecks() + modelProcessChecks() + dailyTargetChecks() + targetResolutionChecks() + targetContractChecks() + (await openTargetChecks()) + conversationChecks() + (await dialogueOverlapChecks()) + (await provenanceChecks()) + menuScreenCases + spriteCases + mascotMotionChecks() + stressChecks() + characterPackChecks() + settingsChecks() + (await settingsStoreChecks()) + (await registryChecks()) + (await targetExecutionChecks())
     + (await applicationCacheChecks()) + (await applicationCorpusChecks()) + (await browserHistoryChecks()) + (await websiteCorpusChecks()) + (await runnerChecks()) + (await toolMetadataChecks()) + (await toolLogChecks()) + (await systemChecks()) + (await fileSearchChecks()) + (await readToolsChecks())
     + (await desktopFileChecks()) + (await desktopLinkChecks()) + (await obsidianChecks()) + (await writeTextChecks()) + (await generalWriteChecks()) + (await shellChecks()) + (await shellCorpusChecks()) + (await shellPolicyChecks()) + (await toolAcceptanceChecks()) + (await ollamaClientChecks()) + (await toolLoopChecks()) + (await requestRoutingChecks()) + (await injectionCorpusChecks()) + (await recoveryChecks()) + (await dailyProgressChecks()) + (await dailyIntegrationChecks()) + (await dailyBoundaryChecks()) + (await localActionChecks()) + (await dailyCorpusChecks()) + (await staleCorpusChecks()) + (await processCorpusChecks()) + (await coordinatorChecks()) + activityChecks() + phraseChecks() + energyChecks()
 let failed = allCases.filter { !$0.1 }

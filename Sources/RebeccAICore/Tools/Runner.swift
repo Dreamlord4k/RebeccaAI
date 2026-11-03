@@ -1,7 +1,7 @@
 import Dispatch
 import Foundation
 
-public enum ToolSource: String, Sendable, Hashable { case ui, text, llm, userSelection, historySelection }
+public enum ToolSource: String, Sendable, Hashable { case ui, llm, userSelection, historySelection }
 public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
     case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull, busy, unrequestedWrite(String)
     public var errorDescription: String? {

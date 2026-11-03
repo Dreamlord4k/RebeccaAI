@@ -986,3 +986,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: offline Python suite (`validate-agent-fixtures.py`, `dialogue_metrics_checks.py`, `agent_runner_safety.py`) и детерминированный агентный корпус входят в `check.sh`; отчёт имеет уникальное имя, live-режим отдельной явной командой не запускается.
 - PASS: `check-agent.py` компилирует актуальный `ChatViewModel` с `ToolResultText`; отсутствие stale-отчёта/checkpoint больше не ломает повторный запуск.
 - NOT TESTED: полный live-корпус и сборка на чистом Mac без Swift/CLT; offline-проверки выполнены на этой машине.
+
+## U7.1.30 — Уборка и синхронизация правил (2026-11-03)
+
+- HEAD перед задачей: `81153da`. Проверки: `RebeccAICoreChecks` — 351/351 PASS (`.build/u7.1/u7130-core.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7130-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7130-ui.log`).
+- PASS: `try! OllamaClient` заменён на recoverable fallback; `MenuPlacement.frame` удалён вместе с legacy-тестами; удалены неиспользуемые `ToolCatalogView`, `NetworkCountersAdapter`/`NetworkRate`, `ToolRegistry.menuItems`, `ToolSource.text`, `visibleMessages`, `generatedPhrases`. `open_app`/`write_txt` оставлены как legacy-контракты, потому что их использует существующая матрица/миграции; отдельного UI у них нет.
+- PASS: `ChatTimeline` переведён на современный `onChange`; в сборке больше нет предупреждений `onChange(of:perform:)`.
+- PASS: README/AGENTS/PLAN отражают фактический порядок S8 → U7.1 → U7.2 → S7 и отсутствие быстрых кнопок; fallback-силуэт помечен как нейтральный, не идентичность персонажа.
+- Актуальный реестр — 19 tools; исторические записи validation «11 tools» относятся к S3 и не переписаны (S104/S118 сохраняют исторический контекст). `BrowserHistory` WAL остаётся документированным ограничением; копирование БД — отдельное решение.
+- NOT TESTED: ручная проверка, что удалённые legacy-элементы нигде не вызываются в старых сборках; проверены usages/grep, Core, сборка и UI-группы.

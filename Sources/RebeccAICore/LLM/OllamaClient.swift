@@ -108,6 +108,13 @@ public struct OllamaClient: Sendable {
               c.path.isEmpty || c.path == "/" else { throw OllamaError.invalidEndpoint }
         self.base = URL(string: "http://127.0.0.1:11434")!; self.transport = transport
     }
+
+    /// Trusted internal initializer for the fixed localhost endpoint. Public
+    /// endpoint validation remains in the throwing initializer above.
+    public init(trustedTransport: any OllamaTransport) {
+        self.base = URL(string: "http://127.0.0.1:11434")!
+        self.transport = trustedTransport
+    }
     public func chat(messages: [OllamaMessage], tools: [ToolValue] = [], settings: ModelSettings = ModelSettings()) async throws -> OllamaMessage {
         guard AgentLimits.timeoutRange.contains(settings.requestTimeoutSeconds) else { throw OllamaError.incompatible }
         let body = ChatRequest(model: settings.name, messages: messages, tools: tools,
