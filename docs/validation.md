@@ -1076,3 +1076,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `stressAccent` различает 0/1 прозрачностью primary (14,60:1 и 10,02:1), уровни 2/3/4 — 12,01/6,32/4,87:1; обычный текст не меняет цвет. `InterfaceCard` больше не добавляет scanlines в каждую карточку; слои остаются на поверхностях центра/чата/HUD.
 - PASS: существующие panel animations 180 мс и drag/snap spring 12×15 мс сохранены; текст не глитчится, значения HUD используют `monospacedDigit`.
 - NOT TESTED: живая визуальная проверка vibrancy/scanlines, Reduce Transparency, батареи и реального диска в окне; проверены сборка, contrast-тест и UI-группы. Ручной обход — U7.2.10.
+
+## U7.2.09 — Роль и отсутствие смайликов (2026-11-03)
+
+- HEAD после реализации: `fca2e4f`. Проверки: `RebeccAICoreChecks` — 361/361 PASS (`.build/u7.1/u7209-core.log`); `python3 tests/dialogue_metrics_checks.py` — PASS; `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7209-build.log`).
+- PASS: в manifest добавлен `identity` (Ребекка из Cyberpunk: Edgerunners) и правило без emoji/ASCII-смайликов; `ConversationPrompt` передаёт identity только при `personaEnabled`, `ToolLoop`/`ToolServices`/`AppController` пробрасывают его из пака. Persona off и другой пак не получают её роль (тесты ConversationPrompt/RequestRouting/CharacterPack).
+- LIVE: две серии по 5 ответов на 7 диалогов (`.build/u7.2-dialogues/u7209-samples.jsonl` и `u7209b-samples.jsonl`, checkpoints `answer-*.jsonl`). Вторая серия: 35/35 ответов, все русские, без emoji/ASCII-смайликов, без дословных примеров и неожиданных tool calls; 33/33 action-переход `top_processes` подтверждён во всех 5 samples. Ориентировочная оценка агента — set mean ≈4,4/6, каждый диалог ≥3; это не независимая человеческая оценка.
+- ACCEPTED WITH LIMITATIONS (решение пользователя): в 29-3 модель выдумала имя «Лёша»; в 33-3 перевела `4096 bytes` в «4 МБ» вместо 4 КБ. Лимит двух попыток профиля исчерпан, третья не запускалась. Профиль принят с этими дефектами; U7.2.10 должен проверить их отсутствие/наличие в живом UI и не выдавать за PASS.
+- NOT TESTED: независимое слепое человеческое ревью всех 70 ответов; другой пак с собственной identity в живом окне; persona off в живом ответе (проверено детерминированно).

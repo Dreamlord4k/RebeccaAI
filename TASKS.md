@@ -653,7 +653,7 @@ conventional commit. Делать по одной задаче в порядке
   Удалить диск-график/полосу, оставить числовую строку под RAM.
   **Готово:** 150–200 мс/пружины, видимые эффекты 0–4; текст не глитчит, цифры
   не прыгают/не режутся; Reduce Motion/Transparency и батарея проверены/отмечены.
-- [ ] **U7.2.09 — Роль и отсутствие смайликов.** `characters/rebecca/manifest.json`,
+- [x] **U7.2.09 — Роль и отсутствие смайликов.** `characters/rebecca/manifest.json`,
   общий контракт пака и `ConversationPrompt` только для передачи identity/policy;
   `tests/fixtures/`, dialogue metrics. Сначала подтвердить поступление пака и
   personaEnabled, убрать конфликт «только манера»; правила из guide#persona.
