@@ -26,6 +26,13 @@ struct ControlView: View {
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
             .background(theme.background.opacity(0.98))
+            if !tools.stressDetails.isEmpty {
+                Text(tools.stressDetails)
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 20).padding(.bottom, 8)
+                    .accessibilityLabel("Причины нагрузки: \(tools.stressDetails)")
+            }
             Rectangle().fill(theme.stressAccent(tools.stressLevel).opacity(0.65)).frame(height: 1)
                 .overlay(alignment: .leading) {
                     if tools.interfaceGlitch != 0 {

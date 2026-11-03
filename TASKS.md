@@ -647,7 +647,7 @@ conventional commit. Делать по одной задаче в порядке
   геометрию sheets, кэш из U7.1.28; one-frame pack сохраняет idle motion.
   **Готово:** синтетический multi-frame pack реально меняет кадры; thinking/speaking/
   error переключаются; quiet/reduced motion/battery/hidden не запускают лишних циклов.
-- [ ] **U7.2.08 — Декор и компактная телеметрия.** `InterfaceTheme`, panel animation,
+- [x] **U7.2.08 — Декор и компактная телеметрия.** `InterfaceTheme`, panel animation,
   `MascotHUDView`, `ControlView`. Уровни 0/1 различаются интенсивностью, stressDetails
   доступны в центре; один scanline layer на поверхность, проверенный vibrancy.
   Удалить диск-график/полосу, оставить числовую строку под RAM.

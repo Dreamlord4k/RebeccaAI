@@ -1068,3 +1068,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: синтетический pack 2 кадра × 32 px, fps 10: `frame(at: 0)` → 0, `0.15` → 1, `0.25` → 0; реальный pack с одним кадром загружается как статичный. Кэш bounds/hit-test сохранён.
 - PASS: quiet/Reduce Motion/liveliness=0/батарея остаются на существующих guard'ах `MascotMotionController`, поэтому много-кадровый pack не запускает цикл в этих режимах. Смена позы не создаёт новый sprite set.
 - NOT TESTED: реальный multi-frame pack (в текущем паке все позы одно-кадровые) и ручная проверка quiet/battery/hidden в живом окне; проверены синтетический sheet, real pack, сборка и UI-группы.
+
+## U7.2.08 — Декор и компактная телеметрия (2026-11-03)
+
+- HEAD перед задачей: `acc0326`. Проверки: `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7208-ui.log`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7208-build.log`).
+- PASS: HUD больше не рисует график и сегментную полосу диска; под RAM остаётся строка «Диск занято: занято из всего». `stressDetails` выводится строкой в центре с accessibility label.
+- PASS: `stressAccent` различает 0/1 прозрачностью primary (14,60:1 и 10,02:1), уровни 2/3/4 — 12,01/6,32/4,87:1; обычный текст не меняет цвет. `InterfaceCard` больше не добавляет scanlines в каждую карточку; слои остаются на поверхностях центра/чата/HUD.
+- PASS: существующие panel animations 180 мс и drag/snap spring 12×15 мс сохранены; текст не глитчится, значения HUD используют `monospacedDigit`.
+- NOT TESTED: живая визуальная проверка vibrancy/scanlines, Reduce Transparency, батареи и реального диска в окне; проверены сборка, contrast-тест и UI-группы. Ручной обход — U7.2.10.

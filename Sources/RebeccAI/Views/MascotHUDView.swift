@@ -33,7 +33,7 @@ struct MascotHUDView: View {
                         row("Тепловой статус", metrics.thermal)
                         row("GPU (общий)", metrics.gpu).accessibilityLabel("\(metrics.gpuDetail)")
                         gauge("RAM", metrics.memory, ratio: metrics.memoryRatio, samples: metrics.history.samples, value: \.memory)
-                        gauge("Диск занято", metrics.disk, ratio: metrics.diskRatio, samples: metrics.history.samples, value: \.disk)
+                        row("Диск занято", metrics.disk)
                         Text("Графики — последние 60 с").font(typography.body(13))
                     }
                 }
@@ -44,6 +44,7 @@ struct MascotHUDView: View {
                     .buttonStyle(InterfaceButtonStyle(color: theme.secondary))
             }.foregroundStyle(theme.telemetry)
         }.padding(4)
+            .overlay(InterfaceScanlines().clipShape(CutCornerShape()))
     }
 
     private var serverStatus: String {

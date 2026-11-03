@@ -19,6 +19,7 @@ struct InterfaceTheme {
 
     func stressAccent(_ level: Int?) -> Color {
         switch level {
+        case 1: primary.opacity(0.82)
         case 2: Color(red: 1, green: 0.79, blue: 0.28)
         case 3: secondary
         case 4: danger
@@ -72,12 +73,8 @@ struct InterfaceCard<Content: View>: View {
 
     var body: some View {
         content.padding(12)
-            .background {
-                ZStack {
-                    theme.background.opacity(accessibility.reduceTransparency ? 1 : 0.96)
-                    InterfaceScanlines()
-                }.clipShape(CutCornerShape())
-            }
+            .background(theme.background.opacity(accessibility.reduceTransparency ? 1 : 0.96),
+                        in: CutCornerShape())
             .overlay(InterfaceBorder(color: accent ?? theme.primary, secondary: theme.secondary, glitch: glitch))
     }
 }

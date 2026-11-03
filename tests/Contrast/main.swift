@@ -47,6 +47,11 @@ struct ContrastChecks {
             ("error / background", contrast(theme.errorText, theme.background)),
             ("warning / background", contrast(theme.warningText, theme.background)),
             ("text / selection", contrast(theme.text, composite(theme.selection, over: theme.fieldBackground))),
+            ("stress 0 / background", contrast(theme.stressAccent(0), theme.background)),
+            ("stress 1 / background", contrast(theme.stressAccent(1), theme.background)),
+            ("stress 2 / background", contrast(theme.stressAccent(2), theme.background)),
+            ("stress 3 / background", contrast(theme.stressAccent(3), theme.background)),
+            ("stress 4 / background", contrast(theme.stressAccent(4), theme.background)),
         ]
         let panelOnLight = composite(theme.background.opacity(0.94), over: .white)
         let panelOnDark = composite(theme.background.opacity(0.94), over: .black)
