@@ -36,6 +36,21 @@ func settingsStoreChecks() async -> [(String, Bool)] {
         }
 
         let corrupt = Data("{broken".utf8)
+        var wrongType = try JSONSerialization.jsonObject(with: JSONEncoder().encode(a)) as! [String: Any]
+        wrongType["liveliness"] = "invalid"
+        var model = wrongType["model"] as! [String: Any]
+        model["name"] = "custom-model"
+        wrongType["model"] = model
+        let wrongTypeData = try JSONSerialization.data(withJSONObject: wrongType)
+        try wrongTypeData.write(to: file, options: .atomic)
+        let wrongTypeStore = SettingsStore(file: file)
+        let wrongTypeResult = try await wrongTypeStore.load()
+        var wrongTypePreserved = false
+        if case let .invalid(settings, errors) = wrongTypeResult {
+            let unchanged = try Data(contentsOf: file) == wrongTypeData
+            wrongTypePreserved = settings.model.name == "custom-model" && errors.contains("liveliness") &&
+                unchanged
+        }
         try corrupt.write(to: file, options: .atomic)
         let recoveryStore = SettingsStore(file: file)
         let recovery = try await recoveryStore.load()
@@ -70,6 +85,7 @@ func settingsStoreChecks() async -> [(String, Bool)] {
             ("missing settings use defaults", first == .ready(Settings())),
             ("concurrent saves persist valid settings across restart", serialized),
             ("invalid field preserves other settings and can be fixed", invalidPreserved),
+            ("wrong field type preserves valid settings and original", wrongTypePreserved),
             ("corrupt settings preserved in backup", backupPreserved),
             ("future version is read-only", futureResult == .unsupportedVersion(2) && blocked && futurePreserved),
             ("external changes prevent overwrite", conflict),

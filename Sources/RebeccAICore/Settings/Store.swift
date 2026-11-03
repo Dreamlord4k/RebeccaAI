@@ -54,6 +54,11 @@ public actor SettingsStore {
             guard errors.isEmpty else { return .invalid(settings, errors: errors) }
             return .ready(settings.normalized())
         } catch {
+            if let repaired = Self.recoverInvalidFields(data) {
+                loaded = true
+                lastRead = data
+                return .invalid(repaired.settings, errors: repaired.errors)
+            }
             let backup = file.deletingLastPathComponent().appendingPathComponent(
                 "\(file.lastPathComponent).corrupt-\(UUID().uuidString)"
             )
@@ -62,6 +67,38 @@ public actor SettingsStore {
             lastRead = data
             return .recovered(Settings(), backup: backup)
         }
+    }
+
+    private static func recoverInvalidFields(_ data: Data) -> (settings: Settings, errors: [String])? {
+        guard var object = try? JSONSerialization.jsonObject(with: data), object is [String: Any],
+              let defaultData = try? JSONEncoder().encode(Settings()),
+              let defaults = try? JSONSerialization.jsonObject(with: defaultData) else { return nil }
+        var fields: [String] = []
+        for _ in 0..<32 {
+            guard let encoded = try? JSONSerialization.data(withJSONObject: object) else { return nil }
+            do {
+                let settings = try JSONDecoder().decode(Settings.self, from: encoded)
+                return (settings, fields + settings.validationErrors())
+            } catch let DecodingError.typeMismatch(_, context) {
+                let path = context.codingPath.map(\.stringValue)
+                guard !path.isEmpty, !fields.contains(path.joined(separator: ".")),
+                      replaceInvalid(&object, defaults: defaults, path: path[...]) else { return nil }
+                fields.append(path.joined(separator: "."))
+            } catch { return nil }
+        }
+        return nil
+    }
+
+    private static func replaceInvalid(_ value: inout Any, defaults: Any, path: ArraySlice<String>) -> Bool {
+        guard let key = path.first, var current = value as? [String: Any],
+              let fallback = (defaults as? [String: Any])?[key] else { return false }
+        if path.count == 1 { current[key] = fallback }
+        else {
+            guard var child = current[key], replaceInvalid(&child, defaults: fallback, path: path.dropFirst()) else { return false }
+            current[key] = child
+        }
+        value = current
+        return true
     }
 
     public func save(_ settings: Settings) throws {
