@@ -170,10 +170,16 @@ final class MascotView: NSView {
             }
         }
         lastDragSample = (current, event.timestamp)
-        window.setFrameOrigin(NSPoint(
+        let proposed = NSPoint(
             x: windowOrigin.x + current.x - start.x,
             y: windowOrigin.y + current.y - start.y
-        ))
+        )
+        let targetScreen = NSScreen.screens.first(where: { $0.frame.contains(current) }) ?? window.screen ?? NSScreen.main
+        if let area = targetScreen?.visibleFrame {
+            window.setFrameOrigin(MascotPositioning.clamped(proposed, in: area, size: window.frame.size))
+        } else {
+            window.setFrameOrigin(proposed)
+        }
     }
 
     override func mouseUp(with event: NSEvent) {

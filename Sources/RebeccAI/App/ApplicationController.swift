@@ -130,6 +130,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     @objc private func restoreMascot() {
         guard let mascot else { return }
         mascotInteraction?.cancelInertia()
+        // Deliberate policy: return to the primary display when the saved display
+        // disappeared; the user can drag the mascot back to any connected screen.
         let area = NSScreen.screens.first?.visibleFrame ?? mascot.frame
         mascot.setFrameOrigin(WindowPlacement.mascotOrigin(in: area, size: mascot.frame.size))
         mascot.orderFrontRegardless()

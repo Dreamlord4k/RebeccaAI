@@ -47,7 +47,9 @@ final class MascotInteraction {
     }
 
     private func clampToScreen() {
-        let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
+        let point = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? panel.screen ?? NSScreen.main
+        let area = screen?.visibleFrame ?? panel.frame
         panel.setFrameOrigin(MascotPositioning.clamped(panel.frame.origin, in: area, size: panel.frame.size))
     }
 

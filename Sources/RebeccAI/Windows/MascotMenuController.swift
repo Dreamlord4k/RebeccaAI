@@ -48,6 +48,7 @@ final class MascotMenuController: NSObject {
                                styleMask: [.borderless, .nonactivatingPanel, .resizable],
                                backing: .buffered, defer: false, screen: screen)
         window.title = "Чат"
+        window.contentMinSize = NSSize(width: min(300, area.width), height: min(360, area.height))
         window.isReleasedWhenClosed = false
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -114,7 +115,6 @@ final class MascotMenuController: NSObject {
         panel = nil
         hud?.close()
         hud = nil
-        preferredChatLeft = nil
         landing?.cancel(); landing = nil
         ghost?.close(); ghost = nil
         dragStart = nil; dragFrame = nil; nearSlot = false
@@ -213,6 +213,8 @@ final class MascotMenuController: NSObject {
                     showGhost(at: slot)
                     if !wasNear { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
                 } else { hideGhost() }
+            } else {
+                hideGhost()
             }
         case .ended:
             dragStart = nil; dragFrame = nil
@@ -247,7 +249,7 @@ final class MascotMenuController: NSObject {
     private func hideGhost() { ghost?.close(); ghost = nil }
 
     private func attach() {
-        guard let panel, let target = attachmentFrame() else { return }
+        guard let panel, let target = attachmentFrame() else { hideGhost(); return }
         hideGhost()
         landing?.cancel()
         chatWindowState.detached = false

@@ -21,6 +21,11 @@ let edge = CGRect(x: 1280, y: 0, width: 160, height: 200)
 precondition(PanelPlacement.frames(mascot: edge, area: area, preferredLeft: false).chatLeft)
 let disconnected = PanelPlacement.frames(mascot: CGRect(x: -1600, y: -400, width: 160, height: 200), area: area)
 precondition(area.contains(disconnected.chat) && area.contains(disconnected.hud), "disconnected display")
+let tinyArea = CGRect(x: 0, y: 0, width: 200, height: 180)
+let tiny = PanelPlacement.frames(mascot: CGRect(x: 0, y: 0, width: 160, height: 200), area: tinyArea,
+                                 chatSize: CGSize(width: 680, height: 640))
+precondition(tinyArea.contains(tiny.chat) && tinyArea.contains(tiny.hud))
+precondition(tiny.chat.width > 0 && tiny.chat.height > 0 && tiny.hud.width > 0 && tiny.hud.height > 0)
 let screens = [area, CGRect(x: -1280, y: -300, width: 1280, height: 800)]
 let onSecond = CGRect(x: -1200, y: -250, width: 160, height: 200)
 precondition(MenuPlacement.screenIndex(mascot: onSecond, screens: screens) == 1)

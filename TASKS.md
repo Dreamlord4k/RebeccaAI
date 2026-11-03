@@ -545,7 +545,7 @@ conventional commit. Делать по одной задаче в порядке
   announcement; current vs last telemetry, график честно подписан по ответам/раундам.
   **Готово:** новый запрос не показывает старую скорость как новую, сброс очищает
   историю/черновик/выбор по описанной политике, нет позднего ответа в новой сессии.
-- [ ] **U7.1.22 — Геометрия, ghost и hit testing.** `App/Windows/{MascotMenuController,
+- [x] **U7.1.22 — Геометрия, ghost и hit testing.** `App/Windows/{MascotMenuController,
   MascotInteraction,WindowPositionStore}.swift`, sprite hit testing.
   Minimum size, cleanup ghost на любом завершении drag, стабильная сторона,
   clamp по объединению экранов без блокировки перехода между ними.

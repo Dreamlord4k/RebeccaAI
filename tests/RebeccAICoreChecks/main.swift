@@ -120,6 +120,8 @@ let spriteCases: [(String, Bool)] = [
     ("sprite alpha threshold excludes transparent pixels", !SpriteHitTesting.isInteractive(alpha: 16.0 / 255.0) && SpriteHitTesting.isInteractive(alpha: 17.0 / 255.0)),
     ("sprite point maps to image pixel", SpriteHitTesting.pixel(at: CGPoint(x: 20, y: 30), in: CGRect(x: 10, y: 10, width: 20, height: 40), width: 100, height: 200).map { $0.x == 50 && $0.y == 100 } == true),
     ("sprite point outside image does not hit", SpriteHitTesting.pixel(at: .zero, in: CGRect(x: 10, y: 10, width: 20, height: 20), width: 100, height: 100) == nil),
+    ("sprite vertical axis is not symmetric", SpriteHitTesting.pixel(at: CGPoint(x: 10, y: 39), in: CGRect(x: 0, y: 0, width: 20, height: 40), width: 100, height: 200)?.y == 5 &&
+        SpriteHitTesting.pixel(at: CGPoint(x: 10, y: 1), in: CGRect(x: 0, y: 0, width: 20, height: 40), width: 100, height: 200)?.y == 195),
 ]
 
 let menuScreenCases: [(String, Bool)] = {
