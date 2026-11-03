@@ -7,6 +7,10 @@ public enum RequestIntent: Sendable, Equatable {
     public static func classify(_ text: String, selection: RequestIntent? = nil) -> RequestIntent {
         if let selection { return selection }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // "Как открыть файл?" and "Покажи, как открыть файл" ask for an explanation,
+        // not for an action. They still use the conversational profile without tools.
+        if CommandVerb.isHowTo(input) { return .question }
+        if CommandVerb.startsNegatedAction(input) { return .conversation }
         if CommandVerb.startsAction(input) { return .action }
         let afterRoleExit = input.replacingOccurrences(of: #"^(хватит игры|выходим из роли|вернёмся к делу)[\s,;.!:]+"#, with: "", options: .regularExpression)
         if afterRoleExit != input && CommandVerb.startsAction(afterRoleExit) { return .action }
@@ -21,6 +25,11 @@ public enum RequestIntent: Sendable, Equatable {
 
     public static func requiresLocalRead(_ text: String) -> Bool {
         let value = text.lowercased()
-        return ["процесс", "нагрузк", "использовани памяти", "свободно памяти", "свободного места", "уровень батареи", "установлен"].contains { value.contains($0) }
+        let localRead = [
+            "памят", "оперативн", "озу", "диск", "свободн", "батаре", "заряд", "аккумулятор",
+            "файл", "папк", "каталог", "загрузк", "процесс", "нагруз", "температур", "cpu", "ram",
+            "установлен", "прилож", "программ", "места"
+        ]
+        return localRead.contains { value.contains($0) }
     }
 }

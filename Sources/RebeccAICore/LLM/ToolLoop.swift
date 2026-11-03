@@ -108,10 +108,17 @@ public struct ToolLoop: Sendable {
                     onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let route = RequestIntent.classify(text, selection: intent)
+        var planned = plan(text)
+        let howTo = CommandVerb.isHowTo(text)
+        if howTo { planned.removeAll() }
+        if route == .question {
+            planned = planned.filter { registry.tools[$0]?.definition.risk == .read }
+        }
+        let chatRoute = route == .conversation || (route == .question && (howTo || planned.isEmpty))
         var profileSettings = settings
-        profileSettings.temperature = route == .conversation || (route == .question && !RequestIntent.requiresLocalRead(text)) ? settings.chatTemperature : settings.actionTemperature
+        profileSettings.temperature = chatRoute ? settings.chatTemperature : settings.actionTemperature
         if route == .unclear { throw IntentChoiceRequired() }
-        if route == .conversation || (route == .question && !RequestIntent.requiresLocalRead(text)) {
+        if chatRoute {
             let current = [OllamaMessage(role: "user", content: text)]
             let examples = personaEnabled ? dialogueExamples : nil
             let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
@@ -137,10 +144,6 @@ public struct ToolLoop: Sendable {
             }
             if let telemetry = answer.telemetry { await onTelemetry?(telemetry) }
             return ToolLoopResult(reply: answer.content, turn: current + [answer])
-        }
-        var planned = plan(text)
-        if route == .question {
-            planned = planned.filter { registry.tools[$0]?.definition.risk == .read }
         }
         if planned.contains("run_shell"), let command = CommandVerb.explicitShellCommand(text) {
             let explanationPrompt = "Объясни одним коротким предложением, что делает указанная пользователем shell-команда. Не запускай её и не изменяй команду."
@@ -233,13 +236,15 @@ public struct ToolLoop: Sendable {
         var writtenPaths: [String] = []
         var completed: [String] = []
         var outputTruncated = false
+        var replanAttempts = 0
+        var expandedReadTools: Set<String> = []
         do {
         for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
-            var allowed = planned
+            var allowed = planned.union(expandedReadTools)
             if dailyWrite && writtenPaths.isEmpty { allowed.remove("obsidian_open") }
             let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
-            var system = ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: usesVault ? context.obsidian : nil)
+            var system = ConversationPrompt.system(speechStyle: speechStyle, userName: userName, obsidian: usesVault ? context.obsidian : nil, availableTools: allowed)
             if let dailyPath {
                 system += "\nОтносительная цель daily внутри vault: \(dailyPath.debugDescription)."
                 if dailyWrite && writtenPaths.isEmpty { system += " Сначала запиши запрошенный текст в эту заметку, затем можно будет открыть её." }
@@ -325,7 +330,24 @@ public struct ToolLoop: Sendable {
             for call in calls {
                 try Task.checkCancellation()
                 guard allowed.contains(call.function.name), registry.tools[call.function.name] != nil else {
-                    throw ToolLoopError.disallowedTool(call.function.name)
+                    replanAttempts += 1
+                    guard replanAttempts <= 1 else { throw ToolLoopError.disallowedTool(call.function.name) }
+                    let definition = registry.tools[call.function.name]?.definition
+                    let readOnlyExpansion = route != .conversation && definition?.risk == .read
+                    if readOnlyExpansion { expandedReadTools.insert(call.function.name) }
+                    let failure: ToolValue = .object([
+                        "error": .boolean(true),
+                        "code": .string(readOnlyExpansion ? "read_tool_added" : "tool_unavailable"),
+                        "message": .string(readOnlyExpansion
+                            ? "Функция \(call.function.name) добавлена как read-only в рамках текущего запроса. Повтори вызов без расширения прав."
+                            : "Функция \(call.function.name) недоступна в текущем запросе. Выбери другую доступную функцию или ответь без неё."),
+                        "next": .string("Не вызывай write или shell вне исходного плана.")
+                    ])
+                    let encoded = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
+                    let bounded = AgentLimits.boundToolOutput(encoded)
+                    if bounded != encoded { outputTruncated = true }
+                    turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name))
+                    continue
                 }
                 if call.function.name == "run_shell", !origins.isEmpty {
                     guard case let .string(command)? = call.function.arguments["command"],

@@ -86,6 +86,30 @@ func requestRoutingChecks() async -> [(String, Bool)] {
         guard case let .object(root) = schema, case let .object(function)? = root["function"], case let .string(name)? = function["name"] else { return nil }
         return name
     }
+    func schemaNames(_ schemas: [ToolValue]) -> [String] {
+        schemas.compactMap { schema -> String? in
+            guard case let .object(root) = schema, case let .object(function)? = root["function"], case let .string(name)? = function["name"] else { return nil }
+            return name
+        }
+    }
+    let memoryModel = RoutingModel()
+    _ = try? await ToolLoop(model: memoryModel, runner: runner).run(text: "Сколько свободной памяти?", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let memoryNames = schemaNames(await memoryModel.schemas)
+    let contextModel = RoutingModel()
+    _ = try? await ToolLoop(model: contextModel, runner: runner).run(text: "Расскажи про контекст", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let contextSchemas = await contextModel.schemas
+    let howToModel = RoutingModel()
+    _ = try? await ToolLoop(model: howToModel, runner: runner).run(text: "Покажи, как открыть файл", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let howToSchemas = await howToModel.schemas
+    var readQuestionRouting = true
+    for question in ["Сколько свободной памяти?", "Сколько места на диске?", "Сколько заряда у батареи?", "Где находится файл отчёт?"] {
+        let questionModel = RoutingModel()
+        _ = try? await ToolLoop(model: questionModel, runner: runner).run(text: question, history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+        let planned = schemaNames(await questionModel.schemas)
+        readQuestionRouting = readQuestionRouting && !planned.isEmpty && planned.allSatisfy {
+            ToolRegistry.builtins.tools[$0]?.definition.risk == .read
+        }
+    }
     var siteChoice = false
     do { _ = try await ToolLoop(model: RoutingModel(), runner: runner).run(text: "Можешь открыть сайт неизвестный", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
     catch let choice as WebsiteChoiceRequired { siteChoice = choice.name == "неизвестный" } catch {}
@@ -97,6 +121,10 @@ func requestRoutingChecks() async -> [(String, Bool)] {
         ("role exit retains dialogue and invokes process tool", transition?.reply == "Вот процессы." && transitionNames == ["top_processes"] && transitionMessages.first?.contains(where: { $0.content == "Смотрим на огни" }) == true),
         ("conversation persona can be disabled", !plainMessages.contains(where: { $0.content.contains("Уникальный стиль") || $0.content.contains("Уникальная манера") })),
         ("system question has read-only process tools", names.contains("top_processes") && !names.contains("run_shell") && !names.contains("write_text") && actionTemperature == 0.1),
+        ("memory question receives read-only system tools", memoryNames.contains("system_stats") && !memoryNames.contains("run_shell") && !memoryNames.contains("write_text")),
+        ("data questions receive only read tools", readQuestionRouting),
+        ("discussion about a context receives no tools", contextSchemas.isEmpty),
+        ("how-to question receives no tools", howToSchemas.isEmpty),
         ("polite site request asks for unknown address", siteChoice),
     ]
 }

@@ -1,30 +1,60 @@
 import Foundation
 
 public enum CommandVerb {
-    private static let opening = ["открой", "открыть", "запусти", "запустить"]
-    private static let writing = ["создай", "создать", "запиши", "записать", "измени", "изменить", "добавь", "добавить", "исправь", "исправить"]
+    private static let opening = ["открой", "открыть", "запусти", "запустить", "включи", "включить", "переключись", "переключиться"]
+    private static let writing = ["создай", "создать", "запиши", "записать", "измени", "изменить", "добавь", "добавить", "исправь", "исправить",
+                                  "перепиши", "переписать", "замени", "заменить", "обнови", "обновить", "допиши", "дописать",
+                                  "поправь", "поправить", "вставь", "вставить"]
     private static let execution = ["выполни", "выполнить"]
     private static let presentation = ["покажи", "показать"]
     private static let other = ["найди", "найти", "прочитай", "прочитать", "проверь", "проверить", "удали", "удалить", "сохрани", "сохранить", "запомни", "запомнить", "сделай", "нарисуй", "нарисовать"]
     private static let polite = #"^(?:(?:пожалуйста|можешь|можно)[\s,]+)*"#
+    private static let howToStarters = [
+        "как ", "каким образом ", "что нужно, чтобы ", "что нужно чтобы ",
+        "расскажи, как ", "расскажи как ", "объясни, как ", "объясни как ",
+        "подскажи, как ", "подскажи как ", "покажи, как ", "покажи как ",
+        "опиши, как ", "опиши как ", "что такое ", "чем отличается "
+    ]
+    private static let negation = #"^(?:не|нет)[\s,]+(?:(?:надо|нужно|стоит|хочу|нужно чтобы)\s+)?(?:(?:ты|вы)\s+)?"#
+    private static let negatedStems = ["откр", "запуст", "включ", "переключ", "созда", "создава", "запис", "записыва",
+                                       "измен", "добавл", "исправл", "перепис", "замен", "обновл", "допиш", "дописыва",
+                                       "поправл", "вставл", "выполн", "показ", "найд", "прочит", "провер", "удал", "сохран"]
 
     private static func alternatives(_ verbs: [String]) -> String { "(?:" + verbs.joined(separator: "|") + ")" }
     private static func has(_ text: String, verbs: [String]) -> Bool {
         let pattern = #"(?<![\p{L}\p{N}_])"# + alternatives(verbs) + #"(?![\p{L}\p{N}_])"#
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
+    public static func isHowTo(_ text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return howToStarters.contains { value.hasPrefix($0) }
+    }
+    public static func startsNegatedAction(_ text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let verbs = negation + "(?:" + negatedStems.joined(separator: "|") + #")[\p{L}]*"#
+        return value.range(of: verbs, options: [.regularExpression, .caseInsensitive]) != nil
+    }
     public static func startsAction(_ text: String) -> Bool {
+        guard !isHowTo(text), !startsNegatedAction(text) else { return false }
         let pattern = polite + alternatives(opening + writing + execution + presentation + other) + #"(?![\p{L}\p{N}_])"#
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
-    public static func containsAmbiguousAction(_ text: String) -> Bool { has(text, verbs: opening + writing + execution) }
+    public static func containsAmbiguousAction(_ text: String) -> Bool {
+        let clauses = text.components(separatedBy: CharacterSet(charactersIn: ",;.!?\n"))
+        return clauses.contains { clause in
+            let value = clause.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return !startsNegatedAction(value) && has(value, verbs: opening + writing + execution)
+        }
+    }
     public static func containsOpening(_ text: String) -> Bool { has(text, verbs: opening) }
     public static func containsPresentation(_ text: String) -> Bool { has(text, verbs: opening + presentation) }
     public static func startsWriting(_ text: String) -> Bool {
+        guard !isHowTo(text), !startsNegatedAction(text) else { return false }
         let pattern = polite + alternatives(writing) + #"(?![\p{L}\p{N}_])"#
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
     public static func executionSubject(_ text: String) -> String? {
+        guard !isHowTo(text), !startsNegatedAction(text) else { return nil }
         let pattern = polite + alternatives(execution) + #"(?:\s+|$)"#
         guard let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
         return String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)

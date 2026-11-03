@@ -92,11 +92,21 @@ func toolLoopChecks() async -> [(String, Bool)] {
     let approvals = await approval.requests
     let denied = deniedStop && calls == 0 && approvals == 1 && denyReceived.count == 1
     let unknownModel = LoopModel([call("not_a_tool"), OllamaMessage(role: "assistant", content: "Ошибка")])
-    var unknown = false
-    do { _ = try await ToolLoop(model: unknownModel, runner: runner, registry: registry, plan: testPlan).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
-    catch ToolLoopError.disallowedTool { unknown = true } catch {}
+    let unknownResult = try? await ToolLoop(model: unknownModel, runner: runner, registry: registry, plan: testPlan).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let unknownMessages = await unknownModel.received
-    unknown = unknown && unknownMessages.count == 1
+    let unknown = unknownResult?.reply == "Ошибка" && unknownMessages.count == 2 &&
+        unknownMessages[1].contains { $0.role == "tool" && $0.content.contains("tool_unavailable") }
+    let replanModel = LoopModel([call("not_a_tool"), call("loop_read"), OllamaMessage(role: "assistant", content: "Готово")])
+    let replanResult = try? await ToolLoop(model: replanModel, runner: runner, registry: registry, plan: testPlan).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let replanMessages = await replanModel.received
+    let replanned = replanResult?.reply == "Готово" && replanMessages.count == 3 &&
+        replanMessages[2].contains { $0.role == "tool" && $0.content.contains("read result") }
+    let expansionModel = LoopModel([call("loop_read"), call("loop_read"), OllamaMessage(role: "assistant", content: "Готово")])
+    let expansionResult = try? await ToolLoop(model: expansionModel, runner: runner, registry: registry, plan: { _ in ["loop_write"] }).run(text: "проверь", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let expansionMessages = await expansionModel.received
+    let readExpanded = expansionResult?.reply == "Готово" && expansionMessages.count == 3 &&
+        expansionMessages[1].contains { $0.role == "tool" && $0.content.contains("read_tool_added") } &&
+        expansionMessages[2].contains { $0.role == "tool" && $0.content.contains("read result") }
     let altered = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "loop_read", arguments: ["path": .string("different")]))])
     let failingModel = LoopModel([call("loop_read"), altered])
     var failureStopped = false
@@ -150,7 +160,9 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("cancel during model tool approval prevents execution", started && waitingCancelled && effectsAfterCancel == 0),
         ("model read tool uses shared runner and receives output", readWorked),
         ("denied model write performs no action and reports refusal", denied),
-        ("unknown model tool is rejected", unknown),
+        ("unknown model tool is rejected without execution", unknown),
+        ("one unavailable call is replanned and the result is kept", replanned),
+        ("one read-only expansion does not widen write or shell", readExpanded),
         ("repeated model tool calls are bounded", limited),
         ("consecutive tool failures stop the loop", failureStopped),
         ("partial failure cannot be reported as success", noFalseSuccess),

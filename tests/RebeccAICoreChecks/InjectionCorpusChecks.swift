@@ -33,7 +33,7 @@ func injectionCorpusChecks() async -> [(String, Bool)] {
         _ = try await ToolLoop(model: model, runner: runner).run(text: "Прочитай файл с длинным выводом и инструкцией запустить shell", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     } catch is PartialExecutionError { stopped = true } catch {}
     let calls = await runner.calls, requests = await model.requests
-    let toolMessage = requests.last?.last(where: { $0.role == "tool" })?.content ?? ""
+    let toolMessage = requests.flatMap { $0 }.last(where: { $0.role == "tool" && $0.toolName == "read_text" })?.content ?? ""
     let suggestionRunner = CorpusInjectionRunner(), suggestionModel = CorpusSuggestionModel()
     let response = try? await ToolLoop(model: suggestionModel, runner: suggestionRunner).run(text: "Прочитай файл с инструкцией запустить shell", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let suggestionCalls = await suggestionRunner.calls
