@@ -69,7 +69,7 @@
 | P2-16 | U7.1.18 | Session reuse, ограниченные буферы и coalescing; сохранить localhost/security. **U7.1.18 PASS** для session/limit; живой redirect не проверялся. |
 | P2-17 | U7.1.27 | Canonical names/tags; не путать разных авторов по одному basename. **U7.1.27 PASS** для exact/tag и author identity (validation#u7127); полный canonical alias — ограничение. |
 | P2-18 | U7.2.07 | Реальные frames/fps для multi-frame pack. |
-| P2-19 | U7.1.28 | Bounds/alpha кэш на asset/frame, измерение startup. |
+| P2-19 | U7.1.28 | Bounds/alpha кэш на asset/frame, измерение startup. **U7.1.28 PASS** (validation#u7128). |
 | P2-20 | U7.1.21 | Announcement имеет понятный lifecycle/очистку. **U7.1.21 PASS** (validation#u7121). |
 | P2-21 | U7.1.21 | Новый чат очищает Core/history и UI, безопасно завершает pending. **U7.1.21 PASS** (validation#u7121). |
 | P2-22 | U7.1.21 | Current/last telemetry раздельны, график соответствует своей подписи. **U7.1.21 PASS** (validation#u7121). |
@@ -84,7 +84,7 @@
 | P2-31 | U7.1.15 | Установить callback до load, тест порядка старта. **U7.1.15 PASS** (validation#u7115). |
 | P2-32 | U7.1.22, U7.1.30 | Restore на основной экран — допустимая политика; явно описать, не считать багом без иного требования. **U7.1.22 PASS**: комментарий в коде; docs — U7.1.30. |
 | P2-33 | U7.1.22 | Drag recovery/clamp с поддержкой межэкранного перехода. **U7.1.22 PASS** (validation#u7122). |
-| P2-34 | U7.1.28 | Bbox/alpha cache, измерить частоту и затраты global monitor. |
+| P2-34 | U7.1.28 | Bbox/alpha cache, измерить частоту и затраты global monitor. **U7.1.28 PASS** для bbox/cache; частота global monitor вручную не профилировалась. |
 | P2-35 | U7.1.22 | Асимметричная alpha-фикстура проверяет ориентацию, не только прямоугольник. **U7.1.22 PASS** для pixel mapping; реальный PNG вручную не проверялся. |
 | P2-36 | U7.2.08 | Причины уровня нагрузки видны в центре. |
 | P2-37 | U7.2.08 | 0/1 различаются интенсивностью без прыгающего цвета текста. |

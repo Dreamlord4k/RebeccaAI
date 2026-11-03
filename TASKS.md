@@ -582,7 +582,7 @@ conventional commit. Делать по одной задаче в порядке
   **Готово:** cold/idle/generation/unload/offline/PID reuse/multi-model, namespace/tag
   и скрытый HUD проверены; Activity Monitor/ps сверены по тем же единицам;
   неоднозначность даёт подпись «Ollama суммарно»/unknown, не выдуманный расход модели.
-- [ ] **U7.1.28 — Sprite/hit-test cache.** `App/Views/{MascotSprite,MascotView}.swift`,
+- [x] **U7.1.28 — Sprite/hit-test cache.** `App/Views/{MascotSprite,MascotView}.swift`,
   `Windows/MascotInteraction.swift`. Кэш alpha/bounds на asset/frame, bbox до pixel
   test; измерить startup и частый mouseMoved без изменения рисунка/попаданий.
   **Готово:** asset инвалидируется при смене пака, ориентация/прозрачность корректны,

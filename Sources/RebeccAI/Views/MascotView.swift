@@ -96,8 +96,9 @@ final class MascotView: NSView {
     }
 
     func containsMascot(_ point: NSPoint) -> Bool {
+        guard bounds.contains(point) else { return false }
         if let sprite = currentSprite { return sprite.contains(point, in: animatedBounds) }
-        return bounds.contains(point) && silhouette().contains(point)
+        return silhouette().contains(point)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {

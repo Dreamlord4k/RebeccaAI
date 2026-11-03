@@ -34,6 +34,7 @@ simple appstorage "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/test
 simple gpuprovider "$ROOT/Sources/RebeccAI/Adapters/GPUProvider.swift" "$ROOT/tests/GPUProvider/main.swift"
 core stream "$ROOT/tests/OllamaStream/main.swift"
 core modelprocess "$ROOT/tests/ModelProcess/main.swift" "$ROOT/Sources/RebeccAI/Adapters/ModelProcessSampler.swift"
+core spritecache "$ROOT/tests/SpriteCache/main.swift" "$ROOT/Sources/RebeccAI/Views/MascotSprite.swift"
 core reported "$ROOT/tests/ReportedRunner/main.swift" "$ROOT/Sources/RebeccAI/App/ReportedToolRunner.swift"
 core textediting "$ROOT/tests/TextEditing/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatInput.swift" "$ROOT/Sources/RebeccAI/App/ApplicationMenu.swift"
 core settingsviewmodel "$ROOT/tests/SettingsViewModel/main.swift" "$ROOT/Sources/RebeccAI/Views/SettingsViewModel.swift" "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/Sources/RebeccAI/Adapters/FullscreenAccess.swift"

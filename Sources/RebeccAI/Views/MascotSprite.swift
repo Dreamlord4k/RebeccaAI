@@ -8,6 +8,7 @@ struct MascotSprite {
     let bitmap: NSBitmapImageRep
     let width: Int
     let height: Int
+    let visibleBounds: CGRect
 
     init?(pack: CharacterPack, pose: CharacterPose) {
         guard let sprite = pack.manifest.sprites[pose.rawValue], let url = pack.spriteURL(for: pose),
@@ -26,9 +27,10 @@ struct MascotSprite {
         width = frame.width; height = frame.height
         bitmap = NSBitmapImageRep(cgImage: frame)
         image = NSImage(cgImage: frame, size: NSSize(width: width, height: height))
+        visibleBounds = Self.computeVisibleBounds(bitmap: bitmap, width: width, height: height)
     }
 
-    var visibleBounds: CGRect {
+    private static func computeVisibleBounds(bitmap: NSBitmapImageRep, width: Int, height: Int) -> CGRect {
         guard bitmap.hasAlpha, bitmap.bitsPerSample == 8, !bitmap.isPlanar, let data = bitmap.bitmapData else {
             return CGRect(x: 0, y: 0, width: width, height: height)
         }
@@ -95,8 +97,9 @@ struct MascotSprite {
     }
 
     func contains(_ point: NSPoint, in bounds: NSRect) -> Bool {
-        guard let pixel = SpriteHitTesting.pixel(at: point, in: destination(in: bounds), width: width, height: height),
-              let color = bitmap.colorAt(x: pixel.x, y: pixel.y) else { return false }
+        guard let pixel = SpriteHitTesting.pixel(at: point, in: destination(in: bounds), width: width, height: height) else { return false }
+        guard visibleBounds.contains(CGPoint(x: pixel.x, y: pixel.y)) else { return false }
+        guard let color = bitmap.colorAt(x: pixel.x, y: pixel.y) else { return false }
         return SpriteHitTesting.isInteractive(alpha: color.alphaComponent)
     }
 }

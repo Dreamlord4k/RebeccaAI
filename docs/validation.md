@@ -970,3 +970,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `/api/ps` парсит `name/model`, `size`, `size_vram`, `context_length`; `OllamaLoadedModel` не смешивает `size`/`size_vram` с RSS. `selected` не сопоставляет разных авторов по basename.
 - Живой прогон: runner PID 56685/56724 (`llama-server`, parent `ollama serve`), sampler прочитал RSS 2,978,119,680 и 5,277,925,376 байт в двух запросах, CPU 0,1% (delta); `ps` одновременно показал RSS 9,878,912 KiB и 75% lifetime PCpu. Это разные определения/моменты: `ps` PCpu — среднее за жизнь процесса, не delta, а RSS в KiB; значения не выдаются за одно и то же. Сырые файлы: `.build/u7.1/telemetry/model-process-*.txt`, `model-cpu-chat*.json`.
 - NOT TESTED: Activity Monitor, multi-model live, PID reuse fixture, unload/offline/sleep matrix; проверены математика/фикстуры, живой один runner и сборка.
+
+## U7.1.28 — Sprite/hit-test cache (2026-11-03)
+
+- HEAD перед задачей: `5baa1cd`. Проверки: `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7128-build.log`); `sh scripts/check-ui.sh` — PASS, группа spritecache (`.build/u7.1/u7128-ui2.log`); `RebeccAICoreChecks` — 356/356 PASS (`.build/u7.1/u7128-core.txt`).
+- PASS: `MascotSprite.visibleBounds` вычисляется один раз при загрузке asset и хранится; 10 000 повторных обращений не пересчитывают bitmap. Реальный пак загрузил 6 поз за ≈833 мс (включая чтение PNG/alpha).
+- PASS: `contains` сначала проверяет bounding box в пикселях и только затем `colorAt`; прозрачный угол real-pack не проходит hit-test. Смена пака заменяет `sprites`, поэтому кэш инвалидируется.
+- PASS: `MascotView` проверяет `bounds` до спрайта; silhouette fallback сохранён. Ориентация проверена несимметричным pixel-тестом U7.1.22.
+- NOT TESTED: профилирование реального потока mouseMoved на слабом Mac и визуальная проверка кликов по голове/прозрачным областям вручную; проверены кэш, real pack и сборка.
