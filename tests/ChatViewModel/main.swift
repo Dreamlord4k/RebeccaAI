@@ -7,8 +7,13 @@ enum ChatToolEvent: Sendable {
     case finished(UUID, String, String)
 }
 
+enum ChoiceTestError: Error { case save }
+
 @MainActor final class ToolServices {
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial }
+    static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
+                                              source: .applicationCatalog, address: "/tmp/Test.app",
+                                              bundleIdentifier: "test.app")
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -16,6 +21,8 @@ enum ChatToolEvent: Sendable {
     var logError = ""
     var onPoseChange: ((CharacterPose) -> Void)?
     var invocations = 0
+    var selectedCalls = 0
+    var selectResult: ToolValue = .object(["status": .string("launched"), "name": .string("Test")])
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
               onStatus: @MainActor (String) -> Void = { _ in },
@@ -36,11 +43,28 @@ enum ChatToolEvent: Sendable {
         if mode == .cancelledPartial {
             throw PartialExecutionError(completed: ["read_text — /tmp/x"], reason: "Запрос остановлен пользователем.", cancelled: true)
         }
+        if mode == .choiceAfterRead {
+            throw PartialChoiceError(completed: ["read_text — /tmp/x"],
+                                     choice: .website(WebsiteChoiceRequired(name: "unknown")))
+        }
+        if mode == .choiceAppAfterRead {
+            throw PartialChoiceError(completed: ["read_text — /tmp/x"],
+                                     choice: .application(ApplicationChoiceRequired(name: "Test", candidates: [Self.appCandidate])))
+        }
         throw OllamaError.timeout
     }
     func recordDiagnostic(_ error: any Error) async {}
     func startSelectedWebsite(address: String, fromHistory: Bool) {}
     func startSelectedApplication(arguments: [String: ToolValue]) {}
+    func select(name: String, arguments: [String: ToolValue], source: ToolSource,
+                onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void) async throws -> ToolValue {
+        guard !busy else { throw ToolRunnerError.busy }
+        selectedCalls += 1
+        let id = UUID()
+        await onToolEvent(.started(id, name))
+        await onToolEvent(.finished(id, name, "Тестовый результат"))
+        return selectResult
+    }
 }
 
 @main struct Checks {
@@ -84,6 +108,39 @@ enum ChatToolEvent: Sendable {
         chat.send()
         try await waitUntil { !chat.busy }
         precondition(!chat.canRetry && chat.message.contains("Запрос остановлен") && chat.message.contains("read_text — /tmp/x"))
+
+        services.mode = .choiceAfterRead
+        chat.input = "Открой неизвестный сайт"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.websiteChoice?.name == "unknown" && chat.message.contains("read_text — /tmp/x"))
+        chat.websiteAddress = "https://example.com"
+        chat.rememberWebsite = true
+        chat.saveSiteAlias = { _, _ in throw ChoiceTestError.save }
+        chat.submitWebsite()
+        try await waitUntil { !chat.choiceBusy }
+        precondition(chat.websiteChoice != nil && services.selectedCalls == 0 && chat.message.contains("Не удалось сохранить адрес"))
+        services.busy = true
+        chat.saveSiteAlias = { _, _ in }
+        chat.submitWebsite()
+        precondition(chat.websiteChoice != nil && services.selectedCalls == 0 && chat.message.contains("Дождитесь"))
+        services.busy = false
+        chat.rememberWebsite = false
+        chat.submitWebsite()
+        chat.submitWebsite()
+        try await waitUntil { !chat.choiceBusy }
+        precondition(chat.websiteChoice == nil && services.selectedCalls == 1)
+        precondition(chat.lines.contains { $0.role == "Инструмент" && $0.text.contains("open_url") })
+
+        services.mode = .choiceAppAfterRead
+        chat.input = "Открой неизвестное приложение"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.applicationChoice?.name == "Test" && chat.message.contains("read_text — /tmp/x"))
+        chat.chooseApplication(ToolServices.appCandidate)
+        try await waitUntil { !chat.choiceBusy }
+        precondition(chat.applicationChoice == nil && services.selectedCalls == 2)
+        precondition(chat.lines.contains { $0.role == "Инструмент" && $0.text.contains("open_app_choice") })
         print("PASS: selected-result history, partial stream, cancellation and safe retry")
     }
 }

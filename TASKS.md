@@ -457,7 +457,7 @@ conventional commit. Делать по одной задаче в порядке
   ранние return, стирающие чтение/успех. Ошибка и отмена сохраняют частичный итог.
   **Готово:** ложное «записала» без tool отвергнуто; site+processes, write+ошибка,
   read+cancel дают все результаты/причины; повтор не запускает выполненное снова.
-- [ ] **U7.1.08 — Выбор как продолжение запроса.** `Core/LLM/ToolLoop.swift`,
+- [x] **U7.1.08 — Выбор как продолжение запроса.** `Core/LLM/ToolLoop.swift`,
   `App/Views/ChatViewModel.swift`, `App/App/{ToolServices,ReportedToolRunner}.swift`.
   Сохранить pending choice и оставшиеся шаги после частичного успеха; выбор
   проходит общий runner/events/history, busy и ошибка alias не теряют карточку.

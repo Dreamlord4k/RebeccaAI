@@ -31,6 +31,8 @@ final class ChatViewModel: ObservableObject {
     var saveSiteAlias: ((String, String) async throws -> Void)?
     @Published var applicationChoice: ApplicationChoiceRequired?
     @Published var intentChoice = false
+    @Published var choiceBusy = false
+    private var pendingChoiceCompleted: [String] = []
     private var pendingIntentText: String?
     private var lastRequestText = ""
     private var requestHasTools = false
@@ -41,9 +43,10 @@ final class ChatViewModel: ObservableObject {
 
     init(services: ToolServices) { self.services = services }
     func send(intent: RequestIntent? = nil) {
-        guard !busy else { return }
+        guard !busy, !choiceBusy else { return }
         applicationChoice = nil
         websiteChoice = nil
+        pendingChoiceCompleted = []
         let text = (intent == nil ? input : pendingIntentText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
@@ -102,6 +105,21 @@ final class ChatViewModel: ObservableObject {
                 pendingIntentText = text
                 intentChoice = true
                 message = "Поговорить об этом или выполнить действие?"
+                services.onPoseChange?(.idle)
+            } catch let partialChoice as PartialChoiceError {
+                pendingChoiceCompleted = partialChoice.completed
+                let prefix = partialChoice.completed.isEmpty ? "" : "Уже выполнено: \(partialChoice.completed.joined(separator: "; ")). "
+                switch partialChoice.choice {
+                case .website(let choice):
+                    websiteChoice = choice
+                    websiteAddress = ""
+                    rememberWebsite = false
+                    message = prefix + (choice.candidates.isEmpty ? "Укажите адрес сайта «\(choice.name)»." : "Выберите адрес сайта «\(choice.name)» или введите другой.")
+                    if choice.historyUnavailable { message += " Некоторые источники истории недоступны." }
+                case .application(let choice):
+                    applicationChoice = choice
+                    message = prefix + "Выберите приложение или отмените."
+                }
                 services.onPoseChange?(.idle)
             } catch let choice as WebsiteChoiceRequired {
                 websiteChoice = choice
@@ -179,31 +197,92 @@ final class ChatViewModel: ObservableObject {
         submitWebsite(fromHistory: true)
     }
     func submitWebsite(fromHistory: Bool = false) {
-        guard let choice = websiteChoice else { return }
+        guard let choice = websiteChoice, !choiceBusy else { return }
         let address = websiteAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (try? DesktopLinkAction.validatedURL(address)) != nil else {
             message = "Укажите полный адрес HTTP или HTTPS."
             return
         }
-        websiteChoice = nil
+        guard !services.busy else {
+            message = "Дождитесь завершения текущего действия."
+            return
+        }
+        choiceBusy = true
+        message = "Выполняю выбор…"
         Task {
-            do {
-                if rememberWebsite {
+            defer { choiceBusy = false }
+            if rememberWebsite {
+                do {
                     guard let saveSiteAlias else { throw SettingsStoreError.loadRequired }
                     try await saveSiteAlias(choice.name, address)
+                } catch {
+                    message = "Не удалось сохранить адрес: \(error.localizedDescription)"
+                    services.onPoseChange?(.error)
+                    return
                 }
-                services.startSelectedWebsite(address: address, fromHistory: fromHistory)
-                message = ""
-            } catch { message = "Не удалось сохранить адрес: \(error.localizedDescription)" }
+            }
+            do {
+                let result = try await services.select(
+                    name: "open_url",
+                    arguments: ["url": .string(address)],
+                    source: fromHistory ? .historySelection : .userSelection,
+                    onToolEvent: { event in await self.recordToolEvent(event) })
+                websiteChoice = nil
+                pendingChoiceCompleted = []
+                let summary = ToolResultText.render(name: "open_url", value: result)
+                message = "Выбор выполнен. \(summary)"
+                appendChoiceHistory(choice: "сайт \(choice.name)", result: summary)
+                services.onPoseChange?(.pleased)
+            } catch {
+                message = "Не удалось выполнить выбор: \(error.localizedDescription)"
+                services.onPoseChange?(.error)
+            }
         }
     }
-    func cancelWebsite() { websiteChoice = nil; message = "Выбор отменён." }
-    func chooseApplication(_ candidate: TargetCandidate) {
-        guard let choice = applicationChoice, choice.candidates.contains(candidate), let bundleID = candidate.bundleIdentifier else { return }
-        applicationChoice = nil
-        message = ""
-        services.startSelectedApplication(arguments: ["name": .string(choice.name), "path": .string(candidate.address), "bundleId": .string(bundleID), "candidateId": .string(candidate.id)])
+    func cancelWebsite() {
+        guard !choiceBusy else { return }
+        websiteChoice = nil; pendingChoiceCompleted = []; message = "Выбор отменён."
     }
-    func cancelChoice() { applicationChoice = nil; message = "Выбор отменён." }
+    func chooseApplication(_ candidate: TargetCandidate) {
+        guard let choice = applicationChoice, choice.candidates.contains(candidate),
+              let bundleID = candidate.bundleIdentifier, !choiceBusy else { return }
+        guard !services.busy else {
+            message = "Дождитесь завершения текущего действия."
+            return
+        }
+        choiceBusy = true
+        message = "Выполняю выбор…"
+        Task {
+            defer { choiceBusy = false }
+            do {
+                let result = try await services.select(
+                    name: "open_app_choice",
+                    arguments: ["name": .string(choice.name), "path": .string(candidate.address),
+                                "bundleId": .string(bundleID), "candidateId": .string(candidate.id)],
+                    source: .userSelection,
+                    onToolEvent: { event in await self.recordToolEvent(event) })
+                applicationChoice = nil
+                pendingChoiceCompleted = []
+                let summary = ToolResultText.render(name: "open_app_choice", value: result)
+                message = "Выбор выполнен. \(summary)"
+                appendChoiceHistory(choice: "приложение \(choice.name)", result: summary)
+                services.onPoseChange?(.pleased)
+            } catch {
+                message = "Не удалось выполнить выбор: \(error.localizedDescription)"
+                services.onPoseChange?(.error)
+            }
+        }
+    }
+    func cancelChoice() {
+        guard !choiceBusy else { return }
+        applicationChoice = nil; pendingChoiceCompleted = []; message = "Выбор отменён."
+    }
     func cancel() { task?.cancel() }
+
+    private func appendChoiceHistory(choice: String, result: String) {
+        try? history.append([
+            OllamaMessage(role: "user", content: "Пользователь выбрал \(choice)."),
+            OllamaMessage(role: "assistant", content: "Результат выбора: \(result)"),
+        ])
+    }
 }

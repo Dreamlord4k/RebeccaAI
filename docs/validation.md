@@ -793,3 +793,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: отмена после успешного `read_text` даёт `PartialExecutionError(cancelled: true)` с `completed`, а ChatViewModel показывает «Запрос остановлен», не «ошибку».
 - PASS: повторный вызов не выполняется после уже сделанной записи; существующие проверки повторного write/approval сохранены.
 - NOT TESTED: живой qwen3:8b на составных запросах; проверка выполнена детерминированными моделями и настоящим ToolLoop.
+
+## U7.1.08 — Выбор как продолжение запроса (2026-11-03)
+
+- HEAD перед задачей: `4866b44`. Проверки: `RebeccAICoreChecks` — 320/320 PASS (`.build/u7.1/u7108-core.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7108-build2.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7108-ui3.log`).
+- PASS: выбор после успешного `read_text` больше не заворачивается в `PartialExecutionError`; `PartialChoiceError` сохраняет `completed` и карточку. `WebsiteChoiceRequired`/`ApplicationChoiceRequired` получили русские `LocalizedError`.
+- PASS: выбор выполняется через `ToolServices.select` → настоящий `ToolRunner` + `ReportedToolRunner`; событие инструмента попадает в ленту, результат — в историю. Двойной клик блокируется `choiceBusy`; занятость даёт «Дождитесь завершения текущего действия» и не очищает карточку.
+- PASS: ошибка сохранения alias оставляет `websiteChoice` и адрес для повтора; после успеха карточка очищается.
+- PASS: журнал пишет `needs_selection` вместо `error`; `ReportedToolRunner` отправляет нейтральное «Требуется выбор», без красной ошибки.
+- NOT TESTED: ручной клик по карточке в реальном окне и живая Ollama; проверены ChatViewModel, Core и сборка приложения.

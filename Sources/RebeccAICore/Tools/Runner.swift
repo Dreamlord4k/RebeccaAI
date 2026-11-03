@@ -2,7 +2,7 @@ import Foundation
 
 public enum ToolSource: String, Sendable, Hashable { case ui, text, llm, userSelection, historySelection }
 public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
-    case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull, unrequestedWrite(String)
+    case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull, busy, unrequestedWrite(String)
     public var errorDescription: String? {
         switch self {
         case .unknownTool: "Инструмент не найден."
@@ -11,6 +11,7 @@ public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
         case .denied: "Действие отменено пользователем."
         case .timeout: "Время ожидания действия истекло; оно могло частично выполниться."
         case .queueFull: "Очередь действий переполнена."
+        case .busy: "Дождитесь завершения текущего действия."
         case .unrequestedWrite(let path): "Запись по пути \(path) не разрешена текущим запросом. Уточните путь или попросите запись явно."
         }
     }

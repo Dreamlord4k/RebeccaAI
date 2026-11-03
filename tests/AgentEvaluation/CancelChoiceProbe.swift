@@ -23,6 +23,11 @@ enum ChatToolEvent: Sendable {
     func recordDiagnostic(_ error: any Error) async {}
     func startSelectedWebsite(address: String, fromHistory: Bool) { dispatches.append(address) }
     func startSelectedApplication(arguments: [String: ToolValue]) {}
+    func select(name: String, arguments: [String: ToolValue], source: ToolSource,
+                onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void) async throws -> ToolValue {
+        dispatches.append(name)
+        return .object(["status": .string("dispatched")])
+    }
 }
 @main struct CancelChoiceProbe {
     @MainActor static func main() async {

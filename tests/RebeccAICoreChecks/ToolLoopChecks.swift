@@ -154,6 +154,16 @@ func toolLoopChecks() async -> [(String, Bool)] {
     catch let error as PartialExecutionError { cancelledPartial = error } catch {}
     let cancellationKept = cancelledPartial?.cancelled == true && cancelledPartial?.completed == ["loop_read"] &&
         cancelledPartial?.errorDescription?.contains("Запрос остановлен") == true
+
+    let siteAfterRead = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_site", arguments: ["name": .string("неизвестный")]))])
+    let choiceModel = LoopModel([call("loop_read"), siteAfterRead])
+    var partialChoice: PartialChoiceError?
+    do { _ = try await ToolLoop(model: choiceModel, runner: runner, registry: registry, plan: testPlan).run(text: "прочитай и открой неизвестный", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()) }
+    catch let error as PartialChoiceError { partialChoice = error } catch {}
+    var choiceKept = false
+    if let partialChoice, partialChoice.completed == ["loop_read"] {
+        if case .website(let choice) = partialChoice.choice, choice.name == "неизвестный" { choiceKept = true }
+    }
     let openModel = LoopModel([call("obsidian_open"), OllamaMessage(role: "assistant", content: "Заметка открыта")])
     let openResult = try? await ToolLoop(model: openModel, runner: DispatchedInvoker(), registry: registry, plan: testPlan).run(text: "открой", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let dispatchAccurate = openResult?.reply.contains("отображение окна не проверено") == true
@@ -208,6 +218,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("false success claim without a tool is rejected", falseClaimRejected),
         ("compound site and process results are both kept", compoundKept),
         ("cancellation after a completed step is not an error", cancellationKept),
+        ("choice after a completed step keeps results and the card", choiceKept),
         ("nonzero shell exit cannot be reported as success", shellFailure),
         ("Obsidian dispatch does not claim observed window", dispatchAccurate),
         ("invented website URL is blocked", guessBlocked),

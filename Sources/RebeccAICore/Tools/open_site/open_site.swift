@@ -24,11 +24,12 @@ public enum OpenSiteTool: Tool {
     }
 }
 
-public struct WebsiteChoiceRequired: Error, Sendable, CustomStringConvertible {
+public struct WebsiteChoiceRequired: Error, LocalizedError, Sendable, CustomStringConvertible {
     public let name: String
     public let candidates: [TargetCandidate]
     public let historyUnavailable: Bool
     public var description: String { "WebsiteChoiceRequired" }
+    public var errorDescription: String? { "Нужно выбрать адрес сайта «\(name)»." }
     public init(name: String, candidates: [TargetCandidate] = [], historyUnavailable: Bool = false) {
         self.name = name; self.candidates = candidates; self.historyUnavailable = historyUnavailable
     }

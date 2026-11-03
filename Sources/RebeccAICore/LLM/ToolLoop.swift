@@ -44,6 +44,23 @@ public struct IntentChoiceRequired: Error, Sendable {
     public init() {}
 }
 
+public enum PendingChoice: Sendable {
+    case website(WebsiteChoiceRequired)
+    case application(ApplicationChoiceRequired)
+}
+
+public struct PartialChoiceError: Error, LocalizedError, Sendable {
+    public let completed: [String]
+    public let choice: PendingChoice
+    public init(completed: [String], choice: PendingChoice) {
+        self.completed = completed; self.choice = choice
+    }
+    public var errorDescription: String? {
+        let status = completed.isEmpty ? "" : "Уже выполнено: \(completed.joined(separator: "; ")). "
+        return status + "Требуется выбор цели. Предыдущие результаты сохранены."
+    }
+}
+
 public struct PartialExecutionError: Error, LocalizedError, Sendable {
     public let completed: [String]
     public let reason: String
@@ -498,6 +515,12 @@ public struct ToolLoop: Sendable {
         throw ToolLoopError.tooManyRounds
         } catch {
             guard !completed.isEmpty else { throw error }
+            if let choice = error as? WebsiteChoiceRequired {
+                throw PartialChoiceError(completed: completed, choice: .website(choice))
+            }
+            if let choice = error as? ApplicationChoiceRequired {
+                throw PartialChoiceError(completed: completed, choice: .application(choice))
+            }
             let cancelled = error is CancellationError
             let reason = (cancelled ? "Запрос остановлен пользователем." : error.localizedDescription) + (outputTruncated ? " Вывод инструмента сокращён." : "")
             throw PartialExecutionError(completed: completed, reason: reason, cancelled: cancelled)

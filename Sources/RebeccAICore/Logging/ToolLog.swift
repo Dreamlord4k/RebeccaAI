@@ -64,7 +64,9 @@ public actor ToolLog: ToolAudit {
             let data = try JSONEncoder().encode(value)
             items[index].outcome = "success: " + limited(String(decoding: data, as: UTF8.self))
         case .failure(let error):
-            items[index].outcome = "error: " + limited(String(describing: error))
+            let prefix = error is WebsiteChoiceRequired || error is ApplicationChoiceRequired
+                ? "needs_selection: " : "error: "
+            items[index].outcome = prefix + limited(String(describing: error))
         }
         try write(items)
     }

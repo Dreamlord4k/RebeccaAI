@@ -89,6 +89,30 @@ final class ToolServices: ObservableObject {
 
     func cancel() { task?.cancel() }
 
+    func select(name: String, arguments: [String: ToolValue], source: ToolSource,
+                onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void) async throws -> ToolValue {
+        guard !busy else { throw ToolRunnerError.busy }
+        busy = true
+        defer { busy = false }
+        let options = settings?.model ?? ModelSettings()
+        let reported = ReportedToolRunner(runner: runner, report: onToolEvent)
+        let value = try await reported.invoke(name: name, arguments: arguments, source: source, context: makeContext(options: options))
+        await collectAuditWarning()
+        return value
+    }
+
+    private func makeContext(options: ModelSettings, timeoutSeconds: Int? = nil) -> ToolContext {
+        let timeout = timeoutSeconds ?? options.toolTimeoutSeconds
+        return ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
+                           desktopLinks: DesktopLinkAdapter(),
+                           siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases,
+                           applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
+                           shell: ShellExecutor(timeoutSeconds: timeout),
+                           allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false,
+                           toolTimeoutSeconds: timeout,
+                           browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil)
+    }
+
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
               onStatus: @MainActor (String) -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
@@ -96,9 +120,7 @@ final class ToolServices: ObservableObject {
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in }) async throws -> ToolLoopResult {
         let options = settings?.model ?? ModelSettings()
-        let context = ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(),
-                                  desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian,
-                                  shell: ShellExecutor(timeoutSeconds: options.toolTimeoutSeconds), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false, toolTimeoutSeconds: options.toolTimeoutSeconds, browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil)
+        let context = makeContext(options: options)
         do {
             let loaded = try await model.isModelLoaded(options.name)
             onStatus(loaded ? "Обрабатываю запрос…" : "Модель загружается; первый ответ может занять время…")
@@ -136,7 +158,7 @@ final class ToolServices: ObservableObject {
         do {
             let timeout = settings?.model.toolTimeoutSeconds ?? AgentLimits.defaultTimeoutSeconds
             let result = try await runner.invoke(name: name, arguments: arguments, source: source,
-                                                 context: ToolContext(system: SystemAdapter(), files: SpotlightAdapter(), desktopFiles: DesktopFileAdapter(), desktopLinks: DesktopLinkAdapter(), siteAliases: settings?.effectiveSiteAliases ?? Settings().effectiveSiteAliases, applicationTargets: ApplicationTargetAdapter(), obsidian: settings?.obsidian, shell: ShellExecutor(timeoutSeconds: timeout), allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false, toolTimeoutSeconds: timeout, browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil))
+                                                 context: makeContext(options: settings?.model ?? ModelSettings(), timeoutSeconds: timeout))
             status = ToolResultText.render(name: name, value: result)
             onPoseChange?(.pleased)
         } catch ToolRunnerError.denied {

@@ -20,6 +20,12 @@ struct ReportedToolRunner: ToolInvoking {
             let display = String(text.prefix(1500)) + (text.count > 1500 ? "…" : "")
             await report(.finished(id, name, display))
             return result
+        } catch let choice as WebsiteChoiceRequired {
+            await report(.finished(id, name, "Требуется выбор адреса."))
+            throw choice
+        } catch let choice as ApplicationChoiceRequired {
+            await report(.finished(id, name, "Требуется выбор приложения."))
+            throw choice
         } catch {
             await report(.finished(id, name, "Ошибка: \(error.localizedDescription)"))
             throw error

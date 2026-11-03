@@ -33,8 +33,9 @@ public enum ApplicationResolutionError: Error, LocalizedError {
     public var errorDescription: String? { "Не удалось проверить все папки приложений. Проверьте доступ и повторите." }
 }
 
-public struct ApplicationChoiceRequired: Error, Sendable {
+public struct ApplicationChoiceRequired: Error, LocalizedError, Sendable {
     public let name: String
     public let candidates: [TargetCandidate]
+    public var errorDescription: String? { "Нужно выбрать приложение «\(name)»." }
     public init(name: String, candidates: [TargetCandidate]) { self.name = name; self.candidates = candidates }
 }

@@ -25,6 +25,11 @@ func toolLogChecks() async -> [(String, Bool)] {
         try await log.finish(id: historyID, result: .success(.boolean(true)))
         let historyEntry = try await log.entries().last
         let privateHistory = historyEntry?.arguments.contains("private-token") == false && historyEntry?.source == "historySelection"
+        let choiceID = UUID()
+        try await log.begin(id: choiceID, name: "open_site", source: .llm, arguments: ["name": .string("unknown")])
+        try await log.finish(id: choiceID, result: .failure(WebsiteChoiceRequired(name: "unknown")))
+        let choiceEntry = try await log.entries().first(where: { $0.id == choiceID })
+        let selectionLogged = choiceEntry?.outcome.hasPrefix("needs_selection:") == true
         let broken = Data("broken".utf8)
         try broken.write(to: file, options: .atomic)
         var blocked = false
@@ -42,6 +47,7 @@ func toolLogChecks() async -> [(String, Bool)] {
         return [("bounded log survives restart and records denial", truncated),
                 ("chat timeout is logged without prompt text", loggedDiagnostic),
                 ("history selections hide private addresses in the audit log", privateHistory),
+                ("target choice is logged as needs_selection", selectionLogged),
                 ("log rotates oldest completed entries", rotation),
                 ("corrupt log blocks writes without overwrite", blocked && untouched)]
     } catch {
