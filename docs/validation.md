@@ -1012,3 +1012,13 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: явные пути в `WriteScope` собираются в текстовом порядке независимо от кавычек; цель выбирается внутри действия, а не из следующего предложения/команды. Регрессия на production `ToolRunner`: «Запиши в `<out>`, затем прочитай "<secret>"» создаёт `out`, но `write_text` в `secret` и в путь из read-действия получает `.unrequestedWrite`. Отдельно проверены «Запиши привет в `/tmp/b`», «В `/tmp/b` запиши привет», составной read+write и «Создай и открой `<path>`».
 - PASS: `ModelProcessMath.sum` возвращает `nil` при отсутствии хотя бы одного измерения или переполнении; `ModelProcessSampler` при ошибке `proc_pid_rusage` не подставляет ноль, сбрасывает CPU-baseline и оставляет CPU/RSS/footprint в «Нет данных» с причиной. Детерминированная проверка `summedMemory([reading, nil])` и live-precondition «RSS/footprint не ноль» входят в UI-прогон.
 - NOT TESTED: ручное завершение runner в узком окне между обнаружением PID и `rusage`; ошибка чтения покрыта детерминированным `nil`, но реальная гонка не наблюдалась. Живой показ HUD с недоступными метриками вручную не проверялся; в текущем прогоне активного `llama-server` не было, sampler честно вернул «Нет данных».
+
+## U7.2.01 — Типографика на макетах (2026-11-03)
+
+- HEAD перед задачей: `4aeb9d7` (реализация галереи), затем поправлен запуск `--ui-gallery-typography`.
+- PASS: `sh scripts/check-ui.sh` (`.build/u7.1/u7201-ui.log`) — `FontCoverage` проверил реальные `RussoOne-Regular.ttf`, `Rubik[wght].ttf` и `RubikMonoOne-Regular.ttf` через CoreText: А–Я/а–я, Ё/ё, цифры, №, —, °, латиница, URL-пунктуация без fallback.
+- PASS: тот же прогон отрендерил `.build/u7.2/typography-a.png` (1680×986) и `.build/u7.2/typography-b.png` (1680×992) из `TypographyPreviewCard`: центр, длинный чат, URL, ввод/selection и approval.
+- PASS: `sh scripts/build-app.sh` (`.build/u7.1/u7201-build.log`) — приложение собрано, все три TTF и OFL-тексты лежат в `.build/RebeccAI.app/Contents/Resources/fonts`; `InterfaceTypography` регистрирует их app-local через CoreText.
+- PASS: `open -na .build/RebeccAI.app --args --ui-gallery-typography` — процесс галереи создан, окно 928×808 присутствует в CGWindowList; скриншот дисплея в сессии недоступен (`screencapture` вернул «could not create image from display»).
+- PASS: пользователь выбрал **вариант B — Rubik Mono One + Rubik 400**. Выбор записан в `docs/design-system.md` и DECISIONS S132.
+- NOT TESTED: системный screenshot реального окна галереи; визуальная проверка выполнена по offscreen-снимкам и открытой пользователем галерее.
