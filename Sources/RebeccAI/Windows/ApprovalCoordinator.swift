@@ -67,4 +67,7 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate, Obser
     }
 }
 
-private enum ApprovalError: Error { case busy }
+private enum ApprovalError: Error, LocalizedError {
+    case busy
+    var errorDescription: String? { "Дождитесь завершения текущего подтверждения." }
+}

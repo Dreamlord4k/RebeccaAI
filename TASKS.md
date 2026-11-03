@@ -551,7 +551,7 @@ conventional commit. Делать по одной задаче в порядке
   clamp по объединению экранов без блокировки перехода между ними.
   **Готово:** tiny display/отмена drag/исчезновение target/screen recovery проходят;
   несимметричная alpha-фикстура подтверждает оси; restore на основной экран описан.
-- [ ] **U7.1.23 — Русские ошибки и статусы журнала.** `Core/Logging/ToolLog.swift`,
+- [x] **U7.1.23 — Русские ошибки и статусы журнала.** `Core/Logging/ToolLog.swift`,
   error types, `App/App/ReportedToolRunner.swift`, journal views.
   Различать needs_selection/denied/cancelled/error, localized reason + code;
   помечать усечение аргументов, выводить registry diagnostics.

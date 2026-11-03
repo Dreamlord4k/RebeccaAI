@@ -7,11 +7,19 @@ public enum SettingsLoadResult: Equatable, Sendable {
     case unsupportedVersion(Int)
 }
 
-public enum SettingsStoreError: Error, Equatable {
+public enum SettingsStoreError: Error, LocalizedError, Equatable {
     case loadRequired
     case unsupportedVersion(Int)
     case invalidSettings([String])
     case changedOnDisk
+    public var errorDescription: String? {
+        switch self {
+        case .loadRequired: "Сначала загрузите настройки."
+        case .unsupportedVersion(let version): "Версия настроек \(version) не поддерживается; файл не изменён."
+        case .invalidSettings(let fields): "Проверьте поля настроек: \(fields.joined(separator: ", "))."
+        case .changedOnDisk: "Файл настроек изменился вне приложения. Загрузите его заново."
+        }
+    }
 }
 
 public actor SettingsStore {

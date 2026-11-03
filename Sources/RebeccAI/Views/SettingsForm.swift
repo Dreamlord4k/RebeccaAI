@@ -108,6 +108,12 @@ struct SettingsForm: View {
             }
             if selection == .journal { Section("Журнал функций") {
                 if !tools.logError.isEmpty { Text(tools.logError).foregroundStyle(.red) }
+                if !tools.registryDiagnostics.isEmpty {
+                    Text("Диагностика реестра инструментов:").font(.caption).foregroundStyle(.yellow)
+                    ForEach(Array(tools.registryDiagnostics.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.caption).textSelection(.enabled)
+                    }
+                }
                 if tools.entries.isEmpty { Text("Вызовов пока нет.").foregroundStyle(.secondary) }
                 ForEach(tools.entries) { entry in
                     VStack(alignment: .leading, spacing: 4) {
@@ -144,7 +150,7 @@ struct SettingsForm: View {
 
     private func outcome(_ value: String) -> String {
         if value == "pending" { return "Ожидает завершения" }
-        if value == "error: denied" { return "Отменено пользователем" }
+        if value.hasPrefix("needs_selection: ") { return "Требуется выбор: " + value.dropFirst("needs_selection: ".count) }
         if value.hasPrefix("success: ") { return "Успешно: " + value.dropFirst("success: ".count) }
         if value.hasPrefix("error: ") { return "Ошибка: " + value.dropFirst("error: ".count) }
         return value

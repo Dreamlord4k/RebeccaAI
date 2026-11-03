@@ -10,7 +10,15 @@ public struct FileSearchResult: Sendable, Equatable {
     public init(paths: [String], truncated: Bool) { self.paths = paths; self.truncated = truncated }
 }
 
-public enum FileSearchError: Error { case invalidQuery, unavailable }
+public enum FileSearchError: Error, LocalizedError {
+    case invalidQuery, unavailable
+    public var errorDescription: String? {
+        switch self {
+        case .invalidQuery: "Некорректный поисковый запрос."
+        case .unavailable: "Поиск файлов недоступен."
+        }
+    }
+}
 
 public enum SpotlightQuery {
     public static func expression(_ query: String) throws -> String {

@@ -81,4 +81,12 @@ private final class SpotlightCollector: @unchecked Sendable {
     }
 }
 
-private enum SpotlightError: Error { case outputLimit, failed }
+private enum SpotlightError: Error, LocalizedError {
+    case outputLimit, failed
+    var errorDescription: String? {
+        switch self {
+        case .outputLimit: "Поиск вернул слишком много данных."
+        case .failed: "Поиск файлов завершился ошибкой."
+        }
+    }
+}

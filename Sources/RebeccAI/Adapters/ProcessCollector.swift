@@ -54,4 +54,12 @@ final class ProcessCollector: @unchecked Sendable {
     }
 }
 
-enum ProcessCollectorError: Error { case outputLimit, failed }
+enum ProcessCollectorError: Error, LocalizedError {
+    case outputLimit, failed
+    var errorDescription: String? {
+        switch self {
+        case .outputLimit: "Список процессов превысил лимит."
+        case .failed: "Не удалось получить список процессов."
+        }
+    }
+}

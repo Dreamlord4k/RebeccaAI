@@ -15,6 +15,7 @@ final class ToolServices: ObservableObject {
     @Published var runningContextTokens: Int?
     @Published var runningContextModelName: String?
     @Published var characterPalette: CharacterPalette?
+    @Published var registryDiagnostics: [String] = []
     private let log: ToolLog
     private let runner: ToolRunner
     let approvals: ApprovalCoordinator
@@ -38,7 +39,9 @@ final class ToolServices: ObservableObject {
         auditWarnings = warnings
         let approvals = ApprovalCoordinator()
         self.approvals = approvals
-        runner = ToolRunner(registry: .builtins, approver: approvals, audit: log,
+        let registry = ToolRegistry.builtins
+        registryDiagnostics = registry.diagnostics
+        runner = ToolRunner(registry: registry, approver: approvals, audit: log,
                             auditFailure: { succeeded, error in await warnings.record(succeeded: succeeded, error: error) })
         Task { await refresh() }
     }

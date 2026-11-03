@@ -9,7 +9,16 @@ public struct ToolLogEntry: Codable, Identifiable, Equatable, Sendable {
     public var outcome: String
 }
 
-public enum ToolLogError: Error { case invalidLog, missingEntry, tooManyPending }
+public enum ToolLogError: Error, LocalizedError {
+    case invalidLog, missingEntry, tooManyPending
+    public var errorDescription: String? {
+        switch self {
+        case .invalidLog: "Файл журнала повреждён или превышает лимит."
+        case .missingEntry: "Запись журнала не найдена."
+        case .tooManyPending: "Слишком много незавершённых записей журнала."
+        }
+    }
+}
 
 public actor ToolLog: ToolAudit {
     private struct Stamp: Equatable {
@@ -66,7 +75,9 @@ public actor ToolLog: ToolAudit {
         case .failure(let error):
             let prefix = error is WebsiteChoiceRequired || error is ApplicationChoiceRequired
                 ? "needs_selection: " : "error: "
-            items[index].outcome = prefix + limited(String(describing: error))
+            let code = String(describing: error)
+            let reason = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            items[index].outcome = prefix + limited("\(code): \(reason)")
         }
         try write(items)
     }

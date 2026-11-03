@@ -920,3 +920,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: drag маскота клампится к экрану под курсором на каждом mouseDragged, а не только после release; это сохраняет переход между мониторами и не оставляет окно вне экранов. Inertia clamp выбирает экран курсора.
 - PASS: несимметричный pixel-тест подтвердил вертикальную ось hit-testing; restore на основной экран оставлен осознанной политикой и прокомментирован.
 - NOT TESTED: ручной drag между физическими мониторами, отмена drag и исчезновение target в реальном UI; проверены геометрия, Core-тест и сборка.
+
+## U7.1.23 — Русские ошибки и статусы журнала (2026-11-03)
+
+- HEAD перед задачей: `948798b`. Проверки: `RebeccAICoreChecks` — 352/352 PASS (`.build/u7.1/u7123-core.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7123-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7123-ui.log`).
+- PASS: `ToolLog` пишет `error: <machine-code>: <русская причина>` или `needs_selection: …`; JSON-decoding/`String(describing:)` больше не является единственным текстом. Выбор сайта в журнале содержит «Нужно выбрать адрес сайта…».
+- PASS: локализованы `SettingsStoreError`, `CharacterPackError`, `FileSearchError`, `SystemPortError`, `ToolLogError`, `ToolValidationError`, Spotlight/ProcessCollector/Approval errors. Пользовательские пути больше не отдают generic English-only сообщение.
+- PASS: аргументы журнала по-прежнему усекаются с явной пометкой `[truncated]`; подтверждение использует полный `ApprovalRequest`, не усечённый текст.
+- PASS: `ToolServices.registryDiagnostics` выводит диагностику повреждённых/дублированных tools в разделе журнала; `ToolRegistry` уже отключает такие tools.
+- NOT TESTED: ручной просмотр журнала в реальном окне и отдельный визуальный статус для каждого типа ошибки; проверены ToolLog/UI-сборка.

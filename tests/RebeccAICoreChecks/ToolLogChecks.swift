@@ -29,7 +29,8 @@ func toolLogChecks() async -> [(String, Bool)] {
         try await log.begin(id: choiceID, name: "open_site", source: .llm, arguments: ["name": .string("unknown")])
         try await log.finish(id: choiceID, result: .failure(WebsiteChoiceRequired(name: "unknown")))
         let choiceEntry = try await log.entries().first(where: { $0.id == choiceID })
-        let selectionLogged = choiceEntry?.outcome.hasPrefix("needs_selection:") == true
+        let selectionLogged = choiceEntry?.outcome.hasPrefix("needs_selection:") == true &&
+            choiceEntry?.outcome.contains("Нужно выбрать адрес сайта") == true
         let broken = Data("broken".utf8)
         try broken.write(to: file, options: .atomic)
         var blocked = false

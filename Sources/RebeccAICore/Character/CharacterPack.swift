@@ -80,6 +80,14 @@ public struct CharacterPack: Sendable {
     }
 }
 
-public enum CharacterPackError: Error, Sendable {
+public enum CharacterPackError: Error, LocalizedError, Sendable {
     case invalidManifest, invalidPhrases, invalidPath, fileTooLarge
+    public var errorDescription: String? {
+        switch self {
+        case .invalidManifest: "Некорректный manifest пака персонажа."
+        case .invalidPhrases: "Некорректный файл фраз персонажа."
+        case .invalidPath: "Недопустимый путь к файлу пака."
+        case .fileTooLarge: "Файл пака превышает допустимый размер."
+        }
+    }
 }

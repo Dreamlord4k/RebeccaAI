@@ -1,9 +1,10 @@
 import Foundation
 
-public struct ToolValidationError: Error, Equatable, Sendable {
+public struct ToolValidationError: Error, LocalizedError, Equatable, Sendable {
     public let field: String
     public let reason: String
     public init(field: String, reason: String) { self.field = field; self.reason = reason }
+    public var errorDescription: String? { "Недопустимый параметр \(field)." }
 }
 
 extension ToolDefinition {

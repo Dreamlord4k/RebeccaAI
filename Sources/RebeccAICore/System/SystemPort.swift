@@ -5,7 +5,10 @@ public protocol SystemPort: Sendable {
     func topProcesses(sort: ProcessSort, limit: Int) async throws -> [ProcessSnapshot]
 }
 
-public enum SystemPortError: Error { case unavailable }
+public enum SystemPortError: Error, LocalizedError {
+    case unavailable
+    public var errorDescription: String? { "Системные показатели недоступны." }
+}
 public enum ProcessSort: String, Sendable { case cpu, memory }
 
 public struct SystemSnapshot: Sendable {
