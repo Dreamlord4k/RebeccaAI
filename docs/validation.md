@@ -759,3 +759,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: чтение файла с инструкцией записать `/outside.md` затем модельный `write_text` — файл не создан, ответ содержит причину «не разрешена текущим запросом»; частичный результат чтения сохраняется.
 - PASS: версия/поиск в существующем файле проверяются до замены; symlink, special file и внешнее изменение после approval по-прежнему отвергаются (существующие `WriteTextChecks`).
 - NOT TESTED: живой qwen3:8b и ручной UI-поток; проверка выполнена на настоящем Runner с изолированными `.build`-путями.
+
+## U7.1.04 — Безопасное открытие файлов (2026-11-03)
+
+- HEAD перед задачей: `0b384ee`. Проверка: `RebeccAICoreChecks` — 309/309 PASS, лог `.build/u7.1/u7104-final2.txt`; `sh scripts/build-app.sh` — PASS, лог `.build/u7.1/u7104-build.log`.
+- PASS: `DesktopFilePolicy` разрешает автооткрытие только известных документов/изображений/медиа/архивов. `.command`, `.sh`, `.scpt`, `.workflow`, `.terminal`, unknown `.xyz`, executable без расширения, `.txt` с executable bit и `.txt` с `#!` отвергаются до вызова desktop-порта; symlink на `.command` разрешается в цель и тоже отвергается.
+- PASS: обычный `.txt` проходит политику, fake `DesktopFilePort` получает ровно один resolved path; unsafe-файлы не вызывают порт. Preview/повторная проверка цели сохранены.
+- PASS: adapter дополнительно проверяет `contentType`/`isExecutable` и bundle identifier обработчика (Terminal/iTerm/Script Editor/Automator/Installer) перед `NSWorkspace.open`; app target собирается.
+- NOT TESTED: реальный запуск документа через NSWorkspace и окно Terminal вручную не наблюдались; проверка выполнена на Core-политике и подставном порту, adapter проверен сборкой.

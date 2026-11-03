@@ -432,7 +432,7 @@ conventional commit. Делать по одной задаче в порядке
   **Готово:** production Runner отвергает незапрошенную запись/папку, включая legacy
   tool; явная запись вне vault работает без approval; выбранная цель и версия
   проверены; путь из прочитанного файла сам не даёт разрешения; тесты symlink/TOCTOU.
-- [ ] **U7.1.04 — Закрыть исполнение через open_file.** `Core/System/DesktopFile.swift`,
+- [x] **U7.1.04 — Закрыть исполнение через open_file.** `Core/System/DesktopFile.swift`,
   `Core/Tools/open_file/`, `App/Adapters/DesktopFileAdapter.swift`.
   Проверить UTI/content/handler и путь перед открытием; исполняемые/неизвестные
   типы не запускать автоматически. Предложить безопасный редактор/явный shell-путь.
