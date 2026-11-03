@@ -351,7 +351,8 @@ public struct ToolLoop: Sendable {
         let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
         var attemptedSemanticSuggestion = false
         let rememberChoiceSubject = CommandVerb.openingSubjectAfterRememberChoice(input)
-        let subject = CommandVerb.openingSubject(input) ?? rememberChoiceSubject
+        let subject = CommandVerb.actionRanges(in: input).count > 1 && rememberChoiceSubject == nil
+            ? nil : (CommandVerb.openingSubject(input) ?? rememberChoiceSubject)
         let openTarget = subject.map {
             OpenTargetParser.parse($0, aliases: context.siteAliases, siteNouns: siteNouns)
         }
@@ -457,6 +458,8 @@ public struct ToolLoop: Sendable {
         }
         var turn = [OllamaMessage(role: "user", content: text)]
         var counts: [String: Int] = [:]
+        var completedEffects: Set<String> = []
+        var resumedAfterSelection = false
         var callCount = 0
         var failures: [String: Int] = [:]
         var unresolved: [String: String] = [:]
@@ -510,7 +513,14 @@ public struct ToolLoop: Sendable {
                 if !attemptedSemanticSuggestion && isOpeningApplication && notFound, let applications = context.applicationTargets {
                     attemptedSemanticSuggestion = true
                     if let choice = try await semanticChoice(text: text, applications: applications, settings: profileSettings) {
-                        throw choice
+                        guard let onChoice else { throw choice }
+                        let value = try await onChoice(.application(choice), completed)
+                        let result = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+                        completed.append("Выбрано приложение: \(choice.name)")
+                        resumedAfterSelection = true
+                        turn.append(reply)
+                        turn.append(OllamaMessage(role: "user", content: "Пользователь выбрал приложение \(choice.name). Результат: \(AgentLimits.boundToolOutput(result)). Продолжи оставшиеся действия исходного запроса, не повторяя уже выполненные."))
+                        continue
                     }
                 }
                 if dailyPath != nil, dailyWrite, writtenPaths.isEmpty {
@@ -564,6 +574,10 @@ public struct ToolLoop: Sendable {
                 let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                 let data = try encoder.encode(ToolValue.object(call.function.arguments))
                 let identity = call.function.name + ":" + String(decoding: data, as: UTF8.self)
+                if resumedAfterSelection && completedEffects.contains(identity) {
+                    turn.append(OllamaMessage(role: "tool", content: "Действие уже выполнено; повтор заблокирован.", toolName: call.function.name, toolCallID: call.id))
+                    continue
+                }
                 let target = ["path", "file", "name", "url"].compactMap { key -> String? in
                     guard case let .string(value)? = call.function.arguments[key] else { return nil }
                     return value
@@ -636,6 +650,7 @@ public struct ToolLoop: Sendable {
                     }
                     let value = try await runner.invoke(name: invokedName, arguments: arguments,
                                                         source: .llm, context: invocationContext)
+                    if registry.tools[invokedName]?.definition.risk != .read { completedEffects.insert(identity) }
                     if call.function.name == "run_shell", case let .object(fields) = value,
                        case let .integer(code)? = fields["exitCode"] {
                         if code != 0 { throw ShellExitError(code: code) }
@@ -689,12 +704,16 @@ public struct ToolLoop: Sendable {
                 catch let choice as ApplicationChoiceRequired {
                     guard let onChoice else { throw choice }
                     let result = try await onChoice(.application(choice), completed)
+                    completedEffects.insert(identity)
+                    resumedAfterSelection = true
                     completed.append("Выбрано приложение: \(choice.name)")
                     output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
                 }
                 catch let choice as WebsiteChoiceRequired {
                     guard let onChoice else { throw choice }
                     let result = try await onChoice(.website(choice), completed)
+                    completedEffects.insert(identity)
+                    resumedAfterSelection = true
                     completed.append("Выбран сайт: \(choice.name)")
                     output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
                 }

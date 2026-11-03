@@ -164,7 +164,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
     if let partialChoice, partialChoice.completed == ["loop_read"] {
         if case .website(let choice) = partialChoice.choice, choice.name == "неизвестный" { choiceKept = true }
     }
-    let resumedModel = LoopModel([call("loop_read"), siteAfterRead, call("loop_read"), OllamaMessage(role: "assistant", content: "Продолжила запрос")])
+    let resumedModel = LoopModel([call("loop_read"), siteAfterRead, siteAfterRead, call("loop_read"), OllamaMessage(role: "assistant", content: "Продолжила запрос")])
     let resumed = try? await ToolLoop(model: resumedModel, runner: runner, registry: registry, plan: testPlan).run(
         text: "прочитай и открой неизвестный", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(),
         onChoice: { choice, completed in
@@ -172,8 +172,9 @@ func toolLoopChecks() async -> [(String, Bool)] {
             return .object(["urlDispatched": .boolean(true)])
         })
     let resumedMessages = await resumedModel.received
-    let resumedAfterChoice = resumed?.reply.contains("Продолжила запрос") == true && resumedMessages.count == 4 &&
-        resumedMessages[2].contains { $0.role == "tool" && $0.toolName == "open_site" }
+    let resumedAfterChoice = resumed?.reply.contains("Продолжила запрос") == true && resumedMessages.count == 5 &&
+        resumedMessages[2].contains { $0.role == "tool" && $0.toolName == "open_site" } &&
+        resumedMessages[3].contains { $0.role == "tool" && $0.content.contains("повтор заблокирован") }
     let proposedApp = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "open_app_named", arguments: ["name": .string("TextEdit")]))])
     let appResumeModel = LoopModel([call("loop_read"), proposedApp, call("loop_read"), OllamaMessage(role: "assistant", content: "Продолжила запрос")])
     let appResume = try? await ToolLoop(model: appResumeModel, runner: runner, registry: registry, plan: testPlan).run(
@@ -184,6 +185,19 @@ func toolLoopChecks() async -> [(String, Bool)] {
         })
     let appResumeMessages = await appResumeModel.received
     let appResumed = appResume?.reply.contains("Продолжила запрос") == true && appResumeMessages.count == 4
+    let findUnknown = OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "find_apps", arguments: ["name": .string("неизвестный")]))])
+    let semanticResumeModel = LoopModel([call("loop_read"), findUnknown, OllamaMessage(role: "assistant", content: "Не нашла"),
+                                         OllamaMessage(role: "assistant", content: "TextEdit"), call("loop_read"),
+                                         OllamaMessage(role: "assistant", content: "Продолжила запрос")])
+    let semanticResume = try? await ToolLoop(model: semanticResumeModel, runner: runner, registry: registry,
+        plan: { _ in testPlan("").union(["find_apps"]) }).run(
+            text: "прочитай и открой неизвестный редактор", history: ConversationHistory(), settings: ModelSettings(),
+            context: ToolContext(applicationTargets: SuggestedApplicationPort()), onChoice: { choice, completed in
+                guard case .application = choice, completed.contains("loop_read") else { throw ConversationError.invalidTurn }
+                return .object(["status": .string("active")])
+            })
+    let semanticMessages = await semanticResumeModel.received
+    let semanticResumed = semanticResume?.reply.contains("Продолжила запрос") == true && semanticMessages.count == 6
     let openModel = LoopModel([call("obsidian_open"), OllamaMessage(role: "assistant", content: "Заметка открыта")])
     let openResult = try? await ToolLoop(model: openModel, runner: DispatchedInvoker(), registry: registry, plan: testPlan).run(text: "открой", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let dispatchAccurate = openResult?.reply.contains("отображение окна не проверено") == true
@@ -241,6 +255,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("choice after a completed step keeps results and the card", choiceKept),
         ("choice resumes remaining steps without replaying completed work", resumedAfterChoice),
         ("suggested application choice resumes the tool loop", appResumed),
+        ("semantic suggestion after completed steps resumes the tool loop", semanticResumed),
         ("nonzero shell exit cannot be reported as success", shellFailure),
         ("Obsidian dispatch does not claim observed window", dispatchAccurate),
         ("invented website URL is blocked", guessBlocked),
