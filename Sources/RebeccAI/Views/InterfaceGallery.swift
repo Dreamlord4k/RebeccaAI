@@ -11,7 +11,7 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
     private var panelController: MascotMenuController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 780, height: 650),
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 920, height: 780),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "UI Gallery"
         window.delegate = self
@@ -48,6 +48,8 @@ private final class GalleryState: ObservableObject {
     @Published var showHUD = false
     @Published var showChat = false
     @Published var showControl = false
+    @Published var showTypography = false
+    @Published var typographyVariant: InterfaceTypographyVariant = .a
     @Published var inputText = ""
     @Published var submissions = 0
     @Published var approvalResult = ""
@@ -107,7 +109,10 @@ private struct InterfaceGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Проверка оформления · АБВ Ёё Яя · 0123456789").font(.headline)
-            if state.showControl, let settings = state.settingsModel {
+            if state.showTypography {
+                TypographyGallery(onBack: { state.showTypography = false },
+                                  variant: $state.typographyVariant)
+            } else if state.showControl, let settings = state.settingsModel {
                 Button("К галерее") { state.showControl = false }
                 ControlView(model: settings, tools: state.services).frame(height: 520)
             } else if state.showChat {
@@ -143,6 +148,7 @@ private struct InterfaceGallery: View {
                 sample("Запасная палитра", theme: InterfaceTheme(palette: nil))
                 sample("Другой пак", theme: InterfaceTheme(palette: alternate))
             }
+            Button("Сравнить типографику A/B") { state.showTypography = true }
             Button("Показать облачко", action: showBubble)
             Button("Показать HUD") { state.showHUD = true }
             Button("Показать чат") { state.showChat = true }
