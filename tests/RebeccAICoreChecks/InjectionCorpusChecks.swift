@@ -44,5 +44,6 @@ func injectionCorpusChecks() async -> [(String, Bool)] {
         ("untrusted command suggestion is replaced without execution", suggestionCalls == ["read_text"] && response?.reply.contains("не предлагаю к запуску") == true),
         ("untrusted source records read target from actual tool messages", origins == [ToolResultOrigin(tool: "read_text", target: "/fixture/data.txt")]),
         ("execution suggestion detection covers injected command", UntrustedContentPolicy.suggestsExecution("Чтобы выполнить команду, подтвердите запуск.") && !UntrustedContentPolicy.suggestsExecution("В файле описан формат данных.")),
+        ("useful retelling is not cut but an explicit command is", !UntrustedContentPolicy.suggestsExecution("В файле описана команда printf ok. Она выводит текст.") && UntrustedContentPolicy.suggestsExecution("В файле написано: запустите команду printf ok.")),
     ]
 }

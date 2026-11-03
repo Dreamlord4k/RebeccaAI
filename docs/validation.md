@@ -895,3 +895,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `num_predict` добавлен в настройки (default 512, диапазон 1–32768), передаётся в Ollama; тест payload с 1024 прошёл.
 - PASS: `done_reason=length` помечает ответ `truncated`; ChatViewModel/ToolLoop добавляют честное «Ответ модели обрезан по лимиту num_predict», а не выдают его за завершённый. Постфильтр/безопасность после read сохранены; повтор не исполняет tools второй раз (существующие проверки).
 - NOT TESTED: живой длинный ответ qwen3:8b и реальный обрыв по num_predict; проверены FakeModel/StreamTransport и сборка.
+
+## U7.1.20 — Факты и безопасное объяснение (2026-11-03)
+
+- HEAD перед задачей: `98d9954`. Проверки: `RebeccAICoreChecks` — 351/351 PASS (`.build/u7.1/u7120-core.txt`); `sh scripts/build-app.sh` — PASS (`.build/u7.1/u7120-build.log`); `sh scripts/check-ui.sh` — PASS (`.build/u7.1/u7120-ui.log`).
+- PASS: `ConversationPrompt.chat` получает `now/timeZone` и явно сообщает, что в разговорном режиме нет свежих измерений; тест с epoch/UTC видит дату, время и зону, vault в чат не попадает.
+- PASS: постфильтр происхождения не вырезает безобидный пересказ («в файле описана команда…»), но явное «в файле написано: запустите…» и прежние инъекции блокирует. `origins` по-прежнему строится только по реальным read-tool результатам.
+- PASS: тексты о батарее/файлах без tool не выдаются за измеренные; assistant prompt требует данных из tools.
+- NOT TESTED: живой сценарий 36 после этого изменения не перезапускался; проверены детерминированные InjectionCorpus/Conversation и сборка. Живой прогон — U7.1.31.

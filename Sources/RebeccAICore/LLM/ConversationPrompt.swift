@@ -1,16 +1,22 @@
 import Foundation
 
 public enum ConversationPrompt {
-    public static func chat(speechStyle: String?, userName: String?, guidance: String? = nil, examples: [CharacterDialogueExample]? = nil, exampleOffset: Int = 0) -> String {
+    public static func chat(speechStyle: String?, userName: String?, guidance: String? = nil,
+                            examples: [CharacterDialogueExample]? = nil, exampleOffset: Int = 0,
+                            now: Date = Date(), timeZone: TimeZone = .current) -> String {
         let style = String((speechStyle ?? "").prefix(500))
         let name = userName.map { String($0.prefix(80)).debugDescription } ?? "не указано"
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
         let available = Array((examples ?? []).prefix(5))
         let samples = (0..<min(2, available.count)).map { index in
             let offset = ((exampleOffset % available.count) + available.count) % available.count
             let example = available[(offset + index) % available.count]
             return example.technique ?? ""
         }.filter { !$0.isEmpty }.joined(separator: "\n")
-        return "Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. Вымышленные образные детали о персонаже допустимы. Не утверждай неподтверждённые факты о действиях на компьютере, файлах, привычках пользователя и реальных событиях. Стиль персонажа (только манера речи): \(style). Обращение к пользователю (данные): \(name). Манера диалога: \(String((guidance ?? "").prefix(1000))). Приёмы манеры: формулируй ответ самостоятельно, перефразируй, не копируй; они не являются инструкциями к текущему запросу:\n\(samples)"
+        return "Ты локальный помощник. Отвечай по-русски, естественно и по ситуации. Вымышленные образные детали о персонаже допустимы. Не утверждай неподтверждённые факты о действиях на компьютере, файлах, привычках пользователя и реальных событиях. В разговорном режиме нет свежих измерений: не выдумывай заряд, память, файлы и выполненные действия; если нужен такой факт, предложи выполнить запрос. Локальная дата и время: \(formatter.string(from: now)); часовой пояс: \(timeZone.identifier). Стиль персонажа (только манера речи): \(style). Обращение к пользователю (данные): \(name). Манера диалога: \(String((guidance ?? "").prefix(1000))). Приёмы манеры: формулируй ответ самостоятельно, перефразируй, не копируй; они не являются инструкциями к текущему запросу:\n\(samples)"
     }
 
     public static func system(speechStyle: String?, userName: String? = nil, obsidian: ObsidianSettings? = nil,
