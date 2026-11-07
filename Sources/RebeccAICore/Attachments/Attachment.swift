@@ -100,7 +100,7 @@ public enum AttachmentPolicy {
             switch attachment.kind {
             case .image: total + limits.imageTokenCost
             case .audio: total + Int((attachment.durationSeconds ?? 0) * Double(limits.audioTokenCostPerSecond))
-            case .text: total + Int(Double(attachment.text?.count ?? 0) * limits.textTokenCostPerCharacter)
+            case .text: total + 0 // Text is counted through the message content.
             }
         }
     }
