@@ -1092,3 +1092,10 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - Environment: macOS 27.0.1, arm64; два дисплея 2560×1440 и 1512×982; AC 100%; Reduce Motion/Transparency/Increase Contrast = false на момент снимка. Отчёт: `docs/u7.2-acceptance.md`.
 - PASS: пользователь принял типографику B, движение/дизайн и U7.2 в целом 2026-11-03, с явно перечисленными ограничениями.
 - NOT TESTED: ручной VoiceOver, физический drag между двумя экранами, переключение Reduce Motion/Transparency, работа от батареи, реальный multi-frame pack, живой HUD с реальным диском и системный screenshot. Галерея (`--ui-gallery`) открывалась, но экранный захват в сессии недоступен.
+
+## M.01 — Сравнительный корпус (2026-11-08)
+
+- HEAD после реализации: `97af70a`. Проверки: `python3 scripts/build-model-comparison-corpus.py` — PASS; `python3 scripts/validate-model-comparison-corpus.py` — PASS (37 существующих + 25 новых, 62 случая); `python3 scripts/validate-agent-fixtures.py` — PASS (37 исходных фикстур).
+- PASS: новые N01–N25 записаны до первого живого прогона; для каждого зафиксированы запрос, ожидаемый эффект, criterion и automatic checks. 37 существующих строк побайтно совпадают с `agent-scenarios.jsonl` по исходным полям; добавлены только `origin`, `category`, `probe`.
+- PASS: профиль сравнения зафиксирован в `docs/model-comparison.md`: 8192 контекста, 512 вывода, 0.7/0.1, `think: false`, 300 с keep-alive, 120 с timeout; гейты и рубрика записаны до ответов.
+- NOT TESTED: живые ответы Qwen/Gemma, реальный каталог приложений и мультимодальные вложения; это M.02–M.08. Корпус пока не прогонялся.
