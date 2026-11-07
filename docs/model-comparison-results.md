@@ -202,5 +202,6 @@
 - Corpus includes simulated application/vault/process ports; real catalog checks are read-only.
 - Non-streaming tool calls record TTFT equal to full call time; this is marked `streaming: false`.
 - Qwen has no image/audio modalities; those checks are N/A, not losses.
+- HEADs differ (`f284a21` Qwen vs `2509581` Gemma) only in UI/ApplicationController and committed test-harness metadata; Core/LLM/ToolLoop production code was unchanged. Gemma ran in a separate worktree to preserve the snapshot.
 - Cold start is separate from the five warm repeats.
 - A five-repeat PASS is not a guarantee of universal correctness.
