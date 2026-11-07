@@ -51,3 +51,14 @@ for item in fonts {
     print("PASS: \(item.family) covers Russian, punctuation and URL characters without fallback")
 }
 print("PASS: 3 bundled fonts verified with CoreText")
+
+let displayURL = directory.appendingPathComponent("Cyberpunk_RUS_BY_LYAJKA.ttf")
+guard let displayList = CTFontManagerCreateFontDescriptorsFromURL(displayURL as CFURL) as? [CTFontDescriptor],
+      let displayDescriptor = displayList.first else { fail("cannot read Cyberpunk display font") }
+let displayFont = CTFontCreateWithFontDescriptor(displayDescriptor, 18, nil)
+guard CTFontCopyFamilyName(displayFont) as String == "Cyberpunk" else { fail("unexpected Cyberpunk family") }
+var displayCharacters = Array("Центр управления АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя0123456789".utf16)
+var displayGlyphs = [CGGlyph](repeating: 0, count: displayCharacters.count)
+guard CTFontGetGlyphsForCharacters(displayFont, &displayCharacters, &displayGlyphs, displayCharacters.count),
+      !displayGlyphs.contains(0) else { fail("Cyberpunk display glyphs missing") }
+print("PASS: Cyberpunk fixed heading, Cyrillic and digits without fallback")

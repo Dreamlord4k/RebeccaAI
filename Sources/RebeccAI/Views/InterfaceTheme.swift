@@ -88,8 +88,8 @@ struct InterfaceButtonStyle: ButtonStyle {
             .font(InterfaceTypography.shared.body(13, weight: 500))
             .padding(.horizontal, 9).padding(.vertical, 6)
             .foregroundStyle(color)
-            .background(color.opacity(configuration.isPressed ? 0.25 : 0.10), in: CutCornerShape(cut: 5))
-            .overlay(CutCornerShape(cut: 5).stroke(color.opacity(0.65), lineWidth: 1))
+            .background(color.opacity(configuration.isPressed ? 0.25 : 0.10), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(color.opacity(0.55), lineWidth: 1))
             .opacity(enabled ? 1 : 0.4)
     }
 }

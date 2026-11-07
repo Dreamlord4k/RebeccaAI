@@ -11,8 +11,10 @@ Cyberpunk RUS BY LYAJKA разрешён пользователем как ка�
 заголовков. Переданный архив проверен CoreText: кириллица, Ё/ё, латиница и
 цифры присутствуют без fallback, но отсутствуют №, тире и многие знаки.
 `COPYRIGHT.txt` содержит только copyright Bitstream и SIA Tilde; условия
-встраивания и license URL отсутствуют также в метаданных шрифта. Поэтому
-файл не включён; остаются проверенные Rubik Mono One и Rubik.
+встраивания и license URL отсутствуют также в метаданных шрифта. По явному
+повторному указанию пользователя файл включён локально только для фиксированного
+заголовка «Центр управления»; Rubik Mono One и Rubik остаются для прочего UI.
+SHA-256 файла: `2723496e92fa6ece527d85b8ba0be77b3897cb5a8179b99befa63a7ceb080d4c`.
 Источники: https://fonts-online.ru/fonts/cyberpunkrus-lyajka и
 https://vseshrifty.ru/fonts/cyberpunkrus-lyajka.
 

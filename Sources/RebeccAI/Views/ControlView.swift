@@ -11,11 +11,7 @@ struct ControlView: View {
         let typography = InterfaceTypography.shared
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "sparkle").foregroundStyle(theme.stressAccent(tools.stressLevel))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("ЦЕНТР УПРАВЛЕНИЯ").font(typography.header(18))
-                    Text("RebeccAI · локальный помощник").font(typography.body(13)).foregroundStyle(theme.secondaryText)
-                }
+                Text("Центр управления").font(typography.display(18))
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(tools.settings?.model.name ?? "Модель не выбрана")
@@ -33,33 +29,18 @@ struct ControlView: View {
                     .padding(.horizontal, 20).padding(.bottom, 8)
                     .accessibilityLabel("Причины нагрузки: \(tools.stressDetails)")
             }
-            Rectangle().fill(theme.stressAccent(tools.stressLevel).opacity(0.65)).frame(height: 1)
-                .overlay(alignment: .leading) {
-                    if tools.interfaceGlitch != 0 {
-                        Rectangle().fill(theme.secondary.opacity(0.5)).frame(height: 1).offset(x: tools.interfaceGlitch)
-                    }
-                }
+            Rectangle().fill(theme.primary.opacity(0.18)).frame(height: 1)
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("РАЗДЕЛЫ").font(typography.body(13, weight: 500))
-                        .foregroundStyle(theme.telemetry).padding(.bottom, 7)
                     ForEach(ControlSection.allCases) { section in
                         navigationButton(section, theme: theme)
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(14).frame(width: 170).frame(maxHeight: .infinity, alignment: .topLeading)
-                .background(theme.background.opacity(0.96))
-                Rectangle().fill(theme.primary.opacity(0.2)).frame(width: 1)
+                .background(theme.background.opacity(0.96).overlay(.white.opacity(0.025)))
+                Rectangle().fill(theme.primary.opacity(0.12)).frame(width: 1)
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Text(navigation.selection.title.uppercased())
-                            .font(typography.header(16))
-                            .foregroundStyle(theme.primary)
-                        Spacer()
-                        Text("НАСТРОЙКИ / \(navigation.selection.title.uppercased())")
-                            .font(typography.body(13)).foregroundStyle(theme.telemetry)
-                    }.padding(.horizontal, 18).padding(.top, 16)
                     SettingsForm(model: model, tools: tools, selection: navigation.selection)
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -91,7 +72,6 @@ struct ControlView: View {
         .background {
             ZStack {
                 theme.background.opacity(accessibility.reduceTransparency ? 1 : 0.94)
-                InterfaceScanlines()
             }
         }
         .preferredColorScheme(.dark)
@@ -108,8 +88,7 @@ struct ControlView: View {
             }
             .padding(.horizontal, 9).padding(.vertical, 8)
             .foregroundStyle(selected ? theme.primary : theme.secondaryText)
-            .background(selected ? theme.primary.opacity(0.12) : .clear, in: CutCornerShape(cut: 5))
-            .overlay(CutCornerShape(cut: 5).stroke(selected ? theme.primary.opacity(0.65) : .clear, lineWidth: 1))
+            .background(selected ? theme.primary.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(section.title)
     }

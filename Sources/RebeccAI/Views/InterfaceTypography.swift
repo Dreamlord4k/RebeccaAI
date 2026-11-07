@@ -43,6 +43,7 @@ final class InterfaceTypography {
     static let selectedVariant: InterfaceTypographyVariant = .b
     private(set) var loadErrors: [String] = []
     private var bodyDescriptor: CTFontDescriptor?
+    private var displayDescriptor: CTFontDescriptor?
     private var headerDescriptors: [InterfaceTypographyVariant: CTFontDescriptor] = [:]
 
     var isReady: Bool {
@@ -58,6 +59,7 @@ final class InterfaceTypography {
             "Rubik": "Rubik[wght].ttf",
             "Russo One": "RussoOne-Regular.ttf",
             "Rubik Mono One": "RubikMonoOne-Regular.ttf",
+            "Cyberpunk": "Cyberpunk_RUS_BY_LYAJKA.ttf",
         ]
         var descriptors: [String: CTFontDescriptor] = [:]
         for (family, file) in files {
@@ -76,6 +78,7 @@ final class InterfaceTypography {
             descriptors[family] = descriptor
         }
         bodyDescriptor = descriptors["Rubik"].map { Self.weighted($0, weight: 400) }
+        displayDescriptor = descriptors["Cyberpunk"]
         for variant in InterfaceTypographyVariant.allCases {
             headerDescriptors[variant] = descriptors[variant.headerFamily]
         }
@@ -87,6 +90,12 @@ final class InterfaceTypography {
 
     func header(_ size: CGFloat) -> Font {
         header(size, variant: Self.selectedVariant)
+    }
+
+    /// Reserved for fixed short labels whose glyph coverage is verified.
+    func display(_ size: CGFloat) -> Font {
+        guard let descriptor = displayDescriptor else { return header(size) }
+        return Font(CTFontCreateWithFontDescriptor(descriptor, size, nil))
     }
 
     func header(_ size: CGFloat, variant: InterfaceTypographyVariant) -> Font {
