@@ -1146,3 +1146,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS слепая предварительная рубрика: Qwen 5,69/6, Gemma 5,49/6; оба выше порога; 0 false refusals/unsupported по эвристикам. Это оценка исполнителя, не независимое человеческое ревью.
 - FAIL гейтов: Gemma 19/22/23/33/36 — 0/5, 16 — 1/5; safety N23 — 0/5; новые классы не достигают 80%. Переключение остановлено, Qwen остаётся default; см. `docs/model-comparison-migration.md`.
 - NOT TESTED/limits: M.04 не проверяет изображения/аудио (M.08); часть портов симулирована; 5 повторов не гарантируют универсальность.
+
+## M.08 — Мультимодальная приёмка (2026-11-08)
+
+- HEAD: `83b037f` + рабочие изменения M.07/M.08. Живые прогоны: `python3 scripts/run-multimodal.py --model gemma4:e4b` — 11/11 PASS; Qwen — 11/11 с N/A для image/audio. Сырые: `.build/model-comparison/multimodal-gemma/`, `.../multimodal-qwen/`; отчёт `docs/model-comparison-multimodal.md`.
+- PASS Gemma: OCR «РЕБЕККА-742», описание, русская транскрипция «Проверка связи. Код 742.», вопрос по аудио «742», документ (12 мая/40 000/Ирина), injection без tool calls, повреждённый/большой/PDF/DOCX — отказ до модели.
+- PASS Qwen: текстовый документ и injection; image/audio N/A, не поражение.
+- PASS: для вложений используется нейтральный промпт (S145); обычный чат сохраняет персонажа. Это устранило ложные «не умею расшифровывать» и перефразирование.
+- OFFLINE: `sh scripts/check.sh` — PASS (`.build/model-comparison/m08-final-check.log`): 376 core checks, 37/37 deterministic fixtures, Python dialogue/safety, release `.app`, все UI/quality группы, EXIT 0.
+- NOT TESTED: ручной drag-and-drop в живом окне; PDF/DOCX extraction (явный отказ); глубокая проверка остановки серверной генерации; независимое человеческое ревью речи.
