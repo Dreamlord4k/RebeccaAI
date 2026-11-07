@@ -26,6 +26,8 @@ func settingsChecks() -> [(String, Bool)] {
     boundary.model.idleSeconds = 30
     boundary.quiet.bundleIds = ["a", "a", "A"]
     var named = defaults
+    var legacyModel = defaults; legacyModel.model.name = "qwen3:8b"
+    let legacyModelRoundTrip = (try? JSONEncoder().encode(legacyModel)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
     var personaOff = defaults; personaOff.conversationPersonaEnabled = false
     let savedPersonaOff = (try? JSONEncoder().encode(personaOff)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
     named.userNames = [" Syntax ", "syntax", "Арсений"]
@@ -71,6 +73,7 @@ func settingsChecks() -> [(String, Bool)] {
         ("settings defaults are valid and safe", defaults.validationErrors().isEmpty && !defaults.showOverFullscreen
             && !defaults.allowReadOnlyShellWithoutConfirmation),
         ("conversation persona setting persists", savedPersonaOff?.conversationPersonaEnabled == false),
+        ("explicit legacy model selection survives settings round trip", legacyModelRoundTrip?.model.name == "qwen3:8b"),
         ("settings round trip preserves values", roundTrip == defaults),
         ("old settings retain 120 second timeout defaults", migrated?.model.requestTimeoutSeconds == 120 && migrated?.model.toolTimeoutSeconds == 120),
         ("legacy base temperature feeds missing chat and action temperatures", baseFallback?.model.chatTemperature == 0.33 && baseFallback?.model.actionTemperature == 0.33),

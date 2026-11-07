@@ -55,6 +55,12 @@ struct SettingsForm: View {
             }
             if selection == .model { Section(header: Text("Локальная модель").font(typography.header(16)).foregroundStyle(theme.primary)) {
                 Toggle("Манера персонажа в разговоре", isOn: $model.conversationPersonaEnabled)
+                HStack {
+                    Button("Gemma 4 E4B") { model.draft.model.name = "gemma4:e4b" }
+                    Button("Qwen3 8B") { model.draft.model.name = "qwen3:8b" }
+                }
+                Text("Пресеты меняют только имя модели; остальные настройки сохраняются.")
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 TextField("Имя модели", text: $model.draft.model.name).interfaceField(theme)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")
                 TextField("Температура разговора (0–2)", text: $model.chatTemperature).interfaceField(theme)
