@@ -88,6 +88,12 @@ public struct ToolLoop: Sendable {
         self.registry = registry
         self.plan = plan ?? { ToolPlan.names(for: $0, registry: registry) }
     }
+    private static func attachmentNotice(_ attachments: [ChatAttachment]) -> String {
+        guard !attachments.isEmpty else { return "" }
+        let kinds = Set(attachments.map(\.kind.rawValue)).sorted().joined(separator: ", ")
+        return "\nК текущему сообщению уже приложены локально обработанные вложения (\(kinds)). Не утверждай, что вложения отсутствуют, и не отказывайся от его обработки; выполни просьбу по содержимому. Для аудио и документов при просьбе расшифровать или пересказать не перефразируй факты и не добавляй выводов; выводи точный текст или точные значения."
+    }
+
     private static func userMentioned(_ value: String, in text: String) -> Bool {
         if value.lowercased().hasPrefix("http://") || value.lowercased().hasPrefix("https://") {
             let punctuation = CharacterSet(charactersIn: "()[]<>«»\"',")
@@ -259,13 +265,15 @@ public struct ToolLoop: Sendable {
         if route == .unclear { throw IntentChoiceRequired() }
         if chatRoute {
             let current = [userMessage]
-            let examples = personaEnabled ? dialogueExamples : nil
+            let personaForRequest = personaEnabled && attachments.isEmpty
+            let examples = personaForRequest ? dialogueExamples : nil
             let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
-            let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil,
-                                                 identity: personaEnabled ? identity : nil,
-                                                 userName: userName,
-                                                 guidance: personaEnabled ? conversationGuidance : nil,
+            var system = ConversationPrompt.chat(speechStyle: personaForRequest ? speechStyle : nil,
+                                                 identity: personaForRequest ? identity : nil,
+                                                 userName: personaForRequest ? userName : nil,
+                                                 guidance: personaForRequest ? conversationGuidance : nil,
                                                  examples: examples, exampleOffset: offset)
+            system += Self.attachmentNotice(attachments)
             let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: []) { await onEstimate?(estimate) }
             var answer: OllamaMessage
@@ -488,6 +496,7 @@ public struct ToolLoop: Sendable {
                                                    userName: userName,
                                                    obsidian: usesVault ? context.obsidian : nil,
                                                    availableTools: allowed)
+            system += Self.attachmentNotice(attachments)
             if let dailyPath {
                 system += "\nОтносительная цель daily внутри vault: \(dailyPath.debugDescription)."
                 if dailyWrite && writtenPaths.isEmpty { system += " Сначала запиши запрошенный текст в эту заметку, затем можно будет открыть её." }

@@ -320,7 +320,7 @@ final class ChatViewModel: ObservableObject {
             guard let self else { return }
             var accepted: [ChatAttachment] = []
             var errors: [String] = []
-            for url in urls.prefix(AttachmentLimits().maxFiles) {
+            for url in urls {
                 if Task.isCancelled { break }
                 do {
                     let item = try await Task.detached(priority: .userInitiated) {
