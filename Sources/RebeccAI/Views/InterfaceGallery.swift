@@ -70,6 +70,8 @@ private final class GalleryState: ObservableObject {
     @Published var showControl = false
     @Published var showTypography = false
     @Published var showU8Concepts = false
+    @Published var showRendererProbe = false
+    @Published var rendererStreaming = false
     @Published var u8Variant = 0
     @Published var typographyVariant: InterfaceTypographyVariant = .a
     @Published var inputText = ""
@@ -139,7 +141,9 @@ private struct InterfaceGallery: View {
                     Button("Сравнить типографику A/B") { state.showTypography = true }
                 }
             }
-            if state.showU8Concepts {
+            if state.showRendererProbe {
+                RendererPrototypeView(streaming: $state.rendererStreaming, onBack: { state.showRendererProbe = false })
+            } else if state.showU8Concepts {
                 U8ConceptGallery(variant: $state.u8Variant, onBack: { state.showU8Concepts = false })
             } else if state.showTypography {
                 TypographyGallery(onBack: { state.showTypography = false },
@@ -183,6 +187,7 @@ private struct InterfaceGallery: View {
             }
             Button("Показать облачко", action: showBubble)
             Button("Проверить облачко с панелями", action: showBubbleWithPanels)
+            Button("Сравнить форматирование") { state.showRendererProbe = true }
             Button("Сравнить варианты U8") { state.showU8Concepts = true }
             Button("Показать HUD") { state.showHUD = true }
             Button("Показать чат") { state.showChat = true }
