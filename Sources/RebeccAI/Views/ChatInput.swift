@@ -7,6 +7,8 @@ struct ChatInput: NSViewRepresentable {
     let submit: () -> Void
     let escape: () -> Void
     var accent: Color = .mint
+    var onFiles: ([URL]) -> Void = { _ in }
+    var onImageData: (Data, String) -> Void = { _, _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -33,6 +35,9 @@ struct ChatInput: NSViewRepresentable {
         view.textContainerInset = NSSize(width: 4, height: 4)
         view.textContainer?.widthTracksTextView = true
         view.setAccessibilityLabel("Напишите сообщение")
+        view.onFiles = onFiles
+        view.onImageData = onImageData
+        view.registerForDraggedTypes([.fileURL, .png, .tiff])
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -45,6 +50,8 @@ struct ChatInput: NSViewRepresentable {
         guard let view = scroll.documentView as? InputTextView else { return }
         view.submit = submit
         view.escape = escape
+        view.onFiles = onFiles
+        view.onImageData = onImageData
         guard view.string != text, !view.hasMarkedText() else { return }
         let previous = view.string
         let selection = view.selectedRange()
@@ -71,6 +78,8 @@ struct ChatInput: NSViewRepresentable {
 final class InputTextView: NSTextView {
     var submit: (() -> Void)?
     var escape: (() -> Void)?
+    var onFiles: (([URL]) -> Void)?
+    var onImageData: ((Data, String) -> Void)?
 
     override func keyDown(with event: NSEvent) {
         let flags = event.modifierFlags
@@ -85,6 +94,47 @@ final class InputTextView: NSTextView {
         case .escape: escape?()
         case .passThrough: super.keyDown(with: event)
         }
+    }
+
+    override func paste(_ sender: Any?) {
+        if handlePasteboard(NSPasteboard.general, requireURLs: false) { return }
+        super.paste(sender)
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        if hasAttachmentPayload(sender.draggingPasteboard) { return .copy }
+        return super.draggingEntered(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        if handlePasteboard(sender.draggingPasteboard, requireURLs: false) { return true }
+        return super.performDragOperation(sender)
+    }
+
+    private func hasAttachmentPayload(_ pasteboard: NSPasteboard) -> Bool {
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? []
+        return !urls.isEmpty || pasteboard.data(forType: .png) != nil || pasteboard.data(forType: .tiff) != nil
+    }
+
+    private func handlePasteboard(_ pasteboard: NSPasteboard, requireURLs: Bool) -> Bool {
+        let urls = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? [])
+            .map { $0 as URL }
+        if !urls.isEmpty {
+            onFiles?(urls)
+            return true
+        }
+        if requireURLs { return false }
+        if let png = pasteboard.data(forType: .png) {
+            onImageData?(png, "Вставленное изображение.png")
+            return true
+        }
+        if let tiff = pasteboard.data(forType: .tiff),
+           let bitmap = NSBitmapImageRep(data: tiff),
+           let png = bitmap.representation(using: .png, properties: [:]) {
+            onImageData?(png, "Вставленное изображение.png")
+            return true
+        }
+        return false
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

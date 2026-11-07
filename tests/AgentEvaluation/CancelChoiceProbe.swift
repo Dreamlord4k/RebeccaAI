@@ -15,6 +15,7 @@ enum ChatToolEvent: Sendable {
     var dispatches: [String] = []
     var settings: Settings?
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+              attachments: [ChatAttachment] = [],
               onStatus: @MainActor (String) -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },

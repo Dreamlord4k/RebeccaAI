@@ -12,6 +12,7 @@ struct MascotMenuView: View {
         let theme = InterfaceTheme(palette: services.characterPalette)
         let typography = InterfaceTypography.shared
         let inputEmpty = chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let canSend = !inputEmpty || !chat.attachments.isEmpty
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Чат").font(typography.header(18)).frame(maxWidth: .infinity, alignment: .leading)
@@ -44,15 +45,20 @@ struct MascotMenuView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if chat.canRetry { Button("Повторить запрос") { chat.retry() }.font(typography.body(13)) }
+            ChatAttachmentStrip(chat: chat, theme: theme)
             HStack(alignment: .bottom) {
-                ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss, accent: theme.primary)
+                Button { chat.chooseAttachments() } label: { Image(systemName: "paperclip") }
+                    .buttonStyle(.plain).accessibilityLabel("Приложить файл")
+                ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss, accent: theme.primary,
+                          onFiles: { chat.addAttachments(urls: $0) },
+                          onImageData: { chat.addAttachment(data: $0, name: $1) })
                     .frame(minHeight: 42, maxHeight: 72)
                     .padding(6).background(theme.primary.opacity(0.1), in: CutCornerShape(cut: 6))
                 if chat.busy { Button("Стоп") { chat.cancel() }.buttonStyle(InterfaceButtonStyle(color: theme.danger)) }
                 else {
                     Button("Отправить") { chat.send() }
-                        .buttonStyle(InterfaceButtonStyle(color: theme.secondary, enabled: !inputEmpty))
-                        .disabled(inputEmpty)
+                        .buttonStyle(InterfaceButtonStyle(color: theme.secondary, enabled: canSend))
+                        .disabled(!canSend)
                 }
             }
         }

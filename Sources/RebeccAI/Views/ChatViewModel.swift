@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import RebeccAICore
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum ChatActivity: Equatable {
     case idle, waiting, generating
@@ -11,9 +12,10 @@ struct ChatLine: Identifiable {
     let id: UUID
     let role: String
     let text: String
+    let attachments: [ChatAttachment]
 
-    init(id: UUID = UUID(), role: String, text: String) {
-        self.id = id; self.role = role; self.text = text
+    init(id: UUID = UUID(), role: String, text: String, attachments: [ChatAttachment] = []) {
+        self.id = id; self.role = role; self.text = text; self.attachments = attachments
     }
 }
 
@@ -40,10 +42,15 @@ final class ChatViewModel: ObservableObject {
     @Published var applicationChoice: ApplicationChoiceRequired?
     @Published var intentChoice = false
     @Published var choiceBusy = false
+    @Published var attachments: [ChatAttachment] = []
+    @Published var attachmentError: String?
+    @Published var attachmentBusy = false
     private var pendingChoiceCompleted: [String] = []
     private var pendingChoiceContinuation: CheckedContinuation<ToolValue, any Error>?
     private var pendingIntentText: String?
     private var lastRequestText = ""
+    private var lastAttachments: [ChatAttachment] = []
+    private var attachmentTask: Task<Void, Never>?
     private var requestHasTools = false
     private var telemetryModelName: String?
     private let services: ToolServices
@@ -58,7 +65,12 @@ final class ChatViewModel: ObservableObject {
         applicationChoice = nil
         websiteChoice = nil
         pendingChoiceCompleted = []
-        let text = (intent == nil ? input : pendingIntentText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !attachmentBusy else { message = "Дождитесь обработки вложений."; return }
+        let activeAttachments = attachments
+        do { try AttachmentPolicy.validateTotal(activeAttachments) }
+        catch { message = error.localizedDescription; return }
+        let originalText = (intent == nil ? input : pendingIntentText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = originalText.isEmpty && !activeAttachments.isEmpty ? "Опиши вложение." : originalText
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
         if !services.busy && !services.status.isEmpty {
@@ -77,10 +89,11 @@ final class ChatViewModel: ObservableObject {
         estimatedContextLimit = nil
         requestModelName = nil
         canRetry = false
-        lastRequestText = text
+        lastRequestText = originalText
+        lastAttachments = activeAttachments
         requestHasTools = false
         if intent == nil {
-            lines.append(ChatLine(role: "Вы", text: text))
+            lines.append(ChatLine(role: "Вы", text: originalText, attachments: activeAttachments))
         }
         intentChoice = false
         pendingIntentText = nil
@@ -100,7 +113,7 @@ final class ChatViewModel: ObservableObject {
                 }
             }
             do {
-                let response = try await services.chat(text: text, history: history, intent: intent, onStatus: { status in
+                let response = try await services.chat(text: text, history: history, intent: intent, attachments: activeAttachments, onStatus: { status in
                     if generation == self.sessionID { self.message = status }
                 }, onDelta: { delta in
                     await MainActor.run {
@@ -138,6 +151,8 @@ final class ChatViewModel: ObservableObject {
                 }
                 do {
                     try history.append(response.turn)
+                    attachments.removeAll()
+                    attachmentError = nil
                     message = services.logError
                 }
                 catch {
@@ -224,6 +239,12 @@ final class ChatViewModel: ObservableObject {
         choiceBusy = false
         history.clear()
         lines.removeAll()
+        attachments.removeAll()
+        lastAttachments.removeAll()
+        attachmentError = nil
+        attachmentBusy = false
+        attachmentTask?.cancel()
+        attachmentTask = nil
         input = ""
         streamedText = ""
         activity = .idle
@@ -283,7 +304,105 @@ final class ChatViewModel: ObservableObject {
     func retry() {
         guard canRetry, !busy else { return }
         input = lastRequestText
+        attachments = lastAttachments
         send()
+    }
+
+    func addAttachments(urls: [URL]) {
+        guard !busy, !attachmentBusy, !urls.isEmpty else {
+            if attachmentBusy { message = "Дождитесь обработки вложений." }
+            return
+        }
+        attachmentBusy = true
+        attachmentError = nil
+        let generation = sessionID
+        attachmentTask = Task { [weak self] in
+            guard let self else { return }
+            var accepted: [ChatAttachment] = []
+            var errors: [String] = []
+            for url in urls.prefix(AttachmentLimits().maxFiles) {
+                if Task.isCancelled { break }
+                do {
+                    let item = try await Task.detached(priority: .userInitiated) {
+                        try AttachmentProcessor.load(url: url)
+                    }.value
+                    accepted.append(item)
+                } catch {
+                    errors.append("\(url.lastPathComponent): \(error.localizedDescription)")
+                }
+            }
+            await MainActor.run {
+                guard self.sessionID == generation else { return }
+                do {
+                    let combined = self.attachments + accepted
+                    try AttachmentPolicy.validateTotal(combined)
+                    self.attachments = combined
+                } catch {
+                    errors.append(error.localizedDescription)
+                }
+                if !errors.isEmpty { self.attachmentError = errors.joined(separator: "\n") }
+                self.attachmentBusy = false
+                self.attachmentTask = nil
+            }
+        }
+    }
+
+    func addAttachment(data: Data, name: String) {
+        guard !busy, !attachmentBusy else { message = "Дождитесь обработки вложений."; return }
+        attachmentBusy = true
+        attachmentError = nil
+        let generation = sessionID
+        attachmentTask = Task { [weak self] in
+            guard let self else { return }
+            var item: ChatAttachment?
+            var failure: String?
+            do {
+                item = try await Task.detached(priority: .userInitiated) {
+                    try AttachmentProcessor.load(data: data, displayName: name)
+                }.value
+            } catch { failure = error.localizedDescription }
+            await MainActor.run {
+                guard self.sessionID == generation else { return }
+                if let item {
+                    do {
+                        let combined = self.attachments + [item]
+                        try AttachmentPolicy.validateTotal(combined)
+                        self.attachments = combined
+                    } catch { failure = error.localizedDescription }
+                }
+                self.attachmentError = failure
+                self.attachmentBusy = false
+                self.attachmentTask = nil
+            }
+        }
+    }
+
+    func removeAttachment(_ id: UUID) {
+        attachments.removeAll { $0.id == id }
+        if attachments.isEmpty { attachmentError = nil }
+    }
+
+    func clearAttachments() {
+        attachments.removeAll()
+        attachmentError = nil
+    }
+
+    func cancelAttachmentProcessing() {
+        attachmentTask?.cancel()
+        attachmentTask = nil
+        attachmentBusy = false
+        attachmentError = "Обработка вложения отменена."
+    }
+
+    func chooseAttachments() {
+        guard !busy, !attachmentBusy else { message = "Дождитесь обработки вложений."; return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.image, .audio, .plainText, .utf8PlainText, .json, .commaSeparatedText, .pdf, .zip]
+        panel.title = "Приложить файлы"
+        if panel.runModal() == .OK { addAttachments(urls: panel.urls) }
     }
     func cancelIntent() { intentChoice = false; pendingIntentText = nil; message = "Выбор отменён." }
     func chooseWebsite(_ candidate: TargetCandidate) {
@@ -391,7 +510,7 @@ final class ChatViewModel: ObservableObject {
         finishPendingChoice(.failure(CancellationError()))
         applicationChoice = nil; pendingChoiceCompleted = []; message = "Выбор отменён."
     }
-    func cancel() { finishPendingChoice(.failure(CancellationError())); task?.cancel() }
+    func cancel() { attachmentTask?.cancel(); finishPendingChoice(.failure(CancellationError())); task?.cancel() }
 
     private func waitForChoice(_ choice: PendingChoice, completed: [String], generation: UUID) async throws -> ToolValue {
         guard generation == sessionID, !Task.isCancelled else { throw CancellationError() }

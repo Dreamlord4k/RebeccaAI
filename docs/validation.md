@@ -1129,3 +1129,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `OllamaMessage` передаёт binary в `images` как base64, локальные metadata (`hasAttachments`, token cost) не попадают в JSON; composer и history учитывают бюджет 1120 токенов на изображение.
 - PASS: `write_text`/история не логируют base64; `ChatAttachment` не содержит путей к личным данным в журнале (логируется только имя/размер при необходимости).
 - NOT TESTED: реальная отправка вложений в Gemma/Qwen — M.07/M.08; PDF/DOCX не извлекаются, это явный отказ, а не поддержка.
+
+## M.07 — Вложения в чате (2026-11-08)
+
+- HEAD перед задачей: `8d57541`. Проверки: `RebeccAICoreChecks` — 376/376 PASS; `sh scripts/check-ui.sh` — PASS (`.build/model-comparison/m06-ui.log`); `sh scripts/build-app.sh` — PASS.
+- PASS: `InputTextView` перехватывает вставку файлов/PNG/TIFF и оставляет обычную текстовую вставку AppKit; drag-and-drop зарегистрирован для fileURL/png/tiff; file picker открывает NSOpenPanel.
+- PASS: `ChatViewModel` хранит `ChatAttachment`, показывает превью/размер/ошибку/прогресс, удаляет до отправки, отменяет обработку, сохраняет вложения для retry и очищает при новом чате. `ChatTimeline` показывает badges в истории.
+- PASS: вставка файла и изображения проверена в `tests/TextEditing`; attachments в `ChatViewModel` проверены в `tests/ChatViewModel`.
+- NOT TESTED: ручной drag-and-drop в живом окне и реальная отправка в модель — M.08. PDF/DOCX/слишком большой файл отклоняются до отправки (M.06).

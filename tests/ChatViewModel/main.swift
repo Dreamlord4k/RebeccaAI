@@ -24,8 +24,10 @@ enum ChoiceTestError: Error { case save }
     var selectedCalls = 0
     var delayedChoiceFailure = false
     var selectResult: ToolValue = .object(["status": .string("launched"), "name": .string("Test")])
+    var receivedAttachments: [ChatAttachment] = []
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+              attachments: [ChatAttachment] = [],
               onStatus: @MainActor (String) -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
@@ -34,6 +36,7 @@ enum ChoiceTestError: Error { case save }
               onProgress: @escaping @Sendable () async -> Void = {},
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         invocations += 1
+        receivedAttachments = attachments
         await onEstimate(123, 2048, "test")
         if mode == .waiting {
             try await Task.sleep(for: .milliseconds(200))
@@ -194,6 +197,21 @@ enum ChoiceTestError: Error { case save }
         chat.newChat()
         precondition(chat.lines.isEmpty && chat.input.isEmpty && chat.streamedText.isEmpty && chat.announcement == nil)
         precondition(!chat.busy && chat.activity == .idle && chat.websiteChoice == nil && chat.applicationChoice == nil && !chat.intentChoice)
-        print("PASS: selected-result history, partial stream, cancellation and safe retry")
+        let attachment = ChatAttachment(kind: .text, displayName: "note.txt", mimeType: "text/plain",
+                                        byteCount: 5, text: "привет")
+        services.mode = .partialFailure
+        chat.attachments = [attachment]
+        chat.input = "Смотри вложение"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(services.receivedAttachments.map(\.id) == [attachment.id])
+        precondition(chat.lines.last?.attachments.map(\.id) == [attachment.id] || chat.lines.contains { $0.attachments.map(\.id) == [attachment.id] })
+        precondition(chat.canRetry)
+        chat.retry()
+        try await waitUntil { !chat.busy }
+        precondition(services.receivedAttachments.map(\.id) == [attachment.id])
+        chat.newChat()
+        precondition(chat.attachments.isEmpty && chat.attachmentError == nil)
+        print("PASS: selected-result history, partial stream, cancellation, attachments and safe retry")
     }
 }

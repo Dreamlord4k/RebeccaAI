@@ -132,7 +132,18 @@ struct ChatTimeline: View {
         } else {
             HStack {
                 if line.role == "Вы" { Spacer(minLength: 24) }
-                Text(line.text).font(InterfaceTypography.shared.body(InterfaceTypeScale.chat)).textSelection(.enabled).padding(9)
+                Group {
+                    if line.role == "Вы" {
+                        VStack(alignment: .leading, spacing: 5) {
+                            if !line.text.isEmpty {
+                                Text(line.text).font(InterfaceTypography.shared.body(InterfaceTypeScale.chat)).textSelection(.enabled)
+                            }
+                            ChatAttachmentBadges(attachments: line.attachments, theme: theme)
+                        }
+                    } else {
+                        Text(line.text).font(InterfaceTypography.shared.body(InterfaceTypeScale.chat)).textSelection(.enabled)
+                    }
+                }.padding(9)
                     .background((line.role == "Вы" ? theme.secondary : theme.primary).opacity(0.18), in: CutCornerShape(cut: 6))
                 if line.role != "Вы" { Spacer(minLength: 24) }
             }

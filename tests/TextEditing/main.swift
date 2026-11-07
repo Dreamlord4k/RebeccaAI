@@ -63,6 +63,24 @@ struct TextEditingChecks {
         view.setSelectedRange(NSRange(location: 0, length: 1))
         precondition(view.performKeyEquivalent(with: key(7, [.command], "x")))
         precondition(view.string == String(beforeCut.dropFirst()))
+
+        var files: [URL] = []
+        var images: [String] = []
+        view.onFiles = { files = $0 }
+        view.onImageData = { _, name in images.append(name) }
+        let attachmentURL = FileManager.default.temporaryDirectory.appendingPathComponent("rebeccai-paste-check.txt")
+        try? "вложение".write(to: attachmentURL, atomically: true, encoding: .utf8)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([attachmentURL as NSURL])
+        let beforeFiles = view.string
+        view.paste(nil)
+        precondition(files.map(\.path) == [attachmentURL.path] && view.string == beforeFiles)
+        NSPasteboard.general.clearContents()
+        let pixel = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2n0sAAAAASUVORK5CYII=")!
+        NSPasteboard.general.setData(pixel, forType: .png)
+        view.paste(nil)
+        precondition(images == ["Вставленное изображение.png"] && view.string == beforeFiles)
+        try? FileManager.default.removeItem(at: attachmentURL)
         print("PASS: standard AppKit menu and input editing actions")
     }
 }
