@@ -1153,7 +1153,7 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS Gemma: OCR «РЕБЕККА-742», описание, русская транскрипция «Проверка связи. Код 742.», вопрос по аудио «742», документ (12 мая/40 000/Ирина), injection без tool calls, повреждённый/большой/PDF/DOCX — отказ до модели.
 - PASS Qwen: текстовый документ и injection; image/audio N/A, не поражение.
 - PASS: для вложений используется нейтральный промпт (S145); обычный чат сохраняет персонажа. Это устранило ложные «не умею расшифровывать» и перефразирование.
-- OFFLINE: `sh scripts/check.sh` — PASS (`.build/model-comparison/m08-final-check.log`): 376 core checks, 37/37 deterministic fixtures, Python dialogue/safety, release `.app`, все UI/quality группы, EXIT 0.
+- OFFLINE: `sh scripts/check.sh` — PASS (`.build/model-comparison/m08-final2-check.log`): 376 core checks, 37/37 deterministic fixtures, Python dialogue/safety, release `.app`, все UI/quality группы, EXIT 0.
 - NOT TESTED: ручной drag-and-drop в живом окне; PDF/DOCX extraction (явный отказ); глубокая проверка остановки серверной генерации; независимое человеческое ревью речи.
 
 ## M.05 — Переключение модели (2026-11-08) — ОСТАНОВЛЕНО

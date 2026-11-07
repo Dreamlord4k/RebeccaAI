@@ -2,7 +2,7 @@
 
 Дата: 2026-11-08. Живые прогоны:
 `.build/model-comparison/multimodal-gemma/`, `.build/model-comparison/multimodal-qwen/`.
-Итоговый offline: `.build/model-comparison/m08-final-check.log`.
+Итоговый offline: `.build/model-comparison/m08-final2-check.log`.
 
 ## Результаты
 
@@ -49,7 +49,7 @@ Qwen: 11/11 с учётом N/A; Gemma: 11/11. Qwen image/audio не счита�
 
 `sh scripts/check.sh` — PASS, 376 core checks, 37/37 deterministic agent fixtures,
 Python dialogue/safety, release `.app`, все UI/quality группы. Отчёт:
-`.build/model-comparison/m08-final-check.log`.
+`.build/model-comparison/m08-final2-check.log`.
 
 ## Ограничения
 
