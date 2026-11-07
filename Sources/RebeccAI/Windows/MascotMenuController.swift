@@ -20,7 +20,9 @@ final class MascotMenuController: NSObject {
     private let openCenter: () -> Void
     private let services: ToolServices
     private let chat: ChatViewModel
+    var onPanelsChanged: (() -> Void)?
     var isVisible: Bool { panel?.isVisible == true || hud?.isVisible == true }
+    var visibleFrames: [CGRect] { [panel, hud].compactMap { $0?.isVisible == true ? $0?.frame : nil } }
 
     init(mascot: NSPanel, services: ToolServices, chat: ChatViewModel, openCenter: @escaping () -> Void) {
         self.mascot = mascot
@@ -91,6 +93,7 @@ final class MascotMenuController: NSObject {
             services?.modelProcessSample() ?? .unknown
         })
         window.makeKeyAndOrderFront(nil)
+        onPanelsChanged?()
     }
 
     func show() {
@@ -122,6 +125,7 @@ final class MascotMenuController: NSObject {
         dragStart = nil; dragFrame = nil; nearSlot = false
         chatWindowState.detached = false
         chatWindowState.expanded = false
+        onPanelsChanged?()
     }
 
     @objc private func reposition() {
@@ -140,6 +144,7 @@ final class MascotMenuController: NSObject {
         preferredChatLeft = frames.chatLeft
         if !chatWindowState.detached { setFrame(panel, to: frames.chat, animate: animate) }
         hud.setFrame(frames.hud, display: true)
+        onPanelsChanged?()
     }
 
     @objc private func screenChanged() {
@@ -163,6 +168,7 @@ final class MascotMenuController: NSObject {
                 services?.modelProcessSample() ?? .unknown
             })
         }
+        onPanelsChanged?()
     }
 
     private func toggleAttachment() {
@@ -221,6 +227,7 @@ final class MascotMenuController: NSObject {
             let proposed = original.offsetBy(dx: point.x - start.x, dy: point.y - start.y)
             let frame = proposed
             panel.setFrame(frame, display: true)
+            onPanelsChanged?()
             if let slot = attachmentFrame() {
                 let wasNear = nearSlot
                 nearSlot = ChatAttachmentPolicy.isNearSlot(frame, slot: slot, alreadyNear: wasNear)

@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 final class PhrasePanel: NSObject {
     var onOpen: ((String) -> Void)?
+    var obstacles: (() -> [CGRect])?
     private var panel: NSPanel?
     private weak var mascot: NSPanel?
     private var model: SpeechBubbleModel?
@@ -24,14 +25,15 @@ final class PhrasePanel: NSObject {
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
-        window.level = .floating
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         window.collectionBehavior = mascot.collectionBehavior
         window.contentView = NSHostingView(rootView: SpeechBubbleView(model: bubble, theme: InterfaceTheme(palette: palette)) { [weak self] in
             self?.onOpen?(text)
             self?.dismiss()
         })
         panel = window
-        NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSWindow.didMoveNotification, object: mascot)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowChanged(_:)), name: NSWindow.didMoveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowChanged(_:)), name: NSWindow.didResizeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
             self?.updateHover()
@@ -67,13 +69,20 @@ final class PhrasePanel: NSObject {
         }
     }
 
-    @objc private func reposition() {
+    @objc func reposition() {
         guard let panel, let mascot else { return }
         let screens = NSScreen.screens
         let index = MenuPlacement.screenIndex(mascot: mascot.frame, screens: screens.map(\.frame))
         guard let screen = index.map({ screens[$0] }) ?? mascot.screen ?? NSScreen.main else { return }
-        panel.setFrame(SpeechBubblePlacement.frame(mascot: mascot.frame, area: screen.visibleFrame), display: true)
+        let frame = SpeechBubblePlacement.frame(mascot: mascot.frame, area: screen.visibleFrame,
+                                                avoiding: obstacles?() ?? [])
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
         updateHover()
+    }
+
+    @objc private func windowChanged(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window !== panel else { return }
+        reposition()
     }
 
     private func updateHover() {

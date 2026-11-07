@@ -23,4 +23,27 @@ for x in [area.minX, area.maxX - 160] {
         precondition(!bubble.intersects(mascot), "bubble overlaps mascot")
     }
 }
+let wide = CGRect(x: 0, y: 0, width: 1440, height: 900)
+let anchor = CGRect(x: 1280, y: 0, width: 160, height: 200)
+let frames = PanelPlacement.frames(mascot: anchor, area: wide)
+let oldBubble = SpeechBubblePlacement.frame(mascot: anchor, area: wide)
+precondition(oldBubble.intersects(frames.hud), "fixture must reproduce HUD overlap")
+let placed = SpeechBubblePlacement.frame(mascot: anchor, area: wide, avoiding: [frames.chat, frames.hud])
+precondition(wide.contains(placed) && !placed.intersects(anchor) && !placed.intersects(frames.chat) && !placed.intersects(frames.hud))
+for x in [wide.minX, wide.maxX - 160] {
+    for y in [wide.minY, wide.maxY - 200] {
+        let mascot = CGRect(x: x, y: y, width: 160, height: 200)
+        let panels = PanelPlacement.frames(mascot: mascot, area: wide)
+        let bubble = SpeechBubblePlacement.frame(mascot: mascot, area: wide, avoiding: [panels.chat, panels.hud])
+        precondition(wide.contains(bubble) && !bubble.intersects(mascot) && !bubble.intersects(panels.chat) && !bubble.intersects(panels.hud))
+    }
+}
+let secondScreen = CGRect(x: -1280, y: -300, width: 1280, height: 800)
+let secondMascot = CGRect(x: -1280, y: -100, width: 160, height: 200)
+let detachedChat = CGRect(x: -800, y: -200, width: 680, height: 640)
+let secondPanels = PanelPlacement.frames(mascot: secondMascot, area: secondScreen)
+let detachedBubble = SpeechBubblePlacement.frame(mascot: secondMascot, area: secondScreen,
+                                                  avoiding: [detachedChat, secondPanels.hud])
+precondition(secondScreen.contains(detachedBubble) && !detachedBubble.intersects(secondMascot))
+precondition(!detachedBubble.intersects(detachedChat) && !detachedBubble.intersects(secondPanels.hud))
 print("PASS: timer, hover, reset and four bubble placements")

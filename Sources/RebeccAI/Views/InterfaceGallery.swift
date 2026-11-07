@@ -18,7 +18,11 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
         phrasePanel.onOpen = { [weak self] text in self?.state.openedPhrase = text }
         window.contentView = NSHostingView(rootView: InterfaceGallery(state: state, showBubble: { [weak self, weak window] in
             guard let self, let window else { return }
-            self.phrasePanel.show(GalleryState.example, beside: window, palette: nil)
+            self.phrasePanel.show(GalleryState.example, beside: self.anchor ?? window, palette: nil)
+        }, showBubbleWithPanels: { [weak self] in
+            guard let self else { return }
+            self.showAttachedChat(approval: false)
+            if let anchor = self.anchor { self.phrasePanel.show(GalleryState.example, beside: anchor, palette: nil) }
         }, showAttachedChat: { [weak self] in self?.showAttachedChat(approval: false) },
            showApprovalChat: { [weak self] in self?.showAttachedChat(approval: true) }))
         window.center()
@@ -47,6 +51,8 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
         self.anchor = anchor
         let controller = MascotMenuController(mascot: anchor, services: state.services, chat: state.chat, openCenter: {})
         panelController = controller
+        phrasePanel.obstacles = { [weak controller] in controller?.visibleFrames ?? [] }
+        controller.onPanelsChanged = { [weak self] in self?.phrasePanel.reposition() }
         anchor.orderFrontRegardless()
         controller.toggle()
         if approval { state.requestApproval() }
@@ -116,6 +122,7 @@ private final class GalleryState: ObservableObject {
 private struct InterfaceGallery: View {
     @ObservedObject var state: GalleryState
     let showBubble: () -> Void
+    let showBubbleWithPanels: () -> Void
     let showAttachedChat: () -> Void
     let showApprovalChat: () -> Void
     private var alternate: CharacterPalette? {
@@ -175,6 +182,7 @@ private struct InterfaceGallery: View {
                 sample("Другой пак", theme: InterfaceTheme(palette: alternate))
             }
             Button("Показать облачко", action: showBubble)
+            Button("Проверить облачко с панелями", action: showBubbleWithPanels)
             Button("Сравнить варианты U8") { state.showU8Concepts = true }
             Button("Показать HUD") { state.showHUD = true }
             Button("Показать чат") { state.showChat = true }

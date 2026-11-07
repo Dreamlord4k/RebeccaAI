@@ -48,6 +48,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             try await self.settings.saveSiteAlias(name: name, url: url)
         }
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, openCenter: { [weak self] in self?.openControl() })
+        phrasePanel.obstacles = { [weak self] in self?.mascotMenu?.visibleFrames ?? [] }
+        mascotMenu?.onPanelsChanged = { [weak self] in self?.phrasePanel.reposition() }
         tools.previewPhrase = { [weak self] in self?.previewPhrase() }
         phrasePanel.onOpen = { [weak self] phrase in
             self?.chat.announcement = phrase

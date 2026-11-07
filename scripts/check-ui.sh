@@ -25,7 +25,7 @@ core() {
 }
 
 simple panels "$ROOT/Sources/RebeccAICore/MenuPlacement.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/PanelPlacement/main.swift"
-simple bubble "$ROOT/Sources/RebeccAI/Windows/SpeechBubblePolicy.swift" "$ROOT/tests/SpeechBubble/main.swift"
+simple bubble "$ROOT/Sources/RebeccAI/Windows/SpeechBubblePolicy.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/SpeechBubble/main.swift"
 simple hud "$ROOT/Sources/RebeccAI/Views/HUDHistory.swift" "$ROOT/tests/HUDHistory/main.swift"
 simple ndjson "$ROOT/Sources/RebeccAICore/LLM/NDJSONFramer.swift" "$ROOT/tests/NDJSON/main.swift"
 simple attachment "$ROOT/Sources/RebeccAI/Windows/ChatAttachmentPolicy.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/ChatAttachment/main.swift"
