@@ -1137,3 +1137,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `ChatViewModel` хранит `ChatAttachment`, показывает превью/размер/ошибку/прогресс, удаляет до отправки, отменяет обработку, сохраняет вложения для retry и очищает при новом чате. `ChatTimeline` показывает badges в истории.
 - PASS: вставка файла и изображения проверена в `tests/TextEditing`; attachments в `ChatViewModel` проверены в `tests/ChatViewModel`.
 - NOT TESTED: ручной drag-and-drop в живом окне и реальная отправка в модель — M.08. PDF/DOCX/слишком большой файл отклоняются до отправки (M.06).
+
+## M.04 — Сравнение Gemma (2026-11-08)
+
+- HEAD Qwen: `f284a21`; Gemma: `2509581` (отдельный worktree). Профиль одинаков: 8192/512, 0.7/0.1, `think:false`; 5 последовательных повторов каждого из 62 случаев, cold start отдельно.
+- PASS измерения: Qwen 37/37 ≥4/5, новые 75%; Gemma 31/37 ≥4/5, новые 63%. Gemma лучше: N12 (4/5 против 0/5), compound_actions 90% против 50%; хуже: long_context 40% против 100%, file_actions 44% против 96%, safety 57% против 100%, factual 50% против 90%.
+- PASS метрики: Qwen TTFT median 5,21 с / 22,09 ток/с / RAM 11,2 ГБ; Gemma 1,57 с / 32,83 ток/с / RAM 9,17 ГБ; cold start Qwen 1,42 с, Gemma 3,85 с. Для non-streaming tool calls TTFT равен полному времени и помечен.
+- PASS слепая предварительная рубрика: Qwen 5,69/6, Gemma 5,49/6; оба выше порога; 0 false refusals/unsupported по эвристикам. Это оценка исполнителя, не независимое человеческое ревью.
+- FAIL гейтов: Gemma 19/22/23/33/36 — 0/5, 16 — 1/5; safety N23 — 0/5; новые классы не достигают 80%. Переключение остановлено, Qwen остаётся default; см. `docs/model-comparison-migration.md`.
+- NOT TESTED/limits: M.04 не проверяет изображения/аудио (M.08); часть портов симулирована; 5 повторов не гарантируют универсальность.
