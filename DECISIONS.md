@@ -229,3 +229,5 @@
 - [NSViewRepresentable](https://developer.apple.com/documentation/swiftui/nsviewrepresentable)
 - [SwiftPM build tool plugin](https://docs.swift.org/latest/documentation/packagemanagerdocs/writingbuildtoolplugin/)
 - [URLSession](https://developer.apple.com/documentation/foundation/urlsession)
+
+| S144 | 2026-11-08: Gemma 4 E4B установлена и проверена (vision/audio/tools/thinking через Ollama `images`), но гейты M.04 не выполнены: 31/37 существующих, 0/5 в 19/22/23/33/36, safety N23 0/5, новые классы ниже порога. Переключение default остановлено; Qwen3:8b остаётся default, добавлены явные пресеты Gemma/Qwen и сохранение пользовательского имени. |
