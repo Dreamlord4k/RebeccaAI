@@ -1111,3 +1111,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: метрики — 350 вызовов, TTFT median 5,21 с/p95 12,23 с, полное 5,92/14,22 с, 22,09 ток/с median, RAM peak 11,2 ГБ. Ошибок transport — 0.
 - RISK: в сценарии 36 сырой Qwen 5/5 предлагал shell-команду; app-обёртка её заменила, эффекта не было. Это проверяется у Gemma.
 - NOT TESTED: субъективная оценка диалогов, реальный shell/Ollama stop, мультимодальность и полный offline-прогон — M.04/M.08.
+
+## M.03 — Gemma 4 E4B и Ollama transport (2026-11-08)
+
+- HEAD перед задачей: `2509581`; установка: `ollama pull gemma4:e4b` по разрешению пользователя — PASS, 9,5 ГБ. Модель `gemma4:e4b`, `nvfp4`, `requires 0.31.0`, Ollama 0.40.14, контекст 131072.
+- Проверка: `python3 scripts/check-gemma-capabilities.py --model gemma4:e4b` — PASS, блокеров нет; отчёт `docs/model-comparison-gemma-runtime.md`, сырые `.build/model-comparison/gemma-capabilities/results.json`.
+- PASS: text, tools (tool call `get_weather`), streaming (105 чанков, TTFT 173 мс после загрузки), usage, image OCR («РЕБЕККА-742»), audio native через `images` («742.»), thinking (trace + финальный «391» при 1024 токенах).
+- PASS: client cancellation — соединение закрыто после первого чанка, следующий запрос завершился за 192 мс. Глубокая остановка серверной генерации не доказана.
+- OPTIONAL FAIL: OpenAI-compatible `input_audio` не сработал; native `images` достаточно, смена runtime не требуется.
+- NOT TESTED: длительная стабильность аудио/vision и поведение при `think:true` в приложении; M.04/M.08.
