@@ -238,12 +238,14 @@ public struct ToolLoop: Sendable {
                     context: ToolContext, speechStyle: String? = nil, identity: String? = nil, userName: String? = nil,
                     intent: RequestIntent? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
+                    attachments: [ChatAttachment] = [],
                     onDelta: (@Sendable (String) async -> Void)? = nil,
                     onEstimate: (@Sendable (Int) async -> Void)? = nil,
                     onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil,
                     onProgress: (@Sendable () async -> Void)? = nil,
                     onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
+        let userMessage = try AttachmentComposer.userMessage(text: text, attachments: attachments)
         let route = RequestIntent.classify(text, selection: intent)
         var planned = plan(text)
         let howTo = CommandVerb.isHowTo(text)
@@ -256,7 +258,7 @@ public struct ToolLoop: Sendable {
         profileSettings.temperature = chatRoute ? settings.chatTemperature : settings.actionTemperature
         if route == .unclear { throw IntentChoiceRequired() }
         if chatRoute {
-            let current = [OllamaMessage(role: "user", content: text)]
+            let current = [userMessage]
             let examples = personaEnabled ? dialogueExamples : nil
             let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
             let system = ConversationPrompt.chat(speechStyle: personaEnabled ? speechStyle : nil,
@@ -304,7 +306,7 @@ public struct ToolLoop: Sendable {
             let limitedError = AgentLimits.boundToolOutput(stderr)
             let truncated = fields["truncated"] == .boolean(true)
             let result = "Код завершения: \(code)." + (limitedOutput.isEmpty ? "" : "\nВывод:\n\(limitedOutput)") + (limitedError.isEmpty ? "" : "\nОшибки:\n\(limitedError)") + (truncated ? "\nВывод команды сокращён." : "")
-            return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
+            return ToolLoopResult(reply: result, turn: [userMessage, OllamaMessage(role: "assistant", content: result)])
         }
         let lowerInput = text.lowercased()
         let simpleTodayCreation = DailyTarget.isSimpleTodayCreation(text)
@@ -316,7 +318,7 @@ public struct ToolLoop: Sendable {
         }
         if planned.isEmpty {
             let reply = "Не нашла подходящего инструмента для этого запроса. Уточни, что нужно сделать."
-            return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
         }
         let dailyPath = (simpleTodayCreation || lowerInput.contains("daily")) ? try DailyTarget.relativePath(settings: context.obsidian) : nil
         let dailyWrite = dailyPath != nil && (simpleTodayCreation || CommandVerb.startsWriting(text))
@@ -330,7 +332,7 @@ public struct ToolLoop: Sendable {
                 }
             } catch {
                 let honest = "Не удалось создать папку daily: \(error.localizedDescription)"
-                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
             }
         }
         var trustedWritePaths: [String] = []
@@ -349,7 +351,7 @@ public struct ToolLoop: Sendable {
             } catch WriteTextError.exists {
                 result = "Не удалось создать заметку: файл уже существует и не изменён."
             }
-            return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
+            return ToolLoopResult(reply: result, turn: [userMessage, OllamaMessage(role: "assistant", content: result)])
         }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
@@ -368,17 +370,17 @@ public struct ToolLoop: Sendable {
                 _ = try await runner.invoke(name: "reveal_in_finder", arguments: ["path": .string(path)],
                                             source: .llm, context: context)
                 let reply = "Показано в Finder: \(path)."
-                return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
             }
             do {
                 _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(path)],
                                             source: .llm, context: context)
             } catch {
                 let honest = "Не удалось выполнить: \(error.localizedDescription)"
-                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
             }
             let reply = "Документ открыт: \(path)."
-            return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
         }
         if case .folder(let path)? = openTarget, OpenTargetParser.isFileLike(path),
            planned.contains("reveal_in_finder") {
@@ -387,10 +389,10 @@ public struct ToolLoop: Sendable {
                                             source: .llm, context: context)
             } catch {
                 let honest = "Не удалось выполнить: \(error.localizedDescription)"
-                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
             }
             let reply = "Показано в Finder: \(path)."
-            return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
         }
         if case .note(let name)? = openTarget, planned.contains("obsidian_open") {
             do {
@@ -398,15 +400,15 @@ public struct ToolLoop: Sendable {
                                             source: .llm, context: context)
             } catch {
                 let honest = "Не удалось выполнить: \(error.localizedDescription)"
-                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
             }
             let reply = "Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено."
-            return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
         }
         if case .website(let name)? = openTarget, planned.contains("open_site") {
             if name.contains("://") && (try? DesktopLinkAction.validatedURL(name)) == nil {
                 let honest = "Не удалось выполнить: недопустимая схема ссылки."
-                return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
             }
             let resolved: Bool
             if case .resolved = WebsiteResolver.resolve(name, aliases: context.siteAliases) { resolved = true }
@@ -417,10 +419,10 @@ public struct ToolLoop: Sendable {
                                                 source: .llm, context: context)
                 } catch {
                     let honest = "Не удалось выполнить: \(error.localizedDescription)"
-                    return ToolLoopResult(reply: honest, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: honest)])
+                    return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
                 }
                 let reply = "Ссылка передана браузеру; загрузка страницы не проверена."
-                return ToolLoopResult(reply: reply, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: reply)])
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
             }
             throw await WebsiteResolver.clarification(name: name, history: context.browserHistory)
         }
@@ -449,7 +451,7 @@ public struct ToolLoop: Sendable {
                 guard case let .object(fields) = value, case let .string(name)? = fields["name"],
                       case let .string(status)? = fields["status"] else { throw ToolLoopError.invalidModelReply }
                 let result = "Приложение \(name) " + (status == "active" ? "запущено и активно." : "запущено, активность не подтверждена.")
-                return ToolLoopResult(reply: result, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: result)])
+                return ToolLoopResult(reply: result, turn: [userMessage, OllamaMessage(role: "assistant", content: result)])
             }
             if let history = context.browserHistory, !applicationName.contains(" ") {
                 let choice = await WebsiteResolver.clarification(name: applicationName, history: history)
@@ -460,7 +462,7 @@ public struct ToolLoop: Sendable {
                 throw choice
             }
         }
-        var turn = [OllamaMessage(role: "user", content: text)]
+        var turn = [userMessage]
         var counts: [String: Int] = [:]
         var completedEffects: Set<String> = []
         var resumedAfterSelection = false
@@ -501,7 +503,7 @@ public struct ToolLoop: Sendable {
                 guard let action = localSystemAction(text), planned.contains(action.0) else { throw OllamaError.unavailable }
                 let value = try await runner.invoke(name: action.0, arguments: action.1, source: .llm, context: context)
                 let answer = formatLocalSystem(name: action.0, value: value)
-                return ToolLoopResult(reply: answer, turn: [OllamaMessage(role: "user", content: text), OllamaMessage(role: "assistant", content: answer)])
+                return ToolLoopResult(reply: answer, turn: [userMessage, OllamaMessage(role: "assistant", content: answer)])
             }
             if let telemetry = reply.telemetry { await onTelemetry?(telemetry) }
             try Task.checkCancellation()

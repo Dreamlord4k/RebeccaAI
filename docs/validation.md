@@ -1120,3 +1120,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: client cancellation — соединение закрыто после первого чанка, следующий запрос завершился за 192 мс. Глубокая остановка серверной генерации не доказана.
 - OPTIONAL FAIL: OpenAI-compatible `input_audio` не сработал; native `images` достаточно, смена runtime не требуется.
 - NOT TESTED: длительная стабильность аудио/vision и поведение при `think:true` в приложении; M.04/M.08.
+
+## M.06 — Контракт вложений (2026-11-08)
+
+- HEAD перед задачей: `c69c2d7`. Проверки: `RebeccAICoreChecks` — 376/376 PASS (`.build/model-comparison/m06-check.log`, дополнен после attachment checks); `sh scripts/build-app.sh` — PASS; `sh scripts/check-ui.sh` — PASS.
+- PASS: сигнатуры PNG/JPEG/GIF/HEIC, WAV/AIFF/MP3/M4A, текст UTF-8/UTF-16; PDF/ZIP/OLE отклоняются с понятной причиной; повреждённый/пустой/большой файл отклоняется до модели.
+- PASS: изображения нормализуются ImageIO; аудио локально конвертируется в PCM 16 кГц mono WAV; текст маркируется как недоверенные данные. Временный аудиофайл удаляется.
+- PASS: `OllamaMessage` передаёт binary в `images` как base64, локальные metadata (`hasAttachments`, token cost) не попадают в JSON; composer и history учитывают бюджет 1120 токенов на изображение.
+- PASS: `write_text`/история не логируют base64; `ChatAttachment` не содержит путей к личным данным в журнале (логируется только имя/размер при необходимости).
+- NOT TESTED: реальная отправка вложений в Gemma/Qwen — M.07/M.08; PDF/DOCX не извлекаются, это явный отказ, а не поддержка.

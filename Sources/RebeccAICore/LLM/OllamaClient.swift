@@ -6,13 +6,20 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
     public let toolCalls: [OllamaToolCall]?
     public let toolName: String?
     public let toolCallID: String?
+    public let images: [Data]?
     public let telemetry: OllamaTelemetry?
     public let truncated: Bool
-    enum CodingKeys: String, CodingKey { case role, content, toolCalls = "tool_calls", toolName = "tool_name", toolCallID = "tool_call_id" }
+    /// Local metadata only; it is not encoded into the Ollama request.
+    public let hasAttachments: Bool
+    public let attachmentTokenCost: Int
+    enum CodingKeys: String, CodingKey { case role, content, toolCalls = "tool_calls", toolName = "tool_name", toolCallID = "tool_call_id", images }
     public init(role: String, content: String, toolCalls: [OllamaToolCall]? = nil, toolName: String? = nil,
-                toolCallID: String? = nil, telemetry: OllamaTelemetry? = nil, truncated: Bool = false) {
+                toolCallID: String? = nil, images: [Data]? = nil, telemetry: OllamaTelemetry? = nil,
+                truncated: Bool = false, hasAttachments: Bool = false, attachmentTokenCost: Int = 0) {
         self.role = role; self.content = content; self.toolCalls = toolCalls; self.toolName = toolName
-        self.toolCallID = toolCallID; self.telemetry = telemetry; self.truncated = truncated
+        self.toolCallID = toolCallID; self.images = images; self.telemetry = telemetry
+        self.truncated = truncated; self.hasAttachments = hasAttachments
+        self.attachmentTokenCost = attachmentTokenCost
     }
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -21,8 +28,11 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
         toolCalls = try container.decodeIfPresent([OllamaToolCall].self, forKey: .toolCalls)
         toolName = try container.decodeIfPresent(String.self, forKey: .toolName)
         toolCallID = try container.decodeIfPresent(String.self, forKey: .toolCallID)
+        images = try container.decodeIfPresent([Data].self, forKey: .images)
         telemetry = nil
         truncated = false
+        hasAttachments = images?.isEmpty == false
+        attachmentTokenCost = 0
     }
 }
 public struct OllamaToolCall: Codable, Equatable, Sendable {
@@ -62,7 +72,7 @@ public enum OllamaError: Error, LocalizedError, Sendable {
         case .invalidEndpoint: "Разрешён только локальный сервер Ollama."
         case .unavailable: "Ollama недоступна. Запустите локальный сервер и повторите."
         case .timeout: "Ollama не ответила вовремя. Загрузка модели может занять время; проверьте журнал перед повтором."
-        case .modelNotFound: "Модель не найдена в Ollama. Проверьте её имя и установку."
+        case .modelNotFound: "Модель не найдена в Ollama. Проверьте имя и установите её локально, например: ollama pull <модель>."
         case .incompatible: "Версия Ollama или модель не поддерживает запрошенные параметры."
         case .invalidResponse: "Ollama вернула некорректный ответ."
         case .invalidStreamLine(let line): "Ollama вернула некорректную строку потока (строка \(line))."
@@ -128,7 +138,9 @@ public struct OllamaClient: Sendable {
             guard result.done, result.message.role == "assistant" else { throw OllamaError.invalidResponse }
             let message = result.message
             return OllamaMessage(role: message.role, content: message.content, toolCalls: message.toolCalls, toolName: message.toolName,
-                                 toolCallID: message.toolCallID, telemetry: result.telemetry, truncated: result.truncated)
+                                 toolCallID: message.toolCallID, images: message.images, telemetry: result.telemetry,
+                                 truncated: result.truncated, hasAttachments: message.hasAttachments,
+                                 attachmentTokenCost: message.attachmentTokenCost)
         } catch let error as OllamaError { throw error }
         catch { throw OllamaError.invalidResponse }
     }

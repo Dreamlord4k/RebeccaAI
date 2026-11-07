@@ -45,6 +45,12 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let payload = request?.url?.absoluteString == "http://127.0.0.1:11434/api/chat" && body?["model"] as? String == "qwen3:8b"
         && body?["think"] as? Bool == false && body?["stream"] as? Bool == false
         && body?["keep_alive"] as? String == "300s" && options?["num_ctx"] as? Int == 8192
+    let imageMessage = OllamaMessage(role: "user", content: "Смотри", images: [Data([1, 2, 3])], hasAttachments: true)
+    _ = try? await client?.chat(messages: [imageMessage])
+    let imageRequest = await mock.requests.last
+    let imageBody = imageRequest?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let imageMessages = imageBody?["messages"] as? [[String: Any]]
+    let imagePayload = imageMessages?.first?["images"] as? [String]
     let callsMock = MockOllama(body: "{\"done\":true,\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call-1\",\"function\":{\"name\":\"system_stats\",\"arguments\":{}}}]}}")
     let callsClient = try? OllamaClient(transport: callsMock)
     let call = try? await callsClient?.chat(messages: [])
@@ -102,5 +108,6 @@ func ollamaClientChecks() async -> [(String, Bool)] {
         ("Ollama readiness validates tags response", ready),
         ("Ollama distinguishes timeout, unavailable server and loaded model", timeout && unavailable && loaded && OllamaError.timeout.localizedDescription != OllamaError.unavailable.localizedDescription),
         ("Ollama transport bounds a stalled response", boundedWait),
+        ("image payload is sent as Ollama base64 images", imagePayload == ["AQID"]),
     ]
 }

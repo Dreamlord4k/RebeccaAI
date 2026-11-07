@@ -25,7 +25,7 @@ public struct ConversationHistory: Sendable {
     public mutating func append(_ messages: [OllamaMessage]) throws {
         guard messages.first?.role == "user", messages.last?.role == "assistant",
               messages.last?.toolCalls?.isEmpty != false else { throw ConversationError.invalidTurn }
-        try Self.validateUserText(messages[0].content)
+        if messages[0].hasAttachments == false { try Self.validateUserText(messages[0].content) }
         let size = Self.characters(messages)
         guard size <= 16000 else { throw ConversationError.historyLimit }
         turns.append(messages)
@@ -36,7 +36,7 @@ public struct ConversationHistory: Sendable {
 
     public func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int, conversationOnly: Bool = false) throws -> [OllamaMessage] {
         guard current.first?.role == "user" else { throw ConversationError.invalidTurn }
-        try Self.validateUserText(current[0].content)
+        if current[0].hasAttachments == false { try Self.validateUserText(current[0].content) }
         let limit = contextTokens - 512
         guard limit > 0 else { throw ConversationError.requestBudget }
         let systemMessage = OllamaMessage(role: "system", content: system)
@@ -72,9 +72,15 @@ public struct ConversationHistory: Sendable {
     }
 
     public static func estimateRequestTokens(messages: [OllamaMessage], tools: [ToolValue]) throws -> Int {
-        let data = try JSONEncoder().encode(messages)
+        let stripped = messages.map { message in
+            OllamaMessage(role: message.role, content: message.content, toolCalls: message.toolCalls,
+                          toolName: message.toolName, toolCallID: message.toolCallID,
+                          telemetry: message.telemetry, truncated: message.truncated)
+        }
+        let data = try JSONEncoder().encode(stripped)
         let toolData = try JSONEncoder().encode(tools)
-        return estimatedTokens(data) + estimatedTokens(toolData) + messages.count * 16
+        let attachments = messages.reduce(0) { $0 + $1.attachmentTokenCost }
+        return estimatedTokens(data) + estimatedTokens(toolData) + messages.count * 16 + attachments
     }
 
     // Approximation only: Cyrillic bytes are generally denser in tokens than ASCII prose.
@@ -85,7 +91,7 @@ public struct ConversationHistory: Sendable {
     private static func characters(_ messages: [OllamaMessage]) -> Int {
         messages.reduce(0) { sum, message in
             let calls = message.toolCalls.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self).count } ?? 0
-            return sum + message.content.count + calls
+            return sum + message.content.count + calls + (message.images?.count ?? 0) * 4000
         }
     }
     private static func boundedToolMessage(_ message: OllamaMessage) -> OllamaMessage {
@@ -93,6 +99,8 @@ public struct ConversationHistory: Sendable {
         return replacingContent(message, AgentLimits.boundToolOutput(message.content))
     }
     private static func replacingContent(_ message: OllamaMessage, _ content: String) -> OllamaMessage {
-        OllamaMessage(role: message.role, content: content, toolCalls: message.toolCalls, toolName: message.toolName)
+        OllamaMessage(role: message.role, content: content, toolCalls: message.toolCalls, toolName: message.toolName,
+                      toolCallID: message.toolCallID, images: message.images, hasAttachments: message.hasAttachments,
+                      attachmentTokenCost: message.attachmentTokenCost)
     }
 }
