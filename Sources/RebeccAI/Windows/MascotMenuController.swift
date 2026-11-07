@@ -212,19 +212,18 @@ final class MascotMenuController: NSObject {
                 chatWindowState.expanded = true
                 let area = (NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? panel.screen ?? NSScreen.main)?.visibleFrame
                     ?? panel.frame
-                original = ChatAttachmentPolicy.expandedFrame(from: original, area: area)
+                original = ChatAttachmentPolicy.detachedDragFrame(from: original, start: start, point: point, area: area)
                 panel.setFrame(original, display: true)
                 dragFrame = original
                 dragStart = point
                 start = point
             }
             let proposed = original.offsetBy(dx: point.x - start.x, dy: point.y - start.y)
-            let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? panel.screen ?? NSScreen.main
-            let frame = screen.map { ChatAttachmentPolicy.clamped(proposed, to: $0.visibleFrame) } ?? proposed
+            let frame = proposed
             panel.setFrame(frame, display: true)
             if let slot = attachmentFrame() {
                 let wasNear = nearSlot
-                nearSlot = ChatAttachmentPolicy.isNearSlot(frame, slot: slot)
+                nearSlot = ChatAttachmentPolicy.isNearSlot(frame, slot: slot, alreadyNear: wasNear)
                 if nearSlot {
                     showGhost(at: slot)
                     if !wasNear { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
@@ -234,7 +233,11 @@ final class MascotMenuController: NSObject {
             }
         case .ended:
             dragStart = nil; dragFrame = nil
-            if nearSlot { attach() } else { hideGhost() }
+            if nearSlot { attach() } else {
+                hideGhost()
+                let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? panel.screen ?? NSScreen.main
+                if let screen { panel.setFrame(ChatAttachmentPolicy.clamped(panel.frame, to: screen.visibleFrame), display: true) }
+            }
             nearSlot = false
         }
     }

@@ -28,12 +28,26 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
     }
 
     private func showAttachedChat(approval: Bool) {
-        guard panelController == nil, let area = NSScreen.main?.visibleFrame else { return }
+        guard panelController?.isVisible != true, let area = NSScreen.main?.visibleFrame else { return }
+        anchor?.close()
         let anchor = NSPanel(contentRect: CGRect(x: area.maxX - 176, y: area.minY + 16, width: 160, height: 200),
                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        anchor.isReleasedWhenClosed = false
+        anchor.isOpaque = false
+        anchor.backgroundColor = .clear
+        anchor.level = .floating
+        anchor.contentView = NSHostingView(rootView:
+            Text("Опора маскота\nв Gallery")
+                .font(.system(size: 13, weight: .medium)).multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(red: 0.08, green: 0.13, blue: 0.18).opacity(0.9),
+                            in: RoundedRectangle(cornerRadius: 16))
+        )
         self.anchor = anchor
         let controller = MascotMenuController(mascot: anchor, services: state.services, chat: state.chat, openCenter: {})
         panelController = controller
+        anchor.orderFrontRegardless()
         controller.toggle()
         if approval { state.requestApproval() }
     }
