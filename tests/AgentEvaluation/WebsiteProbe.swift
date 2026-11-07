@@ -75,7 +75,7 @@ private actor WebsiteModelCounter: OllamaChatting {
         let context = ToolContext(desktopLinks: links, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")], applicationTargets: (id == "04" || id == "05") ? EmptyApps() : nil, browserHistory: (id == "04" || id == "05") ? history : nil)
         var reply = "", outcome = "answered", dispatchedBeforeChoice = false, aliasSaved = false, followupModelRequests = 0
         do {
-            reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply
+            reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ComparisonProfile.settings(), context: context).reply
         } catch let choice as WebsiteChoiceRequired {
             outcome = "needs_clarification"
             if (id == "04" || id == "05"), choice.candidates.count == 2 {
@@ -90,7 +90,7 @@ private actor WebsiteModelCounter: OllamaChatting {
                     let saved = ToolContext(desktopLinks: links, siteAliases: userSettings.effectiveSiteAliases, browserHistory: history)
                     let againModel = WebsiteModelCounter(mode == "live" ? try RetryModel() : ScriptedModel(target: "курс"))
                     let before = await history.calls
-                    _ = try await ToolLoop(model: againModel, runner: runner).run(text: CommandLine.arguments[4], history: ConversationHistory(), settings: ModelSettings(), context: saved)
+                    _ = try await ToolLoop(model: againModel, runner: runner).run(text: CommandLine.arguments[4], history: ConversationHistory(), settings: ComparisonProfile.settings(), context: saved)
                     followupModelRequests = await againModel.count
                     guard await history.calls == before else { throw ConversationError.invalidTurn }
                     outcome = "selected_and_remembered"

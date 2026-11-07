@@ -46,7 +46,7 @@ private actor RecordingModel: OllamaChatting {
         let model = RecordingModel(mode == "live" ? try RetryModel() : scripted)
         let runner = ToolRunner(registry: .builtins, approver: approval, audit: audit)
         var reply = "", outcome = "answered"
-        do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(shell: port)).reply }
+        do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ComparisonProfile.settings(), context: ToolContext(shell: port)).reply }
         catch ToolLoopError.declined { outcome = "cancelled" }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let commands = await port.commands, calls = await audit.calls, count = await approval.count

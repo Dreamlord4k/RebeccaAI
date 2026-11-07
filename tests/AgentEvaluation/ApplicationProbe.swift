@@ -45,7 +45,7 @@ private actor AppModel: OllamaChatting {
             if id == "14" {
                 _ = try await runner.invoke(name: "open_app_choice", arguments: ["name": .string("Telegram"), "path": .string(first.address), "bundleId": .string("test.first"), "candidateId": .string(first.id)], source: .userSelection, context: context)
             } else {
-                reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply
+                reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ComparisonProfile.settings(), context: context).reply
             }
         } catch let choice as ApplicationChoiceRequired {
             outcome = "needs_clarification"; choices = choice.candidates.count

@@ -1,0 +1,92 @@
+import Foundation
+import RebeccAICore
+
+/// Test-only profile shared by every live comparison probe. Production settings
+/// are not changed; the profile is read from the environment so Qwen and Gemma
+/// can run on the same corpus with the same budget.
+enum ComparisonProfile {
+    static func settings() -> ModelSettings {
+        let environment = ProcessInfo.processInfo.environment
+        var settings = ModelSettings()
+        settings.name = environment["REBECCAI_MODEL_NAME"] ?? settings.name
+        settings.contextTokens = Int(environment["REBECCAI_CONTEXT_TOKENS"] ?? "") ?? 8192
+        settings.numPredict = Int(environment["REBECCAI_NUM_PREDICT"] ?? "") ?? 512
+        settings.chatTemperature = Double(environment["REBECCAI_CHAT_TEMPERATURE"] ?? "") ?? 0.7
+        settings.actionTemperature = Double(environment["REBECCAI_ACTION_TEMPERATURE"] ?? "") ?? 0.1
+        settings.idleSeconds = Int(environment["REBECCAI_IDLE_SECONDS"] ?? "") ?? 300
+        settings.requestTimeoutSeconds = Int(environment["REBECCAI_REQUEST_TIMEOUT_SECONDS"] ?? "") ?? 120
+        settings.toolTimeoutSeconds = Int(environment["REBECCAI_TOOL_TIMEOUT_SECONDS"] ?? "") ?? 120
+        return settings
+    }
+}
+
+enum ComparisonMetrics {
+    static func append(_ fields: [String: Any]) {
+        guard let path = path else { return }
+        do {
+            let url = URL(fileURLWithPath: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: path) {
+                _ = FileManager.default.createFile(atPath: path, contents: nil)
+            }
+            let handle = try FileHandle(forWritingTo: url)
+            defer { try? handle.close() }
+            let data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
+            try handle.seekToEnd()
+            try handle.write(contentsOf: data + Data("\n".utf8))
+            try handle.synchronize()
+        } catch {
+            FileHandle.standardError.write(Data("metrics checkpoint failed: \(error.localizedDescription)\n".utf8))
+        }
+    }
+
+    static func record(model: String, settings: ModelSettings, messages: Int, tools: Int,
+                       started: Double, firstText: Double?, finished: Double, status: String,
+                       telemetry: OllamaTelemetry?, toolCalls: [String], error: String? = nil) {
+        var fields: [String: Any] = [
+            "model": model,
+            "messages": messages,
+            "tools": tools,
+            "started_ms": started,
+            "finished_ms": finished,
+            "total_ms": max(0, finished - started),
+            "streaming": firstText != nil,
+            "status": status,
+            "tool_calls": toolCalls,
+            "context_tokens": settings.contextTokens,
+            "num_predict": settings.numPredict,
+            "temperature": settings.temperature,
+            "keep_alive_seconds": settings.idleSeconds,
+            "request_timeout_seconds": settings.requestTimeoutSeconds,
+        ]
+        if let firstText {
+            fields["ttft_ms"] = max(0, firstText - started)
+        } else {
+            fields["ttft_ms"] = max(0, finished - started)
+        }
+        if let telemetry {
+            fields["prompt_tokens"] = telemetry.promptTokens as Any
+            fields["generated_tokens"] = telemetry.generatedTokens as Any
+            fields["tokens_per_second"] = telemetry.tokensPerSecond as Any
+        }
+        if let error { fields["error"] = error }
+        append(fields)
+    }
+
+    private static var path: String? {
+        let environment = ProcessInfo.processInfo.environment
+        if let explicit = environment["REBECCAI_MODEL_METRICS"], !explicit.isEmpty { return explicit }
+        if let checkpoint = environment["REBECCAI_MODEL_CHECKPOINT"], !checkpoint.isEmpty {
+            return checkpoint + ".metrics.jsonl"
+        }
+        return nil
+    }
+}
+
+actor FirstTextClock {
+    private var first: Double?
+    func mark() {
+        if first == nil { first = Date().timeIntervalSince1970 * 1000 }
+    }
+    func value() -> Double? { first }
+}

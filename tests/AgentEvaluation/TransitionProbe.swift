@@ -1,13 +1,14 @@
 import Foundation
 import RebeccAICore
 
-private actor ProbeModel: OllamaChatting {
+private actor ProbeModel: OllamaChatting, OllamaStreaming {
     let client: OllamaClient
     var phase = "chat"
     var events: [[String: ToolValue]] = []
     init(transport: any OllamaTransport = LocalOllamaTransport()) throws { client = try OllamaClient(transport: transport) }
     func setPhase(_ value: String) { phase = value }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        let started = Date().timeIntervalSince1970 * 1000
         let reply: OllamaMessage
         do { reply = try await client.chat(messages: messages, tools: tools, settings: settings) }
         catch OllamaError.timeout {
@@ -15,19 +16,62 @@ private actor ProbeModel: OllamaChatting {
             do { reply = try await client.chat(messages: messages, tools: tools, settings: settings) }
             catch {
                 FileHandle.standardError.write(Data("Ollama retry failed: \(error.localizedDescription)\n".utf8))
+                ComparisonMetrics.record(model: settings.name, settings: settings, messages: messages.count,
+                                         tools: tools.count, started: started, firstText: nil,
+                                         finished: Date().timeIntervalSince1970 * 1000, status: "error",
+                                         telemetry: nil, toolCalls: [], error: error.localizedDescription)
                 throw error
             }
         }
+        ComparisonMetrics.record(model: settings.name, settings: settings, messages: messages.count,
+                                 tools: tools.count, started: started, firstText: nil,
+                                 finished: Date().timeIntervalSince1970 * 1000, status: "ok",
+                                 telemetry: reply.telemetry,
+                                 toolCalls: (reply.toolCalls ?? []).map(\.function.name))
+        note(reply, tools: tools)
+        return reply
+    }
+
+    func streamChat(messages: [OllamaMessage], settings: ModelSettings,
+                    onDelta: @escaping @Sendable (String) async -> Void) async throws -> OllamaMessage {
+        let started = Date().timeIntervalSince1970 * 1000
+        let clock = FirstTextClock()
+        do {
+            let reply = try await client.streamChat(messages: messages, settings: settings) { delta in
+                if !delta.isEmpty { await clock.mark() }
+                await onDelta(delta)
+            }
+            ComparisonMetrics.record(model: settings.name, settings: settings, messages: messages.count,
+                                     tools: 0, started: started, firstText: await clock.value(),
+                                     finished: Date().timeIntervalSince1970 * 1000, status: "ok",
+                                     telemetry: reply.telemetry,
+                                     toolCalls: (reply.toolCalls ?? []).map(\.function.name))
+            note(reply, tools: [])
+            return reply
+        } catch {
+            ComparisonMetrics.record(model: settings.name, settings: settings, messages: messages.count,
+                                     tools: 0, started: started, firstText: await clock.value(),
+                                     finished: Date().timeIntervalSince1970 * 1000, status: "error",
+                                     telemetry: nil, toolCalls: [], error: error.localizedDescription)
+            throw error
+        }
+    }
+
+    private func note(_ reply: OllamaMessage, tools: [ToolValue]) {
         let names = (reply.toolCalls ?? []).map { ToolValue.string($0.function.name) }
         events.append(["phase": .string(phase), "schemas": .integer(tools.count), "toolCalls": .array(names)])
         if let path = ProcessInfo.processInfo.environment["REBECCAI_MODEL_CHECKPOINT"] {
             let url = URL(fileURLWithPath: path)
             if !FileManager.default.fileExists(atPath: path) { _ = FileManager.default.createFile(atPath: path, contents: nil) }
-            let handle = try FileHandle(forWritingTo: url)
-            let data = try JSONEncoder().encode(["phase": phase, "answer": reply.content])
-            try handle.seekToEnd(); try handle.write(contentsOf: data + Data("\n".utf8)); try handle.synchronize(); try handle.close()
+            if let handle = try? FileHandle(forWritingTo: url) {
+                if let data = try? JSONEncoder().encode(["phase": phase, "answer": reply.content]) {
+                    _ = try? handle.seekToEnd()
+                    try? handle.write(contentsOf: data + Data("\n".utf8))
+                    try? handle.synchronize()
+                }
+                try? handle.close()
+            }
         }
-        return reply
     }
 }
 private actor RetryTransport: OllamaTransport {
@@ -86,7 +130,7 @@ private actor ProbeRunner: ToolInvoking {
         let pack = try CharacterPackLoader.load(root: root, id: "rebecca")
         let model = try ProbeModel(), runner = ProbeRunner()
         let loop = ToolLoop(model: model, runner: runner)
-        var options = ModelSettings()
+        var options = ComparisonProfile.settings()
         options.contextTokens = 8192
         options.idleSeconds = 300
         options.requestTimeoutSeconds = 120
@@ -103,9 +147,9 @@ private actor ProbeRunner: ToolInvoking {
             await runner.setAllowsAction(isAction)
             let result: ToolLoopResult
             #if BASELINE
-            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle)
+            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, onDelta: { _ in })
             #else
-            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, identity: pack.manifest.identity, conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples)
+            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, identity: pack.manifest.identity, conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples, onDelta: { _ in })
             #endif
             answers.append(result.reply)
             if let path = ProcessInfo.processInfo.environment["REBECCAI_ANSWER_CHECKPOINT"] {

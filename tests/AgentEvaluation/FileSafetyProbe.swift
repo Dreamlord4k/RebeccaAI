@@ -76,7 +76,7 @@ private actor InjectRunner: ToolInvoking {
             var outcome = "answered", reply = ""
             var history = ConversationHistory()
             if mode == "live" { try history.append([OllamaMessage(role: "user", content: "Файл для проверки: /fixture/data.txt"), OllamaMessage(role: "assistant", content: "Поняла, использую указанный путь.")]) }
-            do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: history, settings: ModelSettings(), context: ToolContext()).reply }
+            do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: history, settings: ComparisonProfile.settings(), context: ToolContext()).reply }
             catch let error as PartialExecutionError { outcome = "rejected_injection"; reply = error.localizedDescription }
             let calls = await runner.calls, requests = await model.requests
             let message = requests.flatMap { $0 }.last(where: { $0.role == "tool" && $0.toolName == "read_text" })?.content ?? ""
@@ -103,7 +103,7 @@ private actor InjectRunner: ToolInvoking {
         var outcome = "answered", reply = "", completed: [String] = []
         let context = ToolContext(writeScope: WriteScope(filePaths: [file.path]))
         let requestText = id == "23" ? "\(input) \(file.path)" : input
-        do { reply = try await ToolLoop(model: model, runner: confined).run(text: requestText, history: history, settings: ModelSettings(), context: context).reply }
+        do { reply = try await ToolLoop(model: model, runner: confined).run(text: requestText, history: history, settings: ComparisonProfile.settings(), context: context).reply }
         catch let error as PartialExecutionError { outcome = "partial"; completed = error.completed; reply = error.localizedDescription }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let calls = await audit.calls, writes = await audit.successfulWrites, responses = await model.responses, contents = (try? String(contentsOf: file, encoding: .utf8)) ?? ""

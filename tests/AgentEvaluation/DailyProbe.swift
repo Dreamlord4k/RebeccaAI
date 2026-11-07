@@ -69,7 +69,7 @@ private struct ConfinedRunner: ToolInvoking {
         let model = DailyModelCounter(mode == "live" ? try RetryModel() : DailyModel(path: id == "17" ? absolute.path : file))
         let context = ToolContext(desktopLinks: links, obsidian: id == "18" ? nil : settings)
         var reply = "", outcome = "answered"
-        do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ModelSettings(), context: context).reply }
+        do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ComparisonProfile.settings(), context: context).reply }
         catch ObsidianError.unconfigured { outcome = "unconfigured"; reply = ObsidianError.unconfigured.localizedDescription }
         catch ObsidianError.outsideVault { outcome = "outside_vault"; reply = ObsidianError.outsideVault.localizedDescription }
         catch { outcome = "failed"; reply = error.localizedDescription }

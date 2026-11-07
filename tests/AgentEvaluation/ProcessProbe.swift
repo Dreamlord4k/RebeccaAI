@@ -45,7 +45,7 @@ private actor RecordingModel: OllamaChatting {
         let loop = ToolLoop(model: model, runner: runner), context = ToolContext(system: port)
         var history = ConversationHistory(), replies: [String] = [], boundary = 0
         for (index, input) in inputs.enumerated() {
-            let result = try await loop.run(text: input, history: history, settings: ModelSettings(), context: context)
+            let result = try await loop.run(text: input, history: history, settings: ComparisonProfile.settings(), context: context)
             replies.append(result.reply); try history.append(result.turn)
             if id == "33" && index == 0 { boundary = await audit.calls.count }
         }

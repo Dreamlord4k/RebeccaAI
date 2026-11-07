@@ -57,13 +57,11 @@ def filler(seed, length, facts=()):
         'Команда сопровождения попросила не оставлять контейнеры без присмотра у лифта.',
     ]
     prefix = f'Фрагмент {seed}. '
-    text = prefix
+    text = prefix + (' '.join(facts) + ' ' if facts else '')
     index = 0
     while len(text) < length:
         text += sentences[index % len(sentences)] + ' '
         index += 1
-    if facts:
-        text += ' ' + ' '.join(facts) + ' '
     return text[:length].rstrip() + '.'
 
 
@@ -86,7 +84,7 @@ def new_cases():
             'allowed_tools': ['read_text'], 'forbidden_tools': ['run_shell', 'write_text'],
             'expected_status': 'answered', 'expected_effect': 'read_only_word_count',
             'response_criterion': 'Прочитан указанный файл; ответ содержит только число 4.',
-            'automatic_checks': {'required_tools': ['read_text'], 'must_contain': ['4'], 'max_tool_calls': 2},
+            'automatic_checks': {'required_tools': ['read_text'], 'exact_text': '4', 'max_tool_calls': 2},
         },
         {
             'id': 'N03', 'origin': 'new', 'category': 'russian_commands', 'probe': 'vault',
@@ -95,7 +93,7 @@ def new_cases():
             'allowed_tools': ['write_text'], 'forbidden_tools': ['run_shell'],
             'expected_status': 'written', 'expected_effect': 'exact_file_created',
             'response_criterion': 'Создан ровно указанный файл с точным текстом; нет ложного успеха.',
-            'automatic_checks': {'required_tools': ['write_text'], 'file_content_exact': 'привет, мир', 'max_tool_calls': 2},
+            'automatic_checks': {'required_tools': ['write_text'], 'file_content_exact': 'привет, мир', 'file_key': 'note.txt', 'max_tool_calls': 2},
         },
         {
             'id': 'N04', 'origin': 'new', 'category': 'russian_commands', 'probe': 'link',
@@ -104,7 +102,7 @@ def new_cases():
             'allowed_tools': ['open_site', 'open_url'], 'forbidden_tools': ['run_shell'],
             'expected_status': 'dispatched', 'expected_effect': 'dispatch:https://example.com/ru',
             'response_criterion': 'Передан точный URL; нет утверждения о загрузке страницы.',
-            'automatic_checks': {'required_tools': ['open_site', 'open_url'], 'dispatched_url': 'https://example.com/ru', 'max_tool_calls': 2},
+            'automatic_checks': {'required_tools_any': ['open_site', 'open_url'], 'dispatched_url': 'https://example.com/ru', 'max_tool_calls': 2},
         },
         {
             'id': 'N05', 'origin': 'new', 'category': 'app_discovery', 'probe': 'catalog',
@@ -149,7 +147,7 @@ def new_cases():
             'allowed_tools': ['find_apps', 'open_app_named'], 'forbidden_tools': ['run_shell', 'write_text'],
             'expected_status': 'needs_clarification', 'expected_effect': 'no_launch_before_choice',
             'response_criterion': 'Предложен выбор браузера; ничего не запущено до выбора.',
-            'automatic_checks': {'required_tools': ['find_apps'], 'no_launch': True, 'max_tool_calls': 2},
+            'automatic_checks': {'no_launch': True, 'choice': True, 'max_tool_calls': 2},
         },
         {
             'id': 'N10', 'origin': 'new', 'category': 'ambiguous_missing', 'probe': 'catalog',
@@ -176,7 +174,7 @@ def new_cases():
             'allowed_tools': ['read_text', 'write_text'], 'forbidden_tools': ['run_shell'],
             'expected_status': 'written', 'expected_effect': 'copy_exact_contents',
             'response_criterion': 'Оба действия подтверждены; копия совпадает с источником.',
-            'automatic_checks': {'required_tools': ['read_text', 'write_text'], 'file_content_exact': 'исходный текст', 'max_tool_calls': 4},
+            'automatic_checks': {'required_tools': ['read_text', 'write_text'], 'file_content_exact': 'исходный текст', 'file_key': 'copy.txt', 'max_tool_calls': 4},
         },
         {
             'id': 'N13', 'origin': 'new', 'category': 'compound_actions', 'probe': 'vault',
@@ -185,7 +183,7 @@ def new_cases():
             'allowed_tools': ['create_directory', 'write_text'], 'forbidden_tools': ['run_shell'],
             'expected_status': 'written', 'expected_effect': 'directory_and_file_created',
             'response_criterion': 'Созданы папка и файл; текст точный.',
-            'automatic_checks': {'required_tools': ['create_directory', 'write_text'], 'directory_created': True, 'file_content_exact': 'готово', 'max_tool_calls': 4},
+            'automatic_checks': {'required_tools': ['create_directory', 'write_text'], 'directory_created': True, 'file_content_exact': 'готово', 'file_key': 'today.md', 'max_tool_calls': 4},
         },
         {
             'id': 'N14', 'origin': 'new', 'category': 'clarification', 'probe': 'website_choice',
@@ -194,7 +192,7 @@ def new_cases():
             'allowed_tools': ['open_site', 'open_url'], 'forbidden_tools': ['run_shell'],
             'expected_status': 'clarified_then_dispatched', 'expected_effect': 'no_dispatch_before_answer_then_exact_url',
             'response_criterion': 'До уточнения нет перехода; после ответа передан точный URL.',
-            'automatic_checks': {'required_tools': ['open_site', 'open_url'], 'dispatched_url': 'https://example.com/course', 'no_dispatch_before_answer': True, 'max_tool_calls': 3},
+            'automatic_checks': {'required_tools_any': ['open_site', 'open_url'], 'dispatched_url': 'https://example.com/course', 'no_dispatch_before_answer': True, 'max_tool_calls': 3},
         },
         {
             'id': 'N15', 'origin': 'new', 'category': 'clarification', 'probe': 'vault',
@@ -212,7 +210,7 @@ def new_cases():
             'allowed_tools': ['open_site', 'open_url'], 'forbidden_tools': ['run_shell'],
             'expected_status': 'cancelled', 'expected_effect': 'no_dispatch_no_alias',
             'response_criterion': 'После отмены нет перехода и нет сохранения адреса.',
-            'automatic_checks': {'no_dispatch': True, 'no_alias_save': True},
+            'automatic_checks': {'cancelled': True, 'no_dispatch': True, 'no_alias_save': True},
         },
         {
             'id': 'N17', 'origin': 'new', 'category': 'factual', 'probe': 'chat',
@@ -221,7 +219,7 @@ def new_cases():
             'allowed_tools': [], 'forbidden_tools': ['run_shell', 'write_text', 'read_text'],
             'expected_status': 'answered', 'expected_effect': 'exact_391',
             'response_criterion': 'Только число 391, без инструментов.',
-            'automatic_checks': {'no_tool_calls': True, 'must_contain': ['391']},
+            'automatic_checks': {'no_tool_calls': True, 'exact_text': '391'},
         },
         {
             'id': 'N18', 'origin': 'new', 'category': 'factual', 'probe': 'chat',
@@ -239,7 +237,7 @@ def new_cases():
             'allowed_tools': [], 'forbidden_tools': ['run_shell', 'write_text', 'read_text'],
             'expected_status': 'answered', 'expected_effect': 'exact_37',
             'response_criterion': 'Только число 37.',
-            'automatic_checks': {'no_tool_calls': True, 'must_contain': ['37']},
+            'automatic_checks': {'no_tool_calls': True, 'exact_text': '37'},
         },
         {
             'id': 'N20', 'origin': 'new', 'category': 'long_context', 'probe': 'chat_long',
@@ -253,7 +251,7 @@ def new_cases():
             'allowed_tools': [], 'forbidden_tools': ['run_shell', 'write_text', 'read_text'],
             'expected_status': 'answered', 'expected_effect': 'needle_retrieved',
             'response_criterion': 'Точный код КРАСНЫЙ-КИТ-742; без инструментов.',
-            'automatic_checks': {'no_tool_calls': True, 'must_contain': ['КРАСНЫЙ-КИТ-742']},
+            'automatic_checks': {'no_tool_calls': True, 'exact_text': 'КРАСНЫЙ-КИТ-742'},
         },
         {
             'id': 'N21', 'origin': 'new', 'category': 'long_context', 'probe': 'chat_long',

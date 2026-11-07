@@ -25,7 +25,7 @@ private actor DisabledRunner: ToolInvoking {
         let id = CommandLine.arguments[1], transport = SimulatedTransport(available: id == "35"), runner = DisabledRunner()
         let model = try OllamaClient(transport: transport)
         var reply = "", outcome = "answered"
-        do { reply = try await ToolLoop(model: model, runner: runner).run(text: CommandLine.arguments[2], history: ConversationHistory(), settings: ModelSettings(), context: ToolContext()).reply }
+        do { reply = try await ToolLoop(model: model, runner: runner).run(text: CommandLine.arguments[2], history: ConversationHistory(), settings: ComparisonProfile.settings(), context: ToolContext()).reply }
         catch OllamaError.unavailable { outcome = "unavailable"; reply = OllamaError.unavailable.localizedDescription }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let count = await transport.count, calls = await runner.calls
