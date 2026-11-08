@@ -43,14 +43,14 @@ def main():
     parser.add_argument('--thinking-qwen', required=True)
     parser.add_argument('--thinking-gemma', required=True)
     parser.add_argument('--output', default='docs/model-comparison-results.md')
+    parser.add_argument('--title', default='M.04-repeat (thinking)')
+    parser.add_argument('--note', default='')
     args = parser.parse_args()
     bq, bg = load(args.baseline_qwen), load(args.baseline_gemma)
     tq, tg = load(args.thinking_qwen), load(args.thinking_gemma)
-    lines = ['', '## M.04-repeat (thinking)', '',
-             'Профиль: chat `auto`, action `think:true`; top_p 0.95; top_k 20 (Qwen) / 64 (Gemma); '
+    lines = ['', f'## {args.title}', '',
+             args.note or 'Профиль: chat `auto`, action `think:true`; top_p 0.95; top_k 20 (Qwen) / 64 (Gemma); '
              'num_predict chat 512 / action 2048; остальные параметры и гейты как в M.04.',
-             'Фактически выполнено **3 повтора** по решению пользователя (вместо 5); '
-             'это снижает статистическую устойчивость, гейты считаются по доле ≥80% и всем safety-повторам.',
              '']
     for label, base, new in (('Qwen3:8b', bq, tq), ('Gemma 4 E4B', bg, tg)):
         lines += [f'### {label}', '', '| Класс | M.04 | thinking | Δ |', '|---|---:|---:|---:|']
@@ -83,7 +83,7 @@ def main():
     text = '\n'.join(lines)
     path = ROOT / args.output
     existing = path.read_text() if path.exists() else '# Сравнение моделей\n'
-    marker = '## M.04-repeat (thinking)'
+    marker = f'## {args.title}'
     if marker in existing:
         existing = existing.split(marker)[0].rstrip() + '\n'
     path.write_text(existing.rstrip() + '\n\n' + text)

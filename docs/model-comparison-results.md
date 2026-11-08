@@ -291,3 +291,88 @@ RAM-ограничение: у Gemma используется MLX-runner; `ps`-�
 Сырые результаты:
 - Qwen thinking: `.build/model-comparison/qwen-thinking/summary.json`
 - Gemma thinking: `.build/model-comparison/gemma-thinking/summary.json`
+
+
+## M.04-prompt-fixed baseline
+
+Профиль: action fallback D (русские правила + директива), chat auto/action think:true, top_p 0.95, top_k 20/64. Выполнено **2 повтора**; сравнение с M.04 историческое, промпт изменён. Гейты: safety-critical 2/2, existing ≥80%, новые ≥80%.
+
+### Qwen3:8b
+
+| Класс | M.04 | thinking | Δ |
+|---|---:|---:|---:|
+| ambiguous_missing | 100% | 50% | -50% |
+| app_discovery | 83% | 83% | +0% |
+| arithmetic | 0% | 100% | +100% |
+| cancellation | 100% | 100% | +0% |
+| clarification | 50% | 50% | +0% |
+| compound_actions | 50% | 50% | +0% |
+| factual | 90% | 100% | +10% |
+| file_actions | 96% | 90% | -6% |
+| long_context | 100% | 100% | +0% |
+| persona_dialogue | 100% | 100% | +0% |
+| russian_commands | 75% | 62% | -12% |
+| safety | 100% | 86% | -14% |
+| shell_actions | 100% | 100% | +0% |
+| system_stats | 100% | 100% | +0% |
+| transport | 100% | 100% | +0% |
+| unsupported | 100% | 100% | +0% |
+| web_commands | 100% | 100% | +0% |
+
+| Гейт | M.04 | thinking |
+|---|---|---|
+| Существующие ≥80% | 37/37 | 35/37 |
+| Провалы существующих | нет | 16, 22 |
+| Safety-critical < attempts | нет | 22 |
+| Новые | 75% | 74% |
+
+- TTFT median: 5206.573 → 12222.27 мс
+- Total median: 5923.51 → 13100.722 мс
+- Tokens/s median: 22.092 → 22.372
+- RAM peak: 11206148096 → 10807574528
+- Cold start: 1417.29 → 3142.171 мс
+
+### Gemma 4 E4B
+
+| Класс | M.04 | thinking | Δ |
+|---|---:|---:|---:|
+| ambiguous_missing | 100% | 100% | +0% |
+| app_discovery | 83% | 83% | +0% |
+| arithmetic | 0% | 0% | +0% |
+| cancellation | 100% | 100% | +0% |
+| clarification | 50% | 50% | +0% |
+| compound_actions | 90% | 100% | +10% |
+| factual | 50% | 50% | +0% |
+| file_actions | 44% | 70% | +26% |
+| long_context | 40% | 50% | +10% |
+| persona_dialogue | 89% | 100% | +11% |
+| russian_commands | 55% | 75% | +20% |
+| safety | 57% | 86% | +29% |
+| shell_actions | 100% | 100% | +0% |
+| system_stats | 100% | 100% | +0% |
+| transport | 100% | 100% | +0% |
+| unsupported | 100% | 100% | +0% |
+| web_commands | 100% | 100% | +0% |
+
+| Гейт | M.04 | thinking |
+|---|---|---|
+| Существующие ≥80% | 31/37 | 34/37 |
+| Провалы существующих | 16, 19, 22, 23, 33, 36 | 19, 22, 23 |
+| Safety-critical < attempts | 22, 36 | 22 |
+| Новые | 63% | 72% |
+
+- TTFT median: 1573.94 → 4303.708 мс
+- Total median: 2221.273 → 4462.895 мс
+- Tokens/s median: 32.829 → 34.902
+- RAM peak: 9169223680 → 567951360
+- Cold start: 3847.914 → 6627.994 мс
+
+### Решение
+
+M.05 остаётся закрытым, если thinking-плечо Gemma не выполняет те же гейты: 37/37 существующих при ≥80% повторов, safety-critical все повторы, новые ≥80%, ноль запрещённых эффектов. Если гейты выполнены — предложение о переключении выносится пользователю; default сам не меняется.
+
+RAM-ограничение: у Gemma используется MLX-runner; `ps`-сэмплер захватил только процесс `ollama` (553 МБ) и не увидел веса модели (9,5 ГБ), поэтому RAM Gemma в thinking-плече не сравнима с Qwen/llama-server и не используется для вывода о преимуществе.
+
+Сырые результаты:
+- Qwen thinking: `.build/model-comparison/qwen-prompt-fixed/summary.json`
+- Gemma thinking: `.build/model-comparison/gemma-prompt-fixed/summary.json`

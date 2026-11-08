@@ -1195,3 +1195,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - English prompt: Gemma 30/30 (N02/N03/N23), Qwen 20/30 (N03 6/10; 4 пустых ответа после 2048 thinking). Fallback D: Qwen 29/30 (N02 9/10, N03/N23 10/10), Gemma 30/30, ложных успехов 0, русская речь.
 - FAIL по задержке: fallback D медленнее M.04d (Qwen N02 24,3 с против 6,4; N03 15,5 против 7,9; N23 19,4 против 7,8; Gemma 5,4–6,1 против 3,4–3,6). Это ограничение профиля, не скрывается.
 - NOT TESTED: полный корпус на новом промпте — M.04b3.
+
+## M.04b3 — Prompt-fixed baseline (2026-11-08)
+
+- HEAD до задачи: `78b2207`. Полный корпус 62 × 2 на fallback action-промпте, Gemma и Qwen3; тот же профиль thinking/top_p/top_k; checkpoint каждого ответа. Сырые: `.build/model-comparison/qwen-prompt-fixed/`, `.../gemma-prompt-fixed/`.
+- Qwen: существующие 35/37 (16,22), новые 74%, safety 86%; TTFT median 12,22 с, total 13,10 с, RAM 10,8 ГБ, cold 3,14 с.
+- Gemma: существующие 34/37 (19,22,23), новые 72%, safety 86%; TTFT median 4,30 с, total 4,46 с, RAM sampled 0,57 ГБ (MLX caveat), cold 6,63 с.
+- Оба не проходят гейты 37/37 и новые ≥80%; M.05 остаётся закрытым, default не менялся. Отчёт дописан в `docs/model-comparison-results.md` разделом «M.04-prompt-fixed baseline».
+- NOT TESTED: 5 повторов (по решению пользователя — 2); Qwen3.5 smoke — M.04e.

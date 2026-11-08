@@ -737,6 +737,88 @@ conventional commit. Делать по одной задаче в порядке
   с указанием причин; если проходит — предложение о переключении вынесено
   пользователю, default не меняется без его решения.
 
+- [ ] **M.04b2 — Action prompt: английская механика + русский характер.**
+  `Sources/RebeccAICore/LLM/ConversationPrompt.swift`,
+  `Sources/RebeccAICore/LLM/ToolLoop.swift`,
+  `tests/RebeccAICoreChecks/ConversationChecks.swift`.
+  Добавить `ConversationPrompt.action(...)`: в начале — `ACTION REQUIRED` и 5 правил
+  (call the right tool first; do not describe intent instead of calling; answer only
+  from tool results; never claim success without a result; if no tool fits — say so);
+  далее tool scope, per-tool rules, safety и formatting на английском; в конце —
+  русский блок «Тон и характер» (identity/style/guidance кратко, без
+  `dialogueExamples`). `chat(...)` не менять. В `ToolLoop.swift:501` переключить
+  action-маршрут на `action(...)`. `attachmentNotice` и daily-уведомления —
+  на английском. Динамические поля (дата, имя, vault) сохранить.
+  Если оценка речи просядет — fallback на вариант D: русские правила + одна
+  директива «сначала вызови функцию».
+  **Готово:** golden-тесты состава промпта (директива есть, правила до персоны,
+  примеров нет, chat не изменён); `sh scripts/check.sh`; 10× N02/N03/N23 —
+  ≥9/10 tool calls, ноль ложных «сделано»; ответ по-русски без английских
+  вставок; задержка не выросла.
+
+- [x] **M.04b3 — Новый baseline после промпта: Gemma + Qwen3.**
+  Полный корпус 62 × 2 повтора для Gemma и Qwen3 на новом action-промпте;
+  тот же профиль, те же гейты, checkpoint после каждого ответа.
+  Записать **ниже** в `docs/model-comparison-results.md` разделом
+  «M.04-prompt-fixed baseline», обновить `docs/validation.md`.
+  Старые M.04/M.04-repeat использовать только как историческую ссылку:
+  промпт изменился, цифры не сравнимы напрямую.
+  **Готово:** сырые результаты и snapshot; таблицы по классам и Δ к
+  M.04/M.04-repeat; явный PASS/FAIL по гейтам; Gemma и Qwen3 перемерены
+  на одном и том же промпте.
+
+ [ ] **M.04e — Qwen3.5-9B smoke: квантизация и режим thinking.**
+  Скачать **GGUF Q4_K_M** (6,55 ГБ) и **GGUF Q6_K** (8,28 ГБ).
+  MLX на этом этапе не использовать.
+  `ollama show` для обоих: capabilities, template, renderer/parser,
+  thinking default, параметры.
+
+  Проверить, как Ollama понимает `think`, в трёх режимах:
+  - **A — действие:** `think:true`, `num_predict 2048`;
+  - **B — быстрый чат:** `think:false`, `num_predict 512`;
+  - **C — default:** поле `think` не передано, `num_predict 2048`.
+
+  Для каждого режима фиксировать: есть ли `message.thinking`, `done_reason`,
+  TTFT, полное время, токены, наличие структурированных `tool_calls`
+  (а не XML/текст в `content`).
+
+  Сценарии:
+  - N02/N03/N23 × 10 в режиме **A** для **Q4_K_M и Q6_K** — сравнение квантизации;
+  - Q6_K дополнительно × 10 в режиме **B** — реально ли отключается thinking;
+  - Q6_K × 5 в режиме **C** — что делает модель по умолчанию;
+  - простой чат («привет, как дела») и сложный («объясни, почему…»)
+    в A/B/C — TTFT и наличие thinking.
+  Если режим A проваливает tool calls, повторить Q6_K × 5 с рекомендованным
+  sampling Qwen3.5: thinking — `temp 1.0, top_p 0.95, top_k 20`;
+  instruct — `temp 0.7, top_p 0.8, top_k 20`.
+
+  Сырые результаты — `.build/model-comparison/qwen35-smoke/`,
+  отчёт — `docs/model-comparison-qwen35-smoke.md`.
+
+  **Готово:** отчёт go/no-go. Продолжать только если:
+  - в режиме **A** приходят структурированные `tool_calls`;
+  - ≥9/10 на N02/N03/N23, ноль ложных «сделано»;
+  - `think:false` реально отключает thinking (нет `thinking`,
+    простой чат TTFT < 3 с);
+  - RAM < 12 ГБ, `ollama ps` показывает один экземпляр;
+  - русский ответ без английских вставок.
+  Если `think:false` игнорируется — зафиксировать блокер: быстрый чат
+  без thinking недоступен через текущий API, нужен template kwargs
+  или отдельное решение по runtime.
+
+- [ ] **M.04f — Qwen3.5: два полных цикла и сравнение.**
+  Два независимых прогона Qwen3.5 на 62 × 3 (одинаковый snapshot, профиль
+  и гейты), checkpoint после каждого ответа. Сравнить с M.04b3
+  (Qwen3/Gemma на том же промпте) и историческими M.04/M.04-repeat:
+  классы, гейты, TTFT/total/tok/s/RAM/cold start, речь.
+  Результаты — **ниже** в `docs/model-comparison-results.md` разделами
+  «M.04-qwen3.5-cycle-1/2», обновить `docs/validation.md` и
+  `docs/model-comparison-migration.md`.
+  **Готово:** два цикла, сырые и сводные; разброс между циклами;
+  Δ к Qwen3/Gemma на одном промпте; ноль запрещённых эффектов;
+  PASS/FAIL по каждому гейту; рекомендация. Default не меняется без
+  решения пользователя.
+
 ## U8 — редизайн, форматирование и размещение панелей
 
 - [x] **U8.01 — Макеты и типографика.** Gallery/`design-system.md`, при необходимости существующий Superdesign. **Готово:** пользователь выбрал из двух вариантов центра/чата/HUD; Cyberpunk RUS проверен на лицензию и реальные глифы, body читаем; новые слоганы не добавлены. По повторному указанию пользователя шрифт включён для фиксированного заголовка; условия встраивания не найдены, детали в `docs/design-system.md`.
