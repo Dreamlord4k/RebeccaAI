@@ -31,6 +31,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var bundleIDs = ""
     @Published var characterID = ""
     @Published var userNames = ""
+    @Published var addressMigrationPending = true
     @Published var fullscreenAccess = FullscreenAccess.isTrusted
     @Published var errors: [String] = []
     @Published var modelMessage = ""
@@ -40,12 +41,15 @@ final class SettingsViewModel: ObservableObject {
     @Published var readOnly = false
 
     private let store: SettingsStore
+    private let memory: MemoryService
     private var saved = Settings()
     private var started = false
     private let autoLoad: Bool
 
     init(storeFile: URL? = nil, autoLoad: Bool = true) {
-        store = SettingsStore(file: storeFile ?? AppStoragePaths.file("settings.json"))
+        let settingsFile = storeFile ?? AppStoragePaths.file("settings.json")
+        store = SettingsStore(file: settingsFile)
+        memory = MemoryService(store: MemoryStore(file: settingsFile.deletingLastPathComponent().appendingPathComponent("memory.json")))
         self.autoLoad = autoLoad
         if autoLoad { start() }
     }
@@ -65,11 +69,24 @@ final class SettingsViewModel: ObservableObject {
         do {
             switch try await store.load() {
             case .ready(let settings):
-                saved = settings
-                message = ""
+                var migrated = settings
+                addressMigrationPending = true
+                do {
+                    try await memory.migrateAddresses(settings.userNames ?? [])
+                    if settings.userNames != nil {
+                        migrated.userNames = nil
+                        try await store.save(migrated)
+                    }
+                    addressMigrationPending = false
+                    message = ""
+                } catch {
+                    migrated = settings
+                    message = "Не удалось перенести обращения в память. Старые настройки сохранены: \(error.localizedDescription)"
+                }
+                saved = migrated
                 readOnly = false
                 reset()
-                onApplied?(settings)
+                onApplied?(migrated)
             case .invalid(let settings, let fieldErrors):
                 saved = settings
                 readOnly = false
@@ -161,8 +178,10 @@ final class SettingsViewModel: ObservableObject {
         candidate.quiet.bundleIds = bundleIDs.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         candidate.characterId = characterID.isEmpty ? nil : characterID
-        candidate.userNames = userNames.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: ",")))
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        if addressMigrationPending {
+            candidate.userNames = userNames.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: ",")))
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        } else { candidate.userNames = nil }
         var parsedAliases: [SiteAlias] = []
         for entry in aliasEntries {
             let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)

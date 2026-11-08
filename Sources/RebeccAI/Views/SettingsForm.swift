@@ -27,12 +27,12 @@ struct SettingsForm: View {
                     Text("Реплика появится рядом с маскотом.")
                         .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 }
-                Text("Как к вам обращаться — через запятую или по одному на строку")
-                TextEditor(text: $model.userNames).frame(minHeight: 60)
-                    .scrollContentBackground(.hidden).interfaceField(theme)
-                Text("Персонаж будет выбирать обращение по ситуации; поле можно оставить пустым.")
-                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
-                error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
+                if model.addressMigrationPending {
+                    Text("Обращения пока не перенесены в память")
+                    TextEditor(text: $model.userNames).frame(minHeight: 60)
+                        .scrollContentBackground(.hidden).interfaceField(theme)
+                    error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
+                }
                 TextField("ID пака персонажа (необязательно)", text: $model.characterID)
                     .interfaceField(theme)
             }

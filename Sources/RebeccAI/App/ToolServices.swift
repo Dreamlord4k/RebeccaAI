@@ -183,7 +183,7 @@ final class ToolServices: ObservableObject {
             let guidance = conversationGuidance
             let examples = dialogueExamples
             let personaEnabled = settings?.conversationPersonaEnabled ?? true
-            let userName = settings?.userNames?.randomElement()
+            let userName = try await memory.resolvedAddress(legacyNames: settings?.userNames ?? [])
             let result = try await coordinator.run(settings: options) {
                 try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
@@ -246,6 +246,11 @@ private actor AuditWarnings {
 }
 
 extension ToolServices {
+    func resolvedAddress() async -> String? {
+        let memory = MemoryService(store: MemoryStore(file: AppStoragePaths.file("memory.json")))
+        return try? await memory.resolvedAddress(legacyNames: settings?.userNames ?? [])
+    }
+
     func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
         let memory = MemoryService(store: MemoryStore(file: AppStoragePaths.file("memory.json")))
         let result = try await MemoryChatBridge(runner: runner, memory: memory).respond(text: text, hasAttachments: hasAttachments)

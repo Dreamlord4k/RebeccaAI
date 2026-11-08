@@ -83,6 +83,24 @@ public actor MemoryStore {
         }
     }
 
+    /// Commits all legacy address preferences and the marker in one transaction.
+    public func migrateAddresses(_ names: [String]) throws {
+        try locked {
+            var snapshot = try read()
+            guard !snapshot.migrationComplete else { return }
+            for name in names { try validate(text: name, scope: .global) }
+            let now = Date()
+            for name in names {
+                guard !snapshot.records.contains(where: { $0.kind == .address && $0.scope == .global && $0.text == name }) else { continue }
+                guard snapshot.records.count < Self.maxRecords else { throw MemoryStoreError.limitExceeded }
+                snapshot.records.append(MemoryRecord(id: UUID(), kind: .address, text: name, scope: .global,
+                                                     source: .migration, createdAt: now, updatedAt: now, revision: 1))
+            }
+            snapshot.migrationComplete = true
+            try commit(&snapshot)
+        }
+    }
+
     private func validate(text: String, scope: MemoryScope) throws {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= Self.maxTextCharacters else {
             throw MemoryStoreError.invalidRecord

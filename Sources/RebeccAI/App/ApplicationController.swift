@@ -224,10 +224,13 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
 
     private func previewPhrase() {
         guard let mascot, let pack = characterPack else { return }
-        let phrase = PhraseSelector.choose(book: pack.phrases, event: "idle", emotion: "neutral",
-                                           userName: tools.settings?.userNames?.randomElement())
-            ?? "Я на месте."
-        phrasePanel.show(phrase, beside: mascot, palette: pack.manifest.palette)
+        Task { [weak self, weak mascot] in
+            guard let self, let mascot else { return }
+            let name = await tools.resolvedAddress()
+            let phrase = PhraseSelector.choose(book: pack.phrases, event: "idle", emotion: "neutral", userName: name)
+                ?? "Я на месте."
+            phrasePanel.show(phrase, beside: mascot, palette: pack.manifest.palette)
+        }
     }
 
     private func considerPhrase(cpu: Double?) {
@@ -244,11 +247,15 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             lastDeviceSample = now
         }
         guard let event = initiative.event(cpu: cpu, battery: batterySample.0, onBattery: batterySample.1,
-                                          diskUsed: diskUsed, quiet: quiet, liveliness: settings.liveliness, now: now),
-              let phrase = PhraseSelector.choose(book: pack.phrases, event: event,
-                                                 emotion: event == "cpu_high" ? "irritated" : "neutral",
-                                                 userName: settings.userNames?.randomElement()) else { return }
-        phrasePanel.show(phrase, beside: mascot, palette: pack.manifest.palette)
+                                          diskUsed: diskUsed, quiet: quiet, liveliness: settings.liveliness, now: now) else { return }
+        Task { [weak self, weak mascot] in
+            guard let self, let mascot else { return }
+            let name = await tools.resolvedAddress()
+            guard let phrase = PhraseSelector.choose(book: pack.phrases, event: event,
+                                                      emotion: event == "cpu_high" ? "irritated" : "neutral",
+                                                      userName: name) else { return }
+            phrasePanel.show(phrase, beside: mascot, palette: pack.manifest.palette)
+        }
     }
 
     private func displayAreas() -> [DisplayArea] {

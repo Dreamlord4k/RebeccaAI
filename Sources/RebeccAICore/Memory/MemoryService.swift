@@ -23,6 +23,21 @@ public struct MemoryService: Sendable {
         try await store.save(kind: kind, text: text, scope: scope, source: source)
     }
 
+    public func migrateAddresses(_ names: [String]) async throws {
+        try await store.migrateAddresses(names)
+    }
+
+    public func resolvedAddress(legacyNames: [String] = []) async throws -> String? {
+        let snapshot = try await store.load()
+        guard snapshot.enabled else { return nil }
+        let selected = snapshot.records.filter { $0.kind == .address && $0.scope == .global }
+            .sorted { left, right in
+                if left.createdAt != right.createdAt { return left.createdAt < right.createdAt }
+                return left.id.uuidString < right.id.uuidString
+            }.first?.text
+        return selected ?? (snapshot.migrationComplete ? nil : legacyNames.first)
+    }
+
     public func findUnique(text: String) async throws -> MemoryRecord {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { throw MemoryStoreError.notFound }
