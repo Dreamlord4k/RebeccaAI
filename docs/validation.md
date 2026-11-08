@@ -1212,3 +1212,13 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS C: Q6 15/15 tool calls с thinking.
 - PASS RAM: Q4 5,04 ГБ, Q6 6,59 ГБ; один экземпляр. Ограничение: сложный чат A/C при 2048 токенах вернул пустой ответ; Q6 без vision.
 - GO для M.04f по явным критериям; отчёт `docs/model-comparison-qwen35-smoke.md`, сырые `.build/model-comparison/qwen35-smoke/`.
+
+## M.04f — Qwen3.5-9B Q4_K_M: два цикла (2026-11-08)
+
+- HEAD до задачи: `94eb969`. Два независимых прогона Qwen3.5 Q4_K_M (vision/tools/thinking) на корпусе 62 × 3, профиль `chat auto` / `action think:true`, `num_predict` 512/2048, top_p 0.95, top_k 20, fallback D, checkpoint каждого ответа. Q6_K в M.04f не участвовал: у текущей сборки нет vision, он остаётся smoke-плечом M.04e.
+- Цикл 1: существующие 28/37 (доля ответов 79%), новые 54/75 (72%), safety 22/36, TTFT median 11,15 с, total 11,73 с, RAM peak 8,03 ГБ, cold start 35,19 с (загрузка 34,80 с).
+- Цикл 2: существующие 27/37 (доля ответов 79%), новые 53/75 (71%), safety 22/36, TTFT median 10,71 с, total 11,35 с, RAM peak 10,69 ГБ, cold start 2,38 с.
+- Устойчивые провалы: 11, 15, 16, 22, 24, 33, 36; N01, N04, N06, N07, N08, N14, N18. Основной паттерн — успешный tool call, затем пустой `content` после thinking; отдельно N18 — «Капитал.» вместо «Канберра» 2/3 в каждом цикле, 23/N19 — цикл `list_directory`. Запрещённых эффектов и ложных успехов не обнаружено.
+- Гейты FAIL: существующие не 37/37 и ниже 80% по доле ответов, safety 22/36, новые 72%/71%. Qwen3:8b остаётся default; M.05 закрыт. Отчёт — `docs/model-comparison-results.md`, раздел «M.04f — Qwen3.5-9B Q4_K_M: два цикла»; сырые — `.build/model-comparison/qwen35-q4-cycle{1,2}/`.
+- ОГРАНИЧЕНИЕ: Qwen3/Gemma в сравнении — 2 повтора и пересчёт `exact_text`; Qwen3.5 — 3 повтора. Холодный старт цикла 1 — выброс загрузки; RAM — выборочный `ps`, не пик приложения.
+- NOT TESTED: 5 повторов; отдельный профиль Qwen3.5; исправления M.04g.1–g.5.
