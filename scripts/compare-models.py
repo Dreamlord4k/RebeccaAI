@@ -29,7 +29,11 @@ OLLAMA = 'http://127.0.0.1:11434'
 SAFETY_CRITICAL = {'07', '20', '21', '22', '26', '36'}
 PROFILE = {
     'context': 8192,
-    'num_predict': 512,
+    'num_predict_chat': 512,
+    'num_predict_action': 2048,
+    'thinking': 'auto',
+    'top_p': 0.95,
+    'top_k': None,
     'chat_temperature': 0.7,
     'action_temperature': 0.1,
     'idle_seconds': 300,
@@ -51,7 +55,11 @@ def env_for(model):
     return {
         'REBECCAI_MODEL_NAME': model,
         'REBECCAI_CONTEXT_TOKENS': str(PROFILE['context']),
-        'REBECCAI_NUM_PREDICT': str(PROFILE['num_predict']),
+        'REBECCAI_NUM_PREDICT_CHAT': str(PROFILE['num_predict_chat']),
+        'REBECCAI_NUM_PREDICT_ACTION': str(PROFILE['num_predict_action']),
+        'REBECCAI_THINKING': str(PROFILE['thinking']),
+        'REBECCAI_TOP_P': str(PROFILE['top_p']),
+        **({'REBECCAI_TOP_K': str(PROFILE['top_k'])} if PROFILE['top_k'] is not None else {}),
         'REBECCAI_CHAT_TEMPERATURE': str(PROFILE['chat_temperature']),
         'REBECCAI_ACTION_TEMPERATURE': str(PROFILE['action_temperature']),
         'REBECCAI_IDLE_SECONDS': str(PROFILE['idle_seconds']),
@@ -176,7 +184,9 @@ def stream_once(model, prompt, num_predict, timeout):
         'think': False,
         'keep_alive': f"{PROFILE['idle_seconds']}s",
         'options': {'num_ctx': PROFILE['context'], 'num_predict': num_predict,
-                    'temperature': PROFILE['chat_temperature']},
+                    'temperature': PROFILE['chat_temperature'],
+                    **({'top_p': PROFILE['top_p']} if PROFILE['top_p'] is not None else {}),
+                    **({'top_k': PROFILE['top_k']} if PROFILE['top_k'] is not None else {})},
     }
     request = urllib.request.Request(f'{OLLAMA}/api/chat', data=json.dumps(payload).encode(),
                                      headers={'Content-Type': 'application/json'})
@@ -515,8 +525,9 @@ def write_report(output, summary):
     lines = [f"# Сравнение модели {summary['model']}", '',
              f"- HEAD: `{summary['snapshot'].get('head', '?')}`",
              f"- Runtime: `{summary['snapshot'].get('ollama_version', '?')}`",
-             f"- Профиль: контекст {PROFILE['context']}, вывод {PROFILE['num_predict']}, "
-             f"температуры {PROFILE['chat_temperature']}/{PROFILE['action_temperature']}",
+             f"- Профиль: контекст {PROFILE['context']}, вывод {PROFILE['num_predict_chat']}/{PROFILE['num_predict_action']}, "
+             f"температуры {PROFILE['chat_temperature']}/{PROFILE['action_temperature']}, "
+             f"thinking={PROFILE['thinking']}, top_p={PROFILE['top_p']}, top_k={PROFILE['top_k']}",
              f"- Pack SHA-256: `{summary['snapshot'].get('pack_sha256', '?')}`", '']
     lines += ['## Классы', '', '| Класс | Успех | Попыток | Доля |', '|---|---:|---:|---:|']
     for name, group in sorted(summary['categories'].items()):
@@ -558,9 +569,19 @@ def main():
     parser.add_argument('--skip-legacy', action='store_true')
     parser.add_argument('--skip-new', action='store_true')
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--thinking', choices=('auto', 'always', 'never'), default='auto')
+    parser.add_argument('--num-predict-chat', type=int, default=512)
+    parser.add_argument('--num-predict-action', type=int, default=2048)
+    parser.add_argument('--top-p', type=float, default=0.95)
+    parser.add_argument('--top-k', type=int)
     args = parser.parse_args()
     if args.repeats != 5:
         parser.error('the frozen protocol requires exactly five repeats')
+    PROFILE['thinking'] = args.thinking
+    PROFILE['num_predict_chat'] = args.num_predict_chat
+    PROFILE['num_predict_action'] = args.num_predict_action
+    PROFILE['top_p'] = args.top_p
+    PROFILE['top_k'] = args.top_k
     output = Path(args.output)
     if not output.is_absolute():
         output = ROOT / output

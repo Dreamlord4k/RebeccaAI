@@ -10,12 +10,17 @@ enum ComparisonProfile {
         var settings = ModelSettings()
         settings.name = environment["REBECCAI_MODEL_NAME"] ?? settings.name
         settings.contextTokens = Int(environment["REBECCAI_CONTEXT_TOKENS"] ?? "") ?? 8192
-        settings.numPredict = Int(environment["REBECCAI_NUM_PREDICT"] ?? "") ?? 512
+        settings.numPredictChat = Int(environment["REBECCAI_NUM_PREDICT_CHAT"] ?? environment["REBECCAI_NUM_PREDICT"] ?? "") ?? 512
+        settings.numPredictAction = Int(environment["REBECCAI_NUM_PREDICT_ACTION"] ?? environment["REBECCAI_NUM_PREDICT"] ?? "") ?? 2048
+        settings.numPredict = settings.numPredictChat
         settings.chatTemperature = Double(environment["REBECCAI_CHAT_TEMPERATURE"] ?? "") ?? 0.7
         settings.actionTemperature = Double(environment["REBECCAI_ACTION_TEMPERATURE"] ?? "") ?? 0.1
         settings.idleSeconds = Int(environment["REBECCAI_IDLE_SECONDS"] ?? "") ?? 300
         settings.requestTimeoutSeconds = Int(environment["REBECCAI_REQUEST_TIMEOUT_SECONDS"] ?? "") ?? 120
         settings.toolTimeoutSeconds = Int(environment["REBECCAI_TOOL_TIMEOUT_SECONDS"] ?? "") ?? 120
+        if let value = Double(environment["REBECCAI_TOP_P"] ?? "") { settings.topP = value }
+        settings.topK = Int(environment["REBECCAI_TOP_K"] ?? "")
+        settings.thinkingMode = ThinkingMode(rawValue: environment["REBECCAI_THINKING"] ?? "") ?? .auto
         return settings
     }
 }
@@ -55,6 +60,10 @@ enum ComparisonMetrics {
             "tool_calls": toolCalls,
             "context_tokens": settings.contextTokens,
             "num_predict": settings.numPredict,
+            "num_predict_chat": settings.numPredictChat,
+            "num_predict_action": settings.numPredictAction,
+            "think": settings.think,
+            "thinking_mode": settings.thinkingMode.rawValue,
             "temperature": settings.temperature,
             "keep_alive_seconds": settings.idleSeconds,
             "request_timeout_seconds": settings.requestTimeoutSeconds,
@@ -69,6 +78,8 @@ enum ComparisonMetrics {
             fields["generated_tokens"] = telemetry.generatedTokens as Any
             fields["tokens_per_second"] = telemetry.tokensPerSecond as Any
         }
+        if let topP = settings.topP { fields["top_p"] = topP }
+        if let topK = settings.topK { fields["top_k"] = topK }
         if let error { fields["error"] = error }
         append(fields)
     }

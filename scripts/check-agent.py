@@ -213,8 +213,14 @@ def main():
             profile_model = os.environ.get('REBECCAI_MODEL_NAME', 'qwen3:8b')
             profile_context = int(os.environ.get('REBECCAI_CONTEXT_TOKENS', '8192'))
             profile_keep_alive = os.environ.get('REBECCAI_IDLE_SECONDS', '300')
+            profile_think = os.environ.get('REBECCAI_THINKING', 'auto') == 'always'
+            profile_options = {'num_ctx': profile_context, 'num_predict': 1}
+            if os.environ.get('REBECCAI_TOP_P'):
+                profile_options['top_p'] = float(os.environ['REBECCAI_TOP_P'])
+            if os.environ.get('REBECCAI_TOP_K'):
+                profile_options['top_k'] = int(os.environ['REBECCAI_TOP_K'])
             payload = {'model': profile_model, 'messages': [{'role': 'user', 'content': 'Ответь: да'}], 'stream': False,
-                       'think': False, 'keep_alive': f'{profile_keep_alive}s', 'options': {'num_ctx': profile_context, 'num_predict': 1}}
+                       'think': profile_think, 'keep_alive': f'{profile_keep_alive}s', 'options': profile_options}
             request = urllib.request.Request('http://127.0.0.1:11434/api/chat', data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json'})
             failures = []
             for attempt in range(2):
@@ -278,7 +284,11 @@ def main():
                        'request_timeout_seconds': int(os.environ.get('REBECCAI_REQUEST_TIMEOUT_SECONDS', '120')),
                        'chat_temperature': float(os.environ.get('REBECCAI_CHAT_TEMPERATURE', '0.7')),
                        'action_temperature': float(os.environ.get('REBECCAI_ACTION_TEMPERATURE', '0.1')),
-                       'num_predict': int(os.environ.get('REBECCAI_NUM_PREDICT', '512'))} if args.mode == 'live' else {}
+                       'num_predict_chat': int(os.environ.get('REBECCAI_NUM_PREDICT_CHAT', os.environ.get('REBECCAI_NUM_PREDICT', '512'))),
+                       'num_predict_action': int(os.environ.get('REBECCAI_NUM_PREDICT_ACTION', os.environ.get('REBECCAI_NUM_PREDICT', '2048'))),
+                       'thinking': os.environ.get('REBECCAI_THINKING', 'auto'),
+                       'top_p': float(os.environ.get('REBECCAI_TOP_P', '0.95')),
+                       'top_k': int(os.environ['REBECCAI_TOP_K']) if os.environ.get('REBECCAI_TOP_K') else None} if args.mode == 'live' else {}
             result = {'id': row['id'], 'request': row['turns'], 'model': os.environ.get('REBECCAI_MODEL_NAME', 'qwen3:8b') if args.mode == 'live' else 'stub',
                             'options': options, 'seconds': 0, 'expected_route': row['expected_status'], 'actual_route': None,
                             'calls': [], 'status': 'fail' if failed else ('partial' if evidence_passed else 'not_tested'),

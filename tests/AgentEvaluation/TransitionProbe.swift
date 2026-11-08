@@ -84,6 +84,11 @@ private actor RetryTransport: OllamaTransport {
         return OllamaHTTPResponse(status: 200, data: Data("{\"done\":true,\"message\":{\"role\":\"assistant\",\"content\":\"да\"}}".utf8))
     }
 }
+private actor ThinkingLog {
+    var values: [String] = []
+    func add(_ value: ThinkingDecision) { values.append(value.summary) }
+}
+
 private actor ProbeRunner: ToolInvoking {
     var names: [String] = []
     var chatCalls: [String] = []
@@ -128,7 +133,7 @@ private actor ProbeRunner: ToolInvoking {
               let inputs = try? JSONDecoder().decode([String].self, from: inputData), !inputs.isEmpty else { throw ConversationError.invalidTurn }
         let root = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("characters")
         let pack = try CharacterPackLoader.load(root: root, id: "rebecca")
-        let model = try ProbeModel(), runner = ProbeRunner()
+        let model = try ProbeModel(), runner = ProbeRunner(), thinkingLog = ThinkingLog()
         let loop = ToolLoop(model: model, runner: runner)
         var options = ComparisonProfile.settings()
         options.contextTokens = 8192
@@ -147,9 +152,9 @@ private actor ProbeRunner: ToolInvoking {
             await runner.setAllowsAction(isAction)
             let result: ToolLoopResult
             #if BASELINE
-            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, onDelta: { _ in })
+            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, onThinking: { decision in await thinkingLog.add(decision) }, onDelta: { _ in })
             #else
-            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, identity: pack.manifest.identity, conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples, onDelta: { _ in })
+            result = try await loop.run(text: text, history: history, settings: options, context: ToolContext(), speechStyle: pack.manifest.speechStyle, identity: pack.manifest.identity, conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples, onThinking: { decision in await thinkingLog.add(decision) }, onDelta: { _ in })
             #endif
             answers.append(result.reply)
             if let path = ProcessInfo.processInfo.environment["REBECCAI_ANSWER_CHECKPOINT"] {
@@ -165,9 +170,11 @@ private actor ProbeRunner: ToolInvoking {
             try history.append(result.turn)
         }
         let names = await runner.names, chatCalls = await runner.chatCalls, validActions = await runner.validActions, events = await model.events
+        let decisions = await thinkingLog.values
         let output: ToolValue = .object(["answers": .array(answers.map(ToolValue.string)),
                                        "calls": .array(names.map(ToolValue.string)),
                                        "chatCalls": .array(chatCalls.map(ToolValue.string)),
+                                       "thinking": .array(decisions.map(ToolValue.string)),
                                        "events": .array(events.map(ToolValue.object)),
                                        "actionVerified": .boolean(names == ["top_processes"] && validActions == 1)])
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]

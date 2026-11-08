@@ -64,7 +64,11 @@ actor RetryModel: OllamaChatting, OllamaStreaming {
         var result = settings
         if environment["REBECCAI_MODEL_NAME"] != nil { result.name = profile.name }
         if environment["REBECCAI_CONTEXT_TOKENS"] != nil { result.contextTokens = profile.contextTokens }
-        if environment["REBECCAI_NUM_PREDICT"] != nil { result.numPredict = profile.numPredict }
+        if environment["REBECCAI_NUM_PREDICT_CHAT"] != nil || environment["REBECCAI_NUM_PREDICT"] != nil { result.numPredictChat = profile.numPredictChat }
+        if environment["REBECCAI_NUM_PREDICT_ACTION"] != nil || environment["REBECCAI_NUM_PREDICT"] != nil { result.numPredictAction = profile.numPredictAction }
+        if environment["REBECCAI_TOP_P"] != nil { result.topP = profile.topP }
+        if environment["REBECCAI_TOP_K"] != nil { result.topK = profile.topK }
+        if environment["REBECCAI_THINKING"] != nil { result.thinkingMode = profile.thinkingMode }
         if environment["REBECCAI_IDLE_SECONDS"] != nil { result.idleSeconds = profile.idleSeconds }
         if environment["REBECCAI_REQUEST_TIMEOUT_SECONDS"] != nil { result.requestTimeoutSeconds = profile.requestTimeoutSeconds }
         if environment["REBECCAI_TOOL_TIMEOUT_SECONDS"] != nil { result.toolTimeoutSeconds = profile.toolTimeoutSeconds }

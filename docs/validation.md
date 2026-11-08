@@ -1169,3 +1169,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: `numPredictChat=512`, `numPredictAction=2048`; старое поле `numPredict` мигрирует в оба лимита; `top_p`/`top_k` optional с явными значениями пресетов; `think` в payload, action всегда true, chat — по политике.
 - PASS: `RebeccAICoreChecks` — 389/389; payload-тесты подтверждают `think`, `top_p`, `top_k`, `num_predict`; старые настройки читаются; `sh scripts/build-app.sh` — PASS.
 - NOT TESTED: полный live 62×5 (M.04d), auto-thinking A/B (M.04c).
+
+## M.04c — Auto-thinking в чате (2026-11-08)
+
+- HEAD после M.04b: `c8ae0d1`. Проверка: `python3 scripts/run-thinking-dialogues.py --model qwen3:8b` — 7 диалогов × 5 × {off,auto,always}, 105 ответов, checkpoint каждого; сырые `.build/model-comparison/thinking-ab/`, сводка `thinking-ab/summary.json`.
+- PASS политики: простые 28/31 → off; сложные/action → on; ручные «подумай»/«быстро»; action всегда true; табличные проверки 9/9 в core checks.
+- PASS auto: speech mean 5,77/6 (off 5,80), минимальный score 5; simple latency median 4,59 с против 4,73 с у off — роста нет; thinking_on 5/45 только action 33.
+- PASS always: speech mean 5,51, min per-dialogue 4,4; simple latency 20,8 с (ожидаемо выше); thinking_on 42/45.
+- PASS: `thinking` не попадает в content/history; индикатор «Думает…» использует существующий waiting; решение (score/reasons) есть в `ChatMetricsStrip`; Reduce Motion/энергополитика не менялись.
+- NOT TESTED: независимое человеческое ревью речи; Gemma A/B auto (M.04d).
