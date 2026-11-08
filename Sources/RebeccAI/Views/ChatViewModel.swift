@@ -45,6 +45,7 @@ final class ChatViewModel: ObservableObject {
     @Published var attachments: [ChatAttachment] = []
     @Published var attachmentError: String?
     @Published var attachmentBusy = false
+    @Published var thinkingDecision: ThinkingDecision?
     private var pendingChoiceCompleted: [String] = []
     private var pendingChoiceContinuation: CheckedContinuation<ToolValue, any Error>?
     private var pendingIntentText: String?
@@ -113,7 +114,10 @@ final class ChatViewModel: ObservableObject {
                 }
             }
             do {
-                let response = try await services.chat(text: text, history: history, intent: intent, attachments: activeAttachments, onStatus: { status in
+                thinkingDecision = nil
+                let response = try await services.chat(text: text, history: history, intent: intent, attachments: activeAttachments, onThinking: { decision in
+                    await MainActor.run { if generation == self.sessionID { self.thinkingDecision = decision } }
+                }, onStatus: { status in
                     if generation == self.sessionID { self.message = status }
                 }, onDelta: { delta in
                     await MainActor.run {
@@ -243,6 +247,7 @@ final class ChatViewModel: ObservableObject {
         lastAttachments.removeAll()
         attachmentError = nil
         attachmentBusy = false
+        thinkingDecision = nil
         attachmentTask?.cancel()
         attachmentTask = nil
         input = ""

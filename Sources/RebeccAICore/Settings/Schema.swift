@@ -58,6 +58,10 @@ public struct Settings: Codable, Equatable, Sendable {
         if !AgentLimits.timeoutRange.contains(model.requestTimeoutSeconds) { errors.append("model.requestTimeoutSeconds") }
         if !AgentLimits.timeoutRange.contains(model.toolTimeoutSeconds) { errors.append("model.toolTimeoutSeconds") }
         if !(1...32768).contains(model.numPredict) { errors.append("model.numPredict") }
+        if !(1...32768).contains(model.numPredictChat) { errors.append("model.numPredictChat") }
+        if !(1...32768).contains(model.numPredictAction) { errors.append("model.numPredictAction") }
+        if let topP = model.topP, (!topP.isFinite || !(0...1).contains(topP)) { errors.append("model.topP") }
+        if let topK = model.topK, !(1...200).contains(topK) { errors.append("model.topK") }
         if hotkeys.clipboard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hotkeys.clipboard.count > 100 {
             errors.append("hotkeys.clipboard")
         }
@@ -102,6 +106,19 @@ public struct ObsidianSettings: Codable, Equatable, Sendable {
     }
 }
 
+public enum ThinkingMode: String, Codable, CaseIterable, Hashable, Sendable {
+    case auto
+    case always
+    case never
+    public var title: String {
+        switch self {
+        case .auto: "Авто"
+        case .always: "Всегда"
+        case .never: "Никогда"
+        }
+    }
+}
+
 public struct ModelSettings: Codable, Equatable, Sendable {
     public var name = "qwen3:8b"
     public var temperature = 0.4
@@ -112,8 +129,19 @@ public struct ModelSettings: Codable, Equatable, Sendable {
     public var requestTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
     public var toolTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
     public var numPredict = 512
+    public var numPredictChat = 512
+    public var numPredictAction = 2048
+    public var topP: Double? = 0.95
+    public var topK: Int? = nil
+    public var thinkingMode: ThinkingMode = .auto
+    /// Per-request runtime value, not persisted in settings.
+    public var think = false
     public init() {}
-    private enum CodingKeys: String, CodingKey { case name, temperature, chatTemperature, actionTemperature, contextTokens, idleSeconds, requestTimeoutSeconds, toolTimeoutSeconds, numPredict }
+    private enum CodingKeys: String, CodingKey {
+        case name, temperature, chatTemperature, actionTemperature, contextTokens, idleSeconds
+        case requestTimeoutSeconds, toolTimeoutSeconds, numPredict, numPredictChat, numPredictAction
+        case topP = "top_p", topK = "top_k", thinkingMode
+    }
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         name = try values.decode(String.self, forKey: .name)
@@ -124,7 +152,31 @@ public struct ModelSettings: Codable, Equatable, Sendable {
         idleSeconds = try values.decode(Int.self, forKey: .idleSeconds)
         requestTimeoutSeconds = try values.decodeIfPresent(Int.self, forKey: .requestTimeoutSeconds) ?? AgentLimits.defaultTimeoutSeconds
         toolTimeoutSeconds = try values.decodeIfPresent(Int.self, forKey: .toolTimeoutSeconds) ?? AgentLimits.defaultTimeoutSeconds
-        numPredict = try values.decodeIfPresent(Int.self, forKey: .numPredict) ?? 512
+        let legacy = try values.decodeIfPresent(Int.self, forKey: .numPredict)
+        numPredict = legacy ?? 512
+        numPredictChat = try values.decodeIfPresent(Int.self, forKey: .numPredictChat) ?? legacy ?? 512
+        numPredictAction = try values.decodeIfPresent(Int.self, forKey: .numPredictAction) ?? legacy ?? 2048
+        topP = values.contains(.topP) ? try values.decodeIfPresent(Double.self, forKey: .topP) : 0.95
+        topK = try values.decodeIfPresent(Int.self, forKey: .topK)
+        thinkingMode = try values.decodeIfPresent(ThinkingMode.self, forKey: .thinkingMode) ?? .auto
+        think = false
+    }
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(name, forKey: .name)
+        try values.encode(temperature, forKey: .temperature)
+        try values.encode(chatTemperature, forKey: .chatTemperature)
+        try values.encode(actionTemperature, forKey: .actionTemperature)
+        try values.encode(contextTokens, forKey: .contextTokens)
+        try values.encode(idleSeconds, forKey: .idleSeconds)
+        try values.encode(requestTimeoutSeconds, forKey: .requestTimeoutSeconds)
+        try values.encode(toolTimeoutSeconds, forKey: .toolTimeoutSeconds)
+        try values.encode(numPredict, forKey: .numPredict)
+        try values.encode(numPredictChat, forKey: .numPredictChat)
+        try values.encode(numPredictAction, forKey: .numPredictAction)
+        try values.encode(topP, forKey: .topP)
+        try values.encodeIfPresent(topK, forKey: .topK)
+        try values.encode(thinkingMode, forKey: .thinkingMode)
     }
 }
 

@@ -36,6 +36,7 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let result = try? await client?.chat(messages: [OllamaMessage(role: "user", content: "Привет")])
     let request = await mock.requests.first
     var customSettings = ModelSettings(); customSettings.requestTimeoutSeconds = 47; customSettings.numPredict = 1024
+    customSettings.think = true; customSettings.topP = 0.9; customSettings.topK = 50
     _ = try? await client?.chat(messages: [OllamaMessage(role: "user", content: "Тест")], settings: customSettings)
     let customRequest = await mock.requests.last
     let body = request?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
@@ -99,6 +100,8 @@ func ollamaClientChecks() async -> [(String, Bool)] {
         ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
         ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
         ("Ollama uses configured request timeout and num_predict", customRequest?.timeoutInterval == 47 && customOptions?["num_predict"] as? Int == 1024),
+        ("Ollama sends think, top_p and top_k", customBody?["think"] as? Bool == true
+            && (customOptions?["top_p"] as? Double) == 0.9 && (customOptions?["top_k"] as? Int) == 50),
         ("Ollama supports tool calls without content", call?.toolCalls?.first?.function.name == "system_stats" && call?.content == "" && call?.toolCalls?.first?.id == "call-1"),
         ("Ollama accepts string tool arguments and keeps correlation id", stringCall?.toolCalls?.first?.id == "call-2" && stringCall?.toolCalls?.first?.function.arguments["path"] == .string("/tmp/x")),
         ("Ollama handles malformed response and missing model", invalid && notFound),

@@ -29,6 +29,12 @@ struct ChatMetricsStrip: View {
                    services.runningContextModelName == (chat.requestModelName ?? services.settings?.model.name) {
                     Text("Сервер: \(actual)").font(value).fixedSize(horizontal: false, vertical: true)
                 }
+                if let decision = chat.thinkingDecision {
+                    Divider()
+                    Text("THINK \(decision.enabled ? "ON" : "OFF") · \(decision.score)").font(label)
+                    Text(decision.reasons.joined(separator: ", ")).font(value)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Divider()
                 if chat.busy {
                     Text("ТЕКУЩИЙ").font(label)

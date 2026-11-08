@@ -1162,3 +1162,10 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS: явные пресеты Gemma/Qwen в настройках (коммит `9af7c33`); произвольное сохранённое имя модели не перезаписывается; missing-model сообщение содержит подсказку `ollama pull <модель>`.
 - NOT DONE: смена default на Gemma, миграция существующего default, live missing-model/offline проверка после смены. Требуется решение пользователя: принять ограничения или провести отдельную итерацию профиля/промпта.
 - См. `docs/model-comparison-migration.md`.
+
+## M.04b — Профиль think/limits/sampling (2026-11-08)
+
+- HEAD до задачи: `88556da`. Изменены `ModelSettings`, `OllamaClient`, `ToolLoop`, настройки/UI, тесты.
+- PASS: `numPredictChat=512`, `numPredictAction=2048`; старое поле `numPredict` мигрирует в оба лимита; `top_p`/`top_k` optional с явными значениями пресетов; `think` в payload, action всегда true, chat — по политике.
+- PASS: `RebeccAICoreChecks` — 389/389; payload-тесты подтверждают `think`, `top_p`, `top_k`, `num_predict`; старые настройки читаются; `sh scripts/build-app.sh` — PASS.
+- NOT TESTED: полный live 62×5 (M.04d), auto-thinking A/B (M.04c).

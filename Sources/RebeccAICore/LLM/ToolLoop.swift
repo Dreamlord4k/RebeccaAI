@@ -245,6 +245,7 @@ public struct ToolLoop: Sendable {
                     intent: RequestIntent? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
                     attachments: [ChatAttachment] = [],
+                    onThinking: (@Sendable (ThinkingDecision) async -> Void)? = nil,
                     onDelta: (@Sendable (String) async -> Void)? = nil,
                     onEstimate: (@Sendable (Int) async -> Void)? = nil,
                     onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil,
@@ -262,6 +263,12 @@ public struct ToolLoop: Sendable {
         let chatRoute = route == .conversation || (route == .question && (howTo || planned.isEmpty))
         var profileSettings = settings
         profileSettings.temperature = chatRoute ? settings.chatTemperature : settings.actionTemperature
+        profileSettings.numPredict = chatRoute ? settings.numPredictChat : settings.numPredictAction
+        let thinking = chatRoute
+            ? ThinkingPolicy.decide(text: text, attachments: attachments, history: history, mode: settings.thinkingMode)
+            : ThinkingDecision(enabled: true, score: 10, reasons: ["action_route"])
+        profileSettings.think = thinking.enabled
+        if let onThinking { await onThinking(thinking) }
         if route == .unclear { throw IntentChoiceRequired() }
         if chatRoute {
             let current = [userMessage]

@@ -23,7 +23,11 @@ final class SettingsViewModel: ObservableObject {
     @Published var idleSeconds = "300"
     @Published var requestTimeoutSeconds = "120"
     @Published var toolTimeoutSeconds = "120"
-    @Published var numPredict = "512"
+    @Published var numPredictChat = "512"
+    @Published var numPredictAction = "2048"
+    @Published var topP = "0.95"
+    @Published var topK = ""
+    @Published var thinkingMode: ThinkingMode = .auto
     @Published var bundleIDs = ""
     @Published var characterID = ""
     @Published var userNames = ""
@@ -98,7 +102,11 @@ final class SettingsViewModel: ObservableObject {
         idleSeconds = String(saved.model.idleSeconds)
         requestTimeoutSeconds = String(saved.model.requestTimeoutSeconds)
         toolTimeoutSeconds = String(saved.model.toolTimeoutSeconds)
-        numPredict = String(saved.model.numPredict)
+        numPredictChat = String(saved.model.numPredictChat)
+        numPredictAction = String(saved.model.numPredictAction)
+        topP = saved.model.topP.map { String($0) } ?? ""
+        topK = saved.model.topK.map(String.init) ?? ""
+        thinkingMode = saved.model.thinkingMode
         bundleIDs = saved.quiet.bundleIds.joined(separator: "\n")
         characterID = saved.characterId ?? ""
         userNames = (saved.userNames ?? []).joined(separator: "\n")
@@ -139,8 +147,17 @@ final class SettingsViewModel: ObservableObject {
         else { errors.append("model.requestTimeoutSeconds") }
         if let value = Int(toolTimeoutSeconds) { candidate.model.toolTimeoutSeconds = value }
         else { errors.append("model.toolTimeoutSeconds") }
-        if let value = Int(numPredict) { candidate.model.numPredict = value }
-        else { errors.append("model.numPredict") }
+        if let value = Int(numPredictChat) { candidate.model.numPredictChat = value }
+        else { errors.append("model.numPredictChat") }
+        if let value = Int(numPredictAction) { candidate.model.numPredictAction = value }
+        else { errors.append("model.numPredictAction") }
+        if topP.trimmingCharacters(in: .whitespaces).isEmpty { candidate.model.topP = nil }
+        else if let value = Double(topP.replacingOccurrences(of: ",", with: ".")) { candidate.model.topP = value }
+        else { errors.append("model.topP") }
+        if topK.trimmingCharacters(in: .whitespaces).isEmpty { candidate.model.topK = nil }
+        else if let value = Int(topK) { candidate.model.topK = value }
+        else { errors.append("model.topK") }
+        candidate.model.thinkingMode = thinkingMode
         candidate.quiet.bundleIds = bundleIDs.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         candidate.characterId = characterID.isEmpty ? nil : characterID

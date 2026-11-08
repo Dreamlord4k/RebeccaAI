@@ -13,6 +13,10 @@ func settingsChecks() -> [(String, Bool)] {
     invalid.model.requestTimeoutSeconds = 0
     invalid.model.toolTimeoutSeconds = 3601
     invalid.model.numPredict = 0
+    invalid.model.numPredictChat = 0
+    invalid.model.numPredictAction = 0
+    invalid.model.topP = 2
+    invalid.model.topK = 0
     invalid.model.name = " "
     invalid.obsidian.vaultPath = "relative/path"
     invalid.obsidian.vaultName = String(repeating: "x", count: 201)
@@ -54,6 +58,15 @@ func settingsChecks() -> [(String, Bool)] {
     oldModel.removeValue(forKey: "requestTimeoutSeconds"); oldModel.removeValue(forKey: "toolTimeoutSeconds")
     oldSettings["model"] = oldModel
     let migrated = (try? JSONSerialization.data(withJSONObject: oldSettings)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+    var legacyPredict = defaults; legacyPredict.model.numPredict = 1024
+    let legacyPredictJSON = (try? JSONEncoder().encode(legacyPredict)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    var legacyPredictMutable = legacyPredictJSON
+    var legacyPredictModel = legacyPredictMutable["model"] as? [String: Any] ?? [:]
+    legacyPredictModel.removeValue(forKey: "numPredictChat"); legacyPredictModel.removeValue(forKey: "numPredictAction")
+    legacyPredictMutable["model"] = legacyPredictModel
+    let migratedPredict = (try? JSONSerialization.data(withJSONObject: legacyPredictMutable)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+    var thinking = defaults; thinking.model.thinkingMode = .always; thinking.model.topP = nil; thinking.model.topK = 64
+    let thinkingRoundTrip = (try? JSONEncoder().encode(thinking)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
     var baseSettings = defaults
     baseSettings.model.temperature = 0.33
     let baseJSON = (try? JSONEncoder().encode(baseSettings)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
@@ -76,10 +89,13 @@ func settingsChecks() -> [(String, Bool)] {
         ("explicit legacy model selection survives settings round trip", legacyModelRoundTrip?.model.name == "qwen3:8b"),
         ("settings round trip preserves values", roundTrip == defaults),
         ("old settings retain 120 second timeout defaults", migrated?.model.requestTimeoutSeconds == 120 && migrated?.model.toolTimeoutSeconds == 120),
+        ("legacy numPredict migrates to chat and action limits", migratedPredict?.model.numPredictChat == 1024 && migratedPredict?.model.numPredictAction == 1024),
+        ("thinking mode and sampling round trip", thinkingRoundTrip?.model.thinkingMode == .always
+            && thinkingRoundTrip?.model.topP == nil && thinkingRoundTrip?.model.topK == 64),
         ("legacy base temperature feeds missing chat and action temperatures", baseFallback?.model.chatTemperature == 0.33 && baseFallback?.model.actionTemperature == 0.33),
         ("invalid settings identify each field", Set(invalid.validationErrors()) == Set([
             "schemaVersion", "liveliness", "model.contextTokens", "model.idleSeconds",
-            "model.name", "model.requestTimeoutSeconds", "model.toolTimeoutSeconds", "model.numPredict", "obsidian.vaultPath", "obsidian.vaultName", "hotkeys.clipboard", "quiet.bundleIds",
+            "model.name", "model.requestTimeoutSeconds", "model.toolTimeoutSeconds", "model.numPredict", "model.numPredictChat", "model.numPredictAction", "model.topP", "model.topK", "obsidian.vaultPath", "obsidian.vaultName", "hotkeys.clipboard", "quiet.bundleIds",
         ])),
         ("boundary settings accepted", boundary.validationErrors().isEmpty),
         ("bundle identifiers deduplicate case sensitively", boundary.normalized().quiet.bundleIds == ["a", "A"]),

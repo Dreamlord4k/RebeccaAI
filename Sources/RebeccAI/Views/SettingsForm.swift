@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+import RebeccAICore
 
 struct SettingsForm: View {
     @ObservedObject var model: SettingsViewModel
@@ -56,10 +57,16 @@ struct SettingsForm: View {
             if selection == .model { Section(header: Text("Локальная модель").font(typography.header(16)).foregroundStyle(theme.primary)) {
                 Toggle("Манера персонажа в разговоре", isOn: $model.conversationPersonaEnabled)
                 HStack {
-                    Button("Gemma 4 E4B") { model.draft.model.name = "gemma4:e4b" }
-                    Button("Qwen3 8B") { model.draft.model.name = "qwen3:8b" }
+                    Button("Gemma 4 E4B") {
+                        model.draft.model.name = "gemma4:e4b"
+                        model.topP = "0.95"; model.topK = "64"; model.thinkingMode = .auto
+                    }
+                    Button("Qwen3 8B") {
+                        model.draft.model.name = "qwen3:8b"
+                        model.topP = "0.95"; model.topK = "20"; model.thinkingMode = .auto
+                    }
                 }
-                Text("Пресеты меняют только имя модели; остальные настройки сохраняются.")
+                Text("Пресеты задают имя, top_p/top_k и режим мышления; остальные настройки сохраняются.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 TextField("Имя модели", text: $model.draft.model.name).interfaceField(theme)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")
@@ -67,6 +74,11 @@ struct SettingsForm: View {
                 error("model.chatTemperature", "Введите число от 0 до 2.")
                 TextField("Температура действий (0–2)", text: $model.actionTemperature).interfaceField(theme)
                 error("model.actionTemperature", "Введите число от 0 до 2.")
+                Picker("Мышление", selection: $model.thinkingMode) {
+                    ForEach([ThinkingMode.auto, .always, .never], id: \.self) { mode in Text(mode.title).tag(mode) }
+                }.pickerStyle(.segmented)
+                Text("Авто: думать только для сложных запросов; действия всегда думают. «Быстро»/«подумай» в запросе переопределяют режим.")
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 TextField("Контекст (2048–32768 токенов)", text: $model.contextTokens).interfaceField(theme)
                 error("model.contextTokens", "Введите целое число от 2048 до 32768.")
                 TextField("Выгружать после простоя, секунд (30–3600)", text: $model.idleSeconds).interfaceField(theme)
@@ -75,8 +87,16 @@ struct SettingsForm: View {
                 error("model.requestTimeoutSeconds", "Введите целое число от 1 до 3600.")
                 TextField("Ожидание инструмента, секунд (1–3600)", text: $model.toolTimeoutSeconds).interfaceField(theme)
                 error("model.toolTimeoutSeconds", "Введите целое число от 1 до 3600.")
-                TextField("Предел ответа, токенов (1–32768)", text: $model.numPredict).interfaceField(theme)
-                error("model.numPredict", "Введите целое число от 1 до 32768; по умолчанию 512.")
+                TextField("Лимит чата, токенов (1–32768)", text: $model.numPredictChat).interfaceField(theme)
+                error("model.numPredictChat", "Введите целое число от 1 до 32768; по умолчанию 512.")
+                TextField("Лимит действий, токенов (1–32768)", text: $model.numPredictAction).interfaceField(theme)
+                error("model.numPredictAction", "Введите целое число от 1 до 32768; по умолчанию 2048.")
+                HStack {
+                    TextField("top_p (0–1, пусто = не задавать)", text: $model.topP).interfaceField(theme)
+                    TextField("top_k (1–200, пусто = не задавать)", text: $model.topK).interfaceField(theme)
+                }
+                error("model.topP", "Введите число от 0 до 1 или оставьте пустым.")
+                error("model.topK", "Введите целое от 1 до 200 или оставьте пустым.")
                 HStack {
                     Button("Проверить Ollama") {
                         Task {

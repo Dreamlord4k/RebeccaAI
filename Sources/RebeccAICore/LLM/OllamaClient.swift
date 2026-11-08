@@ -129,8 +129,8 @@ public struct OllamaClient: Sendable {
         guard AgentLimits.timeoutRange.contains(settings.requestTimeoutSeconds) else { throw OllamaError.incompatible }
         let body = ChatRequest(model: settings.name, messages: messages, tools: tools,
                                options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens,
-                                              num_predict: settings.numPredict),
-                               keep_alive: "\(settings.idleSeconds)s", stream: false)
+                                              num_predict: settings.numPredict, top_p: settings.topP, top_k: settings.topK),
+                               keep_alive: "\(settings.idleSeconds)s", stream: false, think: settings.think)
         let data = try JSONEncoder().encode(body)
         let response = try await send(path: "api/chat", method: "POST", body: data, timeout: TimeInterval(settings.requestTimeoutSeconds))
         do {
@@ -153,8 +153,8 @@ public struct OllamaClient: Sendable {
         }
         let body = ChatRequest(model: settings.name, messages: messages, tools: [],
                                options: .init(temperature: settings.temperature, num_ctx: settings.contextTokens,
-                                              num_predict: settings.numPredict),
-                               keep_alive: "\(settings.idleSeconds)s", stream: true)
+                                              num_predict: settings.numPredict, top_p: settings.topP, top_k: settings.topK),
+                               keep_alive: "\(settings.idleSeconds)s", stream: true, think: settings.think)
         var request = URLRequest(url: base.appendingPathComponent("api/chat"), timeoutInterval: TimeInterval(settings.requestTimeoutSeconds))
         request.httpMethod = "POST"
         request.httpBody = try JSONEncoder().encode(body)
@@ -240,6 +240,8 @@ private struct ChatRequest: Encodable {
         let temperature: Double
         let num_ctx: Int
         let num_predict: Int
+        let top_p: Double?
+        let top_k: Int?
     }
     let model: String
     let messages: [OllamaMessage]
@@ -247,7 +249,7 @@ private struct ChatRequest: Encodable {
     let options: Options
     let keep_alive: String
     let stream: Bool
-    let think = false
+    let think: Bool
 }
 private struct ChatResponse: Decodable {
     let message: OllamaMessage

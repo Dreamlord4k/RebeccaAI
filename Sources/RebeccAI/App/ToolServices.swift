@@ -148,6 +148,7 @@ final class ToolServices: ObservableObject {
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
               attachments: [ChatAttachment] = [],
+              onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
               onStatus: @MainActor (String) -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
@@ -166,7 +167,7 @@ final class ToolServices: ObservableObject {
             let personaEnabled = settings?.conversationPersonaEnabled ?? true
             let userName = settings?.userNames?.randomElement()
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, onDelta: onDelta, onEstimate: { estimate in
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
                 }, onTelemetry: onTelemetry, onProgress: onProgress, onChoice: onChoice)
             }
