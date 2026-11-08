@@ -8,6 +8,30 @@ enum ChatActivity: Equatable {
     case idle, waiting, generating
 }
 
+enum ChatThinkingChoice: String, CaseIterable, Identifiable, Hashable {
+    case automatic
+    case fast
+    case think
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .automatic: "Как в настройках"
+        case .fast: "Быстро"
+        case .think: "Подумать"
+        }
+    }
+
+    var mode: ThinkingMode? {
+        switch self {
+        case .automatic: nil
+        case .fast: .never
+        case .think: .always
+        }
+    }
+}
+
 struct ChatLine: Identifiable {
     let id: UUID
     let role: String
@@ -46,6 +70,8 @@ final class ChatViewModel: ObservableObject {
     @Published var attachmentError: String?
     @Published var attachmentBusy = false
     @Published var thinkingDecision: ThinkingDecision?
+    /// Per-message UI override. Reset after the request finishes.
+    @Published var messageThinkingChoice: ChatThinkingChoice = .automatic
     private var pendingChoiceCompleted: [String] = []
     private var pendingChoiceContinuation: CheckedContinuation<ToolValue, any Error>?
     private var pendingIntentText: String?
@@ -104,9 +130,12 @@ final class ChatViewModel: ObservableObject {
         activity = .waiting
         busy = true
         services.onPoseChange?(.thinking)
+        services.thinkingOverride = messageThinkingChoice.mode
         let generation = sessionID
         task = Task {
             defer {
+                self.messageThinkingChoice = .automatic
+                self.services.thinkingOverride = nil
                 if self.sessionID == generation {
                     busy = false
                     activity = .idle
@@ -253,6 +282,8 @@ final class ChatViewModel: ObservableObject {
         attachmentError = nil
         attachmentBusy = false
         thinkingDecision = nil
+        messageThinkingChoice = .automatic
+        services.thinkingOverride = nil
         attachmentTask?.cancel()
         attachmentTask = nil
         input = ""

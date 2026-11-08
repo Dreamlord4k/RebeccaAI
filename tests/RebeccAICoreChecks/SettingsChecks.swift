@@ -75,6 +75,12 @@ func settingsChecks() -> [(String, Bool)] {
     baseModel.removeValue(forKey: "chatTemperature"); baseModel.removeValue(forKey: "actionTemperature")
     baseMutable["model"] = baseModel
     let baseFallback = (try? JSONSerialization.data(withJSONObject: baseMutable)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+    var missingThinking = baseJSON
+    var missingThinkingModel = missingThinking["model"] as? [String: Any] ?? [:]
+    missingThinkingModel.removeValue(forKey: "thinkingMode")
+    missingThinking["model"] = missingThinkingModel
+    let defaultThinking = (try? JSONSerialization.data(withJSONObject: missingThinking))
+        .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
     let invalidURL = (try? aliases.setSiteAlias(name: "bad", url: "file:///tmp/a")) == nil
     return [
         ("site aliases migrate, persist, replace and remove", legacy?.effectiveSiteAliases.first?.url == "https://ulearn.me" && replaced && saved == Optional(aliasesWithSiteAlias()) && aliases.effectiveSiteAliases.isEmpty),
@@ -93,6 +99,8 @@ func settingsChecks() -> [(String, Bool)] {
         ("legacy numPredict migrates to chat and action limits", migratedPredict?.model.numPredictChat == 1024 && migratedPredict?.model.numPredictAction == 1024),
         ("thinking mode and sampling round trip", thinkingRoundTrip?.model.thinkingMode == .always
             && thinkingRoundTrip?.model.topP == nil && thinkingRoundTrip?.model.topK == 64),
+        ("missing thinking mode migrates to auto without other loss",
+         defaultThinking?.model.thinkingMode == .auto && defaultThinking?.model.name == defaults.model.name),
         ("legacy base temperature feeds missing chat and action temperatures", baseFallback?.model.chatTemperature == 0.33 && baseFallback?.model.actionTemperature == 0.33),
         ("invalid settings identify each field", Set(invalid.validationErrors()) == Set([
             "schemaVersion", "liveliness", "model.contextTokens", "model.idleSeconds",

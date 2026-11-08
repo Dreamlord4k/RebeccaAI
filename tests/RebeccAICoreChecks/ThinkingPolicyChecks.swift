@@ -74,6 +74,7 @@ func thinkingPolicyChecks() async -> [(String, Bool)] {
         ("attachments do not add thinking", !withRealAttachment.enabled
             && withRealAttachment.score == 0),
         ("UI override beats global and auto", uiThink.enabled && uiThink.origin == .uiOverride
+            && uiThink.origin.title == "выбор сообщения"
             && !uiFast.enabled && !uiBeatsGlobal.enabled),
         ("global mode beats automatic text request", globalBeatsText.enabled && !globalNever.enabled),
         ("unsupported/unknown thinking is blocked visibly", !unsupported.enabled && unsupported.requested

@@ -28,6 +28,8 @@ final class ToolServices: ObservableObject {
     private let modelProcessSampler = ModelProcessSampler()
     private var task: Task<Void, Never>?
     @Published var settings: Settings?
+    /// Set by ChatViewModel for exactly one user turn; cleared when consumed.
+    var thinkingOverride: ThinkingMode?
     var onPoseChange: ((CharacterPose) -> Void)?
     var previewPhrase: (() -> Void)?
     var characterIdentity: String?
@@ -165,6 +167,8 @@ final class ToolServices: ObservableObject {
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
               onProgress: @escaping @Sendable () async -> Void = {},
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
+        let requestThinkingOverride = thinkingOverride
+        thinkingOverride = nil
         var resolvedOptions = settings?.model ?? ModelSettings()
         resolvedOptions.capabilities = await capabilityResolver.capabilities(for: resolvedOptions.name)
         modelCapabilities = resolvedOptions.capabilities
@@ -185,7 +189,7 @@ final class ToolServices: ObservableObject {
             let personaEnabled = settings?.conversationPersonaEnabled ?? true
             let userName = try await memory.resolvedAddress(legacyNames: settings?.userNames ?? [])
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, thinkingOverride: requestThinkingOverride, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
                 }, onTelemetry: onTelemetry, onProgress: onProgress, onChoice: onChoice)
             }

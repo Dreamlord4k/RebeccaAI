@@ -31,9 +31,19 @@ struct ChatMetricsStrip: View {
                 }
                 if let decision = chat.thinkingDecision {
                     Divider()
-                    Text("THINK \(decision.enabled ? "ON" : "OFF") · \(decision.score)").font(label)
-                    Text(decision.reasons.joined(separator: ", ")).font(value)
+                    Text("РЕЖИМ · \(decision.enabled ? "ПОДУМАТЬ" : "БЫСТРО")").font(label)
+                    Text("Источник: \(decision.origin.title)").font(value)
                         .fixedSize(horizontal: false, vertical: true)
+                    if decision.requested != decision.enabled {
+                        Text(decision.requested
+                             ? "Запрошено думать, но модель не поддерживает"
+                             : "Запрошено быстро")
+                            .font(value).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !decision.reasons.isEmpty {
+                        Text("Причины: \(decision.reasons.joined(separator: ", "))").font(value)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Divider()
                 if chat.busy {

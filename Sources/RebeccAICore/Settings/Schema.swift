@@ -113,8 +113,8 @@ public enum ThinkingMode: String, Codable, CaseIterable, Hashable, Sendable {
     public var title: String {
         switch self {
         case .auto: "Авто"
-        case .always: "Всегда"
-        case .never: "Никогда"
+        case .always: "Подумать"
+        case .never: "Быстро"
         }
     }
 }

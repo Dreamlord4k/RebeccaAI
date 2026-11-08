@@ -79,9 +79,9 @@ struct SettingsForm: View {
                 TextField("Температура действий (0–2)", text: $model.actionTemperature).interfaceField(theme)
                 error("model.actionTemperature", "Введите число от 0 до 2.")
                 Picker("Мышление", selection: $model.thinkingMode) {
-                    ForEach([ThinkingMode.auto, .always, .never], id: \.self) { mode in Text(mode.title).tag(mode) }
+                    ForEach([ThinkingMode.auto, .never, .always], id: \.self) { mode in Text(mode.title).tag(mode) }
                 }.pickerStyle(.segmented)
-                Text("Авто: думать только для сложных запросов; действия всегда думают. «Быстро»/«подумай» в запросе переопределяют режим.")
+                Text("Авто: thinking только для сложных задач; простые действия и метрики остаются быстрыми. Режим одного сообщения в чате важнее глобального.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 TextField("Контекст (2048–32768 токенов)", text: $model.contextTokens).interfaceField(theme)
                 error("model.contextTokens", "Введите целое число от 2048 до 32768.")

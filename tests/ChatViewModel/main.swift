@@ -25,6 +25,8 @@ enum ChoiceTestError: Error { case save }
     var delayedChoiceFailure = false
     var selectResult: ToolValue = .object(["status": .string("launched"), "name": .string("Test")])
     var receivedAttachments: [ChatAttachment] = []
+    var thinkingOverride: ThinkingMode?
+    var receivedThinkingOverrides: [ThinkingMode?] = []
     var simulateMemory = false
     func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
         guard simulateMemory, MemoryIntent.parse(text) != nil, !hasAttachments else { return nil }
@@ -43,6 +45,8 @@ enum ChoiceTestError: Error { case save }
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         invocations += 1
         receivedAttachments = attachments
+        receivedThinkingOverrides.append(thinkingOverride)
+        thinkingOverride = nil
         await onEstimate(123, 2048, "test")
         if mode == .waiting {
             try await Task.sleep(for: .milliseconds(200))
@@ -224,7 +228,22 @@ enum ChoiceTestError: Error { case save }
         chat.send()
         try await waitUntil { !chat.busy }
         precondition(services.invocations == beforeMemory && chat.lines.contains { $0.role == "Ответ" && $0.text == "Запомнила." })
+        services.simulateMemory = false
+        services.mode = .partialFailure
+        chat.newChat()
+        for (choice, expected) in [(ChatThinkingChoice.think, ThinkingMode.always),
+                                   (ChatThinkingChoice.fast, ThinkingMode.never)] {
+            chat.input = "Проверка режима"
+            chat.messageThinkingChoice = choice
+            chat.send()
+            try await waitUntil { !chat.busy }
+            precondition((services.receivedThinkingOverrides.last ?? nil) == expected,
+                         "per-message thinking override was not passed")
+            precondition(chat.messageThinkingChoice == .automatic,
+                         "per-message thinking override did not reset")
+        }
         print("PASS: memory request is routed without a model")
         print("PASS: selected-result history, partial stream, cancellation, attachments and safe retry")
+        print("PASS: per-message thinking override is passed once and reset")
     }
 }

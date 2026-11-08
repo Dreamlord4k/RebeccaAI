@@ -6,6 +6,16 @@ public enum ThinkingOrigin: String, Equatable, Sendable {
     case textRequest = "text_request"
     case automatic = "automatic"
     case capabilities = "capabilities"
+
+    public var title: String {
+        switch self {
+        case .uiOverride: "выбор сообщения"
+        case .global: "глобальный режим"
+        case .textRequest: "просьба в тексте"
+        case .automatic: "авто"
+        case .capabilities: "ограничение модели"
+        }
+    }
 }
 
 public struct ThinkingDecision: Equatable, Sendable {
