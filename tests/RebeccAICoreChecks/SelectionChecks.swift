@@ -78,5 +78,16 @@ func selectionChecks() -> [(String, Bool)] {
             SelectionCaptureFailure.clipboardTooLarge.shortMessage,
             SelectionCaptureFailure.clipboardUnreadable.shortMessage,
          ]).count == 9),
+        ("selection bubble formatting follows length and direction",
+         SelectionBubbleFormat.timerSeconds(for: String(repeating: "x", count: 100)) > 10
+            && SelectionBubbleFormat.timerSeconds(for: String(repeating: "x", count: 5000)) == 30
+            && SelectionBubbleFormat.timerSeconds(for: "x") >= 10
+            && SelectionBubbleFormat.timerSeconds(for: "x") < 11
+            && SelectionBubbleFormat.detail(for: SelectionTranslation(source: "a", text: "short",
+                target: .russian, appName: "A", bundleID: "a")).contains("EN → RU")
+            && SelectionBubbleFormat.detail(for: SelectionTranslation(source: "a",
+                text: String(repeating: "x", count: 300), target: .english,
+                appName: "A", bundleID: "a")).contains("Полностью в чате")
+            && SelectionBubbleFormat.preview(String(repeating: "x", count: 700)).hasSuffix("…")),
     ]
 }

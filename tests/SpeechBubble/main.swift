@@ -46,4 +46,18 @@ let detachedBubble = SpeechBubblePlacement.frame(mascot: secondMascot, area: sec
                                                   avoiding: [detachedChat, secondPanels.hud])
 precondition(secondScreen.contains(detachedBubble) && !detachedBubble.intersects(secondMascot))
 precondition(!detachedBubble.intersects(detachedChat) && !detachedBubble.intersects(secondPanels.hud))
-print("PASS: timer, hover, reset and four bubble placements")
+let translationTimer = SpeechBubbleTimer(seconds: 10)
+precondition(translationTimer.remaining == 10, "translation timer starts from its own duration")
+let translationSize = CGSize(width: 360, height: 132)
+for x in [wide.minX, wide.maxX - 160] {
+    for y in [wide.minY, wide.maxY - 200] {
+        let mascot = CGRect(x: x, y: y, width: 160, height: 200)
+        let panels = PanelPlacement.frames(mascot: mascot, area: wide)
+        let bubble = SpeechBubblePlacement.frame(mascot: mascot, area: wide,
+                                                 avoiding: [panels.chat, panels.hud], size: translationSize)
+        precondition(wide.contains(bubble) && !bubble.intersects(mascot))
+        precondition(!bubble.intersects(panels.chat) && !bubble.intersects(panels.hud))
+        precondition(bubble.width <= translationSize.width && bubble.height <= translationSize.height)
+    }
+}
+print("PASS: timer, hover, reset and five bubble placements")

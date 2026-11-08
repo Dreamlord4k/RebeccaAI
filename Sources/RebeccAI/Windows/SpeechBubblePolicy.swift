@@ -1,7 +1,11 @@
 import CoreGraphics
 
 struct SpeechBubbleTimer {
-    private(set) var remaining: Double = 7
+    private(set) var remaining: Double
+
+    init(seconds: Double = 7) {
+        remaining = max(0, seconds)
+    }
 
     mutating func advance(seconds: Double, hovered: Bool) -> Bool {
         guard seconds.isFinite && seconds > 0 else { return remaining <= 0 }
@@ -11,8 +15,9 @@ struct SpeechBubbleTimer {
 }
 
 enum SpeechBubblePlacement {
-    static func frame(mascot: CGRect, area: CGRect, avoiding obstacles: [CGRect] = []) -> CGRect {
-        let width = min(280, area.width), height = min(64, area.height)
+    static func frame(mascot: CGRect, area: CGRect, avoiding obstacles: [CGRect] = [],
+                      size: CGSize = CGSize(width: 280, height: 64)) -> CGRect {
+        let width = min(size.width, area.width), height = min(size.height, area.height)
         let x = min(max(mascot.midX - width / 2, area.minX), area.maxX - width)
         let above = mascot.maxY + 8
         let preferredY = above + height <= area.maxY ? above : mascot.minY - 8 - height

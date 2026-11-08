@@ -74,11 +74,15 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             try await self.settings.saveSiteAlias(name: name, url: url)
         }
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, openCenter: { [weak self] in self?.openControl() })
+        mascotMenu?.onChatOpened = { [weak self] in self?.consumeSelectionTranslation() }
         phrasePanel.obstacles = { [weak self] in self?.mascotMenu?.visibleFrames ?? [] }
         mascotMenu?.onPanelsChanged = { [weak self] in self?.phrasePanel.reposition() }
         tools.previewPhrase = { [weak self] in self?.previewPhrase() }
         phrasePanel.onOpen = { [weak self] phrase in
             self?.chat.announcement = phrase
+            self?.mascotMenu?.show()
+        }
+        phrasePanel.onOpenTranslation = { [weak self] in
             self?.mascotMenu?.show()
         }
         if let view = mascot.contentView as? MascotView {
@@ -91,7 +95,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 let offset = visible ? frame.glitchOffset : 0
                 if self.tools.interfaceGlitch != offset { self.tools.interfaceGlitch = offset }
             }
-            mascotMotion?.onQuietChange = { [weak self] quiet in if quiet { self?.phrasePanel.dismiss() } }
+            mascotMotion?.onQuietChange = { [weak self] quiet in
+                guard quiet, let self, !self.phrasePanel.isShowingTranslation else { return }
+                self.phrasePanel.dismiss()
+            }
             mascotMotion?.onQuietStatusChange = { [weak self] status in self?.tools.quietStatus = status }
             stressMonitor.onUpdate = { [weak self, weak view] state, input, onBattery in
                 guard let self, let view else { return }
@@ -220,17 +227,33 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private func renderSelectionState(_ state: SelectionTranslationSession.State) {
         switch state {
         case .idle:
-            break
+            phrasePanel.dismissTranslation()
         case .capturing:
+            phrasePanel.dismissTranslation()
             NSLog("S7 state: capturing")
         case .translating:
             NSLog("S7 state: translating")
+            if let mascot {
+                phrasePanel.showTranslationWaiting(beside: mascot, palette: tools.characterPalette)
+            }
         case .ready(let result):
             NSLog("S7 selection ready: target=%@ chars=%d",
                   result.target.shortCode, result.text.count)
+            if let mascot {
+                phrasePanel.showTranslation(result, beside: mascot, palette: tools.characterPalette)
+            }
         case .failed(let failure):
             NSLog("S7 selection failed: %@", failure.message)
+            if let mascot {
+                phrasePanel.showTranslationError(failure.message, beside: mascot, palette: tools.characterPalette)
+            }
         }
+    }
+
+    private func consumeSelectionTranslation() {
+        guard let result = selectionTranslation?.consumePending() else { return }
+        chat.appendSelectionTranslation(result)
+        phrasePanel.dismissTranslation()
     }
 
     private func applyWindowSettings(_ settings: Settings) {        guard let mascot else { return }
@@ -277,6 +300,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     private func considerPhrase(cpu: Double?) {
+        guard !phrasePanel.isShowingTranslation else { return }
         guard let mascot, let pack = characterPack, let settings = tools.settings else { return }
         let quiet = mascotMotion?.quiet ?? true
         let now = ProcessInfo.processInfo.systemUptime

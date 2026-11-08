@@ -242,6 +242,19 @@ enum ChoiceTestError: Error { case save }
             precondition(chat.messageThinkingChoice == .automatic,
                          "per-message thinking override did not reset")
         }
+        chat.input = "черновик"
+        let beforeSelectionLines = chat.lines.count
+        chat.appendSelectionTranslation(SelectionTranslation(
+            source: "Source text 42", text: "Перевод 42", target: .russian,
+            appName: "Test", bundleID: "test"))
+        precondition(chat.input == "черновик", "selection translation must preserve the draft")
+        precondition(chat.lines.count == beforeSelectionLines + 2)
+        precondition(chat.lines.suffix(2).map(\.text) == ["Source text 42", "Перевод 42"])
+        var clearedSelection = false
+        chat.onNewChat = { clearedSelection = true }
+        chat.newChat()
+        precondition(clearedSelection, "new chat must clear the pending selection result")
+        print("PASS: selection translation preserves the draft and clears on new chat")
         print("PASS: memory request is routed without a model")
         print("PASS: selected-result history, partial stream, cancellation, attachments and safe retry")
         print("PASS: per-message thinking override is passed once and reset")

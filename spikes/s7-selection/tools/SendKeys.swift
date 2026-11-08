@@ -35,5 +35,7 @@ if let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) 
     up.post(tap: .cghidEventTap)
 }
 Thread.sleep(forTimeInterval: 0.2)
-sendKey(CGKeyCode(kVK_Return))
-Thread.sleep(forTimeInterval: 0.3)
+if !CommandLine.arguments.contains("--no-return") {
+    sendKey(CGKeyCode(kVK_Return))
+    Thread.sleep(forTimeInterval: 0.3)
+}

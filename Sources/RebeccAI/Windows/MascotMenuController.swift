@@ -21,6 +21,7 @@ final class MascotMenuController: NSObject {
     private let services: ToolServices
     private let chat: ChatViewModel
     var onPanelsChanged: (() -> Void)?
+    var onChatOpened: (() -> Void)?
     var isVisible: Bool { panel?.isVisible == true || hud?.isVisible == true }
     var visibleFrames: [CGRect] { [panel, hud].compactMap { $0?.isVisible == true ? $0?.frame : nil } }
 
@@ -94,11 +95,16 @@ final class MascotMenuController: NSObject {
         })
         window.makeKeyAndOrderFront(nil)
         onPanelsChanged?()
+        onChatOpened?()
     }
 
     func show() {
-        if let panel { panel.makeKeyAndOrderFront(nil) }
-        else { toggle() }
+        if let panel {
+            panel.makeKeyAndOrderFront(nil)
+            onChatOpened?()
+        } else {
+            toggle()
+        }
     }
 
     func dismiss() {

@@ -266,6 +266,22 @@ final class ChatViewModel: ObservableObject {
         }
     }
 
+    func appendSelectionTranslation(_ result: SelectionTranslation) {
+        announcement = nil
+        lines.append(ChatLine(role: "Вы", text: result.source))
+        lines.append(ChatLine(role: "Ответ", text: result.text))
+        NSLog("S7 chat: appended translation sourceChars=%d translationChars=%d",
+              result.source.count, result.text.count)
+        do {
+            try history.append([
+                OllamaMessage(role: "user", content: result.source),
+                OllamaMessage(role: "assistant", content: result.text),
+            ])
+        } catch {
+            message = "Перевод виден в чате, но не добавлен в контекст модели: \(error.localizedDescription)"
+        }
+    }
+
     func newChat() {
         finishPendingChoice(.failure(CancellationError()))
         task?.cancel()
