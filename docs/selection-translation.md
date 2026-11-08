@@ -132,6 +132,22 @@ Offline/busy/timeout/too-long различаются. Исходник и пер
   перехвата фокуса другими приложениями во время автоматизации; сам save-путь
   покрыт тестом.
 
+## S7.05 — контроллер жизненного цикла
+
+- Core: `SelectionTranslationSession` — один `requestID`, `capturing →
+  translating → ready/failed`, отмена предыдущего Task, ожидание завершения
+  отменённого запроса перед новым, stale-callback отбрасывается по `requestID`.
+  `consumePending()` отдаёт результат ровно один раз; `clear()` вызывается новым
+  чатом и выходом; новый hotkey очищает неоткрытый результат.
+- App: `ApplicationController` создаёт сессию с текущим `ToolServices`; состояние
+  логируется без текста. Busy модели приходит из `OllamaCoordinator` и не
+  отменяет обычный чат; второй запрос не стартует.
+- Живая проверка: два hotkey подряд (длинный EN, затем короткий RU) — первая
+  задача отменена, финальный лог только `target=EN sourceChars=15`, первого
+  `ready` нет.
+- Core-тесты: success/consume once, отказ до перевода, stale first при втором
+  запросе, busy, clear.
+
 ## S7.04 — перевод без действий
 
 - Core: `SelectionTranslator` — направление по преобладанию кириллицы (RU→EN,

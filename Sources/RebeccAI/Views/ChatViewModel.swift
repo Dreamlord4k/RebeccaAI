@@ -63,6 +63,7 @@ final class ChatViewModel: ObservableObject {
     @Published var websiteAddress = ""
     @Published var rememberWebsite = false
     var saveSiteAlias: ((String, String) async throws -> Void)?
+    var onNewChat: (() -> Void)?
     @Published var applicationChoice: ApplicationChoiceRequired?
     @Published var intentChoice = false
     @Published var choiceBusy = false
@@ -307,6 +308,7 @@ final class ChatViewModel: ObservableObject {
         websiteAddress = ""
         rememberWebsite = false
         services.status = ""
+        onNewChat?()
         services.onPoseChange?(.idle)
     }
     private func appendDelta(_ delta: String) { streamedText += delta }

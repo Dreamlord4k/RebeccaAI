@@ -2,7 +2,7 @@ import Foundation
 import RebeccAICore
 
 @MainActor
-struct SelectionCaptureService {
+struct SelectionCaptureService: SelectionCapturing {
     func capture() -> Result<SelectionSnapshot, SelectionCaptureFailure> {
         let probe = AXSelectionReader.read()
         if probe.isOwnApplication { return .failure(.ownApplication) }

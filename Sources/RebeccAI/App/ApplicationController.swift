@@ -21,9 +21,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private let tools = ToolServices()
     private let hotkeys = GlobalHotkeyController()
     private let selectionCapture = SelectionCaptureService()
-    private var lastSelection: SelectionSnapshot?
-    private var selectionTranslationTask: Task<Void, Never>?
-    private var lastTranslation: SelectionTranslation?
+    private var selectionTranslation: SelectionTranslationSession?
     private lazy var chat = ChatViewModel(services: tools)
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
@@ -55,8 +53,20 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         hotkeys.onStatusChange = { [weak self] text in
             self?.settings.hotkeyStatus = text
         }
+        let translationSession = SelectionTranslationSession(capture: selectionCapture) { [weak self] snapshot in
+            guard let self else { throw SelectionTranslationError.unavailable("приложение закрыто") }
+            return try await self.tools.translateSelection(snapshot)
+        }
+        translationSession.onStateChange = { [weak self] state in
+            self?.renderSelectionState(state)
+        }
+        selectionTranslation = translationSession
         hotkeys.onTrigger = { [weak self] in
-            self?.captureSelection()
+            self?.selectionTranslation?.trigger()
+        }
+        chat.onNewChat = { [weak self] in
+            self?.selectionTranslation?.clear()
+            self?.phrasePanel.dismissTranslation()
         }
         NSLog("RebeccAI accessibility: %@", AXSelectionReader.isTrusted() ? "trusted" : "not trusted")
         chat.saveSiteAlias = { [weak self] name, url in
@@ -170,7 +180,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        selectionTranslationTask?.cancel()
+        selectionTranslation?.clear()
         hotkeys.stop()
         mascotInteraction?.stop()
         mascotMotion?.stop()
@@ -207,34 +217,19 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         positionStore.save(position)
     }
 
-    private func captureSelection() {
-        selectionTranslationTask?.cancel()
-        selectionTranslationTask = nil
-        lastTranslation = nil
-        switch selectionCapture.capture() {
-        case .success(let snapshot):
-            lastSelection = snapshot
-            NSLog("S7 selection: source=%@ chars=%d app=%@",
-                  snapshot.source.rawValue, snapshot.text.count, snapshot.bundleID)
-            selectionTranslationTask = Task { [weak self] in
-                guard let self else { return }
-                do {
-                    let result = try await self.tools.translateSelection(snapshot)
-                    guard !Task.isCancelled else { return }
-                    self.lastTranslation = result
-                    NSLog("S7 selection ready: target=%@ chars=%d",
-                          result.target.shortCode, result.text.count)
-                } catch let error as SelectionTranslationError {
-                    guard !Task.isCancelled else { return }
-                    NSLog("S7 selection failed: %@", error.shortMessage)
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    NSLog("S7 selection failed: %@", error.localizedDescription)
-                }
-            }
-        case .failure(let failure):
-            lastSelection = nil
-            NSLog("S7 selection: refused %@", failure.shortMessage)
+    private func renderSelectionState(_ state: SelectionTranslationSession.State) {
+        switch state {
+        case .idle:
+            break
+        case .capturing:
+            NSLog("S7 state: capturing")
+        case .translating:
+            NSLog("S7 state: translating")
+        case .ready(let result):
+            NSLog("S7 selection ready: target=%@ chars=%d",
+                  result.target.shortCode, result.text.count)
+        case .failed(let failure):
+            NSLog("S7 selection failed: %@", failure.message)
         }
     }
 

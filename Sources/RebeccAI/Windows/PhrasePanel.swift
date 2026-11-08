@@ -101,6 +101,9 @@ final class PhrasePanel: NSObject {
         panel?.orderOut(nil); panel = nil
         mascot = nil; model = nil; hovered = false
     }
+
+    /// S7.06 replaces this with the translation bubble lifecycle.
+    func dismissTranslation() {}
 }
 
 @MainActor
