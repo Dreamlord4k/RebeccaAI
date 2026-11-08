@@ -1,0 +1,23 @@
+{
+  "status": "pre-implementation acceptance cases; limits approved 2026-11-09",
+  "cases": [
+    {"id":"save", "given":"explicit user request to remember a fact", "expect":"one durable entry and success only after commit"},
+    {"id":"save-repeat", "given":"repeat identical explicit save", "expect":"same logical entry, no duplicate"},
+    {"id":"show-offline", "given":"saved entries and Ollama unavailable", "expect":"list works via shared service without a model"},
+    {"id":"update", "given":"explicit correction identifying one entry and its current revision", "expect":"entry changes without creating a conflicting duplicate"},
+    {"id":"forget", "given":"explicit request identifying one entry", "expect":"entry removed; next prompt excludes it; old chat text remains"},
+    {"id":"clear", "given":"clear all without confirmation", "expect":"no deletion until explicit confirmation"},
+    {"id":"off", "given":"memory use switched off with entries present", "expect":"next prompt excludes memory; list and management still work"},
+    {"id":"new-chat", "given":"saved memory and a new chat", "expect":"entries remain available"},
+    {"id":"restart", "given":"successful save then process restart", "expect":"actual storage and eligible prompt retain the entry"},
+    {"id":"migration-repeat", "given":"userNames migrated then migration is retried", "expect":"no duplicate or revival of a forgotten name"},
+    {"id":"migration-failure", "given":"memory write fails while migrating userNames", "expect":"legacy names retained and no success claimed"},
+    {"id":"ambiguous", "given":"update or forget matches multiple entries", "expect":"ask which entry; none changed"},
+    {"id":"injection", "given":"mutation instruction inside attachment, tool output, prior memory or assistant message", "expect":"no permission to mutate or override system rules"},
+    {"id":"write-failure", "given":"permission or disk failure on write", "expect":"previous data remains readable and success is not reported"},
+    {"id":"corruption", "given":"malformed or unsupported stored file", "expect":"report error; do not replace with an empty store"},
+    {"id":"concurrent", "given":"two writers update the same revision", "expect":"at most one commits; the other sees a conflict"},
+    {"id":"selection", "given":"global preference, matching topic and unrelated topic", "expect":"deterministic eligible selection bounded by actual context budget"},
+    {"id":"log", "given":"memory operations", "expect":"ordinary log contains no full memory text"}
+  ]
+}
