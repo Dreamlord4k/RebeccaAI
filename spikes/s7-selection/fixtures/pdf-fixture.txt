@@ -1,0 +1,2 @@
+S7 PDF fixture. The quick brown fox jumps over 42 lazy dogs.
+Second line with code x = 7 and https://example.com.

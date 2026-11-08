@@ -1,0 +1,10 @@
+S7 selection fixture — English.
+
+The quick brown fox jumps over 42 lazy dogs. Alice met Bob in Berlin on 2026-11-09.
+Open https://example.com/docs?q=42 for details, then call +49 30 1234 5678.
+
+Code must stay unchanged:
+let answer = 42
+print("answer = \(answer)")
+
+Second paragraph: keep names, numbers, links and structure; translate only the prose.
