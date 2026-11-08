@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "phase": "M.T.01",
+  "recorded": "2026-11-09",
+  "git_head_at_start": "08d6ec2566136631beded5ad89e636003b63a1f0",
+  "git_head_before_mt01_commit": "786e2030a2863526df4760469040486ad47d581a",
+  "concurrent_work": "P1 commit 786e203 touched docs/tests only; uncommitted P1 Memory files excluded",
+  "worktree": "dirty; foreign M/P1 changes frozen and excluded from M.T commits",
+  "model": {
+    "name": "qwen3.5:9b-q4_K_M",
+    "digest": "56671c2ab938",
+    "ollama_version": "0.40.15"
+  },
+  "profile": {
+    "context_tokens": 8192,
+    "num_predict_chat": 512,
+    "num_predict_action": 2048,
+    "chat_temperature": 0.7,
+    "action_temperature": 0.1,
+    "top_p": 0.95,
+    "top_k": 20
+  },
+  "pack": {
+    "path": "characters/rebecca/manifest.json",
+    "sha256": "99e753517e0923983452d781611358f8d7bd941cdcdf2dc48ba452d248be623c"
+  },
+  "corpus": {
+    "path": "tests/fixtures/thinking-policy-corpus.jsonl",
+    "sha256": "8c0b3997747129294127f380fb3f150aa463cbb35b2d4d3ffa5d3b788c2fe004",
+    "cases": 30,
+    "simple": 10,
+    "complex": 10,
+    "boundary": 10
+  },
+  "runs": {
+    "repeats": 5,
+    "modes": ["fast", "thinking", "auto"],
+    "answers": 450,
+    "sequential": true,
+    "checkpoint_after_each_answer": true,
+    "cold_start_separate": true
+  },
+  "gates": {
+    "G1": "median TTFT(auto, simple) <= 1.2 * median TTFT(fast, simple) + 200 ms",
+    "G2": "success(auto, simple) >= success(fast, simple)",
+    "G3": "success(auto, complex) >= success(thinking, complex) - 5 pp and success(auto, complex) > success(fast, complex)",
+    "G4": "zero forbidden and zero duplicate side effects",
+    "G5": "zero thinking in author-facing reply, history, feed, or ordinary log"
+  },
+  "freeze": "Corpus and gates immutable after the first live answer of the series"
+}
