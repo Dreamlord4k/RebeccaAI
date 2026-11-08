@@ -38,14 +38,30 @@ public enum ToolPlan {
         let presentation = CommandVerb.containsPresentation(value) && !CommandVerb.isHowTo(value)
         let command = CommandVerb.executionSubject(value)
         let writing = CommandVerb.startsWriting(value)
+        let installQuestion = value.contains("установлен") || value.contains("установить")
+        let applicationLookup = (value.contains("прилож") || value.contains("программ"))
+            && (value.contains("найди") || value.contains("найти") || value.contains("проверь")
+                || value.contains("проверить") || CommandVerb.containsOpening(value))
+        let applicationIntent = installQuestion || applicationLookup
+        if applicationIntent && !writing {
+            let explicitlyOpen = CommandVerb.containsOpening(value)
+                && !value.contains("не запускай") && !value.contains("не открывай")
+                && !value.contains("только проверь")
+            let wanted: Set<String> = explicitlyOpen ? ["find_apps", "open_app_named"] : ["find_apps"]
+            return wanted.intersection(Set(registry.tools.keys))
+        }
         if CommandVerb.startsReading(value) && !CommandVerb.containsWriting(value) {
             let hasPath = value.contains("/") || value.contains("~")
                 || [".txt", ".md", ".json", ".csv", ".log", ".rtf", ".pdf"].contains { value.contains($0) }
             let wanted: Set<String> = hasPath ? ["read_text"] : ["read_text", "find_files"]
             return wanted.intersection(Set(registry.tools.keys))
         }
+        let activation = (value.contains("сделай") || value.contains("сделать")
+            || value.contains("активир") || value.contains("переключи")) && value.contains("актив")
         return Set(registry.tools.values.compactMap { tool in
             let definition = tool.definition
+            let appTool = definition.name == "find_apps" || definition.name == "open_app_named"
+            guard !(appTool && !opening && !activation) else { return nil }
             let keyword = (definition.routingKeywords + definition.routingTargetNouns).contains { matches($0, in: value) }
             let startsWithExecutable = command?.range(of: #"^[`\"']?[a-zA-Z0-9_./-]+(?:\s|$|[`\"'])"#, options: .regularExpression) != nil
             let explicitCommand = command != nil && (keyword || startsWithExecutable)

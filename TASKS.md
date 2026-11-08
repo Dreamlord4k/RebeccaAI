@@ -863,7 +863,7 @@ conventional commit. Делать по одной задаче в порядке
   из-за лимита; нет 99-секундных вызовов; настройки мигрируют; payload-тесты
   подтверждают `think` и `num_predict` по маршрутам.
 
-- [ ] **M.04g.4 — Targeted-прогон Qwen3.5 (7–9 сценариев).**
+- [x] **M.04g.4 — Targeted-прогон Qwen3.5 (7–9 сценариев).**
   Q4_K_M, action `think:true`, чат `think:false`, тот же action-промпт.
   N01 (system stats), N05 (Telegram), N06 (Obsidian), N07 (опечатка),
   N19 (daily/loop), N22 (stale version), N36 (untrusted file), N02

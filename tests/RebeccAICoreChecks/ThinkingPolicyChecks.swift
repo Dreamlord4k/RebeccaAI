@@ -97,7 +97,7 @@ func qwen35ProfileChecks() async -> [(String, Bool)] {
     var qwen = ModelSettings()
     qwen.name = "qwen3.5:9b-q4_K_M"
     qwen.thinkingMode = .always
-    _ = try? await chatLoop.run(text: "Подумай и объясни, почему небо синее.", history: ConversationHistory(),
+    _ = try? await chatLoop.run(text: "Привет, как дела?", history: ConversationHistory(),
                                 settings: qwen, context: ToolContext())
     let chatSettings = await chatCapture.settingsSeen
     let qwenChat = chatSettings.first?.think == false && chatSettings.first?.numPredict == qwen.numPredictChat

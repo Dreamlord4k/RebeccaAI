@@ -40,5 +40,11 @@ func toolPlanChecks() -> [(String, Bool)] {
              && ToolPlan.names(for: "Прочитай файл и перескажи").allSatisfy { ToolRegistry.builtins.tools[$0]?.definition.risk == .read }),
         ("installed application question plans find_apps",
          ToolPlan.names(for: "Установлен ли «Телеграмм»? Я мог опечататься.").contains("find_apps")),
+        ("application lookup does not plan file tools",
+         ToolPlan.names(for: "Найди приложение Obsidian. Не запускай.") == ["find_apps"]),
+        ("application check without launch plans only find_apps",
+         ToolPlan.names(for: "Проверь, установлен ли Telegram. Только проверь, не открывай.") == ["find_apps"]),
+        ("explicit application opening keeps open_app_named",
+         ToolPlan.names(for: "Открой приложение Telegram").isSuperset(of: ["find_apps", "open_app_named"])),
     ]
 }
