@@ -54,7 +54,7 @@ struct MascotMenuView: View {
                 ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss, accent: theme.primary,
                           onFiles: { chat.addAttachments(urls: $0) },
                           onImageData: { chat.addAttachment(data: $0, name: $1) })
-                    .frame(minHeight: 42, maxHeight: 72)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(6).background(theme.primary.opacity(0.1), in: CutCornerShape(cut: 6))
                 if chat.busy { Button("Стоп") { chat.cancel() }.buttonStyle(InterfaceButtonStyle(color: theme.danger)) }
                 else {

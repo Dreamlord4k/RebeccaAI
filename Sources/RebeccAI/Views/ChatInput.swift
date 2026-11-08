@@ -14,7 +14,7 @@ struct ChatInput: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let view = InputTextView()
-        view.frame = NSRect(x: 0, y: 0, width: 200, height: 42)
+        view.frame = NSRect(x: 0, y: 0, width: 200, height: ChatInputSizing.minimumHeight)
         view.autoresizingMask = [.width]
         view.delegate = context.coordinator
         view.font = InterfaceTypography.shared.nsFont(InterfaceTypeScale.input)
@@ -28,6 +28,7 @@ struct ChatInput: NSViewRepresentable {
             .foregroundColor: NSColor.white,
         ]
         view.isVerticallyResizable = true
+        view.isHorizontallyResizable = false
         view.allowsUndo = true
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
@@ -38,11 +39,17 @@ struct ChatInput: NSViewRepresentable {
         view.onFiles = onFiles
         view.onImageData = onImageData
         view.registerForDraggedTypes([.fileURL, .png, .tiff])
-        let scroll = NSScrollView()
+        let scroll = InputScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.documentView = view
         return scroll
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        let width = max(1, proposal.width ?? 200)
+        let font = InterfaceTypography.shared.nsFont(InterfaceTypeScale.input)
+        return CGSize(width: width, height: ChatInputSizing.height(text: text, width: width, font: font))
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
@@ -71,6 +78,17 @@ struct ChatInput: NSViewRepresentable {
         init(_ parent: ChatInput) { self.parent = parent }
         func textDidChange(_ notification: Notification) {
             if let view = notification.object as? NSTextView { parent.text = view.string }
+        }
+    }
+}
+
+private final class InputScrollView: NSScrollView {
+    override func layout() {
+        super.layout()
+        guard let view = documentView as? NSTextView else { return }
+        let width = contentSize.width
+        if width > 0 && abs(view.frame.width - width) > 0.5 {
+            view.setFrameSize(NSSize(width: width, height: view.frame.height))
         }
     }
 }
