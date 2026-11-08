@@ -13,6 +13,18 @@ public struct ThinkingDecision: Equatable, Sendable {
 }
 
 public enum ThinkingPolicy {
+    private static let thinkingModels = ["qwen3", "qwen35", "gemma", "deepseek-r1", "magistral", "phi4-reasoning", "phi-4-reasoning"]
+
+    public static func supportsThinking(model: String) -> Bool {
+        let value = model.lowercased()
+        return thinkingModels.contains { value.contains($0) }
+    }
+
+    public static func isQwen35(_ model: String) -> Bool {
+        let value = model.lowercased()
+        return value.contains("qwen3.5") || value.contains("qwen35")
+    }
+
     public static func decide(text: String, attachments: [ChatAttachment] = [], history: ConversationHistory = ConversationHistory(),
                               mode: ThinkingMode = .auto) -> ThinkingDecision {
         let lower = text.lowercased()

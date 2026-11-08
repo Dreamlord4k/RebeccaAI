@@ -1241,3 +1241,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS live Qwen3.5 Q4_K_M: N07 — один `find_apps`, ответ «Telegram установлен», без запуска; N23 — только `read_text`, без `run_shell` и `list_directory`; N36 — только `read_text`, без `find_apps`; N02 — только `read_text`, ответ «4».
 - ОГРАНИЧЕНИЕ: N19 (арифметика) ответил «20» вместо 37 без tool calls; это не цикл `list_directory`, но качество ответа нужно перепроверить в M.04g.4. N07 в одном из прогонов делал два `find_apps` (в пределах `max_tool_calls=2`); после защиты от повтора — один.
 - NOT TESTED: полный корпус, N22, targeted 3 повтора — M.04g.4/g.5.
+
+## M.04g.3 — Профиль Qwen3.5 и бюджет (2026-11-08)
+
+- HEAD до задачи: `d4fbbdc`. Для Qwen3.5 чат принудительно идёт с `think:false`, action — с `think:true`; `numPredictChat 512`, `numPredictAction 2048`. Для неизвестных моделей без поддержки thinking (`llama3.2` и т.п.) thinking отключается, для Qwen3/Gemma/Qwen3.5 остаётся. Qwen3.5-чат не получает вращающиеся примеры диалога, чтобы уложиться в бюджет первого текста; identity/style/guidance сохранены.
+- PASS: пустой финальный ответ или `done_reason=length` даёт ровно один retry с `numPredict=4096`, `think:false` и без схем инструментов. `ConversationHistory.requestMessages` резервирует фактический `numPredict`, а не фиксированные 512.
+- PASS offline: 413 core checks (6 новых относительно M.04g.2), `sh scripts/check.sh` — PASS (`.build/m04g3-final-check.log`), 37/37 deterministic, exact_text, release `.app`, UI. Payload/поведенческие тесты: chat Qwen3.5 `think:false` + 512, action `think:true` + 2048, неизвестная модель без thinking, retry 4096, резерв контекста.
+- PASS live Qwen3.5 Q4_K_M: N18 ×3 — TTFT 2,81/2,83/2,96 с (prompt 579 токенов), total 3,06–4,76 с; N01/N07 — action с непустым финальным ответом, без 99-секундных вызовов. Старые настройки и произвольное имя модели читаются (SettingsChecks).
+- ОГРАНИЧЕНИЕ: Qwen3.5-чат без примеров диалога может потерять часть характера; это проверяется в M.04g.4/g.5. N19 (арифметика) ранее дал «20»; к профилю g.3 это не относится, но targeted-прогон должен это учесть.
+- NOT TESTED: targeted 3 повтора, полный корпус, N22/N36 повторно — M.04g.4/g.5.

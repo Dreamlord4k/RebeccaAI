@@ -103,6 +103,11 @@ public struct ToolLoop: Sendable {
             && !(message.thinking ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private static func needsFinalRetry(_ message: OllamaMessage) -> Bool {
+        (message.toolCalls?.isEmpty ?? true)
+            && (message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || message.truncated)
+    }
+
     private static func userMentioned(_ value: String, in text: String) -> Bool {
         if value.lowercased().hasPrefix("http://") || value.lowercased().hasPrefix("https://") {
             let punctuation = CharacterSet(charactersIn: "()[]<>«»\"',")
@@ -293,16 +298,25 @@ public struct ToolLoop: Sendable {
         var profileSettings = settings
         profileSettings.temperature = chatRoute ? settings.chatTemperature : settings.actionTemperature
         profileSettings.numPredict = chatRoute ? settings.numPredictChat : settings.numPredictAction
-        let thinking = chatRoute
-            ? ThinkingPolicy.decide(text: text, attachments: attachments, history: history, mode: settings.thinkingMode)
-            : ThinkingDecision(enabled: true, score: 10, reasons: ["action_route"])
+        let thinking: ThinkingDecision
+        if !ThinkingPolicy.supportsThinking(model: settings.name) {
+            thinking = ThinkingDecision(enabled: false, score: 0, reasons: ["model_without_thinking"])
+        } else if chatRoute {
+            thinking = ThinkingPolicy.isQwen35(settings.name)
+                ? ThinkingDecision(enabled: false, score: 0, reasons: ["qwen35_chat_fast"])
+                : ThinkingPolicy.decide(text: text, attachments: attachments, history: history, mode: settings.thinkingMode)
+        } else {
+            thinking = ThinkingDecision(enabled: true, score: 10, reasons: ["action_route"])
+        }
         profileSettings.think = thinking.enabled
         if let onThinking { await onThinking(thinking) }
         if route == .unclear { throw IntentChoiceRequired() }
         if chatRoute {
             let current = [userMessage]
             let personaForRequest = personaEnabled && attachments.isEmpty
-            let examples = personaForRequest ? dialogueExamples : nil
+            // Qwen3.5 chat has a large prompt-eval cost; keep persona facts but
+            // skip rotating examples to stay inside the 3 s first-text budget.
+            let examples = personaForRequest && !ThinkingPolicy.isQwen35(settings.name) ? dialogueExamples : nil
             let offset = await DialogueExampleRotation.shared.next(count: min(5, examples?.count ?? 0))
             var system = ConversationPrompt.chat(speechStyle: personaForRequest ? speechStyle : nil,
                                                  identity: personaForRequest ? identity : nil,
@@ -310,7 +324,9 @@ public struct ToolLoop: Sendable {
                                                  guidance: personaForRequest ? conversationGuidance : nil,
                                                  examples: examples, exampleOffset: offset)
             system += Self.attachmentNotice(attachments)
-            let messages = try history.requestMessages(system: system, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
+            let messages = try history.requestMessages(system: system, current: current, tools: [],
+                                                       contextTokens: settings.contextTokens, conversationOnly: true,
+                                                       numPredict: profileSettings.numPredict)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: []) { await onEstimate?(estimate) }
             var answer: OllamaMessage
             let buffered = examples?.isEmpty == false
@@ -322,22 +338,27 @@ public struct ToolLoop: Sendable {
             } else {
                 answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             }
-            if Self.isThinkingOnly(answer) {
+            if Self.needsFinalRetry(answer) {
+                let retryBudget = max(4096, profileSettings.numPredict)
                 let retrySystem = system + Self.finalAnswerDirective
                 let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
-                                                                contextTokens: settings.contextTokens, conversationOnly: true)
+                                                                contextTokens: settings.contextTokens, conversationOnly: true,
+                                                                numPredict: retryBudget)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
                     await onEstimate?(estimate)
                 }
                 var retrySettings = profileSettings
                 retrySettings.think = false
+                retrySettings.numPredict = retryBudget
                 answer = try await model.chat(messages: retryMessages, tools: [], settings: retrySettings)
             }
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             if DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) {
                 let retrySystem = system + "\nПредыдущий вариант слишком похож на образец. Сформулируй новый ответ своими словами."
-                let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [], contextTokens: settings.contextTokens, conversationOnly: true)
+                let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
+                                                                contextTokens: settings.contextTokens, conversationOnly: true,
+                                                                numPredict: profileSettings.numPredict)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) { await onEstimate?(estimate) }
                 answer = try await model.chat(messages: retryMessages, tools: [], settings: profileSettings)
                 guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
@@ -555,8 +576,9 @@ public struct ToolLoop: Sendable {
                 system += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
                 if dailyWrite && writtenPaths.isEmpty { system += " Write the requested text to this note first, then you may open it." }
             }
-            let messages = try history.requestMessages(system: system,
-                                                       current: turn, tools: schemas, contextTokens: settings.contextTokens)
+            let messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                                                       contextTokens: settings.contextTokens,
+                                                       numPredict: profileSettings.numPredict)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: schemas) { await onEstimate?(estimate) }
             let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)
             var reply: OllamaMessage
@@ -568,23 +590,26 @@ public struct ToolLoop: Sendable {
                 let answer = formatLocalSystem(name: action.0, value: value)
                 return ToolLoopResult(reply: answer, turn: [userMessage, OllamaMessage(role: "assistant", content: answer)])
             }
-            var retriedForEmpty = false
-            if Self.isThinkingOnly(reply) {
+            var retriedForFinal = false
+            if Self.needsFinalRetry(reply) {
+                let retryBudget = max(4096, profileSettings.numPredict)
                 let retrySystem = system + Self.actionFinalAnswerDirective
                 let retryMessages = try history.requestMessages(system: retrySystem, current: turn, tools: [],
-                                                                contextTokens: settings.contextTokens)
+                                                                contextTokens: settings.contextTokens,
+                                                                numPredict: retryBudget)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
                     await onEstimate?(estimate)
                 }
                 var retrySettings = profileSettings
                 retrySettings.think = false
+                retrySettings.numPredict = retryBudget
                 reply = try await model.chat(messages: retryMessages, tools: [], settings: retrySettings)
-                retriedForEmpty = true
+                retriedForFinal = true
             }
             if let telemetry = reply.telemetry { await onTelemetry?(telemetry) }
             try Task.checkCancellation()
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }
-            let calls = retriedForEmpty ? [] : (reply.toolCalls ?? [])
+            let calls = retriedForFinal ? [] : (reply.toolCalls ?? [])
             if calls.isEmpty {
                 let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if turn.count == 1, let subject = CommandVerb.openingSubject(input),
@@ -623,7 +648,7 @@ public struct ToolLoop: Sendable {
                     continue
                 }
                 if reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    if retriedForEmpty, let lastSystemResult {
+                    if retriedForFinal, let lastSystemResult {
                         let formatted = formatLocalSystem(name: lastSystemResult.name, value: lastSystemResult.value)
                         let answer = aggregate(reply: formatted, notes: notes, completed: completed,
                                                unresolved: unresolved, outputTruncated: outputTruncated,
@@ -631,7 +656,7 @@ public struct ToolLoop: Sendable {
                         turn.append(OllamaMessage(role: "assistant", content: answer))
                         return ToolLoopResult(reply: answer, turn: turn)
                     }
-                    if retriedForEmpty, !completed.isEmpty {
+                    if retriedForFinal, !completed.isEmpty {
                         throw PartialExecutionError(completed: completed,
                                                     reason: "Модель вернула размышления без финального ответа.")
                     }

@@ -34,10 +34,12 @@ public struct ConversationHistory: Sendable {
 
     public mutating func clear() { turns.removeAll() }
 
-    public func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int, conversationOnly: Bool = false) throws -> [OllamaMessage] {
+    public func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int,
+                                conversationOnly: Bool = false, numPredict: Int = 512) throws -> [OllamaMessage] {
         guard current.first?.role == "user" else { throw ConversationError.invalidTurn }
         if current[0].hasAttachments == false { try Self.validateUserText(current[0].content) }
-        let limit = contextTokens - 512
+        let reserve = max(0, min(numPredict, contextTokens))
+        let limit = contextTokens - reserve
         guard limit > 0 else { throw ConversationError.requestBudget }
         let systemMessage = OllamaMessage(role: "system", content: system)
         var older = conversationOnly ? turns.filter { turn in

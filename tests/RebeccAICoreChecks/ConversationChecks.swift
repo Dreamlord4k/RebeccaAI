@@ -28,6 +28,10 @@ func conversationChecks() -> [(String, Bool)] {
         current: [OllamaMessage(role: "user", content: String(repeating: "привет ", count: 200))],
         tools: ToolRegistry.builtins.ollamaSchemas, contextTokens: 8192)
     let tooSmall = (try? ConversationHistory().requestMessages(system: String(repeating: "a", count: 4000), current: current, tools: [], contextTokens: 1024)) == nil
+    let reserveTight = (try? ConversationHistory().requestMessages(system: "system", current: current, tools: [],
+                                                                   contextTokens: 1024, numPredict: 1024)) == nil
+    let reserveFits = (try? ConversationHistory().requestMessages(system: "system", current: current, tools: [],
+                                                                  contextTokens: 1024, numPredict: 512)) != nil
     var mixed = ConversationHistory()
     try? mixed.append([OllamaMessage(role: "user", content: "Привет"), OllamaMessage(role: "assistant", content: "Привет!")])
     try? mixed.append([OllamaMessage(role: "user", content: "Прочитай файл /private/example"), OllamaMessage(role: "tool", content: "секретный результат"), OllamaMessage(role: "assistant", content: "Готово")])
@@ -85,6 +89,7 @@ func conversationChecks() -> [(String, Bool)] {
         ("context budget truncates tool output", shortened),
         ("context budget fits realistic tool schemas and Russian input", realistic != nil && russian != nil),
         ("context budget rejects oversized mandatory text", tooSmall),
+        ("context budget reserves the actual numPredict", reserveTight && reserveFits),
         ("chat history preserves dialogue and excludes technical turns", filtered),
         ("conversation examples rotate and request paraphrasing", rotated),
         ("action prompt has required mechanics and Russian character", actionRules && actionBeforePersona && actionNoExamples && actionDynamic && actionNoExampleInChat),

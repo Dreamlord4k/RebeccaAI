@@ -3,8 +3,10 @@ import RebeccAICore
 
 private actor ThinkingCapture: OllamaChatting {
     var flags: [Bool] = []
+    var settingsSeen: [ModelSettings] = []
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         flags.append(settings.think)
+        settingsSeen.append(settings)
         return OllamaMessage(role: "assistant", content: "Ответ")
     }
 }
@@ -36,6 +38,10 @@ func thinkingPolicyChecks() async -> [(String, Bool)] {
         ("thinking always/never modes", always.enabled && !never.enabled),
         ("thinking attachments add score", withAttachment.score >= 1),
         ("tool loop chat uses policy flags", flags.count == 2 && flags[0] == false && flags[1] == true),
+        ("thinking capability probe accepts known families and rejects others",
+         ThinkingPolicy.supportsThinking(model: "qwen3.5:9b-q4_K_M")
+             && ThinkingPolicy.supportsThinking(model: "gemma4:e4b")
+             && !ThinkingPolicy.supportsThinking(model: "llama3.2:3b")),
     ]
 }
 
@@ -72,4 +78,62 @@ func thinkingActionChecks() async -> [(String, Bool)] {
 private struct NoAuditForThinking: ToolAudit {
     func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {}
     func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
+}
+
+private actor BudgetRetryModel: OllamaChatting {
+    var settingsSeen: [ModelSettings] = []
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        settingsSeen.append(settings)
+        if settingsSeen.count == 1 {
+            return OllamaMessage(role: "assistant", content: "обрезано", truncated: true, doneReason: "length")
+        }
+        return OllamaMessage(role: "assistant", content: "полный ответ")
+    }
+}
+
+func qwen35ProfileChecks() async -> [(String, Bool)] {
+    let chatCapture = ThinkingCapture()
+    let chatLoop = ToolLoop(model: chatCapture, runner: AttachmentNoRunnerForThinking())
+    var qwen = ModelSettings()
+    qwen.name = "qwen3.5:9b-q4_K_M"
+    qwen.thinkingMode = .always
+    _ = try? await chatLoop.run(text: "Подумай и объясни, почему небо синее.", history: ConversationHistory(),
+                                settings: qwen, context: ToolContext())
+    let chatSettings = await chatCapture.settingsSeen
+    let qwenChat = chatSettings.first?.think == false && chatSettings.first?.numPredict == qwen.numPredictChat
+
+    let actionCapture = ThinkingCapture()
+    let actionLoop = ToolLoop(model: actionCapture,
+                              runner: ToolRunner(registry: .builtins, approver: ThinkingDeny(), audit: NoAuditForThinking()))
+    var qwenAction = ModelSettings()
+    qwenAction.name = "qwen3.5:9b-q4_K_M"
+    _ = try? await actionLoop.run(text: "Покажи три процесса по CPU", history: ConversationHistory(),
+                                  settings: qwenAction, context: ToolContext(system: ThinkingSystem()))
+    let actionSettings = await actionCapture.settingsSeen
+    let qwenActionOK = actionSettings.first?.think == true && actionSettings.first?.numPredict == qwenAction.numPredictAction
+
+    let nonThinkingCapture = ThinkingCapture()
+    let nonThinkingLoop = ToolLoop(model: nonThinkingCapture,
+                                   runner: ToolRunner(registry: .builtins, approver: ThinkingDeny(), audit: NoAuditForThinking()))
+    var other = ModelSettings()
+    other.name = "llama3.2:3b"
+    _ = try? await nonThinkingLoop.run(text: "Покажи три процесса по CPU", history: ConversationHistory(),
+                                       settings: other, context: ToolContext(system: ThinkingSystem()))
+    let nonThinkingSettings = await nonThinkingCapture.settingsSeen
+    let capabilityProbe = nonThinkingSettings.first?.think == false
+
+    let budgetModel = BudgetRetryModel()
+    let budgetLoop = ToolLoop(model: budgetModel, runner: AttachmentNoRunnerForThinking())
+    let budgetResult = try? await budgetLoop.run(text: "Ответь коротко", history: ConversationHistory(),
+                                                 settings: ModelSettings(), context: ToolContext())
+    let budgetSettings = await budgetModel.settingsSeen
+    let budgetRetry = budgetResult?.reply == "полный ответ" && budgetSettings.count == 2
+        && budgetSettings.last?.numPredict == 4096 && budgetSettings.last?.think == false
+
+    return [
+        ("Qwen3.5 chat forces think off and keeps chat budget", qwenChat),
+        ("Qwen3.5 action keeps think on and action budget", qwenActionOK),
+        ("unknown non-thinking model disables thinking", capabilityProbe),
+        ("truncated final answer retries once with 4096", budgetRetry),
+    ]
 }

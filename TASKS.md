@@ -850,7 +850,7 @@ conventional commit. Делать по одной задаче в порядке
   N36 не вызывает `find_apps`; N19/N23 не зацикливаются на `list_directory`;
   N07 вызывает `find_apps`; тесты на scope и повторную ошибку.
 
-- [ ] **M.04g.3 — Профиль Qwen3.5 и бюджет.**
+- [x] **M.04g.3 — Профиль Qwen3.5 и бюджет.**
   `Core/Settings/Schema.swift`, `Core/LLM/ThinkingPolicy.swift`,
   `ToolLoop.swift`, `ConversationHistory.swift`. Для Qwen3.5: чат
   `think:false`, action `think:true`; `numPredictChat 512`,
