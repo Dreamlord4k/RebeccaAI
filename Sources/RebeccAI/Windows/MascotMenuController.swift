@@ -323,14 +323,6 @@ private struct AttachmentGhost: View {
         RoundedRectangle(cornerRadius: 12)
             .fill(color.opacity(0.10))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(color, lineWidth: 2))
-            .overlay(alignment: .top) {
-                Text("Отпусти, чтобы прикрепить")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(Color(red: 0.055, green: 0.07, blue: 0.11), in: RoundedRectangle(cornerRadius: 7))
-                    .padding(10)
-            }
             .accessibilityHidden(true)
     }
 }
