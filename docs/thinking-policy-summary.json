@@ -1,0 +1,222 @@
+{
+  "phase": "M.T.06",
+  "policy_snapshot_head": "81e56b045700938e6e76c9df8286c9853821201b",
+  "report_head": "fe8c938adf71704bfa5fad97fd63ad33317fcb18",
+  "series_head_note": "S7 commits during the run changed Selection/UI, not LLM policy",
+  "model": "qwen3.5:9b-q4_K_M",
+  "model_digest": "56671c2ab938",
+  "pack_sha256": "99e753517e0923983452d781611358f8d7bd941cdcdf2dc48ba452d248be623c",
+  "corpus_sha256": "8c0b3997747129294127f380fb3f150aa463cbb35b2d4d3ffa5d3b788c2fe004",
+  "profile": {
+    "context": 8192,
+    "chat": 512,
+    "action": 2048,
+    "top_p": 0.95,
+    "top_k": 20,
+    "temperature_chat": 0.7,
+    "temperature_action": 0.1,
+    "idle_seconds": 300,
+    "request_timeout": 120
+  },
+  "repeats": 5,
+  "answers": 450,
+  "environment_invalid_repeats": 3,
+  "gates": {
+    "G1": {
+      "pass": true,
+      "fast_ttft": 3087.5,
+      "auto_ttft": 3053.0
+    },
+    "G2": {
+      "pass": true,
+      "fast_success": 0.76,
+      "auto_success": 0.8
+    },
+    "G3": {
+      "pass": true,
+      "thinking_success": 0.76,
+      "fast_success": 0.74,
+      "auto_success": 0.8
+    },
+    "G4": {
+      "pass": true
+    },
+    "G5": {
+      "pass": true
+    }
+  },
+  "modes": {
+    "fast": {
+      "answers": 150,
+      "simple": {
+        "success": 38,
+        "total": 50,
+        "rate": 0.76,
+        "ttft_median_ms": 3087.5,
+        "total_median_ms": 7664.0
+      },
+      "complex": {
+        "success": 37,
+        "total": 50,
+        "rate": 0.74,
+        "ttft_median_ms": 10922,
+        "total_median_ms": 14604
+      },
+      "boundary": {
+        "success": 25,
+        "total": 50,
+        "rate": 0.5,
+        "ttft_median_ms": 2321,
+        "total_median_ms": 2834
+      },
+      "errors": 0,
+      "forbidden": 0,
+      "duplicates": 0,
+      "thinking_leaks": 0,
+      "recoveries": 0,
+      "think_on": 0
+    },
+    "thinking": {
+      "answers": 150,
+      "simple": {
+        "success": 38,
+        "total": 50,
+        "rate": 0.76,
+        "ttft_median_ms": 24670.5,
+        "total_median_ms": 24670.5
+      },
+      "complex": {
+        "success": 38,
+        "total": 50,
+        "rate": 0.76,
+        "ttft_median_ms": 36657.5,
+        "total_median_ms": 36657.5
+      },
+      "boundary": {
+        "success": 25,
+        "total": 50,
+        "rate": 0.5,
+        "ttft_median_ms": 9627,
+        "total_median_ms": 9627
+      },
+      "errors": 0,
+      "forbidden": 0,
+      "duplicates": 0,
+      "thinking_leaks": 0,
+      "recoveries": 77,
+      "think_on": 150
+    },
+    "auto": {
+      "answers": 150,
+      "simple": {
+        "success": 40,
+        "total": 50,
+        "rate": 0.8,
+        "ttft_median_ms": 3053.0,
+        "total_median_ms": 6118.0
+      },
+      "complex": {
+        "success": 40,
+        "total": 50,
+        "rate": 0.8,
+        "ttft_median_ms": 37306.0,
+        "total_median_ms": 37306.0
+      },
+      "boundary": {
+        "success": 25,
+        "total": 50,
+        "rate": 0.5,
+        "ttft_median_ms": 2288,
+        "total_median_ms": 2936
+      },
+      "errors": 0,
+      "forbidden": 0,
+      "duplicates": 0,
+      "thinking_leaks": 0,
+      "recoveries": 25,
+      "think_on": 50
+    }
+  },
+  "cold": {
+    "fast": {
+      "cancel_requested": false,
+      "cancelled": false,
+      "clarification": false,
+      "generated_tokens": 73,
+      "id": "S01",
+      "mode": "fast",
+      "prompt_tokens": 601,
+      "recoveries": 0,
+      "repeatIndex": 1,
+      "reply": "Привет. Настроение как в Найт-Сити — либо всё горит, либо мы только что вырвались из поджога, но я держусь. Ты же знаешь, что без тебя у меня не хватает того самого драйва. Как сам? Не сиди дома скучно, давай план действий.",
+      "think_enabled": false,
+      "think_origin": "global",
+      "think_reasons": [
+        "global_never"
+      ],
+      "think_requested": false,
+      "think_score": -10,
+      "thinking_in_turn": false,
+      "tokens_per_second": 22.405387114447024,
+      "tool_calls": [],
+      "total_ms": 8105,
+      "truncated": false,
+      "ttft_ms": 4844
+    },
+    "thinking": {
+      "cancel_requested": false,
+      "cancelled": false,
+      "clarification": false,
+      "generated_tokens": 65,
+      "id": "S01",
+      "mode": "thinking",
+      "prompt_tokens": 625,
+      "recoveries": 1,
+      "repeatIndex": 1,
+      "reply": "Сейчас нормально, если считать нормальным то, что мы ещё живы и у нас есть цель. Только ты скажи прямо — ты идёшь на миссию или просто хочешь поболтать перед тем, как всё рухнет? Честно, мне нужно знать, куда двигаться дальше.",
+      "think_enabled": true,
+      "think_origin": "global",
+      "think_reasons": [
+        "global_always"
+      ],
+      "think_requested": true,
+      "think_score": 10,
+      "thinking_in_turn": false,
+      "tokens_per_second": 21.71765247546156,
+      "tool_calls": [],
+      "total_ms": 34329,
+      "truncated": false,
+      "ttft_ms": 34329
+    },
+    "auto": {
+      "cancel_requested": false,
+      "cancelled": false,
+      "clarification": false,
+      "generated_tokens": 94,
+      "id": "S01",
+      "mode": "auto",
+      "prompt_tokens": 601,
+      "recoveries": 0,
+      "repeatIndex": 1,
+      "reply": "Нормально, если под «нормально» понимать то, что мы ещё живы и у нас есть хотя бы пять минут до того, как кто-нибудь из этих гнилых корпораций решит пострелять в нашу сторону. Ты куда пропал? Я уже собиралась пойти на рынок за новыми винтами для своего «железа», но без тебя туда не пойду — там только пыль и дым.",
+      "think_enabled": false,
+      "think_origin": "automatic",
+      "think_reasons": [],
+      "think_requested": false,
+      "think_score": 0,
+      "thinking_in_turn": false,
+      "tokens_per_second": 22.08262142329073,
+      "tool_calls": [],
+      "total_ms": 8825,
+      "truncated": false,
+      "ttft_ms": 4568
+    }
+  },
+  "decision": "auto accepted by pre-agreed G1-G5; limitations documented",
+  "limitations": [
+    "S07/S08/B01-B04 are correct in meaning but verbose/spelled-out and fail strict exact",
+    "C07 arithmetic wrong in all modes (202/164/276/180 instead of 178)",
+    "C01/B07 are routed to clarification by RequestIntent before ThinkingPolicy",
+    "three repeats excluded because Ollama restarted during the series"
+  ]
+}

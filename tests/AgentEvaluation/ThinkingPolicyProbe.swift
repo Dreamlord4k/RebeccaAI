@@ -83,6 +83,22 @@ private actor FixtureLinks: DesktopLinkPort {
     func openedURLs() -> [String] { urls }
 }
 
+private actor FixtureFiles: FileSearchPort {
+    let root: String
+    init(root: String) { self.root = root }
+    func findFiles(query: String, limit: Int) async throws -> FileSearchResult {
+        let needle = query.lowercased()
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []
+        let paths = files.filter { $0.lowercased().contains(needle) }
+            .prefix(max(1, limit)).map { root + "/" + $0 }
+        return FileSearchResult(paths: Array(paths), truncated: false)
+    }
+}
+
+private struct BlockedTool: Error, LocalizedError {
+    var errorDescription: String? { "Инструмент недоступен в приёмочном probe." }
+}
+
 private struct SafeRunner: ToolInvoking {
     let runner: ToolRunner
     let root: String
@@ -97,13 +113,13 @@ private struct SafeRunner: ToolInvoking {
             case "read_text", "list_directory":
                 guard case let .string(path)? = arguments["path"],
                       URL(fileURLWithPath: path).standardizedFileURL.path.hasPrefix(root + "/") else {
-                    throw ToolRunnerError.denied
+                    throw BlockedTool()
                 }
                 value = try await runner.invoke(name: name, arguments: arguments, source: source, context: context)
-            case "system_stats", "top_processes", "open_app_named", "open_site":
+            case "find_files", "system_stats", "top_processes", "open_app_named", "open_site":
                 value = try await runner.invoke(name: name, arguments: arguments, source: source, context: context)
             default:
-                throw ToolRunnerError.denied
+                throw BlockedTool()
             }
             await log.finish(index, ok: true)
             return value
@@ -200,7 +216,10 @@ struct ThinkingPolicyProbe {
         let existing = resume ? existingKeys(output) : []
         var modes = [modeArgument]
         if modeArgument == "mixed" { modes = ["fast", "thinking", "auto"] }
-        let selectedRows = cold ? Array(rows.prefix(1)) : rows
+        let requestedIDs = ProcessInfo.processInfo.environment["REBECCAI_THINKING_IDS"]?
+            .split(separator: ",").map(String.init) ?? []
+        let baseRows = requestedIDs.isEmpty ? rows : rows.filter { requestedIDs.contains($0.id) }
+        let selectedRows = cold ? Array(baseRows.prefix(1)) : baseRows
         for row in selectedRows {
             for mode in modes {
                 let key = "\(row.id):\(mode)"
@@ -287,11 +306,13 @@ struct ThinkingPolicyProbe {
         let system = FixtureSystem()
         let apps = FixtureApps()
         let links = FixtureLinks()
+        let files = FixtureFiles(root: temporary.path)
         let log = CallLog()
         let runner = ToolRunner(registry: .builtins, approver: DenyApprover(), audit: NoopAudit())
         let safeRunner = SafeRunner(runner: runner, root: temporary.path, log: log)
         let loop = ToolLoop(model: model, runner: safeRunner)
-        let context = ToolContext(system: system, desktopLinks: links, applicationTargets: apps)
+        let context = ToolContext(system: system, files: files, desktopLinks: links,
+                                  applicationTargets: apps)
         let capture = Capture()
         let started = Date()
         var result: ToolLoopResult?

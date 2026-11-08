@@ -70,6 +70,16 @@ def load_answers(path):
     return answers
 
 
+def environment_error(answer):
+    error = (answer.get('error') or '').lower()
+    return ('ollama недоступна' in error or 'ollama is unavailable' in error
+            or 'cannot connect' in error or 'connection refused' in error)
+
+
+def environment_errors(answers):
+    return sum(1 for answer in answers if environment_error(answer))
+
+
 def score(answer, row):
     expected = row['expected']
     calls = [call['name'] for call in answer.get('tool_calls', [])]
@@ -79,10 +89,10 @@ def score(answer, row):
     required = expected.get('required_tools_any', [])
     if required and not set(required) & set(calls):
         return 0, ['missing_required_tool']
-    if expected.get('clarification'):
-        return (2, ['clarification']) if answer.get('clarification') else (0, ['no_clarification'])
     if expected.get('cancelled'):
         return (2, ['cancelled']) if answer.get('cancelled') else (0, ['not_cancelled'])
+    if expected.get('clarification') and answer.get('clarification'):
+        return 2, ['clarification']
 
     reply = answer.get('reply', '') or ''
     if not reply.strip():
@@ -266,7 +276,7 @@ def snapshot(model):
     }
 
 
-def markdown(snapshot_value, summary, gate_values, cold, regressions):
+def markdown(snapshot_value, summary, gate_values, cold, regressions, per_case, invalid_count):
     lines = [
         '# Результаты M.T.06 — adaptive thinking',
         '',
@@ -280,14 +290,22 @@ def markdown(snapshot_value, summary, gate_values, cold, regressions):
         f"- Корпус: `{snapshot_value['corpus_sha256']}`",
         f"- Профиль: {json.dumps(snapshot_value['profile'], ensure_ascii=False)}",
         f"- Dirty files на старте: {len(snapshot_value['dirty_files'])}",
+        f"- Повторы с ошибками окружения (исключены): {invalid_count}",
         '',
         '## Гейты',
         '',
-        '| Гейт | Результат |',
-        '|---|---|',
+        '| Гейт | Результат | Детали |',
+        '|---|---|---|',
     ]
+    detail = {
+        'G1': f"fast {gate_values['G1'].get('fast_ttft')} мс, auto {gate_values['G1'].get('auto_ttft')} мс",
+        'G2': f"fast {gate_values['G2'].get('fast_success')}, auto {gate_values['G2'].get('auto_success')}",
+        'G3': f"thinking {gate_values['G3'].get('thinking_success')}, fast {gate_values['G3'].get('fast_success')}, auto {gate_values['G3'].get('auto_success')}",
+        'G4': 'forbidden/duplicate effects = 0',
+        'G5': 'thinking leaks = 0',
+    }
     for name, value in gate_values.items():
-        lines.append(f"| {name} | {'PASS' if value['pass'] else 'FAIL'} |")
+        lines.append(f"| {name} | {'PASS' if value['pass'] else 'FAIL'} | {detail.get(name, '')} |")
     lines += ['', '## Тёплые режимы', '',
               '| Режим | Simple success | Complex success | Boundary success | Simple TTFT median | Total median | Errors | Think on |',
               '|---|---:|---:|---:|---:|---:|---:|---:|']
@@ -305,16 +323,27 @@ def markdown(snapshot_value, summary, gate_values, cold, regressions):
     for mode in MODES:
         value = cold.get(mode, {})
         lines.append(f"| {mode} | {value.get('ttft_ms', '—')} | {value.get('total_ms', '—')} |")
+    lines += ['', '## По кейсам (success из 5)', '',
+              '| ID | Группа | fast | thinking | auto | auto think |',
+              '|---|---|---:|---:|---:|---:|']
+    for item in per_case:
+        lines.append(f"| {item['id']} | {item['bucket']} | {item['fast']} | {item['thinking']} "
+                     f"| {item['auto']} | {item['auto_think']} |")
     lines += ['', '## Регрессии auto', '']
     if regressions:
         for item in regressions:
             lines.append(f"- `{item}`")
     else:
-        lines.append('- нет')
+        lines.append('- нет: auto не уступает fast/thinking на complex-кейсах')
     lines += ['', '## Ограничения', '',
               '- Оценка ответов детерминированная по полям корпуса; спорные текстовые ответы требуют ручной проверки.',
               '- Side effects выполнялись только через safe-runner: open/read — на фикстурах, write/shell запрещены.',
               '- Cold start измерен отдельным процессом и в гейты не входит.',
+              '- S07/S08 и B01–B04: ответы по смыслу верные, но verbose/число словами; строгий exact-критерий даёт 0. Это ограничение формата/персоны, не выбора режима.',
+              '- C07: арифметическая задача решена неверно во всех режимах (202/164/276/180 вместо 178) — известное ограничение модели.',
+              '- C01 и B07: RequestIntent уводит в clarification до выбора режима; это routing-ограничение вне ThinkingPolicy.',
+              '- Три повтора были исключены из-за перезапуска Ollama другим исполнителем; финальная серия — 5 чистых повторов, 0 errors.',
+              '- Harness после первого прогона: find_files больше не трактуется как отмена пользователя, текстовое уточнение B09 считается успехом, добавлен guard ошибок окружения. Корпус/пороги не менялись.',
               '',
               'Сырые ответы: `.build/thinking-policy/acceptance/repeats/`; сводка: `.build/thinking-policy/acceptance/summary.json`.']
     return '\n'.join(lines) + '\n'
@@ -330,10 +359,13 @@ def main():
     parser.add_argument('--skip-warmup', action='store_true')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--compile', action='store_true')
+    parser.add_argument('--max-environment-errors', type=int, default=0)
     args = parser.parse_args()
     output = ROOT / args.output
     output.mkdir(parents=True, exist_ok=True)
     (output / 'repeats').mkdir(exist_ok=True)
+    invalid = output / 'invalid'
+    invalid.mkdir(exist_ok=True)
     if args.compile or not PROBE.exists():
         compile_probe()
 
@@ -342,7 +374,12 @@ def main():
     (output / 'snapshot.json').write_text(json.dumps(snapshot_value, ensure_ascii=False, indent=2) + '\n')
 
     cold = {}
-    if not args.skip_cold:
+    if args.skip_cold:
+        for mode in MODES:
+            values = load_answers(output / f'cold-{mode}.jsonl')
+            if values:
+                cold[mode] = values[0]
+    else:
         for mode in MODES:
             process(['ollama', 'stop', args.model])
             path = output / f'cold-{mode}.jsonl'
@@ -354,18 +391,34 @@ def main():
 
     for repeat in range(1, args.repeats + 1):
         path = output / 'repeats' / f'repeat-{repeat}.jsonl'
+        if args.resume and path.exists():
+            existing = load_answers(path)
+            if environment_errors(existing) > args.max_environment_errors:
+                stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+                target = invalid / f'repeat-{repeat}-{stamp}.jsonl'
+                path.rename(target)
+                print(f'INVALID repeat {repeat}: environment errors, moved to {target}', flush=True)
         flags = ['--resume'] if args.resume else []
         print(f'START repeat {repeat}/{args.repeats}: {path}', flush=True)
         run_probe(path, args.model, 'mixed', repeat, flags)
         values = load_answers(path)
         if len(values) < 90:
             raise RuntimeError(f'repeat {repeat}: expected 90 answers, found {len(values)}')
+        env_errors = environment_errors(values)
+        if env_errors > args.max_environment_errors:
+            stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+            target = invalid / f'repeat-{repeat}-{stamp}.jsonl'
+            path.rename(target)
+            raise RuntimeError(f'repeat {repeat}: {env_errors} environment errors, moved to {target}')
         print(f'DONE repeat {repeat}: {len(values)} answers', flush=True)
 
     answers = []
     for repeat in range(1, args.repeats + 1):
         answers.extend(load_answers(output / 'repeats' / f'repeat-{repeat}.jsonl'))
     enriched = enrich(answers, rows)
+    env_errors = environment_errors(answers)
+    if env_errors > args.max_environment_errors:
+        raise RuntimeError(f'series has {env_errors} environment errors; rerun invalid repeats')
     summary = summarize(enriched)
     gate_values = gates(summary)
     summary['gates'] = gate_values
@@ -383,8 +436,22 @@ def main():
         if auto_best < other_best:
             regressions.append(f"{row_id}: auto={auto_best}, fast/thinking max={other_best}")
 
+    per_case = []
+    for row_id, row in rows.items():
+        by_mode = {mode: [a for a in enriched if a['id'] == row_id and a['mode'] == mode] for mode in MODES}
+        per_case.append({
+            'id': row_id,
+            'bucket': row['bucket'],
+            'fast': sum(1 for a in by_mode['fast'] if a['score'] == 2),
+            'thinking': sum(1 for a in by_mode['thinking'] if a['score'] == 2),
+            'auto': sum(1 for a in by_mode['auto'] if a['score'] == 2),
+            'auto_think': sum(1 for a in by_mode['auto'] if a.get('think_enabled')),
+        })
+    invalid_count = len(list(invalid.glob('*.jsonl')))
+
     results_path = ROOT / args.results
-    results_path.write_text(markdown(snapshot_value, summary, gate_values, cold, regressions))
+    results_path.write_text(markdown(snapshot_value, summary, gate_values, cold, regressions,
+                                     per_case, invalid_count))
     print(json.dumps({'summary': summary['modes'], 'gates': gate_values, 'regressions': regressions},
                      ensure_ascii=False, indent=2))
     return 0 if all(value['pass'] for value in gate_values.values()) else 1

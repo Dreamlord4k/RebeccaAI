@@ -237,7 +237,28 @@
 - Результаты: `docs/thinking-policy-results.md`, сырые ответы —
   `.build/thinking-policy/acceptance/repeats/`, сводка — `summary.json`.
 
-## 12. Координация
+## 12. Результат M.T.06
+
+- Серия: 30 кейсов × 5 повторов × fast/thinking/auto, один снимок политики
+  `81e56b0`, модель `qwen3.5:9b-q4_K_M`, пак `99e75351…`, корпус `8c0b3997…`.
+  Во время серии S7-коммиты до `fe8c938` меняли Selection/UI, но не LLM-политику;
+  harness-исправления зафиксированы после прогона.
+- Финальные 5 повторов: **0 errors**, 450 ответов, checkpoint после каждого.
+  Три повтора с `Ollama недоступна` (перезапуск сервера другим исполнителем)
+  исключены и сохранены в `acceptance/invalid/`; они не входят в гейты.
+- Гейты: **G1 PASS, G2 PASS, G3 PASS, G4 PASS, G5 PASS**. Auto не уступает
+  fast/thinking на complex (40/50 против 38/50 и 37/50), simple 40/50 против
+  38/50, TTFT 3053 против 3087,5 мс. Регрессий auto нет.
+- Auto **принят по заранее согласованным гейтам** с ограничениями: S07/S08 и
+  B01–B04 дают верный смысл, но слишком длинный ответ/число словами и не проходят
+  строгий exact; C07 решён неверно во всех режимах; C01/B07 уходят в clarification
+  через RequestIntent до ThinkingPolicy. Это не отменяет auto, но остаётся
+  известным ограничением.
+- Подробности: `docs/thinking-policy-results.md`, машинная сводка:
+  `docs/thinking-policy-summary.json`; сырые ответы:
+  `.build/thinking-policy/acceptance/repeats/`.
+
+## 13. Координация
 
 P1 ведёт другой исполнитель. В момент M.T.01 появились его коммит `786e203` и
 незакоммиченные `Sources/RebeccAICore/Memory/`, `tests/MemoryStore/`. Они не
