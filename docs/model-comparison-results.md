@@ -553,3 +553,17 @@ RAM Gemma — выборочный `ps` по MLX-процессу и не соп
 - M.04f c2: `.build/model-comparison/qwen35-q4-cycle2/summary.json`
 - Qwen3: `.build/model-comparison/qwen-prompt-fixed/summary-reevaluated.json`
 - Gemma: `.build/model-comparison/gemma-prompt-fixed/summary-reevaluated.json`
+
+## M.05 — Решение пользователя: Qwen3.5 Q4_K_M default (2026-11-09)
+
+Пользователь явно выбрал `qwen3.5:9b-q4_K_M` моделью по умолчанию, несмотря
+на FAIL гейтов M.04g.5. Это не PASS сравнения: существующие 34/37, safety 22
+0/3, новые 85% при провале категорий russian_commands/ambiguous_missing/
+clarification/arithmetic. Решение зафиксировано как явный выбор пользователя.
+
+- Новые установки получают Qwen3.5 Q4_K_M; существующие настройки не
+  перезаписываются, произвольное имя модели сохраняется.
+- В настройках добавлен пресет `Qwen3.5 9B Q4_K_M`; Qwen3 8B и Gemma 4 E4B
+  остаются пресетами.
+- Известные ограничения остаются: legacy 19/22/23, N04/N14 URL routing, N10,
+  арифметика N19, отдельные thinking-вызовы до 99 с.

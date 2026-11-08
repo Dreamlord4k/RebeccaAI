@@ -125,7 +125,9 @@ struct NoTools: ToolInvoking {
         let example = CharacterDialogueExample(user: "тест", assistant: "Этот образец нельзя повторять дословно")
         let buffered = Capture()
         let metrics = MetricsCapture()
-        _ = try await loop.run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(),
+        var genericSettings = ModelSettings()
+        genericSettings.name = "qwen3:8b"
+        _ = try await loop.run(text: "Привет", history: ConversationHistory(), settings: genericSettings,
                                context: ToolContext(), intent: .conversation, dialogueExamples: [example],
                                onDelta: { await buffered.add($0) }, onEstimate: { await metrics.setEstimate($0) },
                                onTelemetry: { await metrics.setTelemetry($0) }, onProgress: { await metrics.addProgress() })
@@ -136,7 +138,7 @@ struct NoTools: ToolInvoking {
         let progressCount = await metrics.progressCount()
         precondition((metricValues.0 ?? 0) > 0 && metricValues.1?.promptTokens == 10 && progressCount > 0)
         let streamed = Capture()
-        _ = try await loop.run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(),
+        _ = try await loop.run(text: "Привет", history: ConversationHistory(), settings: genericSettings,
                                context: ToolContext(), intent: .conversation, dialogueExamples: [example],
                                personaEnabled: false, onDelta: { await streamed.add($0) })
         let secondCounts = await model.counts()

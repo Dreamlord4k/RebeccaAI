@@ -61,6 +61,10 @@ struct SettingsForm: View {
                         model.draft.model.name = "gemma4:e4b"
                         model.topP = "0.95"; model.topK = "64"; model.thinkingMode = .auto
                     }
+                    Button("Qwen3.5 9B Q4_K_M") {
+                        model.draft.model.name = "qwen3.5:9b-q4_K_M"
+                        model.topP = "0.95"; model.topK = "20"; model.thinkingMode = .auto
+                    }
                     Button("Qwen3 8B") {
                         model.draft.model.name = "qwen3:8b"
                         model.topP = "0.95"; model.topK = "20"; model.thinkingMode = .auto

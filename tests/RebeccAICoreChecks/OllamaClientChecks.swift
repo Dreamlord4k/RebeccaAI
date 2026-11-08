@@ -43,7 +43,7 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let options = body?["options"] as? [String: Any]
     let customBody = customRequest?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     let customOptions = customBody?["options"] as? [String: Any]
-    let payload = request?.url?.absoluteString == "http://127.0.0.1:11434/api/chat" && body?["model"] as? String == "qwen3:8b"
+    let payload = request?.url?.absoluteString == "http://127.0.0.1:11434/api/chat" && body?["model"] as? String == "qwen3.5:9b-q4_K_M"
         && body?["think"] as? Bool == false && body?["stream"] as? Bool == false
         && body?["keep_alive"] as? String == "300s" && options?["num_ctx"] as? Int == 8192
     let imageMessage = OllamaMessage(role: "user", content: "Смотри", images: [Data([1, 2, 3])], hasAttachments: true)

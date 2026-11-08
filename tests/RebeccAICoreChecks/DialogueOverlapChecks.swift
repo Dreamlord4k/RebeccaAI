@@ -19,11 +19,13 @@ func dialogueOverlapChecks() async -> [(String, Bool)] {
     let copied = "Смотри, как неоновые огни сияют над нашим городом сегодня вечером!"
     let fresh = "Город сегодня будто светится изнутри. Пойдём прогуляемся?"
     let runner = NoTools(), model = OverlapModel([copied, fresh])
-    let result = try? await ToolLoop(model: model, runner: runner).run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(), dialogueExamples: [reference])
+    var genericSettings = ModelSettings()
+    genericSettings.name = "qwen3:8b"
+    let result = try? await ToolLoop(model: model, runner: runner).run(text: "Привет", history: ConversationHistory(), settings: genericSettings, context: ToolContext(), dialogueExamples: [reference])
     let requests = await model.requests, calls = await runner.count
     let repeated = OverlapModel([copied, copied])
     var rejected = false
-    do { _ = try await ToolLoop(model: repeated, runner: runner).run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(), dialogueExamples: [reference]) }
+    do { _ = try await ToolLoop(model: repeated, runner: runner).run(text: "Привет", history: ConversationHistory(), settings: genericSettings, context: ToolContext(), dialogueExamples: [reference]) }
     catch ToolLoopError.repeatedDialogueExample { rejected = true } catch {}
     let attempts = await repeated.requests.count
     return [

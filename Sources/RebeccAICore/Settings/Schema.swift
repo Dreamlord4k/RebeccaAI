@@ -120,7 +120,7 @@ public enum ThinkingMode: String, Codable, CaseIterable, Hashable, Sendable {
 }
 
 public struct ModelSettings: Codable, Equatable, Sendable {
-    public var name = "qwen3:8b"
+    public var name = "qwen3.5:9b-q4_K_M"
     public var temperature = 0.4
     public var chatTemperature = 0.7
     public var actionTemperature = 0.1

@@ -25,8 +25,10 @@ func thinkingPolicyChecks() async -> [(String, Bool)] {
         attachments: [ChatAttachment(kind: .image, displayName: "x.png", mimeType: "image/png", byteCount: 1)])
     let capture = ThinkingCapture()
     let loop = ToolLoop(model: capture, runner: AttachmentNoRunnerForThinking())
-    _ = try? await loop.run(text: "Привет", history: history, settings: ModelSettings(), context: ToolContext())
-    _ = try? await loop.run(text: "Сколько будет 2+2?", history: history, settings: ModelSettings(), context: ToolContext())
+    var genericSettings = ModelSettings()
+    genericSettings.name = "qwen3:8b"
+    _ = try? await loop.run(text: "Привет", history: history, settings: genericSettings, context: ToolContext())
+    _ = try? await loop.run(text: "Сколько будет 2+2?", history: history, settings: genericSettings, context: ToolContext())
     let flags = await capture.flags
     return [
         ("thinking simple greeting is off", !short.enabled && short.score < 0),
