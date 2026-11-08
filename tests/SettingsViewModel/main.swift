@@ -48,6 +48,40 @@ struct SettingsViewModelChecks {
         precondition(untouched.userNames == ["Сэм", "Солнышко"] && failureModel.addressMigrationPending)
         precondition(failureModel.message.contains("Не удалось перенести"))
         print("PASS: failed migration retains legacy settings")
+
+        // S7.02: the save path canonicalizes, validates and blocks a conflicting
+        // hotkey without touching the stored file.
+        let hotkeyFile = root.appendingPathComponent("hotkey-settings.json")
+        try JSONEncoder().encode(Settings()).write(to: hotkeyFile)
+        let hotkeyModel = SettingsViewModel(storeFile: hotkeyFile, autoLoad: false)
+        await hotkeyModel.load()
+        hotkeyModel.draft.hotkeys.clipboard = "⌃⌥K"
+        hotkeyModel.validateHotkey = { _ in nil }
+        await hotkeyModel.save()
+        var hotkeySaved = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: hotkeyFile))
+        precondition(hotkeySaved.hotkeys.clipboard == "Control+Option+K" && hotkeySaved.hotkeys.enabled)
+
+        hotkeyModel.draft.hotkeys.clipboard = "Control+Option+L"
+        hotkeyModel.validateHotkey = { _ in "Комбинация занята." }
+        await hotkeyModel.save()
+        let afterRejected = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: hotkeyFile))
+        precondition(hotkeyModel.errors.contains("hotkeys.clipboard"))
+        precondition(hotkeyModel.message == "Комбинация занята.")
+        precondition(afterRejected.hotkeys.clipboard == "Control+Option+K")
+
+        hotkeyModel.validateHotkey = nil
+        hotkeyModel.draft.hotkeys.clipboard = "T"
+        await hotkeyModel.save()
+        let afterInvalid = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: hotkeyFile))
+        precondition(hotkeyModel.errors.contains("hotkeys.clipboard"))
+        precondition(afterInvalid.hotkeys.clipboard == "Control+Option+K")
+
+        hotkeyModel.draft.hotkeys.enabled = false
+        hotkeyModel.draft.hotkeys.clipboard = ""
+        await hotkeyModel.save()
+        hotkeySaved = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: hotkeyFile))
+        precondition(!hotkeySaved.hotkeys.enabled && hotkeySaved.hotkeys.clipboard.isEmpty)
+        print("PASS: hotkey save canonicalizes and rejects invalid/conflicting combinations")
         print("PASS: settings apply after load and aliases with equals survive editing")
     }
 }

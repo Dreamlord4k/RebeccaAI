@@ -19,6 +19,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var statusItem: NSStatusItem?
     private let settings = SettingsViewModel(autoLoad: false)
     private let tools = ToolServices()
+    private let hotkeys = GlobalHotkeyController()
     private lazy var chat = ChatViewModel(services: tools)
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
@@ -42,6 +43,13 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         settings.onApplied = { [weak self] settings in
             self?.tools.settings = settings
             self?.applyWindowSettings(settings)
+            self?.hotkeys.apply(settings.hotkeys)
+        }
+        settings.validateHotkey = { [weak self] settings in
+            self?.hotkeys.validate(settings)
+        }
+        hotkeys.onStatusChange = { [weak self] text in
+            self?.settings.hotkeyStatus = text
         }
         chat.saveSiteAlias = { [weak self] name, url in
             guard let self else { throw SettingsStoreError.loadRequired }
@@ -154,6 +162,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        hotkeys.stop()
         mascotInteraction?.stop()
         mascotMotion?.stop()
         stressMonitor.stop()

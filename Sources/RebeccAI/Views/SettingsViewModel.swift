@@ -13,6 +13,9 @@ struct AliasEntry: Identifiable, Equatable {
 @MainActor
 final class SettingsViewModel: ObservableObject {
     var onApplied: ((Settings) -> Void)?
+    /// Set by the app layer; returns a user-facing reason when Carbon cannot
+    /// register the combination. Validation must not change the active hotkey.
+    var validateHotkey: ((HotkeySettings) -> String?)?
     @Published var draft = Settings()
     @Published var aliasEntries: [AliasEntry] = []
     @Published var chatTemperature = "0.7"
@@ -33,6 +36,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var userNames = ""
     @Published var addressMigrationPending = true
     @Published var fullscreenAccess = FullscreenAccess.isTrusted
+    @Published var hotkeyStatus = "Не зарегистрирована."
     @Published var errors: [String] = []
     @Published var modelMessage = ""
     @Published var journalMessage = ""
@@ -197,7 +201,15 @@ final class SettingsViewModel: ObservableObject {
         }
         candidate = candidate.normalized()
         errors += candidate.validationErrors()
-        guard errors.isEmpty else { message = "Исправьте выделенные поля."; return }
+        var hotkeyValidationMessage: String?
+        if errors.isEmpty, let reason = validateHotkey?(candidate.hotkeys) {
+            errors.append("hotkeys.clipboard")
+            hotkeyValidationMessage = reason
+        }
+        guard errors.isEmpty else {
+            message = hotkeyValidationMessage ?? "Исправьте выделенные поля."
+            return
+        }
         busy = true
         defer { busy = false }
         do {

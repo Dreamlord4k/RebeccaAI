@@ -15,8 +15,10 @@ let race = CommandLine.arguments.contains("--race")
 let switchFocus = CommandLine.arguments.contains("--switch")
 let selectAll = CommandLine.arguments.contains("--select-all")
 let focusPage = CommandLine.arguments.contains("--focus-page")
-let postOnly = CommandLine.arguments.count == 2
-let hasTextArgs = !postOnly && !selectAll && CommandLine.arguments.count >= 4
+let combo2 = CommandLine.arguments.contains("--combo2")
+let hasTextArgs = !selectAll && CommandLine.arguments.count >= 4
+    && !CommandLine.arguments[2].hasPrefix("--")
+let postOnly = !hasTextArgs && !selectAll
 if !postOnly && !selectAll && !hasTextArgs {
     FileHandle.standardError.write(Data("usage: SelectionFixture <bundleID> <text> <substring>\n".utf8))
     exit(2)
@@ -108,13 +110,14 @@ if selectAll {
     up?.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.3)
 }
-let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_T), keyDown: true)
-down?.flags = [.maskCommand, .maskAlternate]
-let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_T), keyDown: false)
-up?.flags = [.maskCommand, .maskAlternate]
+let hotkeyKey = combo2 ? CGKeyCode(kVK_ANSI_K) : CGKeyCode(kVK_ANSI_T)
+let hotkeyFlags: CGEventFlags = combo2 ? [.maskControl, .maskAlternate] : [.maskCommand, .maskAlternate]
+let down = CGEvent(keyboardEventSource: source, virtualKey: hotkeyKey, keyDown: true)
+down?.flags = hotkeyFlags
+let up = CGEvent(keyboardEventSource: source, virtualKey: hotkeyKey, keyDown: false)
+up?.flags = hotkeyFlags
 down?.post(tap: .cghidEventTap)
 up?.post(tap: .cghidEventTap)
-
 if switchFocus {
     Thread.sleep(forTimeInterval: 0.05)
     let process = Process()

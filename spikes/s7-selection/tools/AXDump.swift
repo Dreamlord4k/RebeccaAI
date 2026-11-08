@@ -5,6 +5,25 @@ import AppKit
 // usage: AXDump <bundleID> [--print-selected]
 
 let printSelected = CommandLine.arguments.contains("--print-selected")
+let printTexts = CommandLine.arguments.contains("--texts")
+let printAll = CommandLine.arguments.contains("--all")
+let pressLabel: String? = {
+    guard let index = CommandLine.arguments.firstIndex(of: "--press"),
+          index + 1 < CommandLine.arguments.count else { return nil }
+    return CommandLine.arguments[index + 1]
+}()
+let pressRole: String? = {
+    guard let index = CommandLine.arguments.firstIndex(of: "--press-role"),
+          index + 1 < CommandLine.arguments.count else { return nil }
+    return CommandLine.arguments[index + 1]
+}()
+let setText: String? = {
+    guard let index = CommandLine.arguments.firstIndex(of: "--set-text"),
+          index + 1 < CommandLine.arguments.count else { return nil }
+    return CommandLine.arguments[index + 1]
+}()
+var pressed = false
+var textWasSet = false
 var longestSelected = ""
 
 let bundleID = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "com.apple.Safari"
@@ -44,6 +63,31 @@ func walk(_ element: AXUIElement, depth: Int) {
     let value = stringAttribute(element, kAXValueAttribute)
     let selected = stringAttribute(element, kAXSelectedTextAttribute)
     if let selected, selected.count > longestSelected.count { longestSelected = selected }
+    if printTexts, role == "AXStaticText", let value = stringAttribute(element, kAXValueAttribute) {
+        print("TEXT: \(value)")
+    }
+    if printAll {
+        let title = stringAttribute(element, kAXTitleAttribute) ?? ""
+        let description = stringAttribute(element, kAXDescriptionAttribute) ?? ""
+        let value = stringAttribute(element, kAXValueAttribute) ?? ""
+        print("ALL d=\(depth) role=\(role) title=\(title) desc=\(description) value=\(value.prefix(80))")
+    }
+    if let pressLabel, !pressed, role == "AXButton",
+       stringAttribute(element, kAXDescriptionAttribute) == pressLabel {
+        let status = AXUIElementPerformAction(element, kAXPressAction as CFString)
+        print("PRESS \(pressLabel) status=\(status)")
+        pressed = true
+    }
+    if let pressRole, !pressed, role == pressRole {
+        let status = AXUIElementPerformAction(element, kAXPressAction as CFString)
+        print("PRESS-ROLE \(pressRole) status=\(status)")
+        pressed = true
+    }
+    if let setText, !textWasSet, role == "AXTextField" {
+        let status = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, setText as CFTypeRef)
+        print("SET-TEXT \(setText) status=\(status)")
+        textWasSet = true
+    }
     let range = rangeAttribute(element, kAXSelectedTextRangeAttribute)
     let interesting = selected != nil || range != nil || settable(element, kAXSelectedTextRangeAttribute)
     if interesting {

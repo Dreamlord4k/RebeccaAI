@@ -47,11 +47,15 @@ Fixtures: `fixtures/english.txt`, `russian.txt`, `injection.txt`, `long.txt`,
 - `SelectionFixture <bundleID> <fullText> <selectedText>` fills a text element
   through Accessibility and posts ⌥⌘T. Flags: `--race` injects a user copy,
   `--switch` moves focus to Finder, `--select-all` sends Cmd+A (optionally with
-  `--focus-page`, which sends F6 first) before the hotkey.
+  `--focus-page`, which sends F6 first) before the hotkey, `--combo2` sends
+  Ctrl+Option+K instead of ⌥⌘T.
+- `SendKeys <text> [--select-all]` types into the focused control of the
+  frontmost app (used for settings-form checks).
 - `AXSelect <bundleID> <start> <length>` selects a range in the largest AX element
   that accepts `AXSelectedTextRange` (works for Preview PDF text) and prints the
   expected/selected SHA-256.
-- `AXDump <bundleID> [--print-selected]` lists elements exposing selection/range.
+- `AXDump <bundleID> [--print-selected|--texts|--all|--press <label>|--press-role <role>|--set-text <value>]`
+  lists elements and can press/change test controls.
 - `ClipboardFixture write|check` creates a rich clipboard (plain text, RTF,
   custom binary type) and prints type/size/SHA-256 fingerprints.
 

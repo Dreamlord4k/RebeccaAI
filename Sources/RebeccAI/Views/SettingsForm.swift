@@ -158,11 +158,14 @@ struct SettingsForm: View {
             }
             }
             if selection == .system { Section(header: Text("Система").font(typography.header(16)).foregroundStyle(theme.primary)) {
-                TextField("Горячая клавиша буфера (S7, пока не активна)", text: $model.draft.hotkeys.clipboard)
-                    .interfaceField(theme).disabled(true)
-                Text("Регистрация горячей клавиши появится в S7; сейчас значение только сохраняется.")
+                Toggle("Перевод выделения по горячей клавише", isOn: $model.draft.hotkeys.enabled)
+                TextField("Комбинация, например ⌥⌘T", text: $model.draft.hotkeys.clipboard)
+                    .interfaceField(theme).disabled(!model.draft.hotkeys.enabled)
+                Text(model.hotkeyStatus)
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
-                error("hotkeys.clipboard", "Укажите сочетание длиной до 100 символов.")
+                Text("Изменения применяются после сохранения. Комбинация срабатывает в другом приложении, не забирая фокус.")
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                error("hotkeys.clipboard", "Нужна комбинация с ⌘, ⌥ или ⌃, например ⌥⌘T.")
                 Toggle("Экономить энергию на батарее", isOn: $model.draft.energy.enabled)
                 Toggle("Разрешать команды чтения без подтверждения", isOn: $model.draft.allowReadOnlyShellWithoutConfirmation)
                 Text("Только строго ограниченные команды ls, ps, df и mdfind; остальные требуют подтверждения.")

@@ -62,7 +62,12 @@ public struct Settings: Codable, Equatable, Sendable {
         if !(1...32768).contains(model.numPredictAction) { errors.append("model.numPredictAction") }
         if let topP = model.topP, (!topP.isFinite || !(0...1).contains(topP)) { errors.append("model.topP") }
         if let topK = model.topK, !(1...200).contains(topK) { errors.append("model.topK") }
-        if hotkeys.clipboard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hotkeys.clipboard.count > 100 {
+        if hotkeys.enabled {
+            let raw = hotkeys.clipboard.trimmingCharacters(in: .whitespacesAndNewlines)
+            if raw.isEmpty || raw.count > 100 || (try? HotkeyShortcut.parse(raw)) == nil {
+                errors.append("hotkeys.clipboard")
+            }
+        } else if hotkeys.clipboard.count > 100 {
             errors.append("hotkeys.clipboard")
         }
         return errors
@@ -72,6 +77,10 @@ public struct Settings: Codable, Equatable, Sendable {
         var result = self
         var seen = Set<String>()
         result.quiet.bundleIds = quiet.bundleIds.filter { seen.insert($0).inserted }
+        result.hotkeys.clipboard = hotkeys.clipboard.trimmingCharacters(in: .whitespacesAndNewlines)
+        if hotkeys.enabled, let shortcut = try? HotkeyShortcut.parse(result.hotkeys.clipboard) {
+            result.hotkeys.clipboard = shortcut.canonical
+        }
         if let names = userNames {
             var unique = Set<String>()
             result.userNames = names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -184,8 +193,33 @@ public struct ModelSettings: Codable, Equatable, Sendable {
 }
 
 public struct HotkeySettings: Codable, Equatable, Sendable {
-    public var clipboard = "CommandOrControl+Shift+Space"
+    public static let defaultClipboard = "Option+Command+T"
+    /// Legacy placeholder from the disabled S7 field; it was never registered.
+    static let legacyPlaceholder = "CommandOrControl+Shift+Space"
+
+    public var clipboard = defaultClipboard
+    public var enabled = true
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case clipboard, enabled }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let hadEnabled = values.contains(.enabled)
+        let raw = try values.decodeIfPresent(String.self, forKey: .clipboard) ?? Self.defaultClipboard
+        enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        if !hadEnabled && raw == Self.legacyPlaceholder {
+            clipboard = Self.defaultClipboard
+        } else {
+            clipboard = raw
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(clipboard, forKey: .clipboard)
+        try values.encode(enabled, forKey: .enabled)
+    }
 }
 
 public struct EnergySettings: Codable, Equatable, Sendable {
