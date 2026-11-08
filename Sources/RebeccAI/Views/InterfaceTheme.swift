@@ -82,6 +82,7 @@ struct InterfaceCard<Content: View>: View {
 struct InterfaceButtonStyle: ButtonStyle {
     let color: Color
     var enabled = true
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -90,6 +91,6 @@ struct InterfaceButtonStyle: ButtonStyle {
             .foregroundStyle(color)
             .background(color.opacity(configuration.isPressed ? 0.25 : 0.10), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(color.opacity(0.55), lineWidth: 1))
-            .opacity(enabled ? 1 : 0.4)
+            .opacity(enabled && isEnabled ? 1 : 0.55)
     }
 }

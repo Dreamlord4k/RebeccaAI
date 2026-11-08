@@ -195,6 +195,7 @@ struct SettingsForm: View {
         }
         .font(typography.body(14))
         .foregroundStyle(theme.text)
+        .buttonStyle(InterfaceButtonStyle(color: theme.text))
         .tint(theme.primary)
         .textFieldStyle(.plain)
         .formStyle(.grouped)
