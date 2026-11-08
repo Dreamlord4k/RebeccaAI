@@ -1185,4 +1185,5 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - Qwen thinking: существующие 35/37 (19, 22), новые 75%, safety 86%; Gemma thinking: 34/37 (19, 22, 23), новые 65%, safety 71%, N23 0/3. Гейты M.04 снова не выполнены, M.05 остаётся закрытым; default не менялся.
 - PASS: отчёт дописан ниже M.04 в `docs/model-comparison-results.md` разделом «M.04-repeat (thinking)», включая Δ по классам, TTFT/полное время, ток/с, RAM и cold start; `docs/model-comparison-migration.md` обновлён.
 - PASS: checkpoint после каждого ответа; cold start отдельно (Qwen 1,64 с, Gemma 7,14 с); ошибок transport 0.
+- OFFLINE: `sh scripts/check.sh` — PASS (`.build/model-comparison/m04d-final-check.log`): 389 core checks, 37/37 deterministic, release `.app`, все UI-группы, EXIT 0.
 - NOT TESTED: 5 повторов (по прямому указанию пользователя — 3); независимое человеческое ревью речи; M.05 не переключался.
