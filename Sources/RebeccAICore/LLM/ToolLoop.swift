@@ -279,6 +279,7 @@ public struct ToolLoop: Sendable {
                     intent: RequestIntent? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
                     attachments: [ChatAttachment] = [],
+                    thinkingOverride: ThinkingMode? = nil,
                     onThinking: (@Sendable (ThinkingDecision) async -> Void)? = nil,
                     onDelta: (@Sendable (String) async -> Void)? = nil,
                     onEstimate: (@Sendable (Int) async -> Void)? = nil,
@@ -300,18 +301,10 @@ public struct ToolLoop: Sendable {
         profileSettings.temperature = chatRoute ? settings.chatTemperature : settings.actionTemperature
         profileSettings.contextTokens = budget.contextTokens
         profileSettings.numPredict = chatRoute ? budget.numPredictChat : budget.numPredictAction
-        let thinking: ThinkingDecision
-        if settings.capabilities?.isKnown != true {
-            thinking = ThinkingDecision(enabled: false, score: 0, reasons: ["capabilities_unknown"])
-        } else if settings.capabilities?.thinking != true {
-            thinking = ThinkingDecision(enabled: false, score: 0, reasons: ["model_without_thinking"])
-        } else if chatRoute {
-            thinking = ThinkingPolicy.isQwen35(settings.name)
-                ? ThinkingDecision(enabled: false, score: 0, reasons: ["qwen35_chat_fast"])
-                : ThinkingPolicy.decide(text: text, attachments: attachments, history: history, mode: settings.thinkingMode)
-        } else {
-            thinking = ThinkingDecision(enabled: true, score: 10, reasons: ["action_route"])
-        }
+        let thinking = ThinkingPolicy.decide(text: text, attachments: attachments, history: history,
+                                            mode: settings.thinkingMode,
+                                            override: thinkingOverride,
+                                            capabilities: settings.capabilities)
         profileSettings.think = thinking.enabled
         if let onThinking { await onThinking(thinking) }
         if route == .unclear { throw IntentChoiceRequired() }

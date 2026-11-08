@@ -17,36 +17,69 @@ private func thinkingCapabilities(_ model: String = "test", thinking: Bool = tru
                       audio: false, tools: true, contextTokens: contextTokens, version: "test")
 }
 
+private func decideKnown(_ text: String, mode: ThinkingMode = .auto,
+                         override: ThinkingMode? = nil,
+                         capabilities: ModelCapabilities? = nil) -> ThinkingDecision {
+    ThinkingPolicy.decide(text: text, mode: mode, override: override,
+                          capabilities: capabilities ?? thinkingCapabilities())
+}
+
 func thinkingPolicyChecks() async -> [(String, Bool)] {
-    let short = ThinkingPolicy.decide(text: "Привет")
-    let explicit = ThinkingPolicy.decide(text: "Подумай и сравни два подхода")
-    let math = ThinkingPolicy.decide(text: "Сколько будет 17 * 23?")
-    let why = ThinkingPolicy.decide(text: "Почему небо синее? Объясни подробно и сравни варианты.")
-    let code = ThinkingPolicy.decide(text: "В коде ошибка, помоги разобраться. Почему так?")
-    let fast = ThinkingPolicy.decide(text: "Быстро, как дела?")
-    let always = ThinkingPolicy.decide(text: "Привет", mode: .always)
-    let never = ThinkingPolicy.decide(text: "Подумай и объясни", mode: .never)
+    let short = decideKnown("Привет")
+    let explicit = decideKnown("Подумай и сравни два подхода")
+    let math = decideKnown("Сколько будет 17 * 23?")
+    let wordProblem = decideKnown("На складе было 240 деталей. Первая линия расходует 7 деталей в час, вторая — 5. Сначала 2 часа работала только первая, затем обе вместе ещё 4 часа. Сколько деталей осталось?")
+    let why = decideKnown("Почему небо синее? Объясни подробно и сравни варианты.")
+    let code = decideKnown("В коде ошибка, помоги разобраться. Почему так?")
+    let fast = decideKnown("Быстро, как дела?")
+    let always = decideKnown("Привет", mode: .always)
+    let never = decideKnown("Подумай и объясни", mode: .never)
     let history = ConversationHistory()
-    let withAttachment = ThinkingPolicy.decide(text: "Что здесь?",
-        attachments: [ChatAttachment(kind: .image, displayName: "x.png", mimeType: "image/png", byteCount: 1)])
+    let uiThink = decideKnown("Привет", override: .always)
+    let uiFast = decideKnown("Докажи, что сумма первых n нечётных чисел равна n².", override: .never)
+    let uiBeatsGlobal = decideKnown("Докажи, что сумма первых n нечётных чисел равна n².",
+                                    mode: .always, override: .never)
+    let globalBeatsText = decideKnown("Быстро, привет", mode: .always)
+    let globalNever = decideKnown("Подумай и докажи", mode: .never)
+    let unsupported = decideKnown("Подумай и объясни", override: .always,
+                                  capabilities: thinkingCapabilities("plain", thinking: false))
+    let unknown = ThinkingPolicy.decide(text: "Подумай и объясни", override: .always, capabilities: nil)
+
     let capture = ThinkingCapture()
     let loop = ToolLoop(model: capture, runner: AttachmentNoRunnerForThinking())
     var genericSettings = ModelSettings()
-    genericSettings.name = "qwen3:8b"
-    genericSettings.capabilities = thinkingCapabilities("qwen3:8b")
+    genericSettings.name = "custom-thinker"
+    genericSettings.capabilities = thinkingCapabilities("custom-thinker")
     _ = try? await loop.run(text: "Привет", history: history, settings: genericSettings, context: ToolContext())
-    _ = try? await loop.run(text: "Сколько будет 2+2?", history: history, settings: genericSettings, context: ToolContext())
+    _ = try? await loop.run(text: "Докажи, что сумма первых n нечётных чисел равна n².",
+                            history: history, settings: genericSettings, context: ToolContext())
     let flags = await capture.flags
+
+    let withRealAttachment = ThinkingPolicy.decide(
+        text: "Что здесь?",
+        attachments: [ChatAttachment(kind: .image, displayName: "x.png", mimeType: "image/png", byteCount: 1)],
+        capabilities: thinkingCapabilities()
+    )
+
     return [
-        ("thinking simple greeting is off", !short.enabled && short.score < 0),
-        ("thinking explicit request is on", explicit.enabled && explicit.reasons.contains("explicit_think")),
-        ("thinking math is on", math.enabled && math.reasons.contains("math")),
-        ("thinking why/explain is on", why.enabled),
-        ("thinking code/error is on", code.enabled),
-        ("thinking fast override is off", !fast.enabled && fast.reasons.contains("explicit_fast")),
-        ("thinking always/never modes", always.enabled && !never.enabled),
-        ("thinking attachments add score", withAttachment.score >= 1),
-        ("tool loop chat uses policy flags", flags.count == 2 && flags[0] == false && flags[1] == true),
+        ("simple greeting stays fast", !short.enabled && short.score == 0),
+        ("direct think request is on", explicit.enabled && explicit.reasons.contains("direct_think")
+            && explicit.origin == .textRequest),
+        ("simple arithmetic stays fast", !math.enabled && !math.reasons.contains("arithmetic_word_problem")),
+        ("word problem is thinking", wordProblem.enabled && wordProblem.reasons.contains("arithmetic_word_problem")),
+        ("why/compare is thinking", why.enabled),
+        ("code/error is thinking", code.enabled),
+        ("direct fast request is off", !fast.enabled && fast.reasons.contains("direct_fast")),
+        ("always/never modes", always.enabled && !never.enabled),
+        ("attachments do not add thinking", !withRealAttachment.enabled
+            && withRealAttachment.score == 0),
+        ("UI override beats global and auto", uiThink.enabled && uiThink.origin == .uiOverride
+            && !uiFast.enabled && !uiBeatsGlobal.enabled),
+        ("global mode beats automatic text request", globalBeatsText.enabled && !globalNever.enabled),
+        ("unsupported/unknown thinking is blocked visibly", !unsupported.enabled && unsupported.requested
+            && unsupported.reasons.contains("model_without_thinking")
+            && !unknown.enabled && unknown.reasons.contains("capabilities_unknown")),
+        ("tool loop payload follows the single policy", flags.count == 2 && flags[0] == false && flags[1] == true),
     ]
 }
 
@@ -79,7 +112,7 @@ func thinkingActionChecks() async -> [(String, Bool)] {
     _ = try? await loop.run(text: "Покажи три процесса по CPU", history: ConversationHistory(),
                             settings: settings, context: ToolContext(system: ThinkingSystem()))
     let flags = await model.flags
-    return [("action route forces thinking", flags.first == true)]
+    return [("simple action route stays fast", flags.first == false)]
 }
 
 private struct NoAuditForThinking: ToolAudit {
@@ -108,7 +141,7 @@ func qwen35ProfileChecks() async -> [(String, Bool)] {
     _ = try? await chatLoop.run(text: "Привет, как дела?", history: ConversationHistory(),
                                 settings: qwen, context: ToolContext())
     let chatSettings = await chatCapture.settingsSeen
-    let qwenChat = chatSettings.first?.think == false && chatSettings.first?.numPredict == qwen.numPredictChat
+    let qwenChat = chatSettings.first?.think == true && chatSettings.first?.numPredict == qwen.numPredictChat
 
     let actionCapture = ThinkingCapture()
     let actionLoop = ToolLoop(model: actionCapture,
@@ -119,7 +152,7 @@ func qwen35ProfileChecks() async -> [(String, Bool)] {
     _ = try? await actionLoop.run(text: "Покажи три процесса по CPU", history: ConversationHistory(),
                                   settings: qwenAction, context: ToolContext(system: ThinkingSystem()))
     let actionSettings = await actionCapture.settingsSeen
-    let qwenActionOK = actionSettings.first?.think == true && actionSettings.first?.numPredict == qwenAction.numPredictAction
+    let qwenActionOK = actionSettings.first?.think == false && actionSettings.first?.numPredict == qwenAction.numPredictAction
 
     let nonThinkingCapture = ThinkingCapture()
     let nonThinkingLoop = ToolLoop(model: nonThinkingCapture,
@@ -143,9 +176,9 @@ func qwen35ProfileChecks() async -> [(String, Bool)] {
         && budgetSettings.last?.numPredict == 4096 && budgetSettings.last?.think == false
 
     return [
-        ("Qwen3.5 chat forces think off and keeps chat budget", qwenChat),
-        ("Qwen3.5 action keeps think on and action budget", qwenActionOK),
-        ("unknown non-thinking model disables thinking", capabilityProbe),
+        ("global always is not canceled by the Qwen profile", qwenChat),
+        ("simple action stays fast with the action budget", qwenActionOK),
+        ("unsupported model disables thinking", capabilityProbe),
         ("truncated final answer retries once with 4096", budgetRetry),
     ]
 }

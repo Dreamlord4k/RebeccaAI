@@ -1,61 +1,101 @@
 import Foundation
 
+public enum ThinkingOrigin: String, Equatable, Sendable {
+    case uiOverride = "ui_override"
+    case global = "global"
+    case textRequest = "text_request"
+    case automatic = "automatic"
+    case capabilities = "capabilities"
+}
+
 public struct ThinkingDecision: Equatable, Sendable {
     public let enabled: Bool
+    /// What the user asked for before the capability gate. `requested` can be
+    /// true while `enabled` is false when the model cannot think.
+    public let requested: Bool
     public let score: Int
     public let reasons: [String]
-    public init(enabled: Bool, score: Int, reasons: [String]) {
-        self.enabled = enabled; self.score = score; self.reasons = reasons
+    public let origin: ThinkingOrigin
+
+    public init(enabled: Bool, score: Int, reasons: [String],
+                origin: ThinkingOrigin = .automatic, requested: Bool? = nil) {
+        self.enabled = enabled
+        self.requested = requested ?? enabled
+        self.score = score
+        self.reasons = reasons
+        self.origin = origin
     }
+
     public var summary: String {
-        "think=\(enabled ? "on" : "off") score=\(score) " + reasons.joined(separator: ", ")
+        "think=\(enabled ? "on" : "off") requested=\(requested ? "on" : "off") "
+            + "origin=\(origin.rawValue) score=\(score) " + reasons.joined(separator: ", ")
     }
 }
 
 public enum ThinkingPolicy {
+    /// Prompt-shaping profile only. Thinking support comes from
+    /// ModelCapabilities, never from this name check.
     public static func isQwen35(_ model: String) -> Bool {
         let value = model.lowercased()
         return value.contains("qwen3.5") || value.contains("qwen35")
     }
 
-    public static func decide(text: String, attachments: [ChatAttachment] = [], history: ConversationHistory = ConversationHistory(),
-                              mode: ThinkingMode = .auto) -> ThinkingDecision {
-        let lower = text.lowercased()
-        var score = 0
-        var reasons: [String] = []
-        if contains(lower, ["подумай", "подумать", "рассуди", "think step", "think carefully"]) {
-            score += 10; reasons.append("explicit_think")
-        }
-        if contains(lower, ["быстро", "без размышлен", "не думай", "quick", "no thinking"]) {
-            return ThinkingDecision(enabled: false, score: 0, reasons: ["explicit_fast"])
-        }
-        if mode == .always {
-            return ThinkingDecision(enabled: true, score: score, reasons: reasons + ["mode_always"])
-        }
-        if mode == .never {
-            return ThinkingDecision(enabled: false, score: score, reasons: reasons + ["mode_never"])
-        }
-        if text.range(of: #"\d\s*[+\-*/×÷]\s*\d|сколько будет|процент"#, options: .regularExpression) != nil {
-            score += 3; reasons.append("math")
-        }
-        if contains(lower, ["почему", "зачем", "как работает", "как сделать", "объясни", "why", "how does", "explain"]) {
-            score += 2; reasons.append("why_how")
-        }
-        if contains(lower, ["код", "ошибка", "баг", "исключен", "стек", "debug", "code", "error", "traceback"]) {
-            score += 2; reasons.append("code_error")
-        }
-        if contains(lower, ["сравни", "сравнить", "спланируй", "план", "compare", "plan", "спланируй"]) {
-            score += 3; reasons.append("compare_plan")
-        }
-        if text.count > 200 { score += 1; reasons.append("long") }
-        if contains(lower, ["затем", "после этого", "сначала", "и потом", "then"]) { score += 1; reasons.append("multi_step") }
-        if !attachments.isEmpty { score += 1; reasons.append("attachments") }
-        if !history.turns.isEmpty { score += 1; reasons.append("history") }
-        if score == 0 && text.count <= 40 && !text.contains("?") { score -= 4; reasons.append("short_greeting") }
-        return ThinkingDecision(enabled: score >= 3, score: score, reasons: reasons)
-    }
+    /// Single mode decision. Priority: message UI override -> global mode ->
+    /// automatic local analysis. Model capability is a separate hard gate.
+    public static func decide(text: String, attachments: [ChatAttachment] = [],
+                              history: ConversationHistory = ConversationHistory(),
+                              mode: ThinkingMode = .auto, override: ThinkingMode? = nil,
+                              capabilities: ModelCapabilities? = nil) -> ThinkingDecision {
+        // Attachments are data: they never add a thinking signal by themselves.
+        _ = attachments
+        let capability = capabilities ?? .unknown(model: "unspecified", reason: "not_provided")
 
-    private static func contains(_ text: String, _ needles: [String]) -> Bool {
-        needles.contains { text.contains($0) }
+        let requested: Bool
+        let origin: ThinkingOrigin
+        let reasons: [String]
+        let score: Int
+
+        if let override, override != .auto {
+            requested = override == .always
+            origin = .uiOverride
+            reasons = [requested ? "ui_override_think" : "ui_override_fast"]
+            score = requested ? 10 : -10
+        } else if mode == .always {
+            requested = true
+            origin = .global
+            reasons = ["global_always"]
+            score = 10
+        } else if mode == .never {
+            requested = false
+            origin = .global
+            reasons = ["global_never"]
+            score = -10
+        } else {
+            let previousUserText = history.turns.last?
+                .first(where: { $0.role == "user" })?.content
+            let signals = ThinkingSignals.evaluate(text: text, previousUserText: previousUserText)
+            if let direct = signals.direct {
+                requested = direct == .think
+                origin = .textRequest
+            } else {
+                requested = signals.score >= 3
+                origin = .automatic
+            }
+            reasons = signals.reasons
+            score = signals.score
+        }
+
+        if !capability.isKnown {
+            return ThinkingDecision(enabled: false, score: score,
+                                    reasons: reasons + ["capabilities_unknown"],
+                                    origin: .capabilities, requested: requested)
+        }
+        if !capability.thinking {
+            return ThinkingDecision(enabled: false, score: score,
+                                    reasons: reasons + ["model_without_thinking"],
+                                    origin: .capabilities, requested: requested)
+        }
+        return ThinkingDecision(enabled: requested, score: score, reasons: reasons,
+                                origin: origin, requested: requested)
     }
 }
