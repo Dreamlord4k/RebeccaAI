@@ -1,0 +1,42 @@
+import Foundation
+import RebeccAICore
+
+actor CaptureModel: OllamaStreaming {
+    var last: [OllamaMessage] = []
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        last = messages; return OllamaMessage(role: "assistant", content: "OK")
+    }
+    func streamChat(messages: [OllamaMessage], settings: ModelSettings, onDelta: @escaping @Sendable (String) async -> Void) async throws -> OllamaMessage {
+        last = messages; await onDelta("OK"); return OllamaMessage(role: "assistant", content: "OK")
+    }
+}
+@main struct MemoryAwareModelChecks {
+    static func main() async throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memory-model-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = MemoryStore(file: root.appendingPathComponent("memory.json"))
+        let service = MemoryService(store: store)
+        let saved = try await service.remember(text: "предпочитаю краткие ответы", kind: .preference, scope: .global)
+        let model = CaptureModel()
+        let adapter = MemoryAwareModel(underlying: model, memory: service, currentText: "Привет")
+        let messages = [OllamaMessage(role: "system", content: "System rules"), OllamaMessage(role: "user", content: "Привет")]
+        let settings = ModelSettings()
+        _ = try await adapter.chat(messages: messages, tools: [], settings: settings)
+        var actual = await model.last
+        precondition(actual[0].content.contains(saved.text))
+        _ = try await adapter.streamChat(messages: messages, settings: settings, onDelta: { _ in })
+        actual = await model.last
+        precondition(actual[0].content.contains(saved.text))
+        try await service.forget(id: saved.id, revision: saved.revision)
+        _ = try await adapter.chat(messages: messages, tools: [], settings: settings)
+        actual = await model.last
+        precondition(!actual[0].content.contains(saved.text))
+        let another = try await service.remember(text: "другая запись", kind: .fact, scope: .global)
+        let snapshot = try await service.list()
+        try await service.setEnabled(false, revision: snapshot.revision)
+        _ = try await adapter.streamChat(messages: messages, settings: settings, onDelta: { _ in })
+        actual = await model.last
+        precondition(!actual[0].content.contains(another.text))
+        print("PASS: actual chat and stream requests include memory; forget and off affect next call")
+    }
+}

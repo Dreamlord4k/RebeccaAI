@@ -176,7 +176,9 @@ final class ToolServices: ObservableObject {
         let context = makeContext(options: options)
         do {
             onStatus("Обрабатываю запрос…")
-            let loop = ToolLoop(model: model, runner: ReportedToolRunner(runner: runner, report: onToolEvent))
+            let memory = MemoryService(store: MemoryStore(file: AppStoragePaths.file("memory.json")))
+            let memoryModel = MemoryAwareModel(underlying: model, memory: memory, currentText: text)
+            let loop = ToolLoop(model: memoryModel, runner: ReportedToolRunner(runner: runner, report: onToolEvent))
             let style = speechStyle
             let guidance = conversationGuidance
             let examples = dialogueExamples
