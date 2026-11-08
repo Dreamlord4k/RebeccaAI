@@ -7,17 +7,23 @@ public struct MemoryChatBridge: Sendable {
 
     public func respond(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
         guard let intent = MemoryIntent.parse(text) else { return nil }
+        if case .clarifyTopic = intent {
+            return ToolLoopResult.memoryReply(userText: text, reply: "Укажи тему и запись, например: «Запомни по теме Swift: использую SwiftUI».")
+        }
+        if case .clarifyPreference = intent {
+            return ToolLoopResult.memoryReply(userText: text, reply: "Укажи предпочтение после двоеточия.")
+        }
         if hasAttachments {
             return ToolLoopResult.memoryReply(userText: text, reply: "Чтобы сохранить или изменить память, отправь просьбу отдельным сообщением без вложений.")
         }
         let tool: String
         switch intent {
-        case .remember, .address: tool = "memory_save"
+        case .remember, .rememberTopic, .rememberPreference, .address: tool = "memory_save"
         case .forget: tool = "memory_forget"
         case .change: tool = "memory_update"
         case .show: tool = "memory_list"
         case .clear: tool = "memory_clear"
-        case .editRecord, .forgetRecord, .setEnabled: throw MemoryToolError.unauthorized
+        case .clarifyTopic, .clarifyPreference, .editRecord, .forgetRecord, .setEnabled: throw MemoryToolError.unauthorized
         }
         let revision: Int? = if case .clear = intent { try await memory.list().revision } else { nil }
         let context = ToolContext(memory: memory, memoryIntent: intent, memoryExpectedRevision: revision)
@@ -31,11 +37,11 @@ public struct MemoryChatBridge: Sendable {
         }
         let reply: String
         switch intent {
-        case .remember, .address: reply = "Запомнила."
+        case .remember, .rememberTopic, .rememberPreference, .address: reply = "Запомнила."
         case .change: reply = "Изменила запись."
         case .forget: reply = "Забыла запись. Текст предыдущей переписки остаётся; начни новый чат, чтобы исключить его из контекста."
         case .clear: reply = "Очистила память. Текст предыдущей переписки остаётся; начни новый чат, чтобы исключить его из контекста."
-        case .editRecord, .forgetRecord, .setEnabled: throw MemoryToolError.unauthorized
+        case .clarifyTopic, .clarifyPreference, .editRecord, .forgetRecord, .setEnabled: throw MemoryToolError.unauthorized
         case .show:
             guard case let .array(records) = result else { throw MemoryToolError.unavailable }
             let lines = records.compactMap { value -> String? in

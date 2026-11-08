@@ -4,6 +4,9 @@ import Foundation
     static func main() {
         let cases: [(String, MemoryIntent?)] = [
             ("Запомни, что я люблю чай", .remember("что я люблю чай")),
+            ("Запомни по теме Swift: использую SwiftUI", .rememberTopic(topic: "Swift", text: "использую SwiftUI")),
+            ("Запомни по теме Swift использую SwiftUI", .clarifyTopic),
+            ("Запомни предпочтение: отвечай коротко", .rememberPreference("отвечай коротко")),
             ("Теперь называй меня Сэм", .address("Сэм")),
             ("Забудь чай", .forget("чай")),
             ("Измени чай на кофе", .change(old: "чай", new: "кофе")),

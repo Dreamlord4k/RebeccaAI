@@ -4,6 +4,10 @@ import Foundation
 /// This is a conservative authorization boundary, not an LLM classifier.
 public enum MemoryIntent: Equatable, Sendable {
     case remember(String)
+    case rememberTopic(topic: String, text: String)
+    case rememberPreference(String)
+    case clarifyTopic
+    case clarifyPreference
     case address(String)
     case show
     case forget(String)
@@ -24,6 +28,19 @@ public enum MemoryIntent: Equatable, Sendable {
             let old = String(text[text.index(text.startIndex, offsetBy: 7)..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
             let new = String(text[range.upperBound...]).trimmingCharacters(in: .whitespaces)
             if !old.isEmpty && !new.isEmpty { return .change(old: old, new: new) }
+        }
+        for prefix in ["запомни по теме ", "запомни для темы "] where lower.hasPrefix(prefix) {
+            let start = text.index(text.startIndex, offsetBy: prefix.count)
+            guard let colon = text[start...].firstIndex(of: ":") else { return .clarifyTopic }
+            let topic = String(text[start..<colon]).trimmingCharacters(in: .whitespaces)
+            let value = String(text[text.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+            guard !topic.isEmpty && !value.isEmpty else { return .clarifyTopic }
+            return .rememberTopic(topic: topic, text: value)
+        }
+        let preferencePrefix = "запомни предпочтение:"
+        if lower.hasPrefix(preferencePrefix) {
+            let value = String(text.dropFirst(preferencePrefix.count)).trimmingCharacters(in: .whitespaces)
+            return value.isEmpty ? .clarifyPreference : .rememberPreference(value)
         }
         let forms: [(String, (String) -> MemoryIntent)] = [
             ("запомни", MemoryIntent.remember),

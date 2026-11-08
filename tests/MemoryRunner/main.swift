@@ -102,6 +102,16 @@ actor Audit: ToolAudit {
             precondition(error.reason.contains("проверь"))
             print("PASS: timed-out action requires checking memory before retry")
         }
+        let topical = try await bridge.respond(text: "Запомни по теме Swift: использую SwiftUI", hasAttachments: false)
+        precondition(topical?.reply == "Запомнила.")
+        let topicalSnapshot = try await service.list()
+        precondition(topicalSnapshot.records.contains { $0.text == "использую SwiftUI" && $0.scope == .topic("Swift") })
+        let matched = MemoryPrompt.block(snapshot: topicalSnapshot, userText: "Вопрос про Swift")
+        let unrelated = MemoryPrompt.block(snapshot: topicalSnapshot, userText: "Вопрос про Kotlin")
+        precondition(matched?.contains("использую SwiftUI") == true && unrelated?.contains("использую SwiftUI") != true)
+        let clarification = try await bridge.respond(text: "Запомни по теме Swift использую SwiftUI", hasAttachments: false)
+        precondition(clarification?.reply.contains("Укажи тему") == true)
+        print("PASS: explicitly scoped memory is saved and selected only for its topic")
         let beforeClear = try await service.list()
         let confirmedRunner = ToolRunner(registry: registry, approver: AllowApproval(), audit: MemoryAudit(downstream: audit))
         _ = try await confirmedRunner.invoke(name: "memory_clear", arguments: [:], source: .userSelection,

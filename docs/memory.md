@@ -29,3 +29,7 @@ Migrate the existing `userNames` values to address preferences without inferring
 ## Acceptance fixtures
 
 `tests/MemoryContract/cases.json` records pre-implementation cases and expected observable outcomes. P1.02–P1.07 turn these into executable checks against actual storage, runner authorization and generated requests; the fixture list alone is not proof of behavior. Include tests for permission failure, malformed/future schema, stale updates and two simultaneous writers; inspect disk and the actual prompt rather than model wording. Live tests save each result immediately. A full offline run occurs once at the end of P1.
+
+## Direct command forms
+
+The first implementation accepts direct single-line commands. Examples: `Запомни я люблю чай`, `Запомни предпочтение: отвечай кратко`, `Запомни по теме Swift: использую SwiftUI`, `Называй меня Сэм`, `Покажи память`, `Измени чай на кофе`, `Забудь кофе`, and `Забудь всё`. A topic must be explicitly separated by a colon; malformed topic requests ask for clarification rather than silently creating a global record. These forms execute through ToolRunner without requiring the model. Commands accompanied by attachments ask the user to send a separate request. Other phrasings have not been validated as memory commands and must not be advertised as supported.
