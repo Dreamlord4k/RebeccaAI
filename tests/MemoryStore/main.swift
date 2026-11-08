@@ -74,6 +74,19 @@ struct MemoryStoreChecks {
         try await first.remove(id: current.records[0].id, expectedRevision: current.records[0].revision)
         let forgotten = try await MemoryStore(file: file).load()
         check(forgotten.records.isEmpty, "forgotten record stays removed after reopening")
+        let service = MemoryService(store: first)
+        _ = try await service.remember(text: "Чай", kind: .fact, scope: .global)
+        _ = try await service.remember(text: "Чай", kind: .preference, scope: .global)
+        do {
+            _ = try await service.findUnique(text: "чай")
+            fatalError("ambiguous match accepted")
+        } catch MemoryServiceError.ambiguous { print("PASS: ambiguous record requires selection") }
+        let serviceSnapshot = try await service.list()
+        do {
+            try await service.clear(revision: serviceSnapshot.revision, confirmed: false)
+            fatalError("unconfirmed clear accepted")
+        } catch MemoryServiceError.confirmationRequired { print("PASS: clear requires confirmation") }
+        check(try await service.list().records.count == 2, "unconfirmed clear preserves entries")
         let bounded = MemoryStore(file: root.appendingPathComponent("bounded.json"))
         for index in 0..<200 {
             _ = try await bounded.save(kind: .fact, text: "record \(index)", scope: .global, source: .userRequest)

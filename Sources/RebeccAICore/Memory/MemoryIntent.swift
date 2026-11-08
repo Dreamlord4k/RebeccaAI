@@ -1,0 +1,40 @@
+import Foundation
+
+/// Recognizes only direct, unquoted commands in the current user message.
+/// This is a conservative authorization boundary, not an LLM classifier.
+public enum MemoryIntent: Equatable, Sendable {
+    case remember(String)
+    case address(String)
+    case show
+    case forget(String)
+    case change(old: String, new: String)
+    case clear
+
+    public static func parse(_ message: String) -> MemoryIntent? {
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains(where: \.isNewline) else { return nil }
+        let lower = text.lowercased()
+        if ["покажи сохранённое", "покажи сохраненное", "покажи память", "что ты запомнила", "что ты помнишь", "что ты обо мне помнишь"].contains(lower.trimmingCharacters(in: CharacterSet(charactersIn: "?!. "))) { return .show }
+        if ["забудь всё", "забудь все", "очисти память"].contains(lower.trimmingCharacters(in: CharacterSet(charactersIn: "!. "))) { return .clear }
+        if lower.hasPrefix("измени "), let range = text.range(of: " на ", options: .caseInsensitive),
+           range.lowerBound > text.index(text.startIndex, offsetBy: 7) {
+            let old = String(text[text.index(text.startIndex, offsetBy: 7)..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+            let new = String(text[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+            if !old.isEmpty && !new.isEmpty { return .change(old: old, new: new) }
+        }
+        let forms: [(String, (String) -> MemoryIntent)] = [
+            ("запомни", MemoryIntent.remember),
+            ("теперь называй меня", MemoryIntent.address),
+            ("называй меня", MemoryIntent.address),
+            ("забудь", MemoryIntent.forget),
+        ]
+        for (prefix, create) in forms where lower.hasPrefix(prefix) {
+            let boundary = text.index(text.startIndex, offsetBy: prefix.count)
+            guard boundary < text.endIndex, text[boundary].isWhitespace || text[boundary] == "," || text[boundary] == ":" else { continue }
+            let payload = String(text[boundary...]).trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",:")))
+            guard !payload.isEmpty else { return nil }
+            return create(payload)
+        }
+        return nil
+    }
+}

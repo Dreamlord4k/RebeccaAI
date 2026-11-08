@@ -54,7 +54,7 @@ final class ToolServices: ObservableObject {
         self.approvals = approvals
         let registry = ToolRegistry.builtins
         registryDiagnostics = registry.diagnostics
-        runner = ToolRunner(registry: registry, approver: approvals, audit: log,
+        runner = ToolRunner(registry: registry, approver: approvals, audit: MemoryAudit(downstream: log),
                             auditFailure: { succeeded, error in await warnings.record(succeeded: succeeded, error: error) })
         Task { await refresh() }
     }
@@ -241,4 +241,13 @@ private actor AuditWarnings {
     private var warning: (succeeded: Bool, error: String)?
     func record(succeeded: Bool, error: String) { warning = (succeeded, error) }
     func take() -> (succeeded: Bool, error: String)? { defer { warning = nil }; return warning }
+}
+
+extension ToolServices {
+    func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
+        let memory = MemoryService(store: MemoryStore(file: AppStoragePaths.file("memory.json")))
+        let result = try await MemoryChatBridge(runner: runner, memory: memory).respond(text: text, hasAttachments: hasAttachments)
+        await collectAuditWarning()
+        return result
+    }
 }

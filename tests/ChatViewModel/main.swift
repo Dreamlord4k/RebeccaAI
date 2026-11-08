@@ -25,6 +25,11 @@ enum ChoiceTestError: Error { case save }
     var delayedChoiceFailure = false
     var selectResult: ToolValue = .object(["status": .string("launched"), "name": .string("Test")])
     var receivedAttachments: [ChatAttachment] = []
+    var simulateMemory = false
+    func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
+        guard simulateMemory, MemoryIntent.parse(text) != nil, !hasAttachments else { return nil }
+        return ToolLoopResult.memoryReply(userText: text, reply: "Запомнила.")
+    }
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
               attachments: [ChatAttachment] = [],
@@ -213,6 +218,13 @@ enum ChoiceTestError: Error { case save }
         precondition(services.receivedAttachments.map(\.id) == [attachment.id])
         chat.newChat()
         precondition(chat.attachments.isEmpty && chat.attachmentError == nil)
+        let beforeMemory = services.invocations
+        services.simulateMemory = true
+        chat.input = "Запомни чай"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(services.invocations == beforeMemory && chat.lines.contains { $0.role == "Ответ" && $0.text == "Запомнила." })
+        print("PASS: memory request is routed without a model")
         print("PASS: selected-result history, partial stream, cancellation, attachments and safe retry")
     }
 }

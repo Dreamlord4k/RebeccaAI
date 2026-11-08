@@ -110,29 +110,32 @@ public struct ToolContext: Sendable {
     public let browserHistory: (any BrowserHistoryPort)?
     public let resultOrigins: [ToolResultOrigin]
     public let writeScope: WriteScope?
+    public let memory: MemoryService?
+    public let memoryIntent: MemoryIntent?
+    public let memoryExpectedRevision: Int?
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil, resultOrigins: [ToolResultOrigin] = [], writeScope: WriteScope? = nil) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory; self.resultOrigins = resultOrigins; self.writeScope = writeScope
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil, resultOrigins: [ToolResultOrigin] = [], writeScope: WriteScope? = nil, memory: MemoryService? = nil, memoryIntent: MemoryIntent? = nil, memoryExpectedRevision: Int? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory; self.resultOrigins = resultOrigins; self.writeScope = writeScope; self.memory = memory; self.memoryIntent = memoryIntent; self.memoryExpectedRevision = memoryExpectedRevision
     }
 
     public func restrictingVault(to boundary: FileTarget) -> ToolContext {
         ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
                     siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: boundary, toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins, writeScope: writeScope)
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: boundary, toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins, writeScope: writeScope, memory: memory, memoryIntent: memoryIntent, memoryExpectedRevision: memoryExpectedRevision)
     }
 
     public func withResultOrigins(_ origins: [ToolResultOrigin]) -> ToolContext {
         ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
                     siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
                     shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: origins, writeScope: writeScope)
+                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: origins, writeScope: writeScope, memory: memory, memoryIntent: memoryIntent, memoryExpectedRevision: memoryExpectedRevision)
     }
 
     public func withWriteScope(_ scope: WriteScope?) -> ToolContext {
         ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
                     siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
                     shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins, writeScope: scope)
+                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins, writeScope: scope, memory: memory, memoryIntent: memoryIntent, memoryExpectedRevision: memoryExpectedRevision)
     }
 }
 

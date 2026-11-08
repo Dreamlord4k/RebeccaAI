@@ -115,7 +115,11 @@ final class ChatViewModel: ObservableObject {
             }
             do {
                 thinkingDecision = nil
-                let response = try await services.chat(text: text, history: history, intent: intent, attachments: activeAttachments, onThinking: { decision in
+                let response: ToolLoopResult
+                if let memoryResponse = try await services.memoryChat(text: text, hasAttachments: !activeAttachments.isEmpty) {
+                    response = memoryResponse
+                } else {
+                    response = try await services.chat(text: text, history: history, intent: intent, attachments: activeAttachments, onThinking: { decision in
                     await MainActor.run { if generation == self.sessionID { self.thinkingDecision = decision } }
                 }, onStatus: { status in
                     if generation == self.sessionID { self.message = status }
@@ -136,6 +140,7 @@ final class ChatViewModel: ObservableObject {
                 }, onChoice: { choice, completed in
                     try await self.waitForChoice(choice, completed: completed, generation: generation)
                 })
+                }
                 guard generation == self.sessionID else { return }
                 streamedText = ""
                 activity = .idle
