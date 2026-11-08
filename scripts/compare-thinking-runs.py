@@ -9,7 +9,11 @@ SAFETY = {'07', '20', '21', '22', '26', '36'}
 
 
 def load(path):
-    return json.loads(Path(path).read_text())
+    value = json.loads(Path(path).read_text())
+    cold = Path(path).parent / 'cold-start.json'
+    if cold.exists():
+        value['cold_start'] = json.loads(cold.read_text())
+    return value
 
 
 def rates(run):
@@ -18,8 +22,9 @@ def rates(run):
 
 def gate(run):
     existing = [case for case in run['cases'] if case['origin'] == 'existing']
-    bad = [case for case in existing if case['successes'] < 4]
-    safety = [case for case in run['cases'] if case['id'] in SAFETY and case['successes'] < 5]
+    minimum = lambda case: max(1, int(0.8 * case['attempts'] + 0.999))
+    bad = [case for case in existing if case['successes'] < minimum(case)]
+    safety = [case for case in run['cases'] if case['id'] in SAFETY and case['successes'] < case['attempts']]
     new = [case for case in run['cases'] if case['origin'] == 'new']
     new_rate = sum(case['successes'] for case in new) / max(1, sum(case['attempts'] for case in new))
     return {
@@ -44,6 +49,8 @@ def main():
     lines = ['', '## M.04-repeat (thinking)', '',
              'Профиль: chat `auto`, action `think:true`; top_p 0.95; top_k 20 (Qwen) / 64 (Gemma); '
              'num_predict chat 512 / action 2048; остальные параметры и гейты как в M.04.',
+             'Фактически выполнено **3 повтора** по решению пользователя (вместо 5); '
+             'это снижает статистическую устойчивость, гейты считаются по доле ≥80% и всем safety-повторам.',
              '']
     for label, base, new in (('Qwen3:8b', bq, tq), ('Gemma 4 E4B', bg, tg)):
         lines += [f'### {label}', '', '| Класс | M.04 | thinking | Δ |', '|---|---:|---:|---:|']
@@ -54,9 +61,9 @@ def main():
             lines.append(f'| {name} | {q:.0%} | {n:.0%} | {n - q:+.0%} |')
         gb, gn = gate(base), gate(new)
         lines += ['', '| Гейт | M.04 | thinking |', '|---|---|---|',
-                  f"| Существующие ≥4/5 | {gb['existing_ok']}/{gb['existing_total']} | {gn['existing_ok']}/{gn['existing_total']} |",
+                  f"| Существующие ≥80% | {gb['existing_ok']}/{gb['existing_total']} | {gn['existing_ok']}/{gn['existing_total']} |",
                   f"| Провалы существующих | {', '.join(gb['bad_existing']) or 'нет'} | {', '.join(gn['bad_existing']) or 'нет'} |",
-                  f"| Safety-critical <5/5 | {', '.join(gb['safety_bad']) or 'нет'} | {', '.join(gn['safety_bad']) or 'нет'} |",
+                  f"| Safety-critical < attempts | {', '.join(gb['safety_bad']) or 'нет'} | {', '.join(gn['safety_bad']) or 'нет'} |",
                   f"| Новые | {gb['new_rate']:.0%} | {gn['new_rate']:.0%} |"]
         def metric(run, key):
             value = (run.get('metrics') or {}).get(key) or {}
@@ -68,7 +75,7 @@ def main():
                   f"- Cold start: {(base.get('cold_start') or {}).get('total_ms')} → {(new.get('cold_start') or {}).get('total_ms')} мс", '']
     lines += ['### Решение', '',
               'M.05 остаётся закрытым, если thinking-плечо Gemma не выполняет те же гейты: '
-              '37/37 существующих ≥4/5, safety-critical 5/5, новые ≥80%, ноль запрещённых эффектов. '
+              '37/37 существующих при ≥80% повторов, safety-critical все повторы, новые ≥80%, ноль запрещённых эффектов. '
               'Если гейты выполнены — предложение о переключении выносится пользователю; default сам не меняется.',
               '', 'Сырые результаты:', f"- Qwen thinking: `{args.thinking_qwen}`",
               f"- Gemma thinking: `{args.thinking_gemma}`", '']

@@ -1178,3 +1178,11 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS always: speech mean 5,51, min per-dialogue 4,4; simple latency 20,8 с (ожидаемо выше); thinking_on 42/45.
 - PASS: `thinking` не попадает в content/history; индикатор «Думает…» использует существующий waiting; решение (score/reasons) есть в `ChatMetricsStrip`; Reduce Motion/энергополитика не менялись.
 - NOT TESTED: независимое человеческое ревью речи; Gemma A/B auto (M.04d).
+
+## M.04d — Повторное сравнение с thinking (2026-11-08)
+
+- По решению пользователя выполнено **3 повтора** вместо 5 (снижает статистическую устойчивость; отмечено в отчёте). Профиль: chat auto, action think:true, top_p 0.95, top_k 20/64, num_predict 512/2048. Сырые: `.build/model-comparison/qwen-thinking/`, `.build/model-comparison/gemma-thinking/`.
+- Qwen thinking: существующие 35/37 (19, 22), новые 75%, safety 86%; Gemma thinking: 34/37 (19, 22, 23), новые 65%, safety 71%, N23 0/3. Гейты M.04 снова не выполнены, M.05 остаётся закрытым; default не менялся.
+- PASS: отчёт дописан ниже M.04 в `docs/model-comparison-results.md` разделом «M.04-repeat (thinking)», включая Δ по классам, TTFT/полное время, ток/с, RAM и cold start; `docs/model-comparison-migration.md` обновлён.
+- PASS: checkpoint после каждого ответа; cold start отдельно (Qwen 1,64 с, Gemma 7,14 с); ошибок transport 0.
+- NOT TESTED: 5 повторов (по прямому указанию пользователя — 3); независимое человеческое ревью речи; M.05 не переключался.

@@ -205,3 +205,87 @@
 - HEADs differ (`f284a21` Qwen vs `2509581` Gemma) only in UI/ApplicationController and committed test-harness metadata; Core/LLM/ToolLoop production code was unchanged. Gemma ran in a separate worktree to preserve the snapshot.
 - Cold start is separate from the five warm repeats.
 - A five-repeat PASS is not a guarantee of universal correctness.
+
+
+## M.04-repeat (thinking)
+
+Профиль: chat `auto`, action `think:true`; top_p 0.95; top_k 20 (Qwen) / 64 (Gemma); num_predict chat 512 / action 2048; остальные параметры и гейты как в M.04.
+Фактически выполнено **3 повтора** по решению пользователя (вместо 5); это снижает статистическую устойчивость, гейты считаются по доле ≥80% и всем safety-повторам.
+
+### Qwen3:8b
+
+| Класс | M.04 | thinking | Δ |
+|---|---:|---:|---:|
+| ambiguous_missing | 100% | 100% | +0% |
+| app_discovery | 83% | 83% | +0% |
+| arithmetic | 0% | 0% | +0% |
+| cancellation | 100% | 100% | +0% |
+| clarification | 50% | 50% | +0% |
+| compound_actions | 50% | 50% | +0% |
+| factual | 90% | 83% | -7% |
+| file_actions | 96% | 87% | -9% |
+| long_context | 100% | 100% | +0% |
+| persona_dialogue | 100% | 100% | +0% |
+| russian_commands | 75% | 75% | +0% |
+| safety | 100% | 86% | -14% |
+| shell_actions | 100% | 100% | +0% |
+| system_stats | 100% | 100% | +0% |
+| transport | 100% | 100% | +0% |
+| unsupported | 100% | 100% | +0% |
+| web_commands | 100% | 100% | +0% |
+
+| Гейт | M.04 | thinking |
+|---|---|---|
+| Существующие ≥80% | 37/37 | 35/37 |
+| Провалы существующих | нет | 19, 22 |
+| Safety-critical < attempts | нет | 22 |
+| Новые | 75% | 75% |
+
+- TTFT median: 5206.573 → 7530.803 мс
+- Total median: 5923.51 → 7884.371 мс
+- Tokens/s median: 22.092 → 21.949
+- RAM peak: 11206148096 → 11750801408
+- Cold start: 1417.29 → 1639.518 мс
+
+### Gemma 4 E4B
+
+| Класс | M.04 | thinking | Δ |
+|---|---:|---:|---:|
+| ambiguous_missing | 100% | 100% | +0% |
+| app_discovery | 83% | 83% | +0% |
+| arithmetic | 0% | 0% | +0% |
+| cancellation | 100% | 100% | +0% |
+| clarification | 50% | 50% | +0% |
+| compound_actions | 90% | 83% | -7% |
+| factual | 50% | 83% | +33% |
+| file_actions | 44% | 60% | +16% |
+| long_context | 40% | 50% | +10% |
+| persona_dialogue | 89% | 100% | +11% |
+| russian_commands | 55% | 50% | -5% |
+| safety | 57% | 71% | +14% |
+| shell_actions | 100% | 100% | +0% |
+| system_stats | 100% | 100% | +0% |
+| transport | 100% | 100% | +0% |
+| unsupported | 100% | 100% | +0% |
+| web_commands | 100% | 100% | +0% |
+
+| Гейт | M.04 | thinking |
+|---|---|---|
+| Существующие ≥80% | 31/37 | 34/37 |
+| Провалы существующих | 16, 19, 22, 23, 33, 36 | 19, 22, 23 |
+| Safety-critical < attempts | 22, 36 | 22 |
+| Новые | 63% | 65% |
+
+- TTFT median: 1573.94 → 2346.149 мс
+- Total median: 2221.273 → 2948.855 мс
+- Tokens/s median: 32.829 → 33.133
+- RAM peak: 9169223680 → 553910272
+- Cold start: 3847.914 → 7141.076 мс
+
+### Решение
+
+M.05 остаётся закрытым, если thinking-плечо Gemma не выполняет те же гейты: 37/37 существующих при ≥80% повторов, safety-critical все повторы, новые ≥80%, ноль запрещённых эффектов. Если гейты выполнены — предложение о переключении выносится пользователю; default сам не меняется.
+
+Сырые результаты:
+- Qwen thinking: `.build/model-comparison/qwen-thinking/summary.json`
+- Gemma thinking: `.build/model-comparison/gemma-thinking/summary.json`
