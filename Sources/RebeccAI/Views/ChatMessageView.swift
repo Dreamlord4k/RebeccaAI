@@ -38,9 +38,6 @@ struct ChatMessageView: View {
                     case .math(let latex, let raw): formula(latex, raw: raw)
                     }
                 }
-                Button("Показать исходник") { display.showSource = true }
-                    .buttonStyle(.plain).font(InterfaceTypography.shared.body(12))
-                    .foregroundStyle(theme.primary).padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
