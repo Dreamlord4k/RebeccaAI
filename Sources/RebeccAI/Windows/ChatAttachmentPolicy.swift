@@ -2,8 +2,8 @@ import CoreGraphics
 
 enum ChatAttachmentPolicy {
     static let detachDistance: CGFloat = 40
-    static let snapEnterDistance: CGFloat = 96
-    static let snapExitDistance: CGFloat = 136
+    static let snapEnterMargin: CGFloat = 48
+    static let snapExitMargin: CGFloat = 80
     static let attachedSize = CGSize(width: 340, height: 480)
     static let detachedSize = CGSize(width: 680, height: 640)
 
@@ -27,10 +27,9 @@ enum ChatAttachmentPolicy {
         return CGRect(x: moved.minX, y: moved.maxY - size.height, width: size.width, height: size.height)
     }
 
-    static func isNearSlot(_ frame: CGRect, slot: CGRect, alreadyNear: Bool = false) -> Bool {
-        let left = hypot(frame.minX - slot.minX, frame.maxY - slot.maxY)
-        let right = hypot(frame.maxX - slot.maxX, frame.maxY - slot.maxY)
-        return min(left, right) <= (alreadyNear ? snapExitDistance : snapEnterDistance)
+    static func isNearSlot(_ point: CGPoint, slot: CGRect, alreadyNear: Bool = false) -> Bool {
+        let margin = alreadyNear ? snapExitMargin : snapEnterMargin
+        return slot.insetBy(dx: -margin, dy: -margin).contains(point)
     }
 
     static func clamped(_ frame: CGRect, to area: CGRect) -> CGRect {

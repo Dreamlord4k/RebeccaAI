@@ -230,7 +230,7 @@ final class MascotMenuController: NSObject {
             onPanelsChanged?()
             if let slot = attachmentFrame() {
                 let wasNear = nearSlot
-                nearSlot = ChatAttachmentPolicy.isNearSlot(frame, slot: slot, alreadyNear: wasNear)
+                nearSlot = ChatAttachmentPolicy.isNearSlot(point, slot: slot, alreadyNear: wasNear)
                 if nearSlot {
                     showGhost(at: slot)
                     if !wasNear { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
@@ -240,7 +240,8 @@ final class MascotMenuController: NSObject {
             }
         case .ended:
             dragStart = nil; dragFrame = nil
-            if nearSlot { attach() } else {
+            let canAttach = attachmentFrame().map { ChatAttachmentPolicy.isNearSlot(point, slot: $0, alreadyNear: nearSlot) } ?? false
+            if nearSlot && canAttach { attach() } else {
                 hideGhost()
                 let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? panel.screen ?? NSScreen.main
                 if let screen { panel.setFrame(ChatAttachmentPolicy.clamped(panel.frame, to: screen.visibleFrame), display: true) }
@@ -266,7 +267,7 @@ final class MascotMenuController: NSObject {
             window.ignoresMouseEvents = true; window.level = .floating
             window.collectionBehavior = mascot.collectionBehavior
             let color = InterfaceTheme(palette: services.characterPalette).primary
-            window.contentView = NSHostingView(rootView: CutCornerShape().stroke(color.opacity(0.8), lineWidth: 2).shadow(color: color.opacity(0.8), radius: 8))
+            window.contentView = NSHostingView(rootView: AttachmentGhost(color: color))
             ghost = window
         }
         ghost?.setFrame(frame, display: true)
@@ -312,6 +313,25 @@ final class MascotMenuController: NSObject {
     private func updateHitTesting(_ window: NSWindow, inset: CGFloat) {
         let point = window.convertPoint(fromScreen: NSEvent.mouseLocation)
         window.ignoresMouseEvents = !PanelPlacement.containsInteractivePoint(point, size: window.frame.size, inset: inset)
+    }
+}
+
+private struct AttachmentGhost: View {
+    let color: Color
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12)
+            .fill(color.opacity(0.10))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(color, lineWidth: 2))
+            .overlay(alignment: .top) {
+                Text("Отпусти, чтобы прикрепить")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(Color(red: 0.055, green: 0.07, blue: 0.11), in: RoundedRectangle(cornerRadius: 7))
+                    .padding(10)
+            }
+            .accessibilityHidden(true)
     }
 }
 
