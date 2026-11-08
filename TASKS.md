@@ -767,7 +767,7 @@ conventional commit. Делать по одной задаче в порядке
   M.04/M.04-repeat; явный PASS/FAIL по гейтам; Gemma и Qwen3 перемерены
   на одном и том же промпте.
 
- [ ] **M.04e — Qwen3.5-9B smoke: квантизация и режим thinking.**
+ [x] **M.04e — Qwen3.5-9B smoke: квантизация и режим thinking.**
   Скачать **GGUF Q4_K_M** (6,55 ГБ) и **GGUF Q6_K** (8,28 ГБ).
   MLX на этом этапе не использовать.
   `ollama show` для обоих: capabilities, template, renderer/parser,
