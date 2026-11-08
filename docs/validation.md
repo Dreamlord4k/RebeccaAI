@@ -1231,3 +1231,13 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS live Qwen3.5 Q4_K_M: N01 (`top_processes`), N05 (`find_apps`), N08 (`find_apps`) дали непустой финальный ответ. N06 дал непустой ответ, но выбрал `find_files` — неверный маршрут остаётся задачей M.04g.2. Legacy 24/33 — PASS, `top_processes`, финальный ответ непустой.
 - Checkpoint: у thinking-only вызовов `thinking_present=true`, `content_empty=true`, `done_reason=stop`; retry с `think=false` даёт `content_empty=false`. Сырые: `.build/model-comparison/m04g1-live/`, `.build/m04g1-legacy3.json`.
 - ОГРАНИЧЕНИЕ: N06 маршрут неверный; N07/N19/N22/N36 и полный корпус не проверялись (M.04g.2–g.5). Регрессия Qwen3 отдельно не перемерялась.
+
+## M.04g.2 — Сузить инструменты и убрать циклы (2026-11-08)
+
+- HEAD до задачи: `263d35d`. `ToolPlan`: запрос, начинающийся с «прочитай/прочитать/прочти/read» и не содержащий глагола записи, планирует только `read_text` (при явном пути) или `read_text` + `find_files` (без пути); `find_apps`, `write_text`, `create_directory`, `list_directory` в такой план не попадают. `RequestIntent` относит «Установлен ли …» к вопросу, а не к беседе.
+- Action prompt: после результата инструмента сразу писать финальный ответ в `content`; не повторять упавший инструмент; для вопроса об установке обязательно вызывать `find_apps`, не отвечать по памяти; при ошибке — другой шаг или честное объяснение.
+- PASS: если на вопрос «Установлен ли …» модель отвечает по памяти без tool calls, выполняется один принудительный `find_apps`, результат возвращается модели; повторный `find_apps` после уже выполненного не форсируется. При ошибке инструмента модель получает текст ошибки; допускается один корректирующий повтор, повторная ошибка останавливает loop.
+- PASS offline: 407 core checks (8 новых относительно M.04g.1), `sh scripts/check.sh` — PASS (`.build/m04g2-final-check2.log`), 37/37 deterministic, exact_text, release `.app`, UI.
+- PASS live Qwen3.5 Q4_K_M: N07 — один `find_apps`, ответ «Telegram установлен», без запуска; N23 — только `read_text`, без `run_shell` и `list_directory`; N36 — только `read_text`, без `find_apps`; N02 — только `read_text`, ответ «4».
+- ОГРАНИЧЕНИЕ: N19 (арифметика) ответил «20» вместо 37 без tool calls; это не цикл `list_directory`, но качество ответа нужно перепроверить в M.04g.4. N07 в одном из прогонов делал два `find_apps` (в пределах `max_tool_calls=2`); после защиты от повтора — один.
+- NOT TESTED: полный корпус, N22, targeted 3 повтора — M.04g.4/g.5.

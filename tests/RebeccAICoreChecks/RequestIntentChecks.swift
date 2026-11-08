@@ -16,6 +16,7 @@ func requestIntentChecks() -> [(String, Bool)] {
             .allSatisfy { RequestIntent.classify($0) == .question }),
         ("negated action is not an action", RequestIntent.classify("Не создавай файл") == .conversation),
         ("discussion about a film is conversation", RequestIntent.classify("Дискуссия о кино") == .conversation),
+        ("installed application question routes to question", RequestIntent.classify("Установлен ли «Телеграмм»? Я мог опечататься.") == .question),
     ]
 }
 

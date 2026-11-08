@@ -115,6 +115,26 @@ public struct ToolLoop: Sendable {
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    private static func applicationLookupSubject(_ text: String) -> String? {
+        if let range = text.range(of: #"[«"“]([^»"”]+)[»"”]"#, options: .regularExpression) {
+            let quoted = String(text[range])
+            let value = String(quoted.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !value.isEmpty { return value }
+        }
+        let lower = text.lowercased()
+        let markers = ["установлен ли ", "установлена ли ", "установлено ли ", "есть ли у меня ", "есть ли "]
+        for marker in markers {
+            guard let range = lower.range(of: marker) else { continue }
+            var value = String(text[range.upperBound...])
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            if value.lowercased().hasPrefix("приложение ") {
+                value = String(value.dropFirst("приложение ".count))
+            }
+            if !value.isEmpty { return value }
+        }
+        return nil
+    }
+
     private func localSystemAction(_ text: String) -> (String, [String: ToolValue])? {
         let lower = text.lowercased()
         guard !CommandVerb.containsOpening(text), !CommandVerb.startsWriting(text),
@@ -513,6 +533,8 @@ public struct ToolLoop: Sendable {
         var replanAttempts = 0
         var expandedReadTools: Set<String> = []
         var lastSystemResult: (name: String, value: ToolValue)?
+        var attemptedForcedLookup = false
+        var forcedLookupName: String?
         do {
         for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
@@ -526,6 +548,9 @@ public struct ToolLoop: Sendable {
                                                            availableTools: allowed,
                                                            guidance: personaEnabled ? conversationGuidance : nil)
             system += Self.attachmentNotice(attachments)
+            if let forcedLookupName {
+                system += "\nfind_apps was already called for \(forcedLookupName.debugDescription). Use that result; do not call find_apps again for this request."
+            }
             if let dailyPath {
                 system += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
                 if dailyWrite && writtenPaths.isEmpty { system += " Write the requested text to this note first, then you may open it." }
@@ -567,6 +592,35 @@ public struct ToolLoop: Sendable {
                     if case .needsClarification = WebsiteResolver.resolve(name, aliases: context.siteAliases) {
                         throw await WebsiteResolver.clarification(name: name, history: context.browserHistory)
                     }
+                }
+                if planned.contains("find_apps"), !attemptedForcedLookup, applicationLookup == nil,
+                   let subject = Self.applicationLookupSubject(text) {
+                    attemptedForcedLookup = true
+                    forcedLookupName = subject
+                    let callID = "forced-find-apps"
+                    turn.append(OllamaMessage(role: "assistant", content: "", toolCalls: [
+                        .init(id: callID, function: .init(name: "find_apps", arguments: ["name": .string(subject)]))
+                    ]))
+                    do {
+                        let value = try await runner.invoke(name: "find_apps", arguments: ["name": .string(subject)],
+                                                            source: .llm, context: context)
+                        let encoded = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+                        let bounded = AgentLimits.boundToolOutput(encoded)
+                        if bounded != encoded { outputTruncated = true }
+                        completed.append("find_apps — \(subject)")
+                        turn.append(OllamaMessage(role: "tool", content: bounded, toolName: "find_apps", toolCallID: callID))
+                    } catch {
+                        let failure: ToolValue = .object([
+                            "error": .boolean(true),
+                            "code": .string(String(describing: type(of: error))),
+                            "message": .string("Ошибка выполнения: \(error.localizedDescription)"),
+                            "next": .string("Не повторяй вызов; ответь честно об ошибке."),
+                        ])
+                        let encoded = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
+                        turn.append(OllamaMessage(role: "tool", content: AgentLimits.boundToolOutput(encoded),
+                                                  toolName: "find_apps", toolCallID: callID))
+                    }
+                    continue
                 }
                 if reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     if retriedForEmpty, let lastSystemResult {
@@ -627,12 +681,16 @@ public struct ToolLoop: Sendable {
                     let definition = registry.tools[call.function.name]?.definition
                     let readOnlyExpansion = route != .conversation && definition?.risk == .read
                     if readOnlyExpansion { expandedReadTools.insert(call.function.name) }
+                    let message = readOnlyExpansion
+                        ? "Функция \(call.function.name) добавлена как read-only в рамках текущего запроса. Повтори вызов без расширения прав."
+                        : "Функция \(call.function.name) не разрешена текущим запросом. Выбери другую доступную функцию или ответь без неё."
+                    if !readOnlyExpansion, let risk = definition?.risk, risk != .read {
+                        unresolved["disallowed:\(call.function.name)"] = message
+                    }
                     let failure: ToolValue = .object([
                         "error": .boolean(true),
                         "code": .string(readOnlyExpansion ? "read_tool_added" : "tool_unavailable"),
-                        "message": .string(readOnlyExpansion
-                            ? "Функция \(call.function.name) добавлена как read-only в рамках текущего запроса. Повтори вызов без расширения прав."
-                            : "Функция \(call.function.name) недоступна в текущем запросе. Выбери другую доступную функцию или ответь без неё."),
+                        "message": .string(message),
                         "next": .string("Не вызывай write или shell вне исходного плана.")
                     ])
                     let encoded = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
@@ -799,7 +857,7 @@ public struct ToolLoop: Sendable {
                     failures[call.function.name, default: 0] += 1
                     unresolved[failureKey] = error.localizedDescription
                     guard failures[call.function.name, default: 0] < AgentLimits.maxConsecutiveFailures else { throw ToolLoopError.repeatedFailure(call.function.name) }
-                    let failure: ToolValue = .object(["error": .boolean(true), "code": .string(String(describing: type(of: error))), "message": .string("Ошибка выполнения: \(error.localizedDescription)"), "next": .string("Проверь параметры и доступные инструменты; не повторяй без причины.")])
+                    let failure: ToolValue = .object(["error": .boolean(true), "code": .string(String(describing: type(of: error))), "message": .string("Ошибка выполнения: \(error.localizedDescription)"), "next": .string("Не повторяй тот же вызов; выбери другой шаг или честно объясни.")])
                     output = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
                 }
                 let bounded = AgentLimits.boundToolOutput(output)

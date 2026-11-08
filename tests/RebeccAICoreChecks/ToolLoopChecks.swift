@@ -65,6 +65,21 @@ private actor FailingLoopInvoker: ToolInvoking {
         throw ToolRunnerError.invalidArguments("path")
     }
 }
+private actor LookupInvoker: ToolInvoking {
+    var names: [String] = []
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        names.append(name)
+        return .object(["applications": .array([]), "inaccessibleDirectories": .array([])])
+    }
+}
+private actor OnceFailInvoker: ToolInvoking {
+    var count = 0
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        count += 1
+        if count == 1 { throw ToolRunnerError.invalidArguments("path") }
+        return .string("read result")
+    }
+}
 private let testPlan: @Sendable (String) -> Set<String> = { _ in
     ["loop_read", "loop_write", "run_shell", "obsidian_open", "open_app_named", "open_site", "top_processes"]
 }
@@ -259,6 +274,28 @@ func toolLoopChecks() async -> [(String, Bool)] {
     var waitingCancelled = false
     do { _ = try await waiting.value } catch is CancellationError { waitingCancelled = true } catch {}
     let effectsAfterCancel = await loopEffects.count
+    let lookup = LookupInvoker()
+    let lookupModel = LoopModel([OllamaMessage(role: "assistant", content: "Telegram установлен."),
+                                 OllamaMessage(role: "assistant", content: "Telegram установлен.")])
+    let lookupResult = try? await ToolLoop(model: lookupModel, runner: lookup, registry: .builtins,
+                                           plan: { _ in ["find_apps"] })
+        .run(text: "Установлен ли «Телеграмм»?", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let lookupNames = await lookup.names
+    let lookupReceived = await lookupModel.received
+    let forcedLookup = lookupNames == ["find_apps"] && lookupResult?.reply == "Telegram установлен."
+        && lookupReceived.count == 2
+        && lookupReceived[1].contains { $0.role == "tool" && $0.toolName == "find_apps" }
+    let once = OnceFailInvoker()
+    let onceModel = LoopModel([call("loop_read"), call("loop_read"),
+                               OllamaMessage(role: "assistant", content: "Готово")])
+    let onceResult = try? await ToolLoop(model: onceModel, runner: once, registry: registry, plan: testPlan)
+        .run(text: "прочитай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let onceCount = await once.count
+    let onceReceived = await onceModel.received
+    let correctiveRetry = onceCount == 2 && onceResult?.reply == "Готово"
+        && onceReceived.count == 3
+        && onceReceived[1].contains { $0.role == "tool" && $0.content.contains("Ошибка выполнения") }
     return [
         ("cancel during model tool approval prevents execution", started && waitingCancelled && effectsAfterCancel == 0),
         ("model read tool uses shared runner and receives output", readWorked),
@@ -282,6 +319,8 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("model suggested application requires user choice", proposalShown),
         ("unknown application triggers semantic suggestion and user choice", semanticChoice),
         ("tool loop respects cancellation", cancelled),
+        ("installed question forces find_apps instead of memory answer", forcedLookup),
+        ("one failed tool call gets one corrective retry with error text", correctiveRetry),
     ]
 }
 

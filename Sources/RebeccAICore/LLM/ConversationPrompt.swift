@@ -89,7 +89,10 @@ public enum ConversationPrompt {
                                       availableTools: Set<String>? = nil, guidance: String? = nil) -> String {
         let rules = system(speechStyle: speechStyle, identity: identity, userName: userName,
                            obsidian: obsidian, now: now, timeZone: timeZone, availableTools: availableTools)
-        return "Сначала вызови подходящую функцию. Не описывай намерение вместо вызова и не утверждай успех без результата.\n\n" + rules
+        return "Сначала вызови подходящую функцию. Не описывай намерение вместо вызова и не утверждай успех без результата. "
+            + "После результата функции сразу напиши финальный ответ в content; не повторяй упавший инструмент. "
+            + "Если спрашивают, установлено ли приложение, обязательно вызови find_apps и не отвечай по памяти. "
+            + "При ошибке инструмента выбери другой шаг или честно объясни.\n\n" + rules
     }
 
     public static func action(speechStyle: String?, identity: String? = nil, userName: String? = nil,
@@ -153,6 +156,9 @@ public enum ConversationPrompt {
         3. Answer only from actual tool results.
         4. Never claim that an action succeeded without a confirming tool result.
         5. If no available tool fits, say so clearly and do not invent a result.
+        6. After a tool result, write the final answer in content immediately; do not repeat a failed tool.
+        7. For an "is it installed" question, call find_apps; never answer from memory.
+        8. After a tool error, choose another step or explain honestly; at most one corrective retry.
 
         Available tools: \(toolNames)
         Never call a tool outside this list.

@@ -38,6 +38,12 @@ public enum ToolPlan {
         let presentation = CommandVerb.containsPresentation(value) && !CommandVerb.isHowTo(value)
         let command = CommandVerb.executionSubject(value)
         let writing = CommandVerb.startsWriting(value)
+        if CommandVerb.startsReading(value) && !CommandVerb.containsWriting(value) {
+            let hasPath = value.contains("/") || value.contains("~")
+                || [".txt", ".md", ".json", ".csv", ".log", ".rtf", ".pdf"].contains { value.contains($0) }
+            let wanted: Set<String> = hasPath ? ["read_text"] : ["read_text", "find_files"]
+            return wanted.intersection(Set(registry.tools.keys))
+        }
         return Set(registry.tools.values.compactMap { tool in
             let definition = tool.definition
             let keyword = (definition.routingKeywords + definition.routingTargetNouns).contains { matches($0, in: value) }

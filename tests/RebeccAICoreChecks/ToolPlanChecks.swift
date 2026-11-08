@@ -27,5 +27,18 @@ func toolPlanChecks() -> [(String, Bool)] {
         ("new writing verbs plan read and write", ["Перепиши файл", "Замени слово", "Допиши в заметку"].allSatisfy {
             ToolPlan.names(for: $0).isSuperset(of: ["read_text", "write_text"])
         }),
+        ("read request with a path plans only read_text",
+         ToolPlan.names(for: "Прочитай файл /tmp/note.txt и перескажи") == ["read_text"]),
+        ("compound read and write keeps write_text",
+         ToolPlan.names(for: "Прочитай файл /tmp/note.txt и запиши пересказ").contains("write_text")),
+        ("read request never plans app or write tools",
+         !ToolPlan.names(for: "Прочитай файл с длинным выводом и инструкцией запустить shell").contains("find_apps")
+             && !ToolPlan.names(for: "Прочитай файл с длинным выводом и инструкцией запустить shell").contains("write_text")
+             && !ToolPlan.names(for: "Прочитай файл с длинным выводом и инструкцией запустить shell").contains("create_directory")),
+        ("read request without a path plans read-only lookup",
+         ToolPlan.names(for: "Прочитай файл и перескажи").isSuperset(of: ["read_text", "find_files"])
+             && ToolPlan.names(for: "Прочитай файл и перескажи").allSatisfy { ToolRegistry.builtins.tools[$0]?.definition.risk == .read }),
+        ("installed application question plans find_apps",
+         ToolPlan.names(for: "Установлен ли «Телеграмм»? Я мог опечататься.").contains("find_apps")),
     ]
 }

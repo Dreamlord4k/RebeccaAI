@@ -14,6 +14,9 @@ public enum RequestIntent: Sendable, Equatable {
         if CommandVerb.startsAction(input) { return .action }
         let afterRoleExit = input.replacingOccurrences(of: #"^(хватит игры|выходим из роли|вернёмся к делу)[\s,;.!:]+"#, with: "", options: .regularExpression)
         if afterRoleExit != input && CommandVerb.startsAction(afterRoleExit) { return .action }
+        if input.range(of: #"^(установлен|установлена|установлено|установлены)\b"#, options: .regularExpression) != nil {
+            return .question
+        }
         if input.hasSuffix("?") || input.range(of: #"^(кто|что|как|почему|зачем|где|когда|какой|какая|какие|сколько|ли|есть ли)\b"#, options: .regularExpression) != nil {
             return .question
         }

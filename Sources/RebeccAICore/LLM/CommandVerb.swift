@@ -6,6 +6,7 @@ public enum CommandVerb {
                                   "перепиши", "переписать", "замени", "заменить", "обнови", "обновить", "допиши", "дописать",
                                   "поправь", "поправить", "вставь", "вставить"]
     private static let execution = ["выполни", "выполнить"]
+    private static let reading = ["прочитай", "прочитать", "прочти", "read"]
     private static let presentation = ["покажи", "показать"]
     private static let other = ["найди", "найти", "прочитай", "прочитать", "проверь", "проверить", "удали", "удалить", "сохрани", "сохранить", "запомни", "запомнить", "сделай", "нарисуй", "нарисовать"]
     private static let polite = #"^(?:(?:пожалуйста|можешь|можно)[\s,]+)*"#
@@ -61,6 +62,15 @@ public enum CommandVerb {
     }
     public static func containsOpening(_ text: String) -> Bool { has(text, verbs: opening) }
     public static func containsPresentation(_ text: String) -> Bool { has(text, verbs: opening + presentation) }
+    public static func containsWriting(_ text: String) -> Bool {
+        guard !isHowTo(text), !startsNegatedAction(text) else { return false }
+        return has(text, verbs: writing)
+    }
+    public static func startsReading(_ text: String) -> Bool {
+        guard !isHowTo(text), !startsNegatedAction(text) else { return false }
+        let pattern = polite + alternatives(reading) + #"(?![\p{L}\p{N}_])"#
+        return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
     public static func startsWriting(_ text: String) -> Bool {
         guard !isHowTo(text), !startsNegatedAction(text) else { return false }
         let pattern = polite + alternatives(writing) + #"(?![\p{L}\p{N}_])"#
