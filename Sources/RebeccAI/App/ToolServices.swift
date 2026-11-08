@@ -14,6 +14,7 @@ final class ToolServices: ObservableObject {
     @Published var interfaceGlitch: CGFloat = 0
     @Published var runningContextTokens: Int?
     @Published var runningContextModelName: String?
+    @Published var modelCapabilities: ModelCapabilities?
     @Published var lastLoadedModels: [OllamaLoadedModel] = []
     @Published var characterPalette: CharacterPalette?
     @Published var registryDiagnostics: [String] = []
@@ -22,6 +23,7 @@ final class ToolServices: ObservableObject {
     let approvals: ApprovalCoordinator
     private let auditWarnings: AuditWarnings
     private let model: OllamaClient
+    private let capabilityResolver: ModelCapabilityResolver
     private let coordinator: OllamaCoordinator
     private let modelProcessSampler = ModelProcessSampler()
     private var task: Task<Void, Never>?
@@ -42,6 +44,7 @@ final class ToolServices: ObservableObject {
             model = OllamaClient(trustedTransport: LocalOllamaTransport())
         }
         self.model = model
+        self.capabilityResolver = ModelCapabilityResolver(provider: model)
         self.coordinator = OllamaCoordinator(model: model)
         let log = ToolLog(file: logFile ?? AppStoragePaths.file("tool-log.json"))
         self.log = log
@@ -62,14 +65,20 @@ final class ToolServices: ObservableObject {
     }
 
     func modelStatus() async -> HUDOllamaStatus {
-        guard let settings else { runningContextTokens = nil; runningContextModelName = nil; return .unknown }
+        guard let settings else {
+            runningContextTokens = nil; runningContextModelName = nil; modelCapabilities = nil
+            return .unknown
+        }
+        let name = settings.model.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let capabilities = await capabilityResolver.capabilities(for: name, force: true)
+        guard self.settings?.model.name == settings.model.name else {
+            lastLoadedModels = []
+            runningContextTokens = nil; runningContextModelName = nil; modelCapabilities = nil
+            return .unknown
+        }
+        modelCapabilities = capabilities
         do {
-            let name = settings.model.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let models = try await model.runningModels()
-            guard self.settings?.model.name == settings.model.name else {
-                lastLoadedModels = []
-                runningContextTokens = nil; runningContextModelName = nil; return .unknown
-            }
             lastLoadedModels = models
             if let runtime = OllamaClient.selected(models, name: name) {
                 runningContextTokens = runtime.contextTokens
@@ -156,7 +165,14 @@ final class ToolServices: ObservableObject {
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
               onProgress: @escaping @Sendable () async -> Void = {},
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
-        let options = settings?.model ?? ModelSettings()
+        var resolvedOptions = settings?.model ?? ModelSettings()
+        resolvedOptions.capabilities = await capabilityResolver.capabilities(for: resolvedOptions.name)
+        modelCapabilities = resolvedOptions.capabilities
+        let budget = ModelBudget.resolve(settings: resolvedOptions, capabilities: resolvedOptions.capabilities)
+        resolvedOptions.contextTokens = budget.contextTokens
+        resolvedOptions.numPredictChat = budget.numPredictChat
+        resolvedOptions.numPredictAction = budget.numPredictAction
+        let options = resolvedOptions
         let context = makeContext(options: options)
         do {
             onStatus("Обрабатываю запрос…")

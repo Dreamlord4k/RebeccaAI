@@ -295,11 +295,15 @@ public struct ToolLoop: Sendable {
             planned = planned.filter { registry.tools[$0]?.definition.risk == .read }
         }
         let chatRoute = route == .conversation || (route == .question && (howTo || planned.isEmpty))
+        let budget = ModelBudget.resolve(settings: settings, capabilities: settings.capabilities)
         var profileSettings = settings
         profileSettings.temperature = chatRoute ? settings.chatTemperature : settings.actionTemperature
-        profileSettings.numPredict = chatRoute ? settings.numPredictChat : settings.numPredictAction
+        profileSettings.contextTokens = budget.contextTokens
+        profileSettings.numPredict = chatRoute ? budget.numPredictChat : budget.numPredictAction
         let thinking: ThinkingDecision
-        if !ThinkingPolicy.supportsThinking(model: settings.name) {
+        if settings.capabilities?.isKnown != true {
+            thinking = ThinkingDecision(enabled: false, score: 0, reasons: ["capabilities_unknown"])
+        } else if settings.capabilities?.thinking != true {
             thinking = ThinkingDecision(enabled: false, score: 0, reasons: ["model_without_thinking"])
         } else if chatRoute {
             thinking = ThinkingPolicy.isQwen35(settings.name)
@@ -325,7 +329,7 @@ public struct ToolLoop: Sendable {
                                                  examples: examples, exampleOffset: offset)
             system += Self.attachmentNotice(attachments)
             let messages = try history.requestMessages(system: system, current: current, tools: [],
-                                                       contextTokens: settings.contextTokens, conversationOnly: true,
+                                                       contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                        numPredict: profileSettings.numPredict)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: []) { await onEstimate?(estimate) }
             var answer: OllamaMessage
@@ -339,10 +343,10 @@ public struct ToolLoop: Sendable {
                 answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             }
             if Self.needsFinalRetry(answer) {
-                let retryBudget = max(4096, profileSettings.numPredict)
+                let retryBudget = min(budget.maxCompletionTokens, max(4096, profileSettings.numPredict))
                 let retrySystem = system + Self.finalAnswerDirective
                 let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
-                                                                contextTokens: settings.contextTokens, conversationOnly: true,
+                                                                contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                                 numPredict: retryBudget)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
                     await onEstimate?(estimate)
@@ -357,7 +361,7 @@ public struct ToolLoop: Sendable {
             if DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) {
                 let retrySystem = system + "\nПредыдущий вариант слишком похож на образец. Сформулируй новый ответ своими словами."
                 let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
-                                                                contextTokens: settings.contextTokens, conversationOnly: true,
+                                                                contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                                 numPredict: profileSettings.numPredict)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) { await onEstimate?(estimate) }
                 answer = try await model.chat(messages: retryMessages, tools: [], settings: profileSettings)
@@ -577,7 +581,7 @@ public struct ToolLoop: Sendable {
                 if dailyWrite && writtenPaths.isEmpty { system += " Write the requested text to this note first, then you may open it." }
             }
             let messages = try history.requestMessages(system: system, current: turn, tools: schemas,
-                                                       contextTokens: settings.contextTokens,
+                                                       contextTokens: profileSettings.contextTokens,
                                                        numPredict: profileSettings.numPredict)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: schemas) { await onEstimate?(estimate) }
             let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)
@@ -592,10 +596,10 @@ public struct ToolLoop: Sendable {
             }
             var retriedForFinal = false
             if Self.needsFinalRetry(reply) {
-                let retryBudget = max(4096, profileSettings.numPredict)
+                let retryBudget = min(budget.maxCompletionTokens, max(4096, profileSettings.numPredict))
                 let retrySystem = system + Self.actionFinalAnswerDirective
                 let retryMessages = try history.requestMessages(system: retrySystem, current: turn, tools: [],
-                                                                contextTokens: settings.contextTokens,
+                                                                contextTokens: profileSettings.contextTokens,
                                                                 numPredict: retryBudget)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
                     await onEstimate?(estimate)

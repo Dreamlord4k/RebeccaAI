@@ -108,6 +108,25 @@ public struct OllamaModelRuntime: Sendable, Equatable {
     public init(contextTokens: Int?) { self.contextTokens = contextTokens }
 }
 
+public struct OllamaModelInfo: Sendable, Equatable {
+    public let model: String
+    /// Nil means the runtime did not expose a capability list. That is
+    /// deliberately different from an empty list, which means "known to have
+    /// no optional capabilities".
+    public let capabilities: [String]?
+    public let contextTokens: Int?
+    public let version: String?
+    public let family: String?
+    public init(model: String, capabilities: [String]?, contextTokens: Int?,
+                version: String?, family: String?) {
+        self.model = model
+        self.capabilities = capabilities
+        self.contextTokens = contextTokens
+        self.version = version
+        self.family = family
+    }
+}
+
 public struct OllamaLoadedModel: Sendable, Equatable {
     public let name: String
     public let sizeBytes: UInt64?
@@ -125,7 +144,7 @@ public protocol OllamaStreamingTransport: OllamaTransport {
     func stream(_ request: URLRequest, onLine: @escaping @Sendable (Data) async throws -> Void) async throws -> Int
 }
 
-public struct OllamaClient: Sendable {
+public struct OllamaClient: Sendable, ModelInfoProviding {
     private let base: URL
     private let transport: any OllamaTransport
     public init(baseURL: URL = URL(string: "http://127.0.0.1:11434")!, transport: any OllamaTransport = LocalOllamaTransport()) throws {
@@ -232,6 +251,28 @@ public struct OllamaClient: Sendable {
     public static func selected(_ models: [OllamaLoadedModel], name: String) -> OllamaLoadedModel? {
         let normalized = name.contains(":") ? name : name + ":latest"
         return models.first { $0.name == name || $0.name == normalized }
+    }
+
+    /// Reads model metadata from the local runtime. Capabilities are never
+    /// inferred from the model name; a missing capability list stays unknown.
+    public func modelInfo(name: String) async throws -> OllamaModelInfo {
+        struct ShowRequest: Encodable { let model: String }
+        let body = try JSONEncoder().encode(ShowRequest(model: name))
+        let data = try await send(path: "api/show", method: "POST", body: body, timeout: 5)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw OllamaError.invalidResponse
+        }
+        let capabilities = json["capabilities"] as? [String]
+        let info = json["model_info"] as? [String: Any]
+        let contextTokens = info?.compactMap { key, value -> Int? in
+            guard key.lowercased().hasSuffix(".context_length") else { return nil }
+            return (value as? NSNumber)?.intValue
+        }.max()
+        let details = json["details"] as? [String: Any]
+        return OllamaModelInfo(model: name, capabilities: capabilities,
+                               contextTokens: contextTokens,
+                               version: json["modified_at"] as? String,
+                               family: details?["family"] as? String)
     }
     private func send(path: String, method: String, body: Data?, timeout: TimeInterval) async throws -> Data {
         var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)

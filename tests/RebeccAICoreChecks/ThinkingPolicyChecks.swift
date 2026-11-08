@@ -11,6 +11,12 @@ private actor ThinkingCapture: OllamaChatting {
     }
 }
 
+private func thinkingCapabilities(_ model: String = "test", thinking: Bool = true,
+                                  contextTokens: Int? = nil) -> ModelCapabilities {
+    ModelCapabilities(model: model, isKnown: true, thinking: thinking, vision: false,
+                      audio: false, tools: true, contextTokens: contextTokens, version: "test")
+}
+
 func thinkingPolicyChecks() async -> [(String, Bool)] {
     let short = ThinkingPolicy.decide(text: "Привет")
     let explicit = ThinkingPolicy.decide(text: "Подумай и сравни два подхода")
@@ -27,6 +33,7 @@ func thinkingPolicyChecks() async -> [(String, Bool)] {
     let loop = ToolLoop(model: capture, runner: AttachmentNoRunnerForThinking())
     var genericSettings = ModelSettings()
     genericSettings.name = "qwen3:8b"
+    genericSettings.capabilities = thinkingCapabilities("qwen3:8b")
     _ = try? await loop.run(text: "Привет", history: history, settings: genericSettings, context: ToolContext())
     _ = try? await loop.run(text: "Сколько будет 2+2?", history: history, settings: genericSettings, context: ToolContext())
     let flags = await capture.flags
@@ -40,10 +47,6 @@ func thinkingPolicyChecks() async -> [(String, Bool)] {
         ("thinking always/never modes", always.enabled && !never.enabled),
         ("thinking attachments add score", withAttachment.score >= 1),
         ("tool loop chat uses policy flags", flags.count == 2 && flags[0] == false && flags[1] == true),
-        ("thinking capability probe accepts known families and rejects others",
-         ThinkingPolicy.supportsThinking(model: "qwen3.5:9b-q4_K_M")
-             && ThinkingPolicy.supportsThinking(model: "gemma4:e4b")
-             && !ThinkingPolicy.supportsThinking(model: "llama3.2:3b")),
     ]
 }
 
@@ -71,8 +74,10 @@ func thinkingActionChecks() async -> [(String, Bool)] {
     let model = ThinkingCapture()
     let runner = ToolRunner(registry: .builtins, approver: ThinkingDeny(), audit: NoAuditForThinking())
     let loop = ToolLoop(model: model, runner: runner)
+    var settings = ModelSettings()
+    settings.capabilities = thinkingCapabilities(settings.name)
     _ = try? await loop.run(text: "Покажи три процесса по CPU", history: ConversationHistory(),
-                            settings: ModelSettings(), context: ToolContext(system: ThinkingSystem()))
+                            settings: settings, context: ToolContext(system: ThinkingSystem()))
     let flags = await model.flags
     return [("action route forces thinking", flags.first == true)]
 }
@@ -99,6 +104,7 @@ func qwen35ProfileChecks() async -> [(String, Bool)] {
     var qwen = ModelSettings()
     qwen.name = "qwen3.5:9b-q4_K_M"
     qwen.thinkingMode = .always
+    qwen.capabilities = thinkingCapabilities(qwen.name)
     _ = try? await chatLoop.run(text: "Привет, как дела?", history: ConversationHistory(),
                                 settings: qwen, context: ToolContext())
     let chatSettings = await chatCapture.settingsSeen
@@ -109,6 +115,7 @@ func qwen35ProfileChecks() async -> [(String, Bool)] {
                               runner: ToolRunner(registry: .builtins, approver: ThinkingDeny(), audit: NoAuditForThinking()))
     var qwenAction = ModelSettings()
     qwenAction.name = "qwen3.5:9b-q4_K_M"
+    qwenAction.capabilities = thinkingCapabilities(qwenAction.name)
     _ = try? await actionLoop.run(text: "Покажи три процесса по CPU", history: ConversationHistory(),
                                   settings: qwenAction, context: ToolContext(system: ThinkingSystem()))
     let actionSettings = await actionCapture.settingsSeen
@@ -119,6 +126,7 @@ func qwen35ProfileChecks() async -> [(String, Bool)] {
                                    runner: ToolRunner(registry: .builtins, approver: ThinkingDeny(), audit: NoAuditForThinking()))
     var other = ModelSettings()
     other.name = "llama3.2:3b"
+    other.capabilities = thinkingCapabilities(other.name, thinking: false)
     _ = try? await nonThinkingLoop.run(text: "Покажи три процесса по CPU", history: ConversationHistory(),
                                        settings: other, context: ToolContext(system: ThinkingSystem()))
     let nonThinkingSettings = await nonThinkingCapture.settingsSeen
@@ -126,8 +134,10 @@ func qwen35ProfileChecks() async -> [(String, Bool)] {
 
     let budgetModel = BudgetRetryModel()
     let budgetLoop = ToolLoop(model: budgetModel, runner: AttachmentNoRunnerForThinking())
+    var budgetInput = ModelSettings()
+    budgetInput.capabilities = thinkingCapabilities(budgetInput.name)
     let budgetResult = try? await budgetLoop.run(text: "Ответь коротко", history: ConversationHistory(),
-                                                 settings: ModelSettings(), context: ToolContext())
+                                                 settings: budgetInput, context: ToolContext())
     let budgetSettings = await budgetModel.settingsSeen
     let budgetRetry = budgetResult?.reply == "полный ответ" && budgetSettings.count == 2
         && budgetSettings.last?.numPredict == 4096 && budgetSettings.last?.think == false

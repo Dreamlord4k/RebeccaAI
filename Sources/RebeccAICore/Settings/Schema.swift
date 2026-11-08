@@ -136,6 +136,8 @@ public struct ModelSettings: Codable, Equatable, Sendable {
     public var thinkingMode: ThinkingMode = .auto
     /// Per-request runtime value, not persisted in settings.
     public var think = false
+    /// Runtime capability snapshot, not persisted in settings.
+    public var capabilities: ModelCapabilities? = nil
     public init() {}
     private enum CodingKeys: String, CodingKey {
         case name, temperature, chatTemperature, actionTemperature, contextTokens, idleSeconds
@@ -160,6 +162,7 @@ public struct ModelSettings: Codable, Equatable, Sendable {
         topK = try values.decodeIfPresent(Int.self, forKey: .topK)
         thinkingMode = try values.decodeIfPresent(ThinkingMode.self, forKey: .thinkingMode) ?? .auto
         think = false
+        capabilities = nil
     }
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)

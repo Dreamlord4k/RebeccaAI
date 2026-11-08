@@ -145,7 +145,24 @@
 Логи и сырые ответы: `.build/thinking-policy/`. В чат — только сводка и имена
 упавших проверок.
 
-## 7. Координация
+## 7. Возможности модели и бюджет (M.T.02)
+
+- Поддержка thinking больше не определяется по имени модели. `OllamaClient`
+  читает `/api/show` (`capabilities`, `model_info.*.context_length`,
+  `modified_at`, `details.family`), а `ModelCapabilityResolver` кэширует результат
+  по имени модели на 300 с. Явная проверка (`force`) и обновление версии
+  перезапрашивают данные.
+- `unknown` (нет списка capabilities) и `offline/timeout/model_not_found` — не
+  «unsupported»: UI показывает причину, но `think` не отправляется. Устаревший
+  известный снимок помечается `stale`, а не выдаётся за свежий.
+- `ModelBudget` не меняет сохранённые настройки: контекст ограничивается
+  заявленным лимитом модели, а `num_predict` — `context − 2048` (минимум 2048
+  токенов на prompt). Эффективный бюджет уходит в запрос и в оценку истории.
+- Проверки M.T.02: runtime-список без эвристики имени, кэш/смена версии,
+  offline/unknown, stale, unsupported без `think`, clamped payload, `/api/show`
+  транспорт и отсутствие `capabilities` в сохранённых настройках.
+
+## 8. Координация
 
 P1 ведёт другой исполнитель. В момент M.T.01 появились его коммит `786e203` и
 незакоммиченные `Sources/RebeccAICore/Memory/`, `tests/MemoryStore/`. Они не

@@ -21,6 +21,23 @@ enum ComparisonProfile {
         if let value = Double(environment["REBECCAI_TOP_P"] ?? "") { settings.topP = value }
         settings.topK = Int(environment["REBECCAI_TOP_K"] ?? "")
         settings.thinkingMode = ThinkingMode(rawValue: environment["REBECCAI_THINKING"] ?? "") ?? .auto
+        // Live comparison probes are explicit test profiles. Production resolves
+        // capabilities through /api/show; probes opt in to a known profile so a
+        // missing resolver does not silently disable thinking.
+        let capabilityList = environment["REBECCAI_MODEL_CAPABILITIES"]
+            ?? "completion,vision,tools,thinking"
+        let capabilities = Set(capabilityList.split(separator: ",").map {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        })
+        settings.capabilities = ModelCapabilities(
+            model: settings.name, isKnown: true,
+            thinking: capabilities.contains("thinking"),
+            vision: capabilities.contains("vision"),
+            audio: capabilities.contains("audio"),
+            tools: capabilities.contains("tools"),
+            contextTokens: Int(environment["REBECCAI_MODEL_CONTEXT_TOKENS"] ?? ""),
+            version: environment["REBECCAI_MODEL_VERSION"] ?? "comparison-profile"
+        )
         return settings
     }
 }

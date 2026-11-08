@@ -105,7 +105,8 @@ struct SettingsForm: View {
                     Button("Проверить Ollama") {
                         Task {
                             let status = await tools.modelStatus()
-                            model.modelMessage = statusText(status)
+                            let capabilities = tools.modelCapabilities.map { "\n" + $0.displaySummary } ?? ""
+                            model.modelMessage = statusText(status) + capabilities
                         }
                     }
                     Button("Выгрузить модель") {
