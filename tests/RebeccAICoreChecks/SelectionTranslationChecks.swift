@@ -6,6 +6,8 @@ func selectionTranslationChecks() -> [(String, Bool)] {
     let english = "The quick brown fox jumps over 42 lazy dogs. Keep https://example.com and x = 7."
     let russian = "Быстрая коричневая лиса прыгает через 42 ленивых собаки."
     let mixed = "Привет, это mixture с русским большинством и English terms."
+    let russianWithURL = "Привет, 42 и https://example.com"
+    let russianWithCode = "Код: let answer = 42"
     let noLetters = "42 + 7 = 49"
 
     let plan = try? SelectionTranslator.plan(text: english, settings: settings, contextTokens: 8192)
@@ -29,6 +31,8 @@ func selectionTranslationChecks() -> [(String, Bool)] {
          SelectionTranslator.target(for: english) == .russian
             && SelectionTranslator.target(for: russian) == .english
             && SelectionTranslator.target(for: mixed) == .english
+            && SelectionTranslator.target(for: russianWithURL) == .english
+            && SelectionTranslator.target(for: russianWithCode) == .english
             && SelectionTranslator.target(for: noLetters) == .russian),
         ("translation plan is neutral, data-only and without tools",
          plan?.messages.count == 2

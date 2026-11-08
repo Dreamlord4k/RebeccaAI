@@ -37,6 +37,7 @@ enum AXSelectionReader {
     static func read() -> AXProbe {
         var result = AXProbe()
         result.trusted = AXIsProcessTrusted()
+            && ProcessInfo.processInfo.environment["REBECCAI_FORCE_NO_AX"] != "1"
         result.secureInput = IsSecureEventInputEnabled()
 
         guard let app = NSWorkspace.shared.frontmostApplication else { return result }

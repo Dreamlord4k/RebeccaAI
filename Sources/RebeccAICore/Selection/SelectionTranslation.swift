@@ -81,13 +81,25 @@ public enum SelectionTranslator {
     public static let requestTimeoutSeconds = 60
 
     public static func target(for text: String) -> TranslationTarget {
-        var cyrillic = 0
-        var latin = 0
-        for scalar in text.unicodeScalars {
-            if isCyrillic(scalar) { cyrillic += 1 }
-            else if isLatin(scalar) { latin += 1 }
+        // URLs and e-mail addresses add Latin words to Russian prose; they must
+        // not flip the direction. Count language-bearing words after removing
+        // link-like tokens.
+        let cleaned = text
+            .replacingOccurrences(of: #"https?://\S+"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"www\.\S+"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"\S+@\S+"#, with: " ", options: .regularExpression)
+        var cyrillicLetters = 0
+        var latinWords = 0
+        for word in cleaned.split(whereSeparator: { !$0.isLetter }) {
+            var hasCyrillic = false
+            var hasLatin = false
+            for scalar in word.unicodeScalars {
+                if isCyrillic(scalar) { cyrillicLetters += 1; hasCyrillic = true }
+                else if isLatin(scalar) { hasLatin = true }
+            }
+            if hasLatin && !hasCyrillic { latinWords += 1 }
         }
-        return cyrillic > latin ? .english : .russian
+        return cyrillicLetters > latinWords ? .english : .russian
     }
 
     public static func plan(text: String, settings: ModelSettings,

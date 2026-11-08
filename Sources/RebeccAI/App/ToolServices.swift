@@ -222,8 +222,21 @@ final class ToolServices: ObservableObject {
 
         let started = Date()
         do {
-            let response = try await coordinator.run(settings: plan.settings) {
-                try await model.chat(messages: plan.messages, tools: [], settings: plan.settings)
+            if ProcessInfo.processInfo.environment["REBECCAI_FORCE_BUSY"] == "1" {
+                throw CoordinatorError.busy
+            }
+            var requestSettings = plan.settings
+            if let raw = ProcessInfo.processInfo.environment["REBECCAI_TRANSLATION_TIMEOUT"],
+               let seconds = Int(raw), AgentLimits.timeoutRange.contains(seconds) {
+                requestSettings.requestTimeoutSeconds = seconds
+            }
+            if let raw = ProcessInfo.processInfo.environment["REBECCAI_TRANSLATION_MAX_TOKENS"],
+               let tokens = Int(raw), (1...4096).contains(tokens) {
+                requestSettings.numPredict = tokens
+            }
+            let finalSettings = requestSettings
+            let response = try await coordinator.run(settings: finalSettings) {
+                try await model.chat(messages: plan.messages, tools: [], settings: finalSettings)
             }
             let translated = try SelectionTranslator.validate(reply: response.content,
                                                               isTruncated: response.truncated)
@@ -249,7 +262,8 @@ final class ToolServices: ObservableObject {
         }
     }
 
-    func recordDiagnostic(_ error: any Error) async {        let id = UUID()
+    func recordDiagnostic(_ error: any Error) async {
+        let id = UUID()
         if (try? await log.begin(id: id, name: "chat_diagnostic", source: .llm, arguments: [:])) != nil {
             try? await log.finish(id: id, result: .failure(error))
         }
