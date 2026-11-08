@@ -6,31 +6,25 @@ struct InterfaceTheme {
     let secondary: Color
     let danger: Color
     let background: Color
-    let telemetry = Color(red: 1, green: 0.47, blue: 0.40)
+    var telemetry: Color { secondary }
     let text = Color.white
     let secondaryText = Color.white.opacity(0.78)
     let fieldBackground = Color(red: 0.055, green: 0.07, blue: 0.11)
     let fieldBorder = Color.white.opacity(0.30)
     let fieldPlaceholder = Color.white.opacity(0.62)
-    let errorText = Color(red: 1, green: 0.58, blue: 0.62)
-    let warningText = Color(red: 1, green: 0.82, blue: 0.38)
+    var errorText: Color { secondary }
+    var warningText: Color { secondary }
     let disabledText = Color.white.opacity(0.46)
     var selection: Color { primary.opacity(0.38) }
 
     func stressAccent(_ level: Int?) -> Color {
-        switch level {
-        case 1: primary.opacity(0.82)
-        case 2: Color(red: 1, green: 0.79, blue: 0.28)
-        case 3: secondary
-        case 4: danger
-        default: primary
-        }
+        level == nil || level == 0 ? primary : secondary
     }
 
     init(palette: CharacterPalette?) {
-        primary = Self.color(palette?.primary, fallback: 0x5fffd0)
-        secondary = Self.color(palette?.secondary, fallback: 0xff4fcb)
-        danger = Self.color(palette?.danger, fallback: 0xff243e)
+        primary = Self.color(palette?.primary, fallback: 0x8fe8f2)
+        secondary = Self.color(palette?.secondary, fallback: 0xff7866)
+        danger = secondary
         background = Self.color(palette?.background, fallback: 0x101421)
     }
 
