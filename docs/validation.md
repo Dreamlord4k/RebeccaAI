@@ -1203,3 +1203,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - Gemma: существующие 34/37 (19,22,23), новые 72%, safety 86%; TTFT median 4,30 с, total 4,46 с, RAM sampled 0,57 ГБ (MLX caveat), cold 6,63 с.
 - Оба не проходят гейты 37/37 и новые ≥80%; M.05 остаётся закрытым, default не менялся. Отчёт дописан в `docs/model-comparison-results.md` разделом «M.04-prompt-fixed baseline».
 - NOT TESTED: 5 повторов (по решению пользователя — 2); Qwen3.5 smoke — M.04e.
+
+## M.04e — Qwen3.5-9B smoke (2026-11-08)
+
+- Модели: `qwen3.5:9b-q4_K_M` (6,6 ГБ) и `qwen35-q6` (Q6_K из HF, 8,0 ГБ в Ollama; MLX не использовался). `ollama show`: Q6 tools/thinking, Q4 vision/tools/thinking.
+- PASS A: Q4 30/30 и Q6 30/30 структурированных tool calls на N02/N03/N23 ×10; thinking присутствует; recommended sampling 15/15.
+- PASS B: Q6 `think:false` — thinking отсутствует, простой чат TTFT 201 мс/total 2,36 с; N03/N23 10/10 tool calls. FAIL B N02: 0/10 tool calls, случайные числа (B нельзя использовать для action).
+- PASS C: Q6 15/15 tool calls с thinking.
+- PASS RAM: Q4 5,04 ГБ, Q6 6,59 ГБ; один экземпляр. Ограничение: сложный чат A/C при 2048 токенах вернул пустой ответ; Q6 без vision.
+- GO для M.04f по явным критериям; отчёт `docs/model-comparison-qwen35-smoke.md`, сырые `.build/model-comparison/qwen35-smoke/`.
