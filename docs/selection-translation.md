@@ -132,6 +132,30 @@ Offline/busy/timeout/too-long различаются. Исходник и пер
   перехвата фокуса другими приложениями во время автоматизации; сам save-путь
   покрыт тестом.
 
+## S7.03 — снимок выделения
+
+- Core: `SelectionSnapshot`, `SelectionCaptureFailure` с разными сообщениями,
+  `CopyFallbackPolicy` (preflight + decision), `CopyDecisionPolicy`.
+- App: `AXSelectionReader` (focused element, selected text/range, ancestors до 4,
+  Secure Input, защищённое поле), `PasteboardFallback` (snapshot всех типов,
+  один Cmd+C, deadline 300 мс, шаг 10 мс, проверка delta/типов/длины/старого
+  буфера, restore только при нашем changeCount), `SelectionCaptureService`.
+- Fallback запускается только при разрешённом Accessibility, совпадении focused
+  element и frontmost PID, выключенном Secure Input, не защищённом поле и
+  непустом AX selected range. Иначе Cmd+C не отправляется.
+- Snapshot: 8 МиБ, 64 элемента, 256 типов; иначе fallback отменяется до Cmd+C.
+  Восстанавливаются все читаемые типы; легаси UTF-16 алиасы не пишутся отдельно.
+- Живая проверка приложения: AX в TextEdit — 39 символов; принудительный copy
+  fallback (`REBECCAI_FORCE_COPY=1`) — 39 символов, rich clipboard восстановлен
+  байт-в-байт; пустое выделение — «Нет выделенного текста» без Cmd+C; Finder —
+  «Скопирован не текст (public.file-url)» с восстановлением буфера; гонка
+  пользовательского копирования — результат отброшен, `USER COPY RACE` сохранён.
+- Тестовые хуки `REBECCAI_FORCE_COPY`, `REBECCAI_PRECHECK_DELAY_MS`,
+  `REBECCAI_RESTORE_DELAY_MS` действуют только при явной установке.
+- Остаточная гонка: Finder может стать frontmost между recheck и доставкой
+  Cmd+C; содержимое ловится как не-текст, перевод не показывается, буфер
+  восстанавливается. Полностью исключить окно нельзя.
+
 ## Результаты прототипа
 
 Окружение: macOS 27.2, Apple Silicon, Swift 6.4.2. Логи без текста выделения.

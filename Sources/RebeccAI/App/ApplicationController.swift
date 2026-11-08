@@ -20,6 +20,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private let settings = SettingsViewModel(autoLoad: false)
     private let tools = ToolServices()
     private let hotkeys = GlobalHotkeyController()
+    private let selectionCapture = SelectionCaptureService()
+    private var lastSelection: SelectionSnapshot?
     private lazy var chat = ChatViewModel(services: tools)
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
@@ -51,6 +53,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         hotkeys.onStatusChange = { [weak self] text in
             self?.settings.hotkeyStatus = text
         }
+        hotkeys.onTrigger = { [weak self] in
+            self?.captureSelection()
+        }
+        NSLog("RebeccAI accessibility: %@", AXSelectionReader.isTrusted() ? "trusted" : "not trusted")
         chat.saveSiteAlias = { [weak self] name, url in
             guard let self else { throw SettingsStoreError.loadRequired }
             try await self.settings.saveSiteAlias(name: name, url: url)
@@ -198,8 +204,19 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         positionStore.save(position)
     }
 
-    private func applyWindowSettings(_ settings: Settings) {
-        guard let mascot else { return }
+    private func captureSelection() {
+        switch selectionCapture.capture() {
+        case .success(let snapshot):
+            lastSelection = snapshot
+            NSLog("S7 selection: source=%@ chars=%d app=%@",
+                  snapshot.source.rawValue, snapshot.text.count, snapshot.bundleID)
+        case .failure(let failure):
+            lastSelection = nil
+            NSLog("S7 selection: refused %@", failure.shortMessage)
+        }
+    }
+
+    private func applyWindowSettings(_ settings: Settings) {        guard let mascot else { return }
         let root = Bundle.main.resourceURL?.appendingPathComponent("characters", isDirectory: true)
         if let view = mascot.contentView as? MascotView, let root {
             let pack = CharacterPackLoader.select(root: root, preferredID: settings.characterId)
