@@ -258,3 +258,22 @@ extension ToolServices {
         return result
     }
 }
+
+extension ToolServices {
+    func manageMemory(_ intent: MemoryIntent, revision: Int? = nil) async throws -> ToolValue {
+        let memory = MemoryService(store: MemoryStore(file: AppStoragePaths.file("memory.json")))
+        let name: String
+        switch intent {
+        case .show: name = "memory_state"
+        case .editRecord: name = "memory_update"
+        case .forgetRecord: name = "memory_forget"
+        case .setEnabled: name = "memory_toggle"
+        case .clear: name = "memory_clear"
+        default: throw MemoryToolError.unauthorized
+        }
+        let context = ToolContext(memory: memory, memoryIntent: intent, memoryExpectedRevision: revision)
+        let value = try await runner.invoke(name: name, arguments: [:], source: .userSelection, context: context)
+        await collectAuditWarning()
+        return value
+    }
+}

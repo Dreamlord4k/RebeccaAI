@@ -28,6 +28,9 @@ struct ControlView: View {
                 .background(theme.background.opacity(0.96).overlay(.white.opacity(0.025)))
                 Rectangle().fill(theme.primary.opacity(0.12)).frame(width: 1)
                 VStack(alignment: .leading, spacing: 0) {
+                    if navigation.selection == .memory {
+                        MemoryManagementView(tools: tools)
+                    } else {
                     SettingsForm(model: model, tools: tools, selection: navigation.selection)
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -50,6 +53,7 @@ struct ControlView: View {
                                 .disabled(model.busy || model.readOnly)
                         }
                     }.padding(16)
+                    }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

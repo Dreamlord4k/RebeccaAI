@@ -45,22 +45,24 @@ struct ApprovalView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(height: compact ? 36 : 64)
             }
-            ScrollView {
-                Text(origin).font(typography.body(13)).textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            }.frame(height: compact ? 50 : 64)
-            Text("Функция: \(request.name) · \(request.risk == .shell ? "команда" : "изменение")")
-                .font(typography.body(13)).foregroundStyle(colors.secondaryText)
-            ScrollView {
-                Text(arguments).font(typography.body(13))
-                    .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(10).background(.quaternary, in: CutCornerShape(cut: 6))
+            if request.name != "memory_clear" {
+                ScrollView {
+                    Text(origin).font(typography.body(13)).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                }.frame(height: compact ? 50 : 64)
+                Text("Функция: \(request.name) · \(request.risk == .shell ? "команда" : "изменение")")
+                    .font(typography.body(13)).foregroundStyle(colors.secondaryText)
+                ScrollView {
+                    Text(arguments).font(typography.body(13))
+                        .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(10).background(.quaternary, in: CutCornerShape(cut: 6))
+            } else { Spacer(minLength: 0) }
             HStack {
                 Spacer()
                 Button("Отмена", action: cancel).buttonStyle(InterfaceButtonStyle(color: colors.primary))
                     .keyboardShortcut(.cancelAction)
-                Button("Разрешить", action: allow)
+                Button(request.name == "memory_clear" ? "Очистить память" : "Разрешить", action: allow)
                     .buttonStyle(InterfaceButtonStyle(color: colors.secondary))
             }
         }

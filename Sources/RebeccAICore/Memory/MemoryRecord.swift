@@ -29,6 +29,17 @@ public struct MemorySnapshot: Codable, Equatable, Sendable {
     public init() {}
 }
 
-public enum MemoryStoreError: Error, Equatable {
+public enum MemoryStoreError: Error, LocalizedError, Equatable {
     case corrupt, unsupportedVersion(Int), invalidRecord, limitExceeded, conflict, notFound, lockFailed
+    public var errorDescription: String? {
+        switch self {
+        case .corrupt: "Файл памяти повреждён; данные не изменены."
+        case .unsupportedVersion: "Версия файла памяти не поддерживается; данные не изменены."
+        case .invalidRecord: "Проверь текст записи: он должен содержать от 1 до 1000 символов."
+        case .limitExceeded: "Достигнут предел памяти; удали ненужные записи."
+        case .conflict: "Память изменилась. Загрузи её заново и повтори действие."
+        case .notFound: "Запись не найдена. Уточни, что нужно изменить или забыть."
+        case .lockFailed: "Не удалось открыть память; проверь доступ к файлу."
+        }
+    }
 }

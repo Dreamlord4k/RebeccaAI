@@ -9,6 +9,9 @@ public enum MemoryIntent: Equatable, Sendable {
     case forget(String)
     case change(old: String, new: String)
     case clear
+    case editRecord(id: UUID, revision: Int, text: String, scope: MemoryScope)
+    case forgetRecord(id: UUID, revision: Int)
+    case setEnabled(Bool, revision: Int)
 
     public static func parse(_ message: String) -> MemoryIntent? {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)

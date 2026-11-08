@@ -17,6 +17,7 @@ public struct MemoryChatBridge: Sendable {
         case .change: tool = "memory_update"
         case .show: tool = "memory_list"
         case .clear: tool = "memory_clear"
+        case .editRecord, .forgetRecord, .setEnabled: throw MemoryToolError.unauthorized
         }
         let revision: Int? = if case .clear = intent { try await memory.list().revision } else { nil }
         let context = ToolContext(memory: memory, memoryIntent: intent, memoryExpectedRevision: revision)
@@ -34,6 +35,7 @@ public struct MemoryChatBridge: Sendable {
         case .change: reply = "Изменила запись."
         case .forget: reply = "Забыла запись. Текст предыдущей переписки остаётся; начни новый чат, чтобы исключить его из контекста."
         case .clear: reply = "Очистила память. Текст предыдущей переписки остаётся; начни новый чат, чтобы исключить его из контекста."
+        case .editRecord, .forgetRecord, .setEnabled: throw MemoryToolError.unauthorized
         case .show:
             guard case let .array(records) = result else { throw MemoryToolError.unavailable }
             let lines = records.compactMap { value -> String? in

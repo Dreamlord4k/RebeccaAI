@@ -6,6 +6,7 @@ actor Approval: ToolApprover {
     init(_ allowed: Bool) { self.allowed = allowed }
     func approve(_ request: ApprovalRequest) async throws -> Bool { allowed }
 }
+actor AllowApproval: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { true } }
 actor SlowApproval: ToolApprover {
     func approve(_ request: ApprovalRequest) async throws -> Bool {
         try await Task.sleep(nanoseconds: 100_000_000)
@@ -31,7 +32,7 @@ actor Audit: ToolAudit {
         defer { try? FileManager.default.removeItem(at: root) }
         let service = MemoryService(store: MemoryStore(file: root.appendingPathComponent("memory.json")))
         let audit = Audit(), approvals = Approval(false)
-        let registry = ToolRegistry([RegisteredTool(MemorySaveTool.self), RegisteredTool(MemoryForgetTool.self), RegisteredTool(MemoryUpdateTool.self), RegisteredTool(MemoryListTool.self), RegisteredTool(MemoryClearTool.self)])
+        let registry = ToolRegistry([RegisteredTool(MemorySaveTool.self), RegisteredTool(MemoryForgetTool.self), RegisteredTool(MemoryUpdateTool.self), RegisteredTool(MemoryStateTool.self), RegisteredTool(MemoryToggleTool.self), RegisteredTool(MemoryListTool.self), RegisteredTool(MemoryClearTool.self)])
         precondition(registry.diagnostics.isEmpty)
         let runner = ToolRunner(registry: registry, approver: approvals, audit: MemoryAudit(downstream: audit))
         let denied = ToolContext(memory: service)
@@ -72,6 +73,15 @@ actor Audit: ToolAudit {
         } catch MemoryStoreError.conflict { print("PASS: clear detects changes during confirmation") }
         let afterConflict = try await service.list()
         precondition(afterConflict.records.count == 2)
+        let state = try await runner.invoke(name: "memory_state", arguments: [:], source: .userSelection, context: ToolContext(memory: service, memoryIntent: .show))
+        guard case let .object(stateFields) = state, case let .integer(stateRevision)? = stateFields["revision"] else { fatalError("invalid state") }
+        let toggle = ToolContext(memory: service, memoryIntent: .setEnabled(false, revision: stateRevision))
+        _ = try await runner.invoke(name: "memory_toggle", arguments: [:], source: .userSelection, context: toggle)
+        let disabled = try await service.list()
+        precondition(!disabled.enabled && disabled.records.count == 2)
+        let enable = ToolContext(memory: service, memoryIntent: .setEnabled(true, revision: disabled.revision))
+        _ = try await runner.invoke(name: "memory_toggle", arguments: [:], source: .userSelection, context: enable)
+        print("PASS: management state and toggle use runner without losing data")
         let bridge = MemoryChatBridge(runner: runner, memory: service)
         let answer = try await bridge.respond(text: "Запомни новый факт", hasAttachments: false)
         precondition(answer?.reply == "Запомнила.")
@@ -92,6 +102,13 @@ actor Audit: ToolAudit {
             precondition(error.reason.contains("проверь"))
             print("PASS: timed-out action requires checking memory before retry")
         }
+        let beforeClear = try await service.list()
+        let confirmedRunner = ToolRunner(registry: registry, approver: AllowApproval(), audit: MemoryAudit(downstream: audit))
+        _ = try await confirmedRunner.invoke(name: "memory_clear", arguments: [:], source: .userSelection,
+                                             context: ToolContext(memory: service, memoryIntent: .clear, memoryExpectedRevision: beforeClear.revision))
+        let afterClear = try await service.list()
+        precondition(afterClear.records.isEmpty)
+        print("PASS: confirmed clear removes all records")
         let logs = await audit.entries.joined(separator: " ")
         precondition(!logs.contains(text))
         print("PASS: memory text absent from audit")
