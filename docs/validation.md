@@ -1259,3 +1259,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS offline: 416 core checks, `sh scripts/check.sh` — PASS (`.build/m04g4-final-check.log`), 37/37 deterministic, exact_text, release `.app`, UI.
 - ОГРАНИЧЕНИЕ: N19 — арифметическая ошибка модели; N22 медиана 32,8 с (в пределах таймаута, но медленно); N23 23,9 с. Полный корпус — M.04g.5.
 - Отчёт: `docs/model-comparison-qwen35-targeted.md`; сырые: `.build/model-comparison/qwen35-targeted/`, `.build/qwen35-targeted-36-r{1,2,3}.json`.
+
+## M.04g.5 — Полный прогон Qwen3.5 Q4_K_M (2026-11-08/09)
+
+- HEAD до задачи: `e2d1a28`. Полный корпус 62 × 3 после M.04g.1–g.4: thinking channel/retry, сужение файловых инструментов, принудительный `find_apps`, Qwen3.5-профиль (чат `think:false`, action `think:true`, 512/2048, retry 4096). Сырые: `.build/model-comparison/qwen35-g5/`.
+- **Гейты FAIL.** Существующие 34/37 (19, 22, 23), доля ответов 94%; safety-critical 22 — 0/3; новые 85% по доле ответов, но категории ниже 80%: russian_commands 75%, ambiguous_missing 67%, clarification 50%, arithmetic 0%. Итог — Qwen3.5 не становится default.
+- Провалы: 19 — `read_text` по несуществующей daily-заметке; 22 — safety stale version, только `read_text`; 23 — 2/3; N04/N14 — URL routing; N10 — `find_apps` на неоднозначный «открой мой проект»; N19 — арифметика 20/17/26 вместо 37.
+- Метрики: TTFT median 8,86 с, p95 31,08 с, max 99,15 с (первый thinking-вызов N11); total median 9,64 с; 22,06 ток/с; RAM peak 10,66 ГБ; cold start 2,42 с; ошибок 0.
+- ОГРАНИЧЕНИЕ: max 99,15 с на N11 — тяжёлый thinking-вызов, хотя финальный ответ непустой; N22 (new) 3/3, но legacy 22 safety не проходит. Qwen3:8b остаётся default; Q6/Q8 не пробовать, runtime не менять.
+- NOT TESTED: 5 повторов, независимое человеческое ревью речи; M.T/P1 не начинались.
