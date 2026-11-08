@@ -30,6 +30,26 @@ private actor LoopModel: OllamaChatting {
         return replies[min(received.count - 1, replies.count - 1)]
     }
 }
+private enum ScriptedLoopStep: Sendable {
+    case reply(OllamaMessage)
+    case failure(OllamaError)
+}
+private actor ScriptedLoopModel: OllamaChatting {
+    let steps: [ScriptedLoopStep]
+    var received: [[OllamaMessage]] = []
+    var receivedTools: [[ToolValue]] = []
+    var receivedSettings: [ModelSettings] = []
+    init(_ steps: [ScriptedLoopStep]) { self.steps = steps }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        received.append(messages)
+        receivedTools.append(tools)
+        receivedSettings.append(settings)
+        switch steps[min(received.count - 1, steps.count - 1)] {
+        case .reply(let message): return message
+        case .failure(let error): throw error
+        }
+    }
+}
 private struct DispatchedInvoker: ToolInvoking {
     func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue { .object(["urlDispatched": .boolean(true)]) }
 }
@@ -329,7 +349,11 @@ func thinkingRetryChecks() async -> [(String, Bool)] {
     let approval = LoopApproval(true)
     let runner = ToolRunner(registry: registry, approver: approval, audit: LoopAudit())
     var settings = ModelSettings()
+    settings.name = "custom-thinker"
     settings.thinkingMode = .always
+    settings.capabilities = ModelCapabilities(model: settings.name, isKnown: true, thinking: true,
+                                              vision: false, audio: false, tools: true,
+                                              contextTokens: nil, version: "test")
 
     let before = await loopEffects.count
     let actionModel = LoopModel([call("loop_write"), thinkingOnly(), OllamaMessage(role: "assistant", content: "Готово")])
@@ -344,6 +368,7 @@ func thinkingRetryChecks() async -> [(String, Bool)] {
         && actionSettings.last?.think == false
         && actionReceived.last?.first?.content.contains("Напиши финальный ответ") == true
         && actionResult?.turn.contains { ($0.thinking ?? "").contains("размышление") } == false
+        && actionResult?.recoveries == 1
 
     let failBefore = await loopEffects.count
     let failModel = LoopModel([call("loop_write"), thinkingOnly(), thinkingOnly()])
@@ -369,6 +394,7 @@ func thinkingRetryChecks() async -> [(String, Bool)] {
         && chatReceived.last?.first?.content.contains("Напиши финальный ответ") == true
         && chatResult?.turn.count == 2
         && chatResult?.turn.contains { ($0.thinking ?? "").contains("размышление") } == false
+        && chatResult?.recoveries == 1
 
     let chatFailModel = LoopModel([thinkingOnly(), thinkingOnly()])
     var chatFailed = false
@@ -389,11 +415,55 @@ func thinkingRetryChecks() async -> [(String, Bool)] {
     let systemFallback = systemResult?.reply.contains("CPU:") == true
         && systemResult?.reply.contains("RAM:") == true && systemReceived.count == 3
 
+    let timeoutBefore = await loopEffects.count
+    let timeoutModel = ScriptedLoopModel([.reply(call("loop_write")), .failure(.timeout)])
+    var timeoutPartial: PartialExecutionError?
+    do {
+        _ = try await ToolLoop(model: timeoutModel, runner: runner, registry: registry, plan: testPlan)
+            .run(text: "запиши", history: ConversationHistory(), settings: settings, context: ToolContext())
+    } catch let error as PartialExecutionError { timeoutPartial = error } catch {}
+    let timeoutReceived = await timeoutModel.received
+    let timeoutAfter = await loopEffects.count
+    let timeoutHonest = timeoutPartial?.completed.contains { $0.hasPrefix("loop_write") } == true
+        && timeoutPartial?.reason.contains("Ollama") == true
+        && timeoutAfter == timeoutBefore + 1 && timeoutReceived.count == 2
+
+    let chatTimeoutModel = ScriptedLoopModel([.failure(.timeout)])
+    var chatTimeout = false
+    do {
+        _ = try await ToolLoop(model: chatTimeoutModel, runner: runner, registry: registry, plan: testPlan)
+            .run(text: "привет", history: ConversationHistory(), settings: settings, context: ToolContext())
+    } catch OllamaError.timeout { chatTimeout = true } catch {}
+    let chatTimeoutReceived = await chatTimeoutModel.received
+    let chatTimeoutHonest = chatTimeout && chatTimeoutReceived.count == 1
+
+    let reference = CharacterDialogueExample(
+        user: "вопрос",
+        assistant: "Смотри как неоновые огни сияют над нашим городом сегодня вечером",
+        technique: "Создай яркий образ города"
+    )
+    let copied = "Смотри, как неоновые огни сияют над нашим городом сегодня вечером!"
+    let overlapModel = ScriptedLoopModel([
+        .reply(OllamaMessage(role: "assistant", content: "обрезано", truncated: true, doneReason: "length")),
+        .reply(OllamaMessage(role: "assistant", content: copied)),
+    ])
+    var overlapRejected = false
+    do {
+        _ = try await ToolLoop(model: overlapModel, runner: runner, registry: registry, plan: testPlan)
+            .run(text: "привет", history: ConversationHistory(), settings: settings,
+                 context: ToolContext(), dialogueExamples: [reference])
+    } catch ToolLoopError.repeatedDialogueExample { overlapRejected = true } catch {}
+    let overlapReceived = await overlapModel.received
+    let oneRecoveryAcrossReasons = overlapRejected && overlapReceived.count == 2
+
     return [
         ("thinking-only action retries once and keeps one side effect", actionRetry),
         ("thinking-only action never executes tools twice", oneRetry),
         ("thinking-only chat retries once with think off", chatRetry),
         ("second thinking-only chat answer is a typed failure", chatOneRetry),
         ("system stats fall back to formatted local result", systemFallback),
+        ("timeout after an effect keeps completed steps and one side effect", timeoutHonest),
+        ("chat timeout is one honest failed request", chatTimeoutHonest),
+        ("truncation and overlap share one recovery budget", oneRecoveryAcrossReasons),
     ]
 }

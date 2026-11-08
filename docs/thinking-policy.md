@@ -184,7 +184,25 @@
   output, battery-percent, длинный текст, вложения, связанная/несвязанная
   история, UI/global priority и payload `think` в ToolLoop.
 
-## 9. Координация
+## 9. Восстановление (M.T.04)
+
+- На пользовательский ход — не более одного recovery-запроса. Он покрывает
+  пустой/thinking-only/truncated финал и повтор образца; после recovery следующий
+  сбой уже даёт типизированную ошибку, а не третий запрос.
+- Recovery не повторяет tools и side effects: для действия используется тот же
+  `turn` с результатами, но `tools: []`, `think:false` и увеличенный в пределах
+  бюджета `num_predict`. Thinking не добавляется в `turn`, ответ или журнал.
+- `Task.checkCancellation()` стоит перед recovery и перед фиксацией результата;
+  отмена прекращает ход, а при уже выполненном шаге отдаётся
+  `PartialExecutionError` с `cancelled=true` и списком выполненного.
+- Timeout не считается grounds для скрытого повтора: возвращается честная
+  ошибка, после side effect — с выполненными шагами. `ToolLoopResult.recoveries`
+  показывает 0/1 для наблюдаемости.
+- Проверки: один recovery для action/chat, один side effect, отсутствие thinking
+  в turn, truncated+overlap не даёт третий запрос, timeout после эффекта и
+  timeout чата без повтора.
+
+## 10. Координация
 
 P1 ведёт другой исполнитель. В момент M.T.01 появились его коммит `786e203` и
 незакоммиченные `Sources/RebeccAICore/Memory/`, `tests/MemoryStore/`. Они не

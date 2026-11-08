@@ -38,6 +38,13 @@ private struct ShellExitError: Error, LocalizedError {
 public struct ToolLoopResult: Sendable {
     public let reply: String
     public let turn: [OllamaMessage]
+    /// Number of recovery requests used for this user turn (0 or 1).
+    public let recoveries: Int
+    public init(reply: String, turn: [OllamaMessage], recoveries: Int = 0) {
+        self.reply = reply
+        self.turn = turn
+        self.recoveries = recoveries
+    }
 }
 
 public struct IntentChoiceRequired: Error, Sendable {
@@ -335,7 +342,10 @@ public struct ToolLoop: Sendable {
             } else {
                 answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             }
+            var recoveryUsed = false
             if Self.needsFinalRetry(answer) {
+                try Task.checkCancellation()
+                recoveryUsed = true
                 let retryBudget = min(budget.maxCompletionTokens, max(4096, profileSettings.numPredict))
                 let retrySystem = system + Self.finalAnswerDirective
                 let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
@@ -352,6 +362,9 @@ public struct ToolLoop: Sendable {
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             if DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) {
+                guard !recoveryUsed else { throw ToolLoopError.repeatedDialogueExample }
+                try Task.checkCancellation()
+                recoveryUsed = true
                 let retrySystem = system + "\nПредыдущий вариант слишком похож на образец. Сформулируй новый ответ своими словами."
                 let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
                                                                 contextTokens: profileSettings.contextTokens, conversationOnly: true,
@@ -362,9 +375,11 @@ public struct ToolLoop: Sendable {
                       !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
                 guard !DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) else { throw ToolLoopError.repeatedDialogueExample }
             }
+            try Task.checkCancellation()
             if let telemetry = answer.telemetry { await onTelemetry?(telemetry) }
             let reply = answer.content + (answer.truncated ? "\n\nОтвет модели обрезан по лимиту num_predict." : "")
-            return ToolLoopResult(reply: reply, turn: current + [answer.withoutThinking()])
+            return ToolLoopResult(reply: reply, turn: current + [answer.withoutThinking()],
+                                  recoveries: recoveryUsed ? 1 : 0)
         }
         if planned.contains("run_shell"), let command = CommandVerb.explicitShellCommand(text) {
             let explanation = "Явная команда из запроса пользователя."
@@ -589,6 +604,7 @@ public struct ToolLoop: Sendable {
             }
             var retriedForFinal = false
             if Self.needsFinalRetry(reply) {
+                try Task.checkCancellation()
                 let retryBudget = min(budget.maxCompletionTokens, max(4096, profileSettings.numPredict))
                 let retrySystem = system + Self.actionFinalAnswerDirective
                 let retryMessages = try history.requestMessages(system: retrySystem, current: turn, tools: [],
@@ -651,7 +667,8 @@ public struct ToolLoop: Sendable {
                                                unresolved: unresolved, outputTruncated: outputTruncated,
                                                actionRoute: route == .action)
                         turn.append(OllamaMessage(role: "assistant", content: answer))
-                        return ToolLoopResult(reply: answer, turn: turn)
+                        return ToolLoopResult(reply: answer, turn: turn,
+                                              recoveries: retriedForFinal ? 1 : 0)
                     }
                     if retriedForFinal, !completed.isEmpty {
                         throw PartialExecutionError(completed: completed,
@@ -691,7 +708,8 @@ public struct ToolLoop: Sendable {
                                        unresolved: unresolved, outputTruncated: outputTruncated,
                                        actionRoute: route == .action)
                 turn.append(OllamaMessage(role: "assistant", content: honest))
-                return ToolLoopResult(reply: honest, turn: turn)
+                return ToolLoopResult(reply: honest, turn: turn,
+                                      recoveries: retriedForFinal ? 1 : 0)
             }
             guard callCount + calls.count <= AgentLimits.maxToolCalls else { throw ToolLoopError.tooManyCalls }
             turn.append(reply.withoutThinking())
