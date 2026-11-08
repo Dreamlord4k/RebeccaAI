@@ -132,6 +132,24 @@ Offline/busy/timeout/too-long различаются. Исходник и пер
   перехвата фокуса другими приложениями во время автоматизации; сам save-путь
   покрыт тестом.
 
+## S7.04 — перевод без действий
+
+- Core: `SelectionTranslator` — направление по преобладанию кириллицы (RU→EN,
+  иначе EN→RU), нейтральный system-промпт, source в `<source_text>` как данные,
+  сохранение чисел/имён/ссылок/кода/структуры, лимит 6000 символов, бюджет
+  `2 × sourceTokens + 320 ≤ context − 512`, `num_predict = min(4096,
+  max(1024, sourceTokens × 2 + 256))`, timeout 60 с, `think=false`.
+- App: `ToolServices.translateSelection` использует существующий
+  `OllamaClient` + `OllamaCoordinator`, без ToolLoop, памяти P1, истории,
+  персонажа и tools. `CoordinatorError.busy`, offline/timeout/model-not-found
+  отображаются разными сообщениями; `truncated` не выдаётся за перевод.
+- Живой прогон на синтетике: EN→RU (42, URL и `x = 7` сохранены), RU→EN
+  (42, имя, дата и URL сохранены), injection переведён как текст, не исполнен.
+  Приложение: `S7 translation: target=RU sourceChars=80 chars=101 ms=11830`.
+- Тесты Core: направление, нейтральный план из двух сообщений, отсутствие
+  tools/history, injection, лимит/бюджет, пустой/обрезанный ответ, различимость
+  ошибок. Всего 474 Core checks.
+
 ## S7.03 — снимок выделения
 
 - Core: `SelectionSnapshot`, `SelectionCaptureFailure` с разными сообщениями,

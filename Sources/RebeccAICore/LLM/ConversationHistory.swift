@@ -85,6 +85,12 @@ public struct ConversationHistory: Sendable {
         return estimatedTokens(data) + estimatedTokens(toolData) + messages.count * 16 + attachments
     }
 
+    /// Shared approximation for callers that need a text-only estimate before
+    /// building a request. Cyrillic is denser in tokens than ASCII prose.
+    public static func estimateTextTokens(_ text: String) -> Int {
+        estimatedTokens(Data(text.utf8))
+    }
+
     // Approximation only: Cyrillic bytes are generally denser in tokens than ASCII prose.
     private static func estimatedTokens(_ data: Data) -> Int {
         let nonASCII = data.reduce(0) { $0 + ($1 >= 128 ? 1 : 0) }

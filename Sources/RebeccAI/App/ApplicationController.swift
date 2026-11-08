@@ -22,6 +22,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private let hotkeys = GlobalHotkeyController()
     private let selectionCapture = SelectionCaptureService()
     private var lastSelection: SelectionSnapshot?
+    private var selectionTranslationTask: Task<Void, Never>?
+    private var lastTranslation: SelectionTranslation?
     private lazy var chat = ChatViewModel(services: tools)
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
@@ -168,6 +170,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        selectionTranslationTask?.cancel()
         hotkeys.stop()
         mascotInteraction?.stop()
         mascotMotion?.stop()
@@ -205,11 +208,30 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     private func captureSelection() {
+        selectionTranslationTask?.cancel()
+        selectionTranslationTask = nil
+        lastTranslation = nil
         switch selectionCapture.capture() {
         case .success(let snapshot):
             lastSelection = snapshot
             NSLog("S7 selection: source=%@ chars=%d app=%@",
                   snapshot.source.rawValue, snapshot.text.count, snapshot.bundleID)
+            selectionTranslationTask = Task { [weak self] in
+                guard let self else { return }
+                do {
+                    let result = try await self.tools.translateSelection(snapshot)
+                    guard !Task.isCancelled else { return }
+                    self.lastTranslation = result
+                    NSLog("S7 selection ready: target=%@ chars=%d",
+                          result.target.shortCode, result.text.count)
+                } catch let error as SelectionTranslationError {
+                    guard !Task.isCancelled else { return }
+                    NSLog("S7 selection failed: %@", error.shortMessage)
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    NSLog("S7 selection failed: %@", error.localizedDescription)
+                }
+            }
         case .failure(let failure):
             lastSelection = nil
             NSLog("S7 selection: refused %@", failure.shortMessage)

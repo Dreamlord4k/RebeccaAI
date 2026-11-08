@@ -202,8 +202,54 @@ final class ToolServices: ObservableObject {
         }
     }
 
-    func recordDiagnostic(_ error: any Error) async {
-        let id = UUID()
+    /// Neutral, single-turn translation. No persona, memory, chat history or
+    /// tools: the selection is data and the model only translates it.
+    func translateSelection(_ snapshot: SelectionSnapshot) async throws -> SelectionTranslation {
+        guard var options = settings?.model else {
+            throw SelectionTranslationError.unavailable("настройки не загружены")
+        }
+        options.capabilities = await capabilityResolver.capabilities(for: options.name)
+        let budget = ModelBudget.resolve(settings: options, capabilities: options.capabilities)
+        let plan: SelectionTranslationPlan
+        do {
+            plan = try SelectionTranslator.plan(text: snapshot.text, settings: options,
+                                                contextTokens: budget.contextTokens)
+        } catch let error as SelectionTranslationError {
+            throw error
+        } catch {
+            throw SelectionTranslationError.unavailable(error.localizedDescription)
+        }
+
+        let started = Date()
+        do {
+            let response = try await coordinator.run(settings: plan.settings) {
+                try await model.chat(messages: plan.messages, tools: [], settings: plan.settings)
+            }
+            let translated = try SelectionTranslator.validate(reply: response.content,
+                                                              isTruncated: response.truncated)
+            let elapsed = Int(Date().timeIntervalSince(started) * 1000)
+            NSLog("S7 translation: target=%@ sourceChars=%d chars=%d ms=%d",
+                  plan.target.shortCode, snapshot.text.count, translated.count, elapsed)
+            return SelectionTranslation(source: snapshot.text, text: translated,
+                                        target: plan.target, appName: snapshot.appName,
+                                        bundleID: snapshot.bundleID)
+        } catch let error as SelectionTranslationError {
+            throw error
+        } catch CoordinatorError.busy {
+            throw SelectionTranslationError.busy
+        } catch let error as OllamaError {
+            switch error {
+            case .unavailable: throw SelectionTranslationError.offline
+            case .timeout: throw SelectionTranslationError.timeout
+            case .modelNotFound: throw SelectionTranslationError.modelNotFound
+            default: throw SelectionTranslationError.unavailable(error.localizedDescription)
+            }
+        } catch {
+            throw SelectionTranslationError.unavailable(error.localizedDescription)
+        }
+    }
+
+    func recordDiagnostic(_ error: any Error) async {        let id = UUID()
         if (try? await log.begin(id: id, name: "chat_diagnostic", source: .llm, arguments: [:])) != nil {
             try? await log.finish(id: id, result: .failure(error))
         }
