@@ -91,7 +91,7 @@ public struct ToolLoop: Sendable {
     private static func attachmentNotice(_ attachments: [ChatAttachment]) -> String {
         guard !attachments.isEmpty else { return "" }
         let kinds = Set(attachments.map(\.kind.rawValue)).sorted().joined(separator: ", ")
-        return "\nК текущему сообщению уже приложены локально обработанные вложения (\(kinds)). Не утверждай, что вложения отсутствуют, и не отказывайся от его обработки; выполни просьбу по содержимому. Для аудио и документов при просьбе расшифровать или пересказать не перефразируй факты и не добавляй выводов; выводи точный текст или точные значения."
+        return "\nAttachments are already locally processed and available (\(kinds)). Do not claim they are absent and do not refuse to process them. For audio and documents, do not paraphrase facts or add conclusions when asked to transcribe or summarize; output the exact text or values."
     }
 
     private static func userMentioned(_ value: String, in text: String) -> Bool {
@@ -498,15 +498,16 @@ public struct ToolLoop: Sendable {
             var allowed = planned.union(expandedReadTools)
             if dailyWrite && writtenPaths.isEmpty { allowed.remove("obsidian_open") }
             let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
-            var system = ConversationPrompt.system(speechStyle: speechStyle,
-                                                   identity: personaEnabled ? identity : nil,
-                                                   userName: userName,
-                                                   obsidian: usesVault ? context.obsidian : nil,
-                                                   availableTools: allowed)
+            var system = ConversationPrompt.actionFallback(speechStyle: personaEnabled ? speechStyle : nil,
+                                                           identity: personaEnabled ? identity : nil,
+                                                           userName: userName,
+                                                           obsidian: usesVault ? context.obsidian : nil,
+                                                           availableTools: allowed,
+                                                           guidance: personaEnabled ? conversationGuidance : nil)
             system += Self.attachmentNotice(attachments)
             if let dailyPath {
-                system += "\nОтносительная цель daily внутри vault: \(dailyPath.debugDescription)."
-                if dailyWrite && writtenPaths.isEmpty { system += " Сначала запиши запрошенный текст в эту заметку, затем можно будет открыть её." }
+                system += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
+                if dailyWrite && writtenPaths.isEmpty { system += " Write the requested text to this note first, then you may open it." }
             }
             let messages = try history.requestMessages(system: system,
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)

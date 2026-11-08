@@ -1188,3 +1188,10 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - ОГРАНИЧЕНИЕ RAM: MLX-runner Gemma не попал в `ps`-сэмплер (553 МБ против 9,5 ГБ модели); RAM этого плеча не сравнивается с Qwen/llama-server.
 - OFFLINE: `sh scripts/check.sh` — PASS (`.build/model-comparison/m04d-final-check.log`): 389 core checks, 37/37 deterministic, release `.app`, все UI-группы, EXIT 0.
 - NOT TESTED: 5 повторов (по прямому указанию пользователя — 3); независимое человеческое ревью речи; M.05 не переключался.
+
+## M.04b2 — Action prompt (2026-11-08)
+
+- HEAD до задачи: `35a16d3`. Добавлены `ConversationPrompt.action` (English mechanics) и fallback D (`actionFallback`: русские правила + одна директива), action-маршрут переключён на fallback; golden-тесты 391/391 PASS; `sh scripts/check.sh` — PASS (`.build/model-comparison/m04b2-fallback-check.log`), 37/37 deterministic, release `.app`, UI.
+- English prompt: Gemma 30/30 (N02/N03/N23), Qwen 20/30 (N03 6/10; 4 пустых ответа после 2048 thinking). Fallback D: Qwen 29/30 (N02 9/10, N03/N23 10/10), Gemma 30/30, ложных успехов 0, русская речь.
+- FAIL по задержке: fallback D медленнее M.04d (Qwen N02 24,3 с против 6,4; N03 15,5 против 7,9; N23 19,4 против 7,8; Gemma 5,4–6,1 против 3,4–3,6). Это ограничение профиля, не скрывается.
+- NOT TESTED: полный корпус на новом промпте — M.04b3.

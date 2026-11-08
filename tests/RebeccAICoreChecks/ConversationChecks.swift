@@ -42,6 +42,32 @@ func conversationChecks() -> [(String, Bool)] {
     let neutralProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil)
     let identityOnlyInPersona = identityProfile.contains("Ребекка") && identityProfile.contains("emoji") &&
         !neutralProfile.contains("Ребекка") && neutralProfile.contains("Ты локальный помощник")
+    var actionVault = ObsidianSettings(); actionVault.vaultPath = "/private/action-vault"
+    let actionPrompt = ConversationPrompt.action(speechStyle: "Дерзкая напарница", identity: "Ты Ребекка из Найт-Сити.",
+                                                   userName: "Арсений", obsidian: actionVault,
+                                                   now: chatClock, timeZone: TimeZone(secondsFromGMT: 0)!,
+                                                   availableTools: ["read_text", "write_text", "find_apps"],
+                                                   guidance: "Коротко и по делу")
+    let actionRules = actionPrompt.contains("ACTION REQUIRED")
+        && actionPrompt.contains("Call the right tool first")
+        && actionPrompt.contains("Do not describe what you are going to do")
+        && actionPrompt.contains("Never claim that an action succeeded")
+        && actionPrompt.contains("do not invent a result")
+    let actionBeforePersona = (actionPrompt.range(of: "Tool rules:")?.lowerBound ?? actionPrompt.endIndex)
+        < (actionPrompt.range(of: "Tone and character")?.lowerBound ?? actionPrompt.startIndex)
+    let actionNoExamples = !actionPrompt.contains("answer-0") && !actionPrompt.contains("technique-0")
+    let actionDynamic = actionPrompt.contains("1970-01-01 00:00:00") && actionPrompt.contains("/private/action-vault")
+        && actionPrompt.contains("Арсений") && actionPrompt.contains("Reply in Russian")
+    let actionNoExampleInChat = !ConversationPrompt.chat(speechStyle: "Дерзкая", userName: nil).contains("ACTION REQUIRED")
+    let fallbackPrompt = ConversationPrompt.actionFallback(speechStyle: "Дерзкая", identity: "Ты Ребекка из Найт-Сити.",
+                                                           userName: "Арсений", obsidian: actionVault,
+                                                           now: chatClock, timeZone: TimeZone(secondsFromGMT: 0)!,
+                                                           availableTools: ["read_text", "write_text"])
+    let fallbackChecks = fallbackPrompt.contains("Сначала вызови подходящую функцию")
+        && fallbackPrompt.contains("Не описывай намерение вместо вызова")
+        && fallbackPrompt.contains("Ты Ребекка")
+        && fallbackPrompt.contains("1970-01-01 00:00:00")
+        && !fallbackPrompt.contains("answer-0")
     let firstProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 0)
     let secondProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 1)
     let rotated = firstProfile.contains("technique-0") && firstProfile.contains("technique-1") && !firstProfile.contains("technique-2") && !secondProfile.contains("technique-0") && secondProfile.contains("technique-2") && !firstProfile.contains("answer-0") && secondProfile.contains("перефразируй, не копируй")
@@ -61,6 +87,8 @@ func conversationChecks() -> [(String, Bool)] {
         ("context budget rejects oversized mandatory text", tooSmall),
         ("chat history preserves dialogue and excludes technical turns", filtered),
         ("conversation examples rotate and request paraphrasing", rotated),
+        ("action prompt has required mechanics and Russian character", actionRules && actionBeforePersona && actionNoExamples && actionDynamic && actionNoExampleInChat),
+        ("action fallback keeps Russian rules and one directive", fallbackChecks),
         ("chat prompt contains local clock and no private vault", chatFacts),
         ("pack identity is included only when persona is enabled", identityOnlyInPersona),
         ("history limit differs from request budget", historyLimit && requestBudget),
