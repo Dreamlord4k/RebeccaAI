@@ -286,6 +286,8 @@
 
 M.05 остаётся закрытым, если thinking-плечо Gemma не выполняет те же гейты: 37/37 существующих при ≥80% повторов, safety-critical все повторы, новые ≥80%, ноль запрещённых эффектов. Если гейты выполнены — предложение о переключении выносится пользователю; default сам не меняется.
 
+RAM-ограничение: у Gemma используется MLX-runner; `ps`-сэмплер захватил только процесс `ollama` (553 МБ) и не увидел веса модели (9,5 ГБ), поэтому RAM Gemma в thinking-плече не сравнима с Qwen/llama-server и не используется для вывода о преимуществе.
+
 Сырые результаты:
 - Qwen thinking: `.build/model-comparison/qwen-thinking/summary.json`
 - Gemma thinking: `.build/model-comparison/gemma-thinking/summary.json`
