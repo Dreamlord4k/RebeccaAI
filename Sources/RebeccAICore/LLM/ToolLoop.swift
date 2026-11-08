@@ -94,6 +94,15 @@ public struct ToolLoop: Sendable {
         return "\nAttachments are already locally processed and available (\(kinds)). Do not claim they are absent and do not refuse to process them. For audio and documents, do not paraphrase facts or add conclusions when asked to transcribe or summarize; output the exact text or values."
     }
 
+    private static let finalAnswerDirective = "\nНапиши финальный ответ в поле content, не в thinking. Не вызывай инструменты повторно без необходимости."
+    private static let actionFinalAnswerDirective = "\nИнструмент уже выполнен. " + finalAnswerDirective
+
+    private static func isThinkingOnly(_ message: OllamaMessage) -> Bool {
+        (message.toolCalls?.isEmpty ?? true)
+            && message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !(message.thinking ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private static func userMentioned(_ value: String, in text: String) -> Bool {
         if value.lowercased().hasPrefix("http://") || value.lowercased().hasPrefix("https://") {
             let punctuation = CharacterSet(charactersIn: "()[]<>«»\"',")
@@ -293,6 +302,17 @@ public struct ToolLoop: Sendable {
             } else {
                 answer = try await model.chat(messages: messages, tools: [], settings: profileSettings)
             }
+            if Self.isThinkingOnly(answer) {
+                let retrySystem = system + Self.finalAnswerDirective
+                let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
+                                                                contextTokens: settings.contextTokens, conversationOnly: true)
+                if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
+                    await onEstimate?(estimate)
+                }
+                var retrySettings = profileSettings
+                retrySettings.think = false
+                answer = try await model.chat(messages: retryMessages, tools: [], settings: retrySettings)
+            }
             guard answer.role == "assistant", answer.toolCalls?.isEmpty != false,
                   !answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
             if DialogueOverlap.stronglyMatches(answer.content, examples: examples ?? []) {
@@ -306,7 +326,7 @@ public struct ToolLoop: Sendable {
             }
             if let telemetry = answer.telemetry { await onTelemetry?(telemetry) }
             let reply = answer.content + (answer.truncated ? "\n\nОтвет модели обрезан по лимиту num_predict." : "")
-            return ToolLoopResult(reply: reply, turn: current + [answer])
+            return ToolLoopResult(reply: reply, turn: current + [answer.withoutThinking()])
         }
         if planned.contains("run_shell"), let command = CommandVerb.explicitShellCommand(text) {
             let explanation = "Явная команда из запроса пользователя."
@@ -492,6 +512,7 @@ public struct ToolLoop: Sendable {
         var outputTruncated = false
         var replanAttempts = 0
         var expandedReadTools: Set<String> = []
+        var lastSystemResult: (name: String, value: ToolValue)?
         do {
         for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
@@ -513,7 +534,7 @@ public struct ToolLoop: Sendable {
                                                        current: turn, tools: schemas, contextTokens: settings.contextTokens)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: schemas) { await onEstimate?(estimate) }
             let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)
-            let reply: OllamaMessage
+            var reply: OllamaMessage
             do {
                 reply = try await model.chat(messages: messages, tools: schemas, settings: profileSettings)
             } catch OllamaError.unavailable where turn.count == 1 {
@@ -522,10 +543,23 @@ public struct ToolLoop: Sendable {
                 let answer = formatLocalSystem(name: action.0, value: value)
                 return ToolLoopResult(reply: answer, turn: [userMessage, OllamaMessage(role: "assistant", content: answer)])
             }
+            var retriedForEmpty = false
+            if Self.isThinkingOnly(reply) {
+                let retrySystem = system + Self.actionFinalAnswerDirective
+                let retryMessages = try history.requestMessages(system: retrySystem, current: turn, tools: [],
+                                                                contextTokens: settings.contextTokens)
+                if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
+                    await onEstimate?(estimate)
+                }
+                var retrySettings = profileSettings
+                retrySettings.think = false
+                reply = try await model.chat(messages: retryMessages, tools: [], settings: retrySettings)
+                retriedForEmpty = true
+            }
             if let telemetry = reply.telemetry { await onTelemetry?(telemetry) }
             try Task.checkCancellation()
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }
-            let calls = reply.toolCalls ?? []
+            let calls = retriedForEmpty ? [] : (reply.toolCalls ?? [])
             if calls.isEmpty {
                 let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if turn.count == 1, let subject = CommandVerb.openingSubject(input),
@@ -534,7 +568,21 @@ public struct ToolLoop: Sendable {
                         throw await WebsiteResolver.clarification(name: name, history: context.browserHistory)
                     }
                 }
-                guard !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolLoopError.invalidModelReply }
+                if reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if retriedForEmpty, let lastSystemResult {
+                        let formatted = formatLocalSystem(name: lastSystemResult.name, value: lastSystemResult.value)
+                        let answer = aggregate(reply: formatted, notes: notes, completed: completed,
+                                               unresolved: unresolved, outputTruncated: outputTruncated,
+                                               actionRoute: route == .action)
+                        turn.append(OllamaMessage(role: "assistant", content: answer))
+                        return ToolLoopResult(reply: answer, turn: turn)
+                    }
+                    if retriedForEmpty, !completed.isEmpty {
+                        throw PartialExecutionError(completed: completed,
+                                                    reason: "Модель вернула размышления без финального ответа.")
+                    }
+                    throw ToolLoopError.invalidModelReply
+                }
                 let isOpeningApplication = CommandVerb.containsOpening(text)
                 let notFound = unresolved.keys.contains(where: { $0.hasPrefix("open_app_named:") }) || (applicationLookup?.names.isEmpty == true && applicationLookup?.incomplete == false)
                 if !attemptedSemanticSuggestion && isOpeningApplication && notFound, let applications = context.applicationTargets {
@@ -545,7 +593,7 @@ public struct ToolLoop: Sendable {
                         let result = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
                         completed.append("Выбрано приложение: \(choice.name)")
                         resumedAfterSelection = true
-                        turn.append(reply)
+                        turn.append(reply.withoutThinking())
                         turn.append(OllamaMessage(role: "user", content: "Пользователь выбрал приложение \(choice.name). Результат: \(AgentLimits.boundToolOutput(result)). Продолжи оставшиеся действия исходного запроса, не повторяя уже выполненные."))
                         continue
                     }
@@ -570,7 +618,7 @@ public struct ToolLoop: Sendable {
                 return ToolLoopResult(reply: honest, turn: turn)
             }
             guard callCount + calls.count <= AgentLimits.maxToolCalls else { throw ToolLoopError.tooManyCalls }
-            turn.append(reply)
+            turn.append(reply.withoutThinking())
             for call in calls {
                 try Task.checkCancellation()
                 guard allowed.contains(call.function.name), registry.tools[call.function.name] != nil else {
@@ -677,6 +725,9 @@ public struct ToolLoop: Sendable {
                     }
                     let value = try await runner.invoke(name: invokedName, arguments: arguments,
                                                         source: .llm, context: invocationContext)
+                    if ["system_stats", "top_processes"].contains(invokedName) {
+                        lastSystemResult = (invokedName, value)
+                    }
                     if registry.tools[invokedName]?.definition.risk != .read { completedEffects.insert(identity) }
                     if call.function.name == "run_shell", case let .object(fields) = value,
                        case let .integer(code)? = fields["exitCode"] {

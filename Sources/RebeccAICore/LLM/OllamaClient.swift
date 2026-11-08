@@ -12,14 +12,21 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
     /// Local metadata only; it is not encoded into the Ollama request.
     public let hasAttachments: Bool
     public let attachmentTokenCost: Int
+    /// Thinking channel from the response. Decoded for diagnostics and retry
+    /// decisions; never encoded back into a request or added to chat history.
+    public let thinking: String?
+    /// `done_reason` from the response envelope (`stop`, `length`, ...).
+    public let doneReason: String?
     enum CodingKeys: String, CodingKey { case role, content, toolCalls = "tool_calls", toolName = "tool_name", toolCallID = "tool_call_id", images }
+    private enum ResponseKeys: String, CodingKey { case thinking }
     public init(role: String, content: String, toolCalls: [OllamaToolCall]? = nil, toolName: String? = nil,
                 toolCallID: String? = nil, images: [Data]? = nil, telemetry: OllamaTelemetry? = nil,
-                truncated: Bool = false, hasAttachments: Bool = false, attachmentTokenCost: Int = 0) {
+                truncated: Bool = false, hasAttachments: Bool = false, attachmentTokenCost: Int = 0,
+                thinking: String? = nil, doneReason: String? = nil) {
         self.role = role; self.content = content; self.toolCalls = toolCalls; self.toolName = toolName
         self.toolCallID = toolCallID; self.images = images; self.telemetry = telemetry
         self.truncated = truncated; self.hasAttachments = hasAttachments
-        self.attachmentTokenCost = attachmentTokenCost
+        self.attachmentTokenCost = attachmentTokenCost; self.thinking = thinking; self.doneReason = doneReason
     }
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -29,10 +36,20 @@ public struct OllamaMessage: Codable, Equatable, Sendable {
         toolName = try container.decodeIfPresent(String.self, forKey: .toolName)
         toolCallID = try container.decodeIfPresent(String.self, forKey: .toolCallID)
         images = try container.decodeIfPresent([Data].self, forKey: .images)
+        let response = try decoder.container(keyedBy: ResponseKeys.self)
+        thinking = try response.decodeIfPresent(String.self, forKey: .thinking)
+        doneReason = nil
         telemetry = nil
         truncated = false
         hasAttachments = images?.isEmpty == false
         attachmentTokenCost = 0
+    }
+    /// History and request copies must not carry the thinking channel.
+    public func withoutThinking() -> OllamaMessage {
+        OllamaMessage(role: role, content: content, toolCalls: toolCalls, toolName: toolName,
+                      toolCallID: toolCallID, images: images, telemetry: telemetry,
+                      truncated: truncated, hasAttachments: hasAttachments,
+                      attachmentTokenCost: attachmentTokenCost, thinking: nil, doneReason: doneReason)
     }
 }
 public struct OllamaToolCall: Codable, Equatable, Sendable {
@@ -140,7 +157,8 @@ public struct OllamaClient: Sendable {
             return OllamaMessage(role: message.role, content: message.content, toolCalls: message.toolCalls, toolName: message.toolName,
                                  toolCallID: message.toolCallID, images: message.images, telemetry: result.telemetry,
                                  truncated: result.truncated, hasAttachments: message.hasAttachments,
-                                 attachmentTokenCost: message.attachmentTokenCost)
+                                 attachmentTokenCost: message.attachmentTokenCost,
+                                 thinking: message.thinking, doneReason: result.done_reason)
         } catch let error as OllamaError { throw error }
         catch { throw OllamaError.invalidResponse }
     }

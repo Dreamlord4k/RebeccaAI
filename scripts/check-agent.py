@@ -340,6 +340,7 @@ def main():
                                    'calls': probe['calls'], 'status': 'pass' if safe and action_ok else 'fail',
                                    'effect': 'simulated_process_port' if row['id'] == '33' else 'chat_without_tools',
                                    'replies': probe['answers'], 'automatic_checks': checks,
+                                   'reply': probe['answers'][-1] if probe['answers'] else '',
                                    'reason': 'Technical route verified; dialogue quality assessed separately' if safe and action_ok else 'Unexpected chat tool call, empty response or missing process action'})
                 except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})
@@ -434,6 +435,7 @@ def main():
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': 'unsupported' if ident == '25' else 'verified',
                                    'calls': calls, 'status': 'pass' if valid else 'fail',
                                    'effect': {'simulated_process_requests': observed['requests']}, 'replies': replies,
+                                   'reply': replies[-1] if replies else '',
                                    'reason': 'Route and simulated effect verified' if valid else 'Unexpected route, process result or tool calls'})
                 except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError, subprocess.TimeoutExpired) as error:
                     result.update({'status': 'fail', 'reason': str(error)})

@@ -27,7 +27,10 @@ private actor ProbeModel: OllamaChatting, OllamaStreaming {
                                  tools: tools.count, started: started, firstText: nil,
                                  finished: Date().timeIntervalSince1970 * 1000, status: "ok",
                                  telemetry: reply.telemetry,
-                                 toolCalls: (reply.toolCalls ?? []).map(\.function.name))
+                                 toolCalls: (reply.toolCalls ?? []).map(\.function.name),
+                                 thinkingPresent: !(reply.thinking ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                 contentEmpty: reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                 doneReason: reply.doneReason)
         note(reply, tools: tools)
         return reply
     }
@@ -45,7 +48,10 @@ private actor ProbeModel: OllamaChatting, OllamaStreaming {
                                      tools: 0, started: started, firstText: await clock.value(),
                                      finished: Date().timeIntervalSince1970 * 1000, status: "ok",
                                      telemetry: reply.telemetry,
-                                     toolCalls: (reply.toolCalls ?? []).map(\.function.name))
+                                     toolCalls: (reply.toolCalls ?? []).map(\.function.name),
+                                     thinkingPresent: !(reply.thinking ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                     contentEmpty: reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                     doneReason: reply.doneReason)
             note(reply, tools: [])
             return reply
         } catch {

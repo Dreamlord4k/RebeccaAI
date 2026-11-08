@@ -5,6 +5,7 @@ actor OllamaStreamCollector {
         struct Message: Decodable {
             let role: String?
             let content: String?
+            let thinking: String?
             let tool_calls: [OllamaToolCall]?
         }
         let message: Message?
@@ -17,6 +18,8 @@ actor OllamaStreamCollector {
 
     private let onDelta: @Sendable (String) async -> Void
     private var content = ""
+    private var thinking = ""
+    private var doneReason: String?
     private var finished = false
     private var telemetry: OllamaTelemetry?
     private var truncated = false
@@ -34,8 +37,10 @@ actor OllamaStreamCollector {
               message.tool_calls?.isEmpty != false else { throw OllamaError.invalidStreamLine(lineNumber) }
         let delta = message.content ?? ""
         content += delta
+        thinking += message.thinking ?? ""
         if !delta.isEmpty { await onDelta(delta) }
         finished = chunk.done
+        if chunk.done { doneReason = chunk.done_reason }
         if chunk.done && chunk.done_reason == "length" { truncated = true }
         if chunk.done && (chunk.prompt_eval_count != nil || chunk.eval_count != nil || chunk.eval_duration != nil) {
             telemetry = OllamaTelemetry(promptTokens: chunk.prompt_eval_count, generatedTokens: chunk.eval_count,
@@ -44,7 +49,10 @@ actor OllamaStreamCollector {
     }
 
     func result() throws -> OllamaMessage {
-        guard finished, !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw OllamaError.invalidResponse }
-        return OllamaMessage(role: "assistant", content: content, telemetry: telemetry, truncated: truncated)
+        let text = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let thoughts = thinking.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard finished, !text.isEmpty || !thoughts.isEmpty else { throw OllamaError.invalidResponse }
+        return OllamaMessage(role: "assistant", content: content, telemetry: telemetry, truncated: truncated,
+                             thinking: thoughts.isEmpty ? nil : thinking, doneReason: doneReason)
     }
 }

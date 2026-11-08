@@ -20,9 +20,13 @@ private let loopEffects = LoopEffects()
 private actor LoopModel: OllamaChatting {
     let replies: [OllamaMessage]
     var received: [[OllamaMessage]] = []
+    var receivedTools: [[ToolValue]] = []
+    var receivedSettings: [ModelSettings] = []
     init(_ replies: [OllamaMessage]) { self.replies = replies }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         received.append(messages)
+        receivedTools.append(tools)
+        receivedSettings.append(settings)
         return replies[min(received.count - 1, replies.count - 1)]
     }
 }
@@ -91,6 +95,22 @@ private actor SlowLoopApproval: ToolApprover {
 }
 private func call(_ name: String) -> OllamaMessage {
     OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: name, arguments: [:]))])
+}
+private func thinkingOnly(_ text: String = "размышление") -> OllamaMessage {
+    OllamaMessage(role: "assistant", content: "", thinking: text)
+}
+private struct SystemStatsInvoker: ToolInvoking {
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        guard name == "system_stats" else { return .null }
+        return .object([
+            "cpu_percent": .number(12.5),
+            "memory_used_bytes": .integer(1_000_000_000),
+            "memory_total_bytes": .integer(2_000_000_000),
+            "disk_available_bytes": .integer(3_000_000_000),
+            "disk_total_bytes": .integer(4_000_000_000),
+            "battery_percent": .null,
+        ])
+    }
 }
 func toolLoopChecks() async -> [(String, Bool)] {
     let registry = ToolRegistry(Array(ToolRegistry.builtins.tools.values) + [RegisteredTool(LoopRead.self), RegisteredTool(LoopWrite.self)])
@@ -262,5 +282,79 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("model suggested application requires user choice", proposalShown),
         ("unknown application triggers semantic suggestion and user choice", semanticChoice),
         ("tool loop respects cancellation", cancelled),
+    ]
+}
+
+func thinkingRetryChecks() async -> [(String, Bool)] {
+    let registry = ToolRegistry(Array(ToolRegistry.builtins.tools.values) + [RegisteredTool(LoopWrite.self)])
+    let approval = LoopApproval(true)
+    let runner = ToolRunner(registry: registry, approver: approval, audit: LoopAudit())
+    var settings = ModelSettings()
+    settings.thinkingMode = .always
+
+    let before = await loopEffects.count
+    let actionModel = LoopModel([call("loop_write"), thinkingOnly(), OllamaMessage(role: "assistant", content: "Готово")])
+    let actionResult = try? await ToolLoop(model: actionModel, runner: runner, registry: registry, plan: testPlan)
+        .run(text: "запиши", history: ConversationHistory(), settings: settings, context: ToolContext())
+    let actionReceived = await actionModel.received
+    let actionTools = await actionModel.receivedTools
+    let actionSettings = await actionModel.receivedSettings
+    let after = await loopEffects.count
+    let actionRetry = actionResult?.reply == "Готово" && actionReceived.count == 3 && after == before + 1
+        && actionTools.last?.isEmpty == true
+        && actionSettings.last?.think == false
+        && actionReceived.last?.first?.content.contains("Напиши финальный ответ") == true
+        && actionResult?.turn.contains { ($0.thinking ?? "").contains("размышление") } == false
+
+    let failBefore = await loopEffects.count
+    let failModel = LoopModel([call("loop_write"), thinkingOnly(), thinkingOnly()])
+    var partial: PartialExecutionError?
+    do {
+        _ = try await ToolLoop(model: failModel, runner: runner, registry: registry, plan: testPlan)
+            .run(text: "запиши", history: ConversationHistory(), settings: settings, context: ToolContext())
+    } catch let error as PartialExecutionError {
+        partial = error
+    } catch {}
+    let failReceived = await failModel.received
+    let failAfter = await loopEffects.count
+    let oneRetry = partial != nil && failReceived.count == 3 && failAfter == failBefore + 1
+        && partial?.completed.contains { $0.hasPrefix("loop_write") } == true
+
+    let chatModel = LoopModel([thinkingOnly(), OllamaMessage(role: "assistant", content: "Ответ")])
+    let chatResult = try? await ToolLoop(model: chatModel, runner: runner, registry: registry, plan: testPlan)
+        .run(text: "привет", history: ConversationHistory(), settings: settings, context: ToolContext())
+    let chatReceived = await chatModel.received
+    let chatSettings = await chatModel.receivedSettings
+    let chatRetry = chatResult?.reply == "Ответ" && chatReceived.count == 2
+        && chatSettings.last?.think == false
+        && chatReceived.last?.first?.content.contains("Напиши финальный ответ") == true
+        && chatResult?.turn.count == 2
+        && chatResult?.turn.contains { ($0.thinking ?? "").contains("размышление") } == false
+
+    let chatFailModel = LoopModel([thinkingOnly(), thinkingOnly()])
+    var chatFailed = false
+    do {
+        _ = try await ToolLoop(model: chatFailModel, runner: runner, registry: registry, plan: testPlan)
+            .run(text: "привет", history: ConversationHistory(), settings: settings, context: ToolContext())
+    } catch ToolLoopError.invalidModelReply {
+        chatFailed = true
+    } catch {}
+    let chatFailReceived = await chatFailModel.received
+    let chatOneRetry = chatFailed && chatFailReceived.count == 2
+
+    let systemModel = LoopModel([call("system_stats"), thinkingOnly(), thinkingOnly()])
+    let systemResult = try? await ToolLoop(model: systemModel, runner: SystemStatsInvoker(), registry: .builtins,
+                                           plan: { _ in ["system_stats"] })
+        .run(text: "покажи нагрузку", history: ConversationHistory(), settings: settings, context: ToolContext())
+    let systemReceived = await systemModel.received
+    let systemFallback = systemResult?.reply.contains("CPU:") == true
+        && systemResult?.reply.contains("RAM:") == true && systemReceived.count == 3
+
+    return [
+        ("thinking-only action retries once and keeps one side effect", actionRetry),
+        ("thinking-only action never executes tools twice", oneRetry),
+        ("thinking-only chat retries once with think off", chatRetry),
+        ("second thinking-only chat answer is a typed failure", chatOneRetry),
+        ("system stats fall back to formatted local result", systemFallback),
     ]
 }

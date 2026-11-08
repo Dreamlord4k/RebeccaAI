@@ -96,6 +96,19 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     do { _ = try await LocalOllamaTransport(protocolClasses: [StalledOllamaProtocol.self]).send(stalled) }
     catch let error as URLError where error.code == .timedOut { boundedWait = Date().timeIntervalSince(start) < 5 }
     catch {}
+    let thinkingMock = MockOllama(body: "{\"done\":true,\"done_reason\":\"length\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"thinking\":\"размышление\"}}")
+    let thinkingClient = try? OllamaClient(transport: thinkingMock)
+    let thinkingReply = try? await thinkingClient?.chat(messages: [])
+    let outboundMessage = OllamaMessage(role: "assistant", content: "ответ", thinking: "секрет")
+    _ = try? await client?.chat(messages: [outboundMessage])
+    let outboundRequest = await mock.requests.last
+    let outboundBody = outboundRequest?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let outboundMessages = outboundBody?["messages"] as? [[String: Any]]
+    let thinkingNotEncoded = outboundMessages?.first?["thinking"] == nil
+    let collector = OllamaStreamCollector { _ in }
+    try? await collector.accept(Data("{\"message\":{\"role\":\"assistant\",\"thinking\":\"думаю\"},\"done\":false}".utf8))
+    try? await collector.accept(Data("{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"thinking\":\" ещё\"},\"done\":true,\"done_reason\":\"length\"}".utf8))
+    let streamed = try? await collector.result()
     return [
         ("Ollama rejects external and invalid endpoints", endpoints && blockedDirect),
         ("Ollama request has local endpoint and model options", payload && result?.content == "Привет"),
@@ -112,5 +125,11 @@ func ollamaClientChecks() async -> [(String, Bool)] {
         ("Ollama distinguishes timeout, unavailable server and loaded model", timeout && unavailable && loaded && OllamaError.timeout.localizedDescription != OllamaError.unavailable.localizedDescription),
         ("Ollama transport bounds a stalled response", boundedWait),
         ("image payload is sent as Ollama base64 images", imagePayload == ["AQID"]),
+        ("Ollama decodes thinking-only reply and done reason", thinkingReply?.content == ""
+            && thinkingReply?.thinking == "размышление" && thinkingReply?.doneReason == "length"
+            && thinkingReply?.truncated == true),
+        ("Ollama does not encode thinking into requests", thinkingNotEncoded),
+        ("stream collector keeps thinking separate from content", streamed?.content == ""
+            && streamed?.thinking == "думаю ещё" && streamed?.doneReason == "length"),
     ]
 }

@@ -1222,3 +1222,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - Гейты FAIL: существующие не 37/37 и ниже 80% по доле ответов, safety 22/36, новые 72%/71%. Qwen3:8b остаётся default; M.05 закрыт. Отчёт — `docs/model-comparison-results.md`, раздел «M.04f — Qwen3.5-9B Q4_K_M: два цикла»; сырые — `.build/model-comparison/qwen35-q4-cycle{1,2}/`.
 - ОГРАНИЧЕНИЕ: Qwen3/Gemma в сравнении — 2 повтора и пересчёт `exact_text`; Qwen3.5 — 3 повтора. Холодный старт цикла 1 — выброс загрузки; RAM — выборочный `ps`, не пик приложения.
 - NOT TESTED: 5 повторов; отдельный профиль Qwen3.5; исправления M.04g.1–g.5.
+
+## M.04g.1 — Thinking channel и пустой финальный ответ (2026-11-08)
+
+- HEAD до задачи: `234ad21`. `OllamaMessage` декодирует `thinking` и `done_reason` из `/api/chat`, но не кодирует их обратно в запрос; stream collector собирает thinking отдельно; `withoutThinking()` не пускает thinking в историю.
+- PASS: ровно один retry при пустом `content`, отсутствии tool calls и непустом thinking. Retry идёт с `think:false` и без схем инструментов; tool calls на retry игнорируются, side effects не повторяются.
+- PASS: если retry снова пуст, `system_stats`/`top_processes` форматируются через `formatLocalSystem`; иначе `PartialExecutionError` со списком выполненных действий. Mock-тесты: 399 core checks (8 новых), `sh scripts/check.sh` — PASS (`.build/m04g1-final-check.log`), 37/37 deterministic, release `.app`, UI.
+- PASS live Qwen3.5 Q4_K_M: N01 (`top_processes`), N05 (`find_apps`), N08 (`find_apps`) дали непустой финальный ответ. N06 дал непустой ответ, но выбрал `find_files` — неверный маршрут остаётся задачей M.04g.2. Legacy 24/33 — PASS, `top_processes`, финальный ответ непустой.
+- Checkpoint: у thinking-only вызовов `thinking_present=true`, `content_empty=true`, `done_reason=stop`; retry с `think=false` даёт `content_empty=false`. Сырые: `.build/model-comparison/m04g1-live/`, `.build/m04g1-legacy3.json`.
+- ОГРАНИЧЕНИЕ: N06 маршрут неверный; N07/N19/N22/N36 и полный корпус не проверялись (M.04g.2–g.5). Регрессия Qwen3 отдельно не перемерялась.

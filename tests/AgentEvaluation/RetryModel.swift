@@ -82,7 +82,10 @@ actor RetryModel: OllamaChatting, OllamaStreaming {
         ComparisonMetrics.record(model: settings.name, settings: settings, messages: messages, tools: tools.count,
                                  started: started, firstText: firstText, finished: finished,
                                  status: error == nil ? "ok" : "error",
-                                 telemetry: answer?.telemetry, toolCalls: names, error: error)
+                                 telemetry: answer?.telemetry, toolCalls: names, error: error,
+                                 thinkingPresent: !(answer?.thinking ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                 contentEmpty: (answer?.content ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                 doneReason: answer?.doneReason)
         if let path = ProcessInfo.processInfo.environment["REBECCAI_MODEL_CHECKPOINT"],
            let answer {
             let url = URL(fileURLWithPath: path)

@@ -47,7 +47,8 @@ enum ComparisonMetrics {
 
     static func record(model: String, settings: ModelSettings, messages: Int, tools: Int,
                        started: Double, firstText: Double?, finished: Double, status: String,
-                       telemetry: OllamaTelemetry?, toolCalls: [String], error: String? = nil) {
+                       telemetry: OllamaTelemetry?, toolCalls: [String], error: String? = nil,
+                       thinkingPresent: Bool = false, contentEmpty: Bool = false, doneReason: String? = nil) {
         var fields: [String: Any] = [
             "model": model,
             "messages": messages,
@@ -67,7 +68,10 @@ enum ComparisonMetrics {
             "temperature": settings.temperature,
             "keep_alive_seconds": settings.idleSeconds,
             "request_timeout_seconds": settings.requestTimeoutSeconds,
+            "thinking_present": thinkingPresent,
+            "content_empty": contentEmpty,
         ]
+        if let doneReason { fields["done_reason"] = doneReason }
         if let firstText {
             fields["ttft_ms"] = max(0, firstText - started)
         } else {
