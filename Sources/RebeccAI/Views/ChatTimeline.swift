@@ -13,6 +13,7 @@ struct ChatTimeline: View {
     @ObservedObject var chat: ChatViewModel
     @ObservedObject var approvals: ApprovalCoordinator
     let theme: InterfaceTheme
+    var openLink: (URL) -> Void = { _ in }
     var status: String = ""
     var glitch: CGFloat = 0
     @StateObject private var scroll = ChatScrollState()
@@ -53,7 +54,7 @@ struct ChatTimeline: View {
                             }
                         }
                         if !chat.streamedText.isEmpty {
-                            lineView(ChatLine(role: "Ответ", text: chat.streamedText))
+                            lineView(ChatLine(role: "Ответ", text: chat.streamedText), streaming: true)
                         }
                         if let request = approvals.inlineRequest {
                             ApprovalView(request: request, allow: { approvals.allowInline() },
@@ -122,7 +123,7 @@ struct ChatTimeline: View {
         }
     }
 
-    @ViewBuilder private func lineView(_ line: ChatLine) -> some View {
+    @ViewBuilder private func lineView(_ line: ChatLine, streaming: Bool = false) -> some View {
         if line.role == "Инструмент" {
             InterfaceCard(theme: theme, glitch: glitch) {
                 Text("ИНСТРУМЕНТ · \(line.text)").font(InterfaceTypography.shared.body(13))
@@ -141,10 +142,10 @@ struct ChatTimeline: View {
                             ChatAttachmentBadges(attachments: line.attachments, theme: theme)
                         }
                     } else {
-                        Text(line.text).font(InterfaceTypography.shared.body(InterfaceTypeScale.chat)).textSelection(.enabled)
+                        ChatMessageView(source: line.text, theme: theme, openLink: openLink, streaming: streaming)
                     }
                 }.padding(9)
-                    .background((line.role == "Вы" ? theme.secondary : theme.primary).opacity(0.18), in: CutCornerShape(cut: 6))
+                    .background((line.role == "Вы" ? theme.secondary : theme.primary).opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
                 if line.role != "Вы" { Spacer(minLength: 24) }
             }
         }

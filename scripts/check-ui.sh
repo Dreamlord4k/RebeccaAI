@@ -28,6 +28,7 @@ simple panels "$ROOT/Sources/RebeccAICore/MenuPlacement.swift" "$ROOT/Sources/Re
 simple bubble "$ROOT/Sources/RebeccAI/Windows/SpeechBubblePolicy.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/SpeechBubble/main.swift"
 simple hud "$ROOT/Sources/RebeccAI/Views/HUDHistory.swift" "$ROOT/tests/HUDHistory/main.swift"
 simple ndjson "$ROOT/Sources/RebeccAICore/LLM/NDJSONFramer.swift" "$ROOT/tests/NDJSON/main.swift"
+simple chatmarkup "$ROOT/Sources/RebeccAI/Views/ChatMarkup.swift" "$ROOT/tests/ChatMarkup/main.swift"
 simple attachment "$ROOT/Sources/RebeccAI/Windows/ChatAttachmentPolicy.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/ChatAttachment/main.swift"
 simple telemetry "$ROOT/Sources/RebeccAICore/LLM/OllamaTelemetry.swift" "$ROOT/tests/OllamaTelemetry/main.swift"
 simple singleinstance "$ROOT/Sources/RebeccAI/App/SingleInstanceLock.swift" "$ROOT/tests/SingleInstance/main.swift"

@@ -38,7 +38,9 @@ struct MascotMenuView: View {
             }
             HStack(alignment: .top, spacing: 10) {
                 if windowState.expanded { ChatMetricsStrip(chat: chat, services: services, theme: theme) }
-                ChatTimeline(chat: chat, approvals: approvals, theme: theme, status: services.status, glitch: services.interfaceGlitch)
+                ChatTimeline(chat: chat, approvals: approvals, theme: theme,
+                             openLink: { services.startSelectedWebsite(address: $0.absoluteString, fromHistory: false) },
+                             status: services.status, glitch: services.interfaceGlitch)
             }
             if !chat.message.isEmpty {
                 Text(chat.message).font(typography.body(13)).foregroundStyle(theme.secondaryText)

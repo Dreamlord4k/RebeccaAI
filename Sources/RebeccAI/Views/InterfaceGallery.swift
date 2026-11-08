@@ -119,6 +119,49 @@ private final class GalleryState: ObservableObject {
             catch { approvalResult = "Прервано" }
         }
     }
+
+    func formattedExample(streaming: Bool) {
+        let example = #"""
+        Ответ с **выделением** и [ссылкой](https://example.com).
+
+        - Первый пункт
+        - Второй пункт
+
+        | Метрика | Значение |
+        | --- | --- |
+        | CPU | 34% |
+
+        Формула $E=mc^2$ и дробь:
+
+        $$
+        \frac{1}{2}+\sqrt{x}
+        $$
+
+        ```swift
+        let answer = 42
+        ```
+
+        <script>alert(1)</script>
+        ![изображение](https://example.com/pixel.png)
+        """#
+        let attachment = ChatAttachment(kind: .text, displayName: "пример.txt", mimeType: "text/plain",
+                                        byteCount: 12, text: "Пример")
+        chat.lines = [ChatLine(role: "Вы", text: "Проверь документ", attachments: [attachment]),
+                      ChatLine(role: "Ответ", text: example)]
+        chat.streamedText = streaming ? "Незавершённый поток:\n```swift\nlet x = " : ""
+        chat.busy = streaming
+        chat.activity = streaming ? .generating : .idle
+    }
+
+    func malformedExample() {
+        chat.busy = false; chat.streamedText = ""; chat.activity = .idle
+        chat.lines = [ChatLine(role: "Ответ", text: "Ошибка формулы:\n\\[\n\\unknowncommand{x}\n\\]\n\nНезакрытый блок:\n```swift\nlet x = 1")]
+    }
+
+    func longExample() {
+        chat.busy = false; chat.streamedText = ""; chat.activity = .idle
+        chat.lines = [ChatLine(role: "Ответ", text: String(repeating: "Длинный ответ: **данные** и `код`.\n\n", count: 180))]
+    }
 }
 
 private struct InterfaceGallery: View {
@@ -155,13 +198,19 @@ private struct InterfaceGallery: View {
                 HStack(alignment: .top) {
                     VStack {
                         ChatTimeline(chat: state.chat, approvals: state.services.approvals,
-                                     theme: InterfaceTheme(palette: nil), status: state.selectionStatus)
+                                     theme: InterfaceTheme(palette: nil),
+                                     openLink: { state.services.startSelectedWebsite(address: $0.absoluteString, fromHistory: false) },
+                                     status: state.selectionStatus)
                         ChatInput(text: $state.inputText, submit: { state.submissions += 1 }, escape: {},
                                   accent: InterfaceTheme(palette: nil).primary)
                             .frame(height: 50)
                     }.frame(width: 340, height: 340).padding(10).background(Color(red: 0.06, green: 0.08, blue: 0.13))
                     VStack(alignment: .leading) {
                         Button("Тест подтверждения") { state.requestApproval() }
+                        Button("Форматированный ответ") { state.formattedExample(streaming: false) }
+                        Button("Незавершённый поток") { state.formattedExample(streaming: true) }
+                        Button("Ошибочная формула") { state.malformedExample() }
+                        Button("Длинный ответ") { state.longExample() }
                         Button("Тест результата выбора") { state.selectionStatus = "Сайт открыт: https://example.com" }
                         Text("Отправок: \(state.submissions)")
                         Text(state.approvalResult)
