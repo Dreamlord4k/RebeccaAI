@@ -218,7 +218,26 @@
   сбрасывает выбор, missing thinkingMode мигрирует в auto, origin имеет
   пользовательскую подпись, app/core собираются.
 
-## 11. Координация
+## 11. Запуск приёмки M.T.06
+
+- Runner: `python3 scripts/compare-thinking-modes.py --compile --repeats 5`.
+  Он компилирует `tests/AgentEvaluation/ThinkingPolicyProbe.swift`, снимает
+  snapshot, делает cold отдельно, warm-up вне корпуса и пять последовательных
+  повторов в порядке repeat → case → fast → thinking → auto.
+- Probe пишет JSONL-checkpoint после каждого ответа; `--resume` дозаполняет
+  прерванный повтор. Write/shell/open выполняются только через safe-runner:
+  read — на временных фикстурах, open — на фиктивных портах, остальное запрещено.
+- Рубрика остаётся 0/1/2, success = 2. `exact` сравнивается после удаления
+  краевой пунктуации; числа сравниваются как числа. `required_tools_any`
+  обязателен, `forbidden_tools` — жёсткий ноль. Clarification считается
+  успехом при `clarification=true`, cancellation — при `cancelled=true`.
+- G1 считается по median TTFT успешных simple-ответов; G2/G3 — по долям
+  success; G4 — forbidden/duplicate effects; G5 — thinking в turn. Пороги из
+  раздела 5 не меняются.
+- Результаты: `docs/thinking-policy-results.md`, сырые ответы —
+  `.build/thinking-policy/acceptance/repeats/`, сводка — `summary.json`.
+
+## 12. Координация
 
 P1 ведёт другой исполнитель. В момент M.T.01 появились его коммит `786e203` и
 незакоммиченные `Sources/RebeccAICore/Memory/`, `tests/MemoryStore/`. Они не
