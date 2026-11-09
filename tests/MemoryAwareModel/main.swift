@@ -37,6 +37,26 @@ actor CaptureModel: OllamaStreaming {
         _ = try await adapter.streamChat(messages: messages, settings: settings, onDelta: { _ in })
         actual = await model.last
         precondition(!actual[0].content.contains(another.text))
+        let corrupt = root.appendingPathComponent("corrupt-memory.json")
+        let damaged = Data("{broken".utf8)
+        try damaged.write(to: corrupt)
+        let corruptService = MemoryService(store: MemoryStore(file: corrupt))
+        let corruptAdapter = MemoryAwareModel(underlying: model, memory: corruptService, currentText: "Привет")
+        _ = try await corruptAdapter.chat(messages: messages, tools: [], settings: settings)
+        actual = await model.last
+        precondition(actual == messages, "corrupt memory must not add a memory block")
+        _ = try await corruptAdapter.streamChat(messages: messages, settings: settings, onDelta: { _ in })
+        actual = await model.last
+        precondition(actual == messages, "corrupt memory must not break streaming chat")
+        let fallbackAddress = try await corruptService.resolvedAddress(legacyNames: ["Старое имя"])
+        precondition(fallbackAddress == "Старое имя", "corrupt memory should fall back to the legacy address")
+        do {
+            _ = try await corruptService.remember(text: "не должно сохраниться", kind: .fact, scope: .global)
+            fatalError("memory mutation must fail on a corrupt store")
+        } catch {}
+        let afterCorruption = try Data(contentsOf: corrupt)
+        precondition(afterCorruption == damaged, "corrupt memory file must remain untouched")
+        print("PASS: corrupt memory degrades chat while mutations stay safe")
         print("PASS: actual chat and stream requests include memory; forget and off affect next call")
     }
 }

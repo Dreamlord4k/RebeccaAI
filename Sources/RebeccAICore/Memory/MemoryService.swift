@@ -28,10 +28,15 @@ public struct MemoryService: Sendable {
     }
 
     public func resolvedAddress(legacyNames: [String] = []) async throws -> String? {
-        let snapshot = try await store.load()
-        guard snapshot.enabled else { return nil }
-        let selected = MemoryRecord.currentAddress(in: snapshot.records)?.text
-        return selected ?? (snapshot.migrationComplete ? nil : legacyNames.first)
+        do {
+            let snapshot = try await store.load()
+            guard snapshot.enabled else { return nil }
+            let selected = MemoryRecord.currentAddress(in: snapshot.records)?.text
+            return selected ?? (snapshot.migrationComplete ? nil : legacyNames.first)
+        } catch {
+            NSLog("RebeccAI memory address unavailable: %@", error.localizedDescription)
+            return legacyNames.first
+        }
     }
 
     public func findUnique(text: String) async throws -> MemoryRecord {
