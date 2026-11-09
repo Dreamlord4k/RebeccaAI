@@ -60,6 +60,23 @@ func conversationChecks() -> [(String, Bool)] {
     let toolOnlyChat = try? toolOnlyHistory.requestMessages(system: "chat", current: [OllamaMessage(role: "user", content: "переведи в гигабайты")],
                                                             tools: [], contextTokens: 8192, conversationOnly: true)
     let toolOnlyExcluded = toolOnlyChat?.contains(where: { $0.role == "tool" || $0.content.contains("1646182400") }) == false
+    let imageAttachments = (0..<4).map {
+        ChatAttachment(kind: .image, displayName: "image-\($0).png", mimeType: "image/png",
+                       byteCount: 1024, data: Data([0x89, 0x50, 0x4E, 0x47]))
+    }
+    var imageHistory = ConversationHistory()
+    let imageMessage = (try? AttachmentComposer.userMessage(text: "Опиши изображения", attachments: imageAttachments))
+        ?? OllamaMessage(role: "user", content: "Опиши изображения")
+    try? imageHistory.append([imageMessage, OllamaMessage(role: "assistant", content: "На четырёх изображениях показан пример.")])
+    let imagesKept = imageHistory.turns.first?.first?.images?.count == 4
+        && imageHistory.turns.first?.last?.content.contains("На четырёх изображениях") == true
+    let imageRequest = try? imageHistory.requestMessages(
+        system: "system", current: [OllamaMessage(role: "user", content: "Что на них?")],
+        tools: [], contextTokens: 8192, numPredict: 512
+    )
+    let imageRequestFits = imageRequest != nil
+        && imageRequest?.contains(where: { $0.images?.count == 4 }) == true
+        && imageRequest?.last?.content == "Что на них?"
     let examples = (0..<5).map { CharacterDialogueExample(user: "question-\($0)", assistant: "answer-\($0)", technique: "technique-\($0)") }
     let chatClock = Date(timeIntervalSince1970: 0)
     let chatProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 0,
@@ -118,6 +135,7 @@ func conversationChecks() -> [(String, Bool)] {
         ("chat history preserves dialogue and excludes tool output", filtered),
         ("conversationOnly keeps a completed action answer without tool data", actionCompact),
         ("conversationOnly drops a tool-only action turn without a final answer", toolOnlyExcluded),
+        ("four images plus text keep a usable history turn", imagesKept && imageRequestFits),
         ("conversation examples rotate and request paraphrasing", rotated),
         ("action prompt has required mechanics and Russian character", actionRules && actionBeforePersona && actionNoExamples && actionDynamic && actionNoExampleInChat),
         ("action fallback keeps Russian rules and one directive", fallbackChecks),

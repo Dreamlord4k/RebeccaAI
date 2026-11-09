@@ -219,6 +219,8 @@ final class ChatViewModel: ObservableObject {
                     message = services.logError
                 }
                 catch {
+                    attachments.removeAll()
+                    lastAttachments.removeAll()
                     message = "Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)"
                     await services.recordDiagnostic(error)
                 }

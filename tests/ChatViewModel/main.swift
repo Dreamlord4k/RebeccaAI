@@ -31,7 +31,7 @@ actor AttachmentGate {
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -65,6 +65,12 @@ actor AttachmentGate {
         receivedAttachments = attachments
         receivedThinkingOverrides.append(thinkingOverride)
         await onEstimate(123, 2048, "test")
+        if mode == .oversizedTurn {
+            return ToolLoopResult(reply: "Ответ", turn: [
+                OllamaMessage(role: "user", content: text),
+                OllamaMessage(role: "assistant", content: String(repeating: "x", count: 17000)),
+            ])
+        }
         if mode == .lateCompletion {
             try? await Task.sleep(for: .milliseconds(300))
             await onDelta("Старый ответ")
@@ -295,6 +301,23 @@ actor AttachmentGate {
         try await waitUntil { !chat.busy }
         precondition(chat.messageThinkingChoice == .automatic,
                      "new request override did not reset after its own turn")
+        services.mode = .oversizedTurn
+        chat.newChat()
+        let failedAttachment = ChatAttachment(kind: .text, displayName: "too-big.txt", mimeType: "text/plain",
+                                              byteCount: 5, text: "привет")
+        chat.attachments = [failedAttachment]
+        chat.input = "Смотри вложение"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.attachments.isEmpty, "failed history append kept attachments for resend")
+        precondition(chat.message.contains("не сохранён"))
+        services.mode = .partialFailure
+        chat.input = "Ещё"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(services.receivedAttachments.isEmpty,
+                     "failed history append leaked attachments into the next request")
+        print("PASS: failed history append clears attachments")
         let gate = AttachmentGate()
         let oldURL = URL(fileURLWithPath: "/tmp/v1r-old.txt")
         let newURL = URL(fileURLWithPath: "/tmp/v1r-new.txt")
