@@ -6,11 +6,11 @@ public enum MathOperation: String, Codable, CaseIterable, Sendable {
     case determinant, rank, inverse, multiply, transpose
 }
 
-public enum MathDomain: String, Codable, Sendable {
+public enum MathDomain: String, Codable, CaseIterable, Sendable {
     case real, complex
 }
 
-public enum MathLimitDirection: String, Codable, Sendable {
+public enum MathLimitDirection: String, Codable, CaseIterable, Sendable {
     case both, left, right
 }
 
