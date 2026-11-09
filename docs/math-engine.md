@@ -1,8 +1,8 @@
 # MATH1 — проверяемая математика
 
-Статус: MATH1.01 принята 2026-11-09. MATH1.02–MATH1.03 реализуются независимо
-от R1/U9; MATH1.04–MATH1.05 заблокированы до приёмки R1 и U9 (см. матрицу).
-Документ фиксирует контракт до кода; он не означает, что весь MATH1 готов.
+Статус: MATH1.01–MATH1.03 приняты 2026-11-09 (независимая часть). MATH1.04–MATH1.05
+заблокированы до приёмки R1 и U9 (см. матрицу). Документ фиксирует контракт до кода;
+он не означает, что весь MATH1 готов.
 
 ## Границы
 
@@ -194,6 +194,33 @@ matrixB и выдаёт типизированные коды ошибок.
 (или соответствующий `check.sh`). На 2026-11-09: `PASS: 524 core checks`, включая
 все 30 задач и 15 hostile-случаев. Отдельный engine/security-прогон — MATH1.03/05.
 
+## Worker (MATH1.03)
+
+Один запрос — один процесс. `MathWorker` запускает `/bin/sh` с фиксированным
+скриптом `ulimit -t 11 -f 1024; exec "$0" -I "$1"`, ставит `POSIX_SPAWN_SETPGROUP`,
+пишет request в временный файл и читает bounded stdout/stderr из временного
+каталога. Worker внутри ставит `RLIMIT_CPU=10`, `RLIMIT_FSIZE=1 MiB`,
+`signal.alarm(10)`, `RLIMIT_CORE=0`; Swift-родитель ждёт с deadline 12 с,
+`SIGKILL`-ит process group при timeout/cancel и не принимает новый запрос, пока
+предыдущий worker жив (actor busy guard). После timeout/cancel/падения следующий
+запрос получает новый процесс. Временные файлы удаляются; речь/пользовательские
+файлы не журналируются.
+
+`MathWorkerResult` типизирован: `exact`, `approx`, `latex`, `matrix`, `solutions`,
+`family`, `conditions`, `warnings`, `errorCode`, `engine`, `elapsedMs`. `status`
+различает `exact`, `approx`, `conditions`, `no-solution`, `infinite-family`,
+`unevaluated`, `error`, `timeout`, `cancelled`. Ошибки `singular-matrix`,
+`division-by-zero`, `output-too-large`, `timeout`, `worker-failed` не выдаются за
+решение. `MathWorker` не использует shell-команды модели; shell-обёртка —
+фиксированный доверенный код.
+
+Проверки на этом Mac (2026-11-09): `PASS: 538 core checks` с
+`REBECCAI_REQUIRE_MATH_RUNTIME=1`; входят 30 corpus-задач, 15 hostile случаев,
+singular inverse, `1/0`, односторонний предел, unresolved integral, а также
+fake-worker timeout/cancel/restart/crash/invalid JSON/oversized output/busy, exact/approx. Реальный
+engine-прогон помечен отдельно; без runtime тест печатает NOT TESTED (если не
+задан `REBECCAI_REQUIRE_MATH_RUNTIME=1`).
+
 ## Acceptance matrix
 
 | Критерий MATH1.01 | Проверка | Артефакт | Источник | Статус |
@@ -204,7 +231,7 @@ matrixB и выдаёт типизированные коды ошибок.
 | Остановка worker на macOS доказана | spike: CPU limit, group kill | `spikes/math-worker/` | real | PASS |
 | Memory cap | spike: rlimit/ulimit | этот документ | real | NOT TESTED / недоступно; limitation |
 | MATH1.02 parser | `MathParserChecks` + 30/15 corpus | `Sources/RebeccAICore/Math/`, `tests/RebeccAICoreChecks/MathParserChecks.swift` | real | PASS |
-| MATH1.03 worker | отдельная задача | — | — | PENDING |
+| MATH1.03 worker | `mathWorkerChecks` (real + fake) | `Sources/RebeccAICore/Math/MathWorker*.swift`, `resources/math/math_worker.py` | real + simulated | PASS |
 | MATH1.04 tool/Runner | зависит от R1 | — | — | BLOCKED |
 | MATH1.05 live 30/Gallery | зависит от R1/U9 | — | — | BLOCKED |
 
