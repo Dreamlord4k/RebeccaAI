@@ -56,7 +56,7 @@ def resolve_evaluation_profile():
     top_k_raw = os.environ.get('REBECCAI_TOP_K')
     context_raw = os.environ.get('REBECCAI_MODEL_CONTEXT_TOKENS')
     return {
-        'name': os.environ.get('REBECCAI_MODEL_NAME') or 'qwen3.5:9b-q4_K_M',
+        'name': os.environ.get('REBECCAI_MODEL_NAME') or 'gemma4:e4b',
         'temperature': _float_setting('REBECCAI_TEMPERATURE', 0.4),
         'chat_temperature': _float_setting('REBECCAI_CHAT_TEMPERATURE', 0.7),
         'action_temperature': _float_setting('REBECCAI_ACTION_TEMPERATURE', 0.1),
@@ -69,7 +69,7 @@ def resolve_evaluation_profile():
         'num_predict_action': _int_setting('REBECCAI_NUM_PREDICT_ACTION',
                                             _int_setting('REBECCAI_NUM_PREDICT', 2048)),
         'top_p': _float_setting('REBECCAI_TOP_P', 0.95),
-        'top_k': int(top_k_raw) if top_k_raw not in (None, '') else None,
+        'top_k': int(top_k_raw) if top_k_raw not in (None, '') else 64,
         'thinking': thinking,
         'capabilities': os.environ.get('REBECCAI_MODEL_CAPABILITIES')
             or 'completion,vision,tools,thinking',

@@ -129,7 +129,7 @@ public enum ThinkingMode: String, Codable, CaseIterable, Hashable, Sendable {
 }
 
 public struct ModelSettings: Codable, Equatable, Sendable {
-    public var name = "qwen3.5:9b-q4_K_M"
+    public var name = "gemma4:e4b"
     public var temperature = 0.4
     public var chatTemperature = 0.7
     public var actionTemperature = 0.1
@@ -141,7 +141,7 @@ public struct ModelSettings: Codable, Equatable, Sendable {
     public var numPredictChat = 512
     public var numPredictAction = 2048
     public var topP: Double? = 0.95
-    public var topK: Int? = nil
+    public var topK: Int? = 64
     public var thinkingMode: ThinkingMode = .auto
     /// Per-request runtime value, not persisted in settings.
     public var think = false

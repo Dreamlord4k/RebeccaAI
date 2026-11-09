@@ -91,7 +91,7 @@ func settingsChecks() -> [(String, Bool)] {
         ("user names have a limit and appear in prompt", tooMany.validationErrors().contains("userNames") && prompt.contains("Арсений")),
         ("settings defaults are valid and safe", defaults.validationErrors().isEmpty && !defaults.showOverFullscreen
             && !defaults.allowReadOnlyShellWithoutConfirmation),
-        ("default model is qwen3.5 q4_k_m", defaults.model.name == "qwen3.5:9b-q4_K_M"),
+        ("default model is gemma4 e4b", defaults.model.name == "gemma4:e4b" && defaults.model.topK == 64),
         ("conversation persona setting persists", savedPersonaOff?.conversationPersonaEnabled == false),
         ("explicit legacy model selection survives settings round trip", legacyModelRoundTrip?.model.name == "qwen3:8b"),
         ("settings round trip preserves values", roundTrip == defaults),

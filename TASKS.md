@@ -1017,7 +1017,7 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   в `Sources/` нет списка daily-фраз; `rg "isSimpleTodayCreation|сегодняшнюю заметку" Sources`
   не находит routing-хардкода; generic write и case 16/17 не сломаны.
 
-- [ ] **V1.1.03 — Корпус и probe.** `tests/fixtures/agent-scenarios.jsonl`,
+- [x] **V1.1.03 — Корпус и probe.** `tests/fixtures/agent-scenarios.jsonl`,
   `tests/fixtures/model-comparison-corpus.jsonl`,
   `tests/AgentEvaluation/DailyProbe.swift`, `scripts/check-agent.py`: cases
   16–21 используют `daily_note` (16 также `obsidian_open`); mock-модели и
@@ -1028,16 +1028,18 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   полный live 37/37. **Итог (частично):** deterministic 37/37; live daily
   16–21 — 6/6; case 19 — 3/3. Полный live 35/37: FAIL только case 22/23
   (`FileSafetyProbe`, pre-existing выбор модели), не daily. Полный 37/37 не
-  достигнут.
+  достигнут. **Принято пользователем 2026-11-09** с известным ограничением
+  case 22/23: впереди масштабная переделка, задача не блокирует её.
 
-- [ ] **V1.1.04 — Документация и приёмка.** `docs/daily-note.md` (контракт,
+- [x] **V1.1.04 — Документация и приёмка.** `docs/daily-note.md` (контракт,
   примеры фраз, ограничения), `DECISIONS.md` (почему B2, а не B1), при
   необходимости `docs/validation.md`. **Готово:** `sh scripts/check.sh` — PASS;
   app build; полный live 37; ручная фраза вне списка (например, «запиши в
   дневник на сегодня») создаёт правильную заметку; ограничения записаны.
   **Итог:** `docs/daily-note.md` и `DECISIONS.md` S177 добавлены;
   `sh scripts/check.sh` — PASS, 496 core; app build PASS. Полный live 37/37
-  не достигнут из-за case 22/23; V1.01 не закрывать.
+  не достигнут из-за case 22/23; **принято пользователем** как ограничение
+  перед масштабной переделкой. V1.01 не закрывать.
 
 ## V1 — итоговая приёмка приложения
 

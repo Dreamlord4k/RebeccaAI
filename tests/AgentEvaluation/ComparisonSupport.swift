@@ -20,7 +20,7 @@ enum ComparisonProfile {
         settings.requestTimeoutSeconds = Int(environment["REBECCAI_REQUEST_TIMEOUT_SECONDS"] ?? "") ?? 120
         settings.toolTimeoutSeconds = Int(environment["REBECCAI_TOOL_TIMEOUT_SECONDS"] ?? "") ?? 120
         if let value = Double(environment["REBECCAI_TOP_P"] ?? "") { settings.topP = value }
-        settings.topK = Int(environment["REBECCAI_TOP_K"] ?? "")
+        settings.topK = Int(environment["REBECCAI_TOP_K"] ?? "") ?? settings.topK
         settings.thinkingMode = ThinkingMode(rawValue: environment["REBECCAI_THINKING"] ?? "") ?? .auto
         // Live comparison probes are explicit test profiles. Production resolves
         // capabilities through /api/show; probes opt in to a known profile so a

@@ -37,8 +37,9 @@
 Swift 6.4 и Swift Package Manager; SwiftUI для центра и форм, AppKit для окон,
 маскота, строки меню и системных событий. Core не импортирует AppKit или SwiftUI.
 Типизированные параметры и валидация реализуются на Swift. Локальная LLM: Ollama
-(модель по умолчанию `qwen3.5:9b-q4_K_M` по решению пользователя 2026-11-09;
-чат `think: false`, action `think: true`, выгрузка через `keep_alive`).
+(модель по умолчанию `gemma4:e4b` по решению пользователя 2026-11-09;
+top_p 0.95, top_k 64, thinking auto; чат `think: false`, action `think: true`,
+выгрузка через `keep_alive`).
 Проверки ядра: `sh scripts/check.sh` запускает RebeccAICoreChecks и сборку .app;
 на имеющихся Command Line Tools XCTest и TestingMacros недоступны. Внешние пакеты
 и нативные зависимости добавлять только при необходимости и с согласия пользователя.
