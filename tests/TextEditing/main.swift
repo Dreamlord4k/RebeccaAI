@@ -43,6 +43,18 @@ struct TextEditingChecks {
         view.keyDown(with: key(53, [], "\u{1b}"))
         precondition(escaped == 1)
 
+        // Pasteboard is a Mach service (com.apple.pasteboard.1). Some sandboxed
+        // runners deny it; the menu/keyboard checks above still work, but a
+        // clipboard PASS would be false. Report a clear skip instead.
+        let pasteboard = NSPasteboard.general
+        let probe = "rebeccai-pasteboard-\(UUID().uuidString)"
+        pasteboard.clearContents()
+        let wroteProbe = pasteboard.setString(probe, forType: .string)
+        guard wroteProbe, pasteboard.string(forType: .string) == probe else {
+            print("SKIP: NSPasteboard unavailable in this sandboxed environment; clipboard and attachment paste checks were not run (menu and key editing passed).")
+            return
+        }
+
         NSPasteboard.general.clearContents()
         view.string = "копировать меня"
         view.selectAll(nil)

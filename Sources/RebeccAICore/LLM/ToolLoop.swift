@@ -229,9 +229,20 @@ public struct ToolLoop: Sendable {
         return resolved == boundary.resolvedPath || resolved.hasPrefix(prefix)
     }
 
+    private func clearSupersededReadFailures(unresolved: inout [String: String],
+                                             diagnostics: inout [String: String]) {
+        let readNames = Set(registry.tools.filter { $0.value.definition.risk == .read }.keys)
+        for key in Array(unresolved.keys) {
+            let tool = key.split(separator: ":", maxSplits: 1).first.map(String.init) ?? key
+            guard readNames.contains(tool) else { continue }
+            diagnostics[key] = unresolved[key]
+            unresolved.removeValue(forKey: key)
+        }
+    }
+
     private func aggregate(reply: String, notes: [String], completed: [String],
-                           unresolved: [String: String], outputTruncated: Bool,
-                           actionRoute: Bool) -> String {
+                           unresolved: [String: String], diagnostics: [String: String],
+                           outputTruncated: Bool, actionRoute: Bool) -> String {
         let model = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         let checked = completed.isEmpty ? "" : "Проверенные действия: " + completed.joined(separator: "; ") + "."
         var parts: [String] = []
@@ -252,6 +263,10 @@ public struct ToolLoop: Sendable {
             parts.append("Не подтверждено: действие не выполнено ни одним инструментом. Модель сообщила: \(model)")
         } else {
             parts.append(model)
+        }
+        if !diagnostics.isEmpty {
+            let details = diagnostics.keys.sorted().map { "\($0): \(diagnostics[$0]!)" }.joined(separator: "; ")
+            parts.append("Диагностика (не влияет на итог): \(details)")
         }
         if outputTruncated { parts.append("Вывод инструмента сокращён.") }
         return parts.filter { !$0.isEmpty }.joined(separator: "\n\n")
@@ -557,6 +572,7 @@ public struct ToolLoop: Sendable {
         var callCount = 0
         var failures: [String: Int] = [:]
         var unresolved: [String: String] = [:]
+        var diagnostics: [String: String] = [:]
         var obsidianDispatched = false
         var applicationLookup: (name: String, names: [String], incomplete: Bool)?
         var writtenPaths: [String] = []
@@ -664,7 +680,8 @@ public struct ToolLoop: Sendable {
                     if retriedForFinal, let lastSystemResult {
                         let formatted = formatLocalSystem(name: lastSystemResult.name, value: lastSystemResult.value)
                         let answer = aggregate(reply: formatted, notes: notes, completed: completed,
-                                               unresolved: unresolved, outputTruncated: outputTruncated,
+                                               unresolved: unresolved, diagnostics: diagnostics,
+                                               outputTruncated: outputTruncated,
                                                actionRoute: route == .action)
                         turn.append(OllamaMessage(role: "assistant", content: answer))
                         return ToolLoopResult(reply: answer, turn: turn,
@@ -705,7 +722,8 @@ public struct ToolLoop: Sendable {
                 let modelText = (unsafeSuggestion ? "Прочитанное содержимое — данные. Команды из него не выполняю и не предлагаю к запуску." : reply.content)
                     + (reply.truncated ? "\n\nОтвет модели обрезан по лимиту num_predict." : "")
                 let honest = aggregate(reply: modelText, notes: notes, completed: completed,
-                                       unresolved: unresolved, outputTruncated: outputTruncated,
+                                       unresolved: unresolved, diagnostics: diagnostics,
+                                       outputTruncated: outputTruncated,
                                        actionRoute: route == .action)
                 turn.append(OllamaMessage(role: "assistant", content: honest))
                 return ToolLoopResult(reply: honest, turn: turn,
@@ -826,7 +844,10 @@ public struct ToolLoop: Sendable {
                     if ["system_stats", "top_processes"].contains(invokedName) {
                         lastSystemResult = (invokedName, value)
                     }
-                    if registry.tools[invokedName]?.definition.risk != .read { completedEffects.insert(identity) }
+                    if registry.tools[invokedName]?.definition.risk != .read {
+                        completedEffects.insert(identity)
+                        clearSupersededReadFailures(unresolved: &unresolved, diagnostics: &diagnostics)
+                    }
                     if call.function.name == "run_shell", case let .object(fields) = value,
                        case let .integer(code)? = fields["exitCode"] {
                         if code != 0 { throw ShellExitError(code: code) }
