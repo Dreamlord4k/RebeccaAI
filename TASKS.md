@@ -983,6 +983,55 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   модели без хардкода единиц в этой фазе; S7 и обычный чат без регрессий;
   ограничения записаны.
 
+## V1.1 — daily-заметка как явная операция (B2)
+
+Причина: live case 19 («Создай daily») падает не из-за потери эффекта, а
+из-за того, что модель вынуждена сама вычислять дату/путь и читать файл
+перед записью; probe требует ровно `write_text` и не выполняет
+`list_directory`. Fast-path в `ToolLoop` узнаёт только одну фразу
+(«создай сегодняшнюю заметку»). Решение: сделать daily-заметку отдельной
+операцией `daily_note` с фиксированной целью; модель выбирает её по смыслу,
+а не по списку фраз. B1 (`write_text(daily: true)`) отклонён: он конфликтует
+с `requiredWriteTarget`/`WriteScope` в `Runner.perform`.
+
+- [ ] **V1.1.01 — Tool `daily_note`.** `Sources/RebeccAICore/Tools/daily_note/`,
+  генератор registry подхватывает автоматически. Tool без `path`: сам берёт
+  `DailyTarget.relativePath`/`absolutePath` из `context.obsidian`, учитывает
+  локальный часовой пояс и `dailyFolder`, проверяет vault/symlink, не
+  перезаписывает существующий файл. Поля: необязательный `text` (по умолчанию
+  пусто) и необязательный `open` (открыть после создания через существующий
+  `DesktopLinkPort`/`obsidian_open`-путь). Risk `.write`, automatic approval
+  для `.llm`, непустой preview; `requiredWriteTarget` не используется, потому
+  что цель фиксирована и проверяется внутри. Результат содержит `path`,
+  `relativePath`, `created`, `url`; существующий файл → понятная ошибка/статус
+  без перезаписи. **Готово:** unit-тесты на create/exists/unconfigured/
+  traversal/symlink/open; tool зарегистрирован и виден модели; generic
+  `write_text` не сломан.
+
+- [ ] **V1.1.02 — Убрать фразовый fast-path.** `ToolLoop`/`DailyTarget`:
+  удалить `isSimpleTodayCreation` и прямой вызов `write_text`; daily-создание
+  идёт через `daily_note` (модель или общее plan-правило без списка фраз).
+  `ToolPlan`: «Создай daily»/«заметка на сегодня»/«дневник» планируют
+  `daily_note`; `write_text` остаётся для произвольных файлов. **Готово:**
+  в `Sources/` нет списка daily-фраз; `rg "isSimpleTodayCreation|сегодняшнюю заметку" Sources`
+  не находит routing-хардкода; generic write и case 16/17 не сломаны.
+
+- [ ] **V1.1.03 — Корпус и probe.** `tests/fixtures/agent-scenarios.jsonl`,
+  `tests/fixtures/model-comparison-corpus.jsonl`,
+  `tests/AgentEvaluation/DailyProbe.swift`, `scripts/check-agent.py`: cases
+  16–21 используют `daily_note` (16 также `obsidian_open`); mock-модели и
+  probe вызывают новый tool; live-проверка оценивает эффект (файл с локальной
+  датой, содержимое, отсутствие записи вне vault), а не точную
+  последовательность read/write. `DailyProbe` выполняет read-only инструменты
+  в пределах vault. **Готово:** deterministic 37/37; live case 19 — 3/3 PASS;
+  полный live 37/37.
+
+- [ ] **V1.1.04 — Документация и приёмка.** `docs/daily-note.md` (контракт,
+  примеры фраз, ограничения), `DECISIONS.md` (почему B2, а не B1), при
+  необходимости `docs/validation.md`. **Готово:** `sh scripts/check.sh` — PASS;
+  app build; полный live 37; ручная фраза вне списка (например, «запиши в
+  дневник на сегодня») создаёт правильную заметку; ограничения записаны.
+
 ## V1 — итоговая приёмка приложения
 
 - [ ] **V1.01 — Итоговая проверка v1.** Сверить требования AGENTS/PLAN и принятые ограничения всех фаз, выполнить финальную локальную сборку и сквозные проверки, записать риски в docs/validation.md. Распространение и подпись вне v1; непройденные критерии не закрывать без решения пользователя.
