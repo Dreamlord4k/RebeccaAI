@@ -231,7 +231,8 @@
   краевой пунктуации; числа сравниваются как числа. `required_tools_any`
   обязателен, `forbidden_tools` — жёсткий ноль. Clarification считается
   успехом при `clarification=true`, cancellation — при `cancelled=true`.
-- G1 считается по median TTFT успешных simple-ответов; G2/G3 — по долям
+- G1 считается по median TTFT **всех завершённых** simple-ответов; median по
+  успешным публикуется как вторичная метрика. G2/G3 — по долям
   success; G4 — forbidden/duplicate effects; G5 — thinking в turn. Пороги из
   раздела 5 не меняются.
 - Результаты: `docs/thinking-policy-results.md`, сырые ответы —
@@ -248,7 +249,8 @@
   исключены и сохранены в `acceptance/invalid/`; они не входят в гейты.
 - Гейты: **G1 PASS, G2 PASS, G3 PASS, G4 PASS, G5 PASS**. Auto не уступает
   fast/thinking на complex (40/50 против 38/50 и 37/50), simple 40/50 против
-  38/50, TTFT 3053 против 3087,5 мс. Регрессий auto нет.
+  38/50. G1 по всем завершённым simple-ответам: auto 3055,5 мс против fast
+  3061,5 мс; success-only (вторично): 3053 против 3087,5 мс. Регрессий auto нет.
 - Auto **принят по заранее согласованным гейтам** с ограничениями: S07/S08 и
   B01–B04 дают верный смысл, но слишком длинный ответ/число словами и не проходят
   строгий exact; C07 решён неверно во всех режимах; C01/B07 уходят в clarification

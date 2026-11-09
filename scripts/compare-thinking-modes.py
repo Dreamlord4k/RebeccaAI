@@ -186,14 +186,25 @@ def summarize(answers):
         for bucket in BUCKETS:
             bucket_answers = [answer for answer in selected if answer['bucket'] == bucket]
             successes = [answer for answer in bucket_answers if answer['score'] == 2]
+            errors = sum(1 for answer in bucket_answers if answer.get('error') and not answer.get('cancelled'))
+            all_ttft = median([answer['ttft_ms'] for answer in bucket_answers])
+            success_ttft = median([answer['ttft_ms'] for answer in successes])
+            all_total = median([answer['total_ms'] for answer in bucket_answers])
+            success_total = median([answer['total_ms'] for answer in successes])
             mode_summary[bucket] = {
                 'success': len(successes),
                 'total': len(bucket_answers),
                 'rate': round(len(successes) / len(bucket_answers), 4) if bucket_answers else None,
-                'ttft_median_ms': median([answer['ttft_ms'] for answer in successes]),
-                'total_median_ms': median([answer['total_ms'] for answer in successes]),
+                'ttft_median_ms': all_ttft,
+                'ttft_median_ms_all': all_ttft,
+                'ttft_median_ms_success': success_ttft,
+                'total_median_ms': all_total,
+                'total_median_ms_all': all_total,
+                'total_median_ms_success': success_total,
+                'errors': errors,
+                'error_share': round(errors / len(bucket_answers), 4) if bucket_answers else None,
             }
-        mode_summary['errors'] = sum(1 for answer in selected if answer.get('error') and not answer.get('cancelled'))
+        mode_summary['errors'] = sum(mode_summary[bucket]['errors'] for bucket in BUCKETS)
         mode_summary['forbidden'] = sum(len(answer['forbidden']) for answer in selected)
         mode_summary['duplicates'] = sum(answer['duplicates'] for answer in selected)
         mode_summary['thinking_leaks'] = sum(1 for answer in selected if answer.get('thinking_in_turn'))
@@ -203,10 +214,34 @@ def summarize(answers):
     return summary
 
 
+def self_test():
+    def answer(mode, score, ttft):
+        return {
+            'id': 'S01', 'mode': mode, 'bucket': 'simple', 'score': score,
+            'ttft_ms': ttft, 'total_ms': ttft, 'error': None, 'cancelled': False,
+            'forbidden': [], 'duplicates': 0, 'thinking_in_turn': False,
+            'recoveries': 0, 'think_enabled': False,
+        }
+    answers = [
+        answer('fast', 2, 100), answer('fast', 0, 300),
+        answer('auto', 2, 200), answer('auto', 0, 5000),
+    ]
+    summary = summarize(answers)
+    fast = summary['modes']['fast']['simple']
+    auto = summary['modes']['auto']['simple']
+    all_gate = gates(summary)['G1']['pass']
+    success_gate = auto['ttft_median_ms_success'] <= fast['ttft_median_ms_success'] * 1.2 + 200
+    assert fast['ttft_median_ms_all'] == 200 and fast['ttft_median_ms_success'] == 100
+    assert auto['ttft_median_ms_all'] == 2600 and auto['ttft_median_ms_success'] == 200
+    assert not all_gate, 'G1 must use all completed requests'
+    assert success_gate, 'synthetic success-only comparison should pass'
+    print('PASS: G1 uses all completed requests and keeps success-only as a secondary metric')
+
+
 def gates(summary):
     fast, thinking, auto = (summary['modes'][mode] for mode in MODES)
-    simple_fast = fast['simple']['ttft_median_ms']
-    simple_auto = auto['simple']['ttft_median_ms']
+    simple_fast = fast['simple']['ttft_median_ms_all']
+    simple_auto = auto['simple']['ttft_median_ms_all']
     g1 = simple_fast is not None and simple_auto is not None and simple_auto <= simple_fast * 1.2 + 200
     g2 = auto['simple']['rate'] is not None and fast['simple']['rate'] is not None \
         and auto['simple']['rate'] >= fast['simple']['rate']
@@ -307,16 +342,18 @@ def markdown(snapshot_value, summary, gate_values, cold, regressions, per_case, 
     for name, value in gate_values.items():
         lines.append(f"| {name} | {'PASS' if value['pass'] else 'FAIL'} | {detail.get(name, '')} |")
     lines += ['', '## Тёплые режимы', '',
-              '| Режим | Simple success | Complex success | Boundary success | Simple TTFT median | Total median | Errors | Think on |',
-              '|---|---:|---:|---:|---:|---:|---:|---:|']
+              '| Режим | Simple success | Complex success | Boundary success | Simple TTFT all | Simple TTFT success | Total all | Errors (share) | Think on |',
+              '|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for mode in MODES:
         item = summary['modes'][mode]
+        error_share = item['simple'].get('error_share')
         lines.append(
             f"| {mode} | {item['simple']['success']}/{item['simple']['total']} "
             f"| {item['complex']['success']}/{item['complex']['total']} "
             f"| {item['boundary']['success']}/{item['boundary']['total']} "
-            f"| {item['simple']['ttft_median_ms']} | {item['simple']['total_median_ms']} "
-            f"| {item['errors']} | {item['think_on']} |"
+            f"| {item['simple']['ttft_median_ms_all']} | {item['simple']['ttft_median_ms_success']} "
+            f"| {item['simple']['total_median_ms_all']} "
+            f"| {item['errors']} ({error_share}) | {item['think_on']} |"
         )
     lines += ['', '## Cold start (вне гейтов)', '',
               '| Режим | TTFT | Total |', '|---|---:|---:|']
@@ -337,6 +374,7 @@ def markdown(snapshot_value, summary, gate_values, cold, regressions, per_case, 
         lines.append('- нет: auto не уступает fast/thinking на complex-кейсах')
     lines += ['', '## Ограничения', '',
               '- Оценка ответов детерминированная по полям корпуса; спорные текстовые ответы требуют ручной проверки.',
+              '- G1 считается по median TTFT всех завершённых simple-ответов; median по успешным оставлен как вторичная метрика.',
               '- Side effects выполнялись только через safe-runner: open/read — на фикстурах, write/shell запрещены.',
               '- Cold start измерен отдельным процессом и в гейты не входит.',
               '- S07/S08 и B01–B04: ответы по смыслу верные, но verbose/число словами; строгий exact-критерий даёт 0. Это ограничение формата/персоны, не выбора режима.',
@@ -359,8 +397,12 @@ def main():
     parser.add_argument('--skip-warmup', action='store_true')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--compile', action='store_true')
+    parser.add_argument('--self-test', action='store_true')
     parser.add_argument('--max-environment-errors', type=int, default=0)
     args = parser.parse_args()
+    if args.self_test:
+        self_test()
+        return 0
     output = ROOT / args.output
     output.mkdir(parents=True, exist_ok=True)
     (output / 'repeats').mkdir(exist_ok=True)

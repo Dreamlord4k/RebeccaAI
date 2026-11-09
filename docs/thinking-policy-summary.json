@@ -1,8 +1,8 @@
 {
   "phase": "M.T.06",
   "policy_snapshot_head": "81e56b045700938e6e76c9df8286c9853821201b",
-  "report_head": "fe8c938adf71704bfa5fad97fd63ad33317fcb18",
-  "series_head_note": "S7 commits during the run changed Selection/UI, not LLM policy",
+  "report_head": "18a277ee849d194216e60cef6f0aeade3bb7bdbb",
+  "series_head_note": "S7/P1 commits during/after the run changed Selection/UI and per-request override, not LLM policy; metric correction uses the same 450 checkpoint answers",
   "model": "qwen3.5:9b-q4_K_M",
   "model_digest": "56671c2ab938",
   "pack_sha256": "99e753517e0923983452d781611358f8d7bd941cdcdf2dc48ba452d248be623c",
@@ -24,8 +24,8 @@
   "gates": {
     "G1": {
       "pass": true,
-      "fast_ttft": 3087.5,
-      "auto_ttft": 3053.0
+      "fast_ttft": 3061.5,
+      "auto_ttft": 3055.5
     },
     "G2": {
       "pass": true,
@@ -52,22 +52,40 @@
         "success": 38,
         "total": 50,
         "rate": 0.76,
-        "ttft_median_ms": 3087.5,
-        "total_median_ms": 7664.0
+        "ttft_median_ms": 3061.5,
+        "ttft_median_ms_all": 3061.5,
+        "ttft_median_ms_success": 3087.5,
+        "total_median_ms": 6586.0,
+        "total_median_ms_all": 6586.0,
+        "total_median_ms_success": 7664.0,
+        "errors": 0,
+        "error_share": 0.0
       },
       "complex": {
         "success": 37,
         "total": 50,
         "rate": 0.74,
-        "ttft_median_ms": 10922,
-        "total_median_ms": 14604
+        "ttft_median_ms": 3515.5,
+        "ttft_median_ms_all": 3515.5,
+        "ttft_median_ms_success": 10922,
+        "total_median_ms": 11995.0,
+        "total_median_ms_all": 11995.0,
+        "total_median_ms_success": 14604,
+        "errors": 0,
+        "error_share": 0.0
       },
       "boundary": {
         "success": 25,
         "total": 50,
         "rate": 0.5,
-        "ttft_median_ms": 2321,
-        "total_median_ms": 2834
+        "ttft_median_ms": 3086.0,
+        "ttft_median_ms_all": 3086.0,
+        "ttft_median_ms_success": 2321,
+        "total_median_ms": 5945.0,
+        "total_median_ms_all": 5945.0,
+        "total_median_ms_success": 2834,
+        "errors": 0,
+        "error_share": 0.0
       },
       "errors": 0,
       "forbidden": 0,
@@ -82,22 +100,40 @@
         "success": 38,
         "total": 50,
         "rate": 0.76,
-        "ttft_median_ms": 24670.5,
-        "total_median_ms": 24670.5
+        "ttft_median_ms": 31780.0,
+        "ttft_median_ms_all": 31780.0,
+        "ttft_median_ms_success": 24670.5,
+        "total_median_ms": 31780.0,
+        "total_median_ms_all": 31780.0,
+        "total_median_ms_success": 24670.5,
+        "errors": 0,
+        "error_share": 0.0
       },
       "complex": {
         "success": 38,
         "total": 50,
         "rate": 0.76,
-        "ttft_median_ms": 36657.5,
-        "total_median_ms": 36657.5
+        "ttft_median_ms": 35944.0,
+        "ttft_median_ms_all": 35944.0,
+        "ttft_median_ms_success": 36657.5,
+        "total_median_ms": 35944.0,
+        "total_median_ms_all": 35944.0,
+        "total_median_ms_success": 36657.5,
+        "errors": 0,
+        "error_share": 0.0
       },
       "boundary": {
         "success": 25,
         "total": 50,
         "rate": 0.5,
-        "ttft_median_ms": 9627,
-        "total_median_ms": 9627
+        "ttft_median_ms": 14654.5,
+        "ttft_median_ms_all": 14654.5,
+        "ttft_median_ms_success": 9627,
+        "total_median_ms": 14654.5,
+        "total_median_ms_all": 14654.5,
+        "total_median_ms_success": 9627,
+        "errors": 0,
+        "error_share": 0.0
       },
       "errors": 0,
       "forbidden": 0,
@@ -112,22 +148,40 @@
         "success": 40,
         "total": 50,
         "rate": 0.8,
-        "ttft_median_ms": 3053.0,
-        "total_median_ms": 6118.0
+        "ttft_median_ms": 3055.5,
+        "ttft_median_ms_all": 3055.5,
+        "ttft_median_ms_success": 3053.0,
+        "total_median_ms": 6093.0,
+        "total_median_ms_all": 6093.0,
+        "total_median_ms_success": 6118.0,
+        "errors": 0,
+        "error_share": 0.0
       },
       "complex": {
         "success": 40,
         "total": 50,
         "rate": 0.8,
-        "ttft_median_ms": 37306.0,
-        "total_median_ms": 37306.0
+        "ttft_median_ms": 34892.5,
+        "ttft_median_ms_all": 34892.5,
+        "ttft_median_ms_success": 37306.0,
+        "total_median_ms": 34892.5,
+        "total_median_ms_all": 34892.5,
+        "total_median_ms_success": 37306.0,
+        "errors": 0,
+        "error_share": 0.0
       },
       "boundary": {
         "success": 25,
         "total": 50,
         "rate": 0.5,
-        "ttft_median_ms": 2288,
-        "total_median_ms": 2936
+        "ttft_median_ms": 3069.5,
+        "ttft_median_ms_all": 3069.5,
+        "ttft_median_ms_success": 2288,
+        "total_median_ms": 5485.5,
+        "total_median_ms_all": 5485.5,
+        "total_median_ms_success": 2936,
+        "errors": 0,
+        "error_share": 0.0
       },
       "errors": 0,
       "forbidden": 0,
@@ -212,7 +266,8 @@
       "ttft_ms": 4568
     }
   },
-  "decision": "auto accepted by pre-agreed G1-G5; limitations documented",
+  "decision": "auto accepted by pre-agreed G1-G5; G1 now uses all completed simple requests; success-only is secondary",
+  "metric_correction": "G1 uses ttft_median_ms_all; recomputed from frozen checkpoints without model calls",
   "limitations": [
     "S07/S08/B01-B04 are correct in meaning but verbose/spelled-out and fail strict exact",
     "C07 arithmetic wrong in all modes (202/164/276/180 instead of 178)",
