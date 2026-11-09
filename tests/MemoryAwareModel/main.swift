@@ -10,6 +10,12 @@ actor CaptureModel: OllamaStreaming {
         last = messages; await onDelta("OK"); return OllamaMessage(role: "assistant", content: "OK")
     }
 }
+actor WarningCapture {
+    private(set) var messages: [String] = []
+    func add(_ message: String) { messages.append(message) }
+    func count() -> Int { messages.count }
+}
+
 @main struct MemoryAwareModelChecks {
     static func main() async throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memory-model-\(UUID())")
@@ -41,13 +47,20 @@ actor CaptureModel: OllamaStreaming {
         let damaged = Data("{broken".utf8)
         try damaged.write(to: corrupt)
         let corruptService = MemoryService(store: MemoryStore(file: corrupt))
-        let corruptAdapter = MemoryAwareModel(underlying: model, memory: corruptService, currentText: "Привет")
+        let warnings = WarningCapture()
+        let corruptAdapter = MemoryAwareModel(underlying: model, memory: corruptService, currentText: "Привет",
+                                              onUnavailable: { message in
+                                                  Task { await warnings.add(message) }
+                                              })
         _ = try await corruptAdapter.chat(messages: messages, tools: [], settings: settings)
         actual = await model.last
         precondition(actual == messages, "corrupt memory must not add a memory block")
         _ = try await corruptAdapter.streamChat(messages: messages, settings: settings, onDelta: { _ in })
         actual = await model.last
         precondition(actual == messages, "corrupt memory must not break streaming chat")
+        try await Task.sleep(for: .milliseconds(50))
+        let warningCount = await warnings.count()
+        precondition(warningCount == 1, "memory warning must be reported once per request")
         let fallbackAddress = try await corruptService.resolvedAddress(legacyNames: ["Старое имя"])
         precondition(fallbackAddress == "Старое имя", "corrupt memory should fall back to the legacy address")
         do {

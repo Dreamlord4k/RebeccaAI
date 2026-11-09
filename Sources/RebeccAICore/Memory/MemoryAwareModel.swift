@@ -2,12 +2,16 @@ import Foundation
 
 /// Adds user memory after request construction without changing model or retry policy.
 public struct MemoryAwareModel: OllamaStreaming {
+    public typealias MemoryUnavailableHandler = @Sendable (String) -> Void
     private let underlying: any OllamaStreaming
     private let memory: MemoryService
     private let currentText: String
+    private let warning: MemoryWarningOnce?
 
-    public init(underlying: any OllamaStreaming, memory: MemoryService, currentText: String) {
+    public init(underlying: any OllamaStreaming, memory: MemoryService, currentText: String,
+                onUnavailable: MemoryUnavailableHandler? = nil) {
         self.underlying = underlying; self.memory = memory; self.currentText = currentText
+        self.warning = onUnavailable.map { MemoryWarningOnce(handler: $0) }
     }
 
     public func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
@@ -28,7 +32,23 @@ public struct MemoryAwareModel: OllamaStreaming {
                                          contextTokens: settings.contextTokens, numPredict: settings.numPredict)
         } catch {
             NSLog("RebeccAI memory unavailable for this request: %@", error.localizedDescription)
+            await warning?.report("Память недоступна: \(error.localizedDescription)")
             return messages
         }
+    }
+}
+
+private actor MemoryWarningOnce {
+    private var reported = false
+    private let handler: @Sendable (String) -> Void
+
+    init(handler: @escaping @Sendable (String) -> Void) {
+        self.handler = handler
+    }
+
+    func report(_ message: String) {
+        guard !reported else { return }
+        reported = true
+        handler(message)
     }
 }

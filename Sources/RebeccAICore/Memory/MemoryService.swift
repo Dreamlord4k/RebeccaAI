@@ -27,7 +27,8 @@ public struct MemoryService: Sendable {
         try await store.migrateAddresses(names)
     }
 
-    public func resolvedAddress(legacyNames: [String] = []) async throws -> String? {
+    public func resolvedAddress(legacyNames: [String] = [],
+                                onUnavailable: (@Sendable (String) -> Void)? = nil) async throws -> String? {
         do {
             let snapshot = try await store.load()
             guard snapshot.enabled else { return nil }
@@ -35,6 +36,7 @@ public struct MemoryService: Sendable {
             return selected ?? (snapshot.migrationComplete ? nil : legacyNames.first)
         } catch {
             NSLog("RebeccAI memory address unavailable: %@", error.localizedDescription)
+            onUnavailable?("Память недоступна: \(error.localizedDescription)")
             return legacyNames.first
         }
     }

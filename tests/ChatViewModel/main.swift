@@ -31,7 +31,7 @@ actor AttachmentGate {
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -45,6 +45,7 @@ actor AttachmentGate {
     var receivedAttachments: [ChatAttachment] = []
     var receivedThinkingOverrides: [ThinkingMode?] = []
     var simulateMemory = false
+    var memoryWarningToSend: String?
     func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
         guard simulateMemory, MemoryIntent.parse(text) != nil, !hasAttachments else { return nil }
         return ToolLoopResult.memoryReply(userText: text, reply: "Запомнила.")
@@ -55,6 +56,7 @@ actor AttachmentGate {
               thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
               onStatus: @MainActor (String) -> Void = { _ in },
+              onMemoryUnavailable: @escaping @Sendable (String) async -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
@@ -65,6 +67,15 @@ actor AttachmentGate {
         receivedAttachments = attachments
         receivedThinkingOverrides.append(thinkingOverride)
         await onEstimate(123, 2048, "test")
+        if let warning = memoryWarningToSend {
+            await onMemoryUnavailable(warning)
+        }
+        if mode == .success {
+            return ToolLoopResult(reply: "Ответ", turn: [
+                OllamaMessage(role: "user", content: text),
+                OllamaMessage(role: "assistant", content: "Ответ"),
+            ])
+        }
         if mode == .oversizedTurn {
             return ToolLoopResult(reply: "Ответ", turn: [
                 OllamaMessage(role: "user", content: text),
@@ -270,6 +281,17 @@ actor AttachmentGate {
             precondition(chat.messageThinkingChoice == .automatic,
                          "per-message thinking override did not reset")
         }
+        services.mode = .success
+        services.memoryWarningToSend = "Память недоступна: файл повреждён, данные не изменены."
+        chat.newChat()
+        chat.input = "Привет"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.message.contains("Память недоступна"),
+                     "memory availability warning was not shown in chat status")
+        precondition(chat.lines.contains { $0.role == "Ответ" && $0.text == "Ответ" })
+        services.memoryWarningToSend = nil
+        print("PASS: memory availability warning is visible in chat status")
         chat.input = "черновик"
         let beforeSelectionLines = chat.lines.count
         chat.appendSelectionTranslation(SelectionTranslation(

@@ -82,6 +82,7 @@ final class ChatViewModel: ObservableObject {
     private var attachmentOperationID = UUID()
     private var requestHasTools = false
     private var telemetryModelName: String?
+    private var memoryWarning: String?
     private let services: ToolServices
     private var history = ConversationHistory()
     private var task: Task<Void, Never>?
@@ -146,6 +147,7 @@ final class ChatViewModel: ObservableObject {
         pendingIntentText = nil
         announcement = nil
         currentTelemetry = nil
+        memoryWarning = nil
         message = ""
         activity = .waiting
         busy = true
@@ -177,6 +179,10 @@ final class ChatViewModel: ObservableObject {
                         await MainActor.run { if generation == self.sessionID { self.thinkingDecision = decision } }
                     }, onStatus: { status in
                         if generation == self.sessionID { self.message = status }
+                    }, onMemoryUnavailable: { warning in
+                        await MainActor.run {
+                            if generation == self.sessionID { self.memoryWarning = warning }
+                        }
                     }, onDelta: { delta in
                         await MainActor.run {
                             guard generation == self.sessionID else { return }
@@ -216,12 +222,12 @@ final class ChatViewModel: ObservableObject {
                     try history.append(response.turn)
                     attachments.removeAll()
                     attachmentError = nil
-                    message = services.logError
+                    message = composedMessage(services.logError)
                 }
                 catch {
                     attachments.removeAll()
                     lastAttachments.removeAll()
-                    message = "Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)"
+                    message = composedMessage("Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)")
                     await services.recordDiagnostic(error)
                 }
                 services.onPoseChange?(.speaking)
@@ -269,7 +275,7 @@ final class ChatViewModel: ObservableObject {
                 activity = .idle
                 preservePartialStream()
                 canRetry = false
-                message = partial.errorDescription ?? "Запрос остановлен. Проверьте журнал."
+                message = composedMessage(partial.errorDescription ?? "Запрос остановлен. Проверьте журнал.")
                 services.onPoseChange?(partial.cancelled ? .idle : .error)
             } catch is CancellationError {
                 guard generation == self.sessionID else { return }
@@ -277,7 +283,7 @@ final class ChatViewModel: ObservableObject {
                 if generation == self.sessionID { currentTelemetry = nil }
                 preservePartialStream()
                 canRetry = !requestHasTools
-                message = "Запрос остановлен. Если были подтверждены действия, проверьте журнал."
+                message = composedMessage("Запрос остановлен. Если были подтверждены действия, проверьте журнал.")
                 services.onPoseChange?(.idle)
             } catch {
                 guard generation == self.sessionID else { return }
@@ -285,8 +291,7 @@ final class ChatViewModel: ObservableObject {
                 if generation == self.sessionID { currentTelemetry = nil }
                 preservePartialStream()
                 canRetry = !requestHasTools
-                message = error.localizedDescription
-                if !services.logError.isEmpty { message += "\n" + services.logError }
+                message = composedMessage(error.localizedDescription, services.logError)
                 services.onPoseChange?(.error)
             }
         }
@@ -334,6 +339,7 @@ final class ChatViewModel: ObservableObject {
         activity = .idle
         announcement = nil
         message = "Новый чат."
+        memoryWarning = nil
         estimatedContext = nil
         estimatedContextLimit = nil
         requestModelName = nil
@@ -354,6 +360,12 @@ final class ChatViewModel: ObservableObject {
         services.onPoseChange?(.idle)
     }
     private func appendDelta(_ delta: String) { streamedText += delta }
+    private func composedMessage(_ parts: String...) -> String {
+        ([memoryWarning] + parts)
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+    }
     private func recordEstimate(_ estimate: Int, limit: Int, name: String) {
         if let previous = telemetryModelName, previous != name {
             lastTelemetry = nil

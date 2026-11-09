@@ -160,6 +160,7 @@ final class ToolServices: ObservableObject {
               thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
               onStatus: @MainActor (String) -> Void = { _ in },
+              onMemoryUnavailable: @escaping @Sendable (String) async -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
@@ -177,14 +178,20 @@ final class ToolServices: ObservableObject {
         let context = makeContext(options: options)
         do {
             onStatus("Обрабатываю запрос…")
+            let warningBox = MemoryWarningBox { message in await onMemoryUnavailable(message) }
+            let warningHandler: @Sendable (String) -> Void = { message in
+                Task { await warningBox.report(message) }
+            }
             let memory = MemoryService(store: MemoryStore(file: AppStoragePaths.file("memory.json")))
-            let memoryModel = MemoryAwareModel(underlying: model, memory: memory, currentText: text)
+            let memoryModel = MemoryAwareModel(underlying: model, memory: memory, currentText: text,
+                                               onUnavailable: warningHandler)
             let loop = ToolLoop(model: memoryModel, runner: ReportedToolRunner(runner: runner, report: onToolEvent))
             let style = speechStyle
             let guidance = conversationGuidance
             let examples = dialogueExamples
             let personaEnabled = settings?.conversationPersonaEnabled ?? true
-            let userName = try await memory.resolvedAddress(legacyNames: settings?.userNames ?? [])
+            let userName = try await memory.resolvedAddress(legacyNames: settings?.userNames ?? [],
+                                                            onUnavailable: warningHandler)
             let result = try await coordinator.run(settings: options) {
                 try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, thinkingOverride: thinkingOverride, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
@@ -336,5 +343,20 @@ extension ToolServices {
         let value = try await runner.invoke(name: name, arguments: [:], source: .userSelection, context: context)
         await collectAuditWarning()
         return value
+    }
+}
+
+private actor MemoryWarningBox {
+    private var reported = false
+    private let handler: @Sendable (String) async -> Void
+
+    init(handler: @escaping @Sendable (String) async -> Void) {
+        self.handler = handler
+    }
+
+    func report(_ message: String) async {
+        guard !reported else { return }
+        reported = true
+        await handler(message)
     }
 }
