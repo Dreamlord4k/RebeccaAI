@@ -18,6 +18,7 @@ enum ChatToolEvent: Sendable {
     func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? { nil }
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
               attachments: [ChatAttachment] = [],
+              thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
               onStatus: @MainActor (String) -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
