@@ -16,23 +16,47 @@ struct MascotHUDView: View {
                         Text(services.stressLabel).font(typography.body(13, weight: 500))
                             .foregroundStyle(theme.stressAccent(services.stressLevel))
                             .fixedSize(horizontal: false, vertical: true)
+                        if !services.stressDetails.isEmpty {
+                            Text(services.stressDetails).font(typography.body(12))
+                                .foregroundStyle(theme.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         if !services.quietStatus.isEmpty {
                             Text(services.quietStatus).font(typography.body(13))
                                 .foregroundStyle(theme.secondary).fixedSize(horizontal: false, vertical: true)
                         }
-                        gauge("CPU", metrics.cpu, ratio: metrics.cpuRatio, samples: metrics.history.samples, value: \.cpu)
+
+                        sectionTitle("РЕБЕККА", typography)
+                        gauge("CPU", metrics.appCPU, ratio: metrics.appCPURatio,
+                              samples: metrics.history.samples, value: \.appCPU)
+                            .accessibilityLabel("CPU Ребекки: \(metrics.appCPU). \(metrics.appCPUDetail)")
+                        row("RAM", metrics.appMemory)
+                            .accessibilityLabel("RAM Ребекки: \(metrics.appMemory). \(metrics.appMemoryDetail)")
+                        detail(metrics.appCPUDetail, typography, theme)
+                        detail(metrics.appMemoryDetail, typography, theme)
+
+                        sectionTitle("OLLAMA · ОБЩИЙ BACKEND", typography)
                         row("CPU модели", metrics.modelCPU)
-                            .accessibilityLabel("CPU модели: \(metrics.modelCPU). \(metrics.modelProcessDetail)")
+                            .accessibilityLabel("CPU Ollama: \(metrics.modelCPU). \(metrics.modelProcessDetail)")
                         row("RAM модели", metrics.modelRAM)
-                            .accessibilityLabel("RAM модели: \(metrics.modelRAM). \(metrics.modelProcessDetail)")
+                            .accessibilityLabel("RAM Ollama: \(metrics.modelRAM). \(metrics.modelProcessDetail)")
                         if !metrics.modelMemoryEstimate.isEmpty {
                             Text(metrics.modelMemoryEstimate).font(typography.body(13))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        row("Температура", "Нет данных")
-                        row("Тепловой статус", metrics.thermal)
-                        row("GPU (общий)", metrics.gpu).accessibilityLabel("\(metrics.gpuDetail)")
-                        gauge("RAM", metrics.memory, ratio: metrics.memoryRatio, samples: metrics.history.samples, value: \.memory)
+                        detail(metrics.modelProcessDetail, typography, theme)
+
+                        sectionTitle("СИСТЕМА", typography)
+                        gauge("CPU Mac", metrics.cpu, ratio: metrics.cpuRatio,
+                              samples: metrics.history.samples, value: \.cpu)
+                        gauge("RAM Mac", metrics.memory, ratio: metrics.memoryRatio,
+                              samples: metrics.history.samples, value: \.memory)
+                        row("Давление памяти", metrics.memoryPressure)
+                        row("Swap", metrics.swap)
+                        row("Тепловое состояние", metrics.thermal)
+                        detail(metrics.thermalDetail, typography, theme)
+                        row("GPU (общий)", metrics.gpu).accessibilityLabel(metrics.gpuDetail)
+                        detail(metrics.gpuDetail, typography, theme)
                         row("Диск занято", metrics.disk)
                         Text("Графики — последние 60 с").font(typography.body(13))
                     }
@@ -45,6 +69,15 @@ struct MascotHUDView: View {
             }.foregroundStyle(theme.telemetry)
         }.padding(4)
             .overlay(InterfaceScanlines().clipShape(CutCornerShape()))
+    }
+
+    private func sectionTitle(_ title: String, _ typography: InterfaceTypography) -> some View {
+        Text(title).font(typography.body(12, weight: 600)).padding(.top, 3)
+    }
+
+    private func detail(_ text: String, _ typography: InterfaceTypography, _ theme: InterfaceTheme) -> some View {
+        Text(text).font(typography.body(12)).foregroundStyle(theme.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var serverStatus: String {

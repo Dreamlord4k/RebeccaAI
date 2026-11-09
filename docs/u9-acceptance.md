@@ -160,25 +160,25 @@ Initial status is baseline, not a result.
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| U9-01 | Chat opens at the last message on a long history. | Gallery reopen with >30 lines; scroll policy unit check. | manual + sim | FAIL (B01) |
-| U9-02 | Detach/attach and window recreation keep the reading position. | Gallery detach/attach; policy state test. | manual + sim | FAIL (B02) |
-| U9-03 | Streaming does not jump if the user scrolled up; follow only at the bottom. | Gallery long stream + manual scroll; policy test. | manual + sim | FAIL (B03) |
-| U9-04 | New-answer indicator appears while reading old content and scrolls down on click. | Gallery; policy test. | manual + sim | FAIL (B03) |
-| U9-05 | Resize and long code/formulas keep the bottom anchored when following. | Gallery resize; layout check. | manual | NOT TESTED |
-| U9-06 | Whole-message copy returns Markdown with code/formula source; no clipboard write on display. | `ChatMarkup`/copy unit checks; Gallery mixed selection. | sim + manual | FAIL (B05) |
-| U9-07 | Selected formula copies its LaTeX source without a visible LaTeX button. | Gallery formula context menu; no button in source. | manual | FAIL (B04) |
-| U9-08 | Unicode/mixed selection and Cmd+C work; clipboard is not modified by generation. | Gallery; deterministic copy value check. | sim + manual | NOT TESTED |
-| U9-09 | Mode picker shows “По умолчанию” with the actual global Fast/Think in a tooltip; override resets after the turn; an old request cannot clear a new override. | ChatViewModel test + Gallery. | sim + manual | FAIL (B06) |
+| U9-01 | Chat opens at the last message on a long history. | Gallery reopen with >30 lines; scroll policy unit check. | manual + sim | IMPLEMENTED (sim PASS; Gallery pending) |
+| U9-02 | Detach/attach and window recreation keep the reading position. | Gallery detach/attach; policy state test. | manual + sim | IMPLEMENTED (sim PASS; Gallery pending) |
+| U9-03 | Streaming does not jump if the user scrolled up; follow only at the bottom. | Gallery long stream + manual scroll; policy test. | manual + sim | IMPLEMENTED (sim PASS; Gallery pending) |
+| U9-04 | New-answer indicator appears while reading old content and scrolls down on click. | Gallery; policy test. | manual + sim | IMPLEMENTED (sim PASS; Gallery pending) |
+| U9-05 | Resize and long code/formulas keep the bottom anchored when following. | Gallery resize; layout check. | manual | IMPLEMENTED (Gallery pending) |
+| U9-06 | Whole-message copy returns Markdown with code/formula source; no clipboard write on display. | `ChatCopy` unit check; Gallery mixed selection. | sim + manual | IMPLEMENTED (sim PASS; Gallery pending) |
+| U9-07 | Selected formula copies its LaTeX source without a visible LaTeX button. | Gallery formula context menu; no button in source. | manual | IMPLEMENTED (Gallery pending) |
+| U9-08 | Unicode/mixed selection and Cmd+C work; clipboard is not modified by generation. | Gallery; deterministic copy value check. | sim + manual | PARTIAL (copy payload sim PASS; Cmd+C Gallery pending) |
+| U9-09 | Mode picker shows “По умолчанию” with the actual global Fast/Think in a tooltip; override resets after the turn; an old request cannot clear a new override. | ChatViewModel test + Gallery. | sim + manual | PASS (sim; Gallery pending) |
 | U9-10 | App CPU matches sum of test processes within the documented interval and 10-CPU scale. | Fake PID/start samples + `tests/ProcessTree/check.sh`. | sim + real | PASS (sim + real prototype) |
 | U9-11 | PID reuse and process disappearance reset the baseline and never produce a false zero. | Fake identity checks in `ResourceChecks`. | sim | PASS (sim) |
 | U9-12 | App memory is one documented metric, not RSS + footprint + weights + VRAM. | Source/contract check + `ProcessTreeMath.footprint`. | sim | PASS (sim) |
-| U9-13 | Model backend is separate when attribution is ambiguous; no false “Rebecca” sum. | Fake multiple runners + real idle/generate. | sim + real | PARTIAL (sim; HUD integration pending U9.06) |
+| U9-13 | Model backend is separate when attribution is ambiguous; no false “Rebecca” sum. | Fake model sample + real idle/generate. | sim + real | PARTIAL (sim PASS; live pending) |
 | U9-14 | GPU is honest: device-wide or unavailable; no process-share claim. | IORegistry probe + real hardware. | real | LIMITATION (device-wide only; no per-process source) |
 | U9-15 | Temperature is thermal state, not °C; unavailable °C has a reason. | Real hardware + HUD. | real | LIMITATION (no verified °C source) |
-| U9-16 | One sampler; 1 s/3 s polling; no hidden graph when HUD is hidden; subscriptions cancel. | Energy/sampler checks + Gallery hide/show. | sim + manual | NOT TESTED |
-| U9-17 | First sample is measuring; stale/unknown are not 0; unloaded model does not zero UI usage. | Fake clock/process tests. | sim | NOT TESTED |
-| U9-18 | Stress uses pressure/available memory/swap/thermal, no 30 GiB constant, CPU alone cannot force level 4. | `StressChecks` + 8/16/32/64 GiB fixtures. | sim | FAIL (B10) |
-| U9-19 | HUD shows units, attribution and unavailable reasons; system state is separate from Rebecca. | Gallery + real HUD. | manual + real | FAIL (B07–B09) |
+| U9-16 | One sampler; 1 s/3 s polling; no hidden graph when HUD is hidden; subscriptions cancel. | `tests/ResourceSampler` + Gallery hide/show. | sim + manual | PASS (sim; Gallery pending) |
+| U9-17 | First sample is measuring; stale/unknown are not 0; unloaded model does not zero UI usage. | `tests/ResourceSampler` + process/stress checks. | sim | PASS (sim) |
+| U9-18 | Stress uses pressure/available memory/swap/thermal, no 30 GiB constant, CPU alone cannot force level 4. | `StressChecks` + 8/16/32/64 GiB fixtures. | sim | PASS (sim) |
+| U9-19 | HUD shows units, attribution and unavailable reasons; system state is separate from Rebecca. | Gallery + real HUD. | manual + real | IMPLEMENTED (Gallery/real pending) |
 | U9-20 | Live idle/generate/unload/restart sequence compared with OS activity; shared backend labelled. | Manual checkpoint log; no second app/model copy. | real | NOT TESTED |
 | U9-21 | Presentation feed has no raw paths/JSON/tool names; errors/partial/decline visible; confirmation keeps exact command/target/origin. | Blocked by R1.09. | sim + manual | BLOCKED |
 | U9-22 | Full offline/release run and updated validation. | `scripts/check.sh` + `scripts/check-ui.sh`; one final run. | sim | NOT TESTED |
@@ -204,7 +204,21 @@ Add to the existing UI Gallery, without a new panel:
    main Rebecca rows do not include it.
 8. Stress fixtures: 8/16/32/64 GiB, pressure/swap/thermal, stale and unknown.
 
-## 7. Hardware limitations to resolve explicitly
+## 7. Implementation notes
+
+- `ResourceSampler` is the only production resource loop. It is owned by
+  `ApplicationController`, starts at launch and feeds `MenuMetricsModel` and the
+  stress tracker. `StressMonitor` and `StressSampler` were removed.
+- Polling: 1 s on power / 3 s on battery while the HUD is visible; the stress
+  tracker updates at 5 s / 15 s from the same snapshots. The HUD subscription is
+  cancelled and history cleared on hide; the sampler continues at stress cadence.
+- HUD sections are “Ребекка”, “Ollama · общий backend” and “Система”; app CPU/RAM,
+  backend CPU/RAM, device GPU and thermal state have separate labels and reasons.
+- Targeted tests: `RebeccAICoreChecks` (506 checks, including process attribution,
+  8/16/32/64 GiB stress fixtures), `tests/ProcessTree`, `tests/ResourceSampler`,
+  `tests/ChatScroll`, `tests/ChatCopy`; debug app build PASS.
+
+## 8. Hardware limitations to resolve explicitly
 
 These are not “done” by showing `unavailable`:
 
