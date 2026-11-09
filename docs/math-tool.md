@@ -64,6 +64,7 @@ MATH1.05 должен прогнать его через live routing и про�
 | Нет shell-обхода | tool risk read, fields only, parser rejects Python | parser/hostile corpus | PASS (staging) |
 | Автоматическая регистрация | нужен marker + R1 owner | — | BLOCKED R1 |
 | U9 обычное копирование/без LaTeX-кнопки | U9 acceptance | — | BLOCKED U9 |
+| 30 routing phrases fixed before model | `MathFixtureChecks` | `math-routing.jsonl` | PASS |
 | 30 live routing | live model + real Runner | `math-routing.jsonl` | BLOCKED R1/U9 |
 | Gallery русский текст/матрицы/пределы | app Gallery | — | BLOCKED U9 |
 | release `.app` + bundled runtime | isolated worktree build, worker request | `build-app.sh`, `.app` | PASS (2026-11-10) |
