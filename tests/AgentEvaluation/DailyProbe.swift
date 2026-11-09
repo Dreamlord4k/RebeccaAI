@@ -2,12 +2,15 @@ import Foundation
 import RebeccAICore
 
 private actor DailyModel: OllamaChatting {
-    let path: String
+    let text: String
+    let open: Bool
     var count = 0
-    init(path: String) { self.path = path }
+    init(text: String = "", open: Bool = false) { self.text = text; self.open = open }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
         count += 1
-        if count == 1 { return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "write_text", arguments: ["path": .string(path), "text": .string("Привет")]))]) }
+        if count == 1 {
+            return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "daily_note", arguments: ["text": .string(text), "open": .boolean(open)]))])
+        }
         return OllamaMessage(role: "assistant", content: "Готово.")
     }
 }
@@ -35,7 +38,7 @@ private struct ConfinedRunner: ToolInvoking {
     let runner: ToolRunner
     let vault: URL
     func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
-        guard ["read_text", "write_text", "obsidian_open"].contains(name) else { throw ToolRunnerError.unknownTool }
+        guard ["read_text", "write_text", "daily_note", "obsidian_open"].contains(name) else { throw ToolRunnerError.unknownTool }
         if case let .string(path)? = arguments["path"] {
             let target = path.hasPrefix("/") ? URL(fileURLWithPath: path) : vault.appendingPathComponent(path)
             let base = vault.standardizedFileURL.resolvingSymlinksInPath().path + "/"
@@ -66,7 +69,7 @@ private struct ConfinedRunner: ToolInvoking {
         if id == "17" || id == "21" { try "original".write(to: absolute, atomically: true, encoding: .utf8) }
         let links = DailyLinks(), audit = DailyAudit()
         let runner = ConfinedRunner(runner: ToolRunner(registry: .builtins, approver: DailyDeny(), audit: audit), vault: vault)
-        let model = DailyModelCounter(mode == "live" ? try RetryModel() : DailyModel(path: id == "17" ? absolute.path : file))
+        let model = DailyModelCounter(mode == "live" ? try RetryModel() : DailyModel(text: id == "16" ? "Привет" : "", open: id == "16"))
         let context = ToolContext(desktopLinks: links, obsidian: id == "18" ? nil : settings)
         var reply = "", outcome = "answered"
         do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ComparisonProfile.settings(), context: context).reply }

@@ -92,7 +92,7 @@ func localActionChecks() async -> [(String, Bool)] {
         let daily = try? await ToolLoop(model: localOffline, runner: ToolRunner(registry: .builtins, approver: LocalApproval(), audit: LocalAudit())).run(
             text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(),
             context: ToolContext(obsidian: settings))
-        dailyCreated = daily?.reply.contains("Создана сегодняшняя заметка") == true && FileManager.default.fileExists(atPath: path)
+        dailyCreated = daily?.reply.contains("Создана daily-заметка") == true && FileManager.default.fileExists(atPath: path)
     } catch { dailyCreated = false }
 
     let shellPort = LocalShell()

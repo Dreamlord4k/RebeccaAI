@@ -96,7 +96,7 @@ func dailyBoundaryChecks() async -> [(String, Bool)] {
             context: ToolContext(obsidian: settings))
         let existing = second?.reply.contains("уже существует") == true &&
             (try? String(contentsOfFile: path, encoding: .utf8)) == firstContents
-        let missingFolderCreated = first?.reply.contains("Создана папка daily") == true && folderCreated
+        let missingFolderCreated = first?.reply.contains("Создана daily-заметка") == true && folderCreated
 
         let external = outside.appendingPathComponent("external.txt")
         try "external".write(to: external, atomically: true, encoding: .utf8)

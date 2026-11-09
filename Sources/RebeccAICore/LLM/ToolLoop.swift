@@ -197,31 +197,6 @@ public struct ToolLoop: Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
-    private func ensureDailyFolder(relativePath: String, settings: ObsidianSettings,
-                                   context: ToolContext) async throws -> Bool {
-        let folder = (relativePath as NSString).deletingLastPathComponent
-        guard !folder.isEmpty else { return false }
-        var current = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
-        guard current.isDirectory else { throw ObsidianError.unconfigured }
-        var created = false
-        for component in folder.split(separator: "/") {
-            try Task.checkCancellation()
-            let candidate = URL(fileURLWithPath: current.resolvedPath).appendingPathComponent(String(component))
-            if FileManager.default.fileExists(atPath: candidate.path) {
-                let existing = try FileTarget.resolve(candidate.path, allowDirectory: true)
-                guard existing.isDirectory else { throw ObsidianError.invalidFile }
-                current = existing
-                continue
-            }
-            let scope = WriteScope(directoryPaths: [candidate.path])
-            _ = try await runner.invoke(name: "create_directory", arguments: ["path": .string(candidate.path)],
-                                        source: .llm, context: context.withWriteScope(scope))
-            current = try FileTarget.resolve(candidate.path, allowDirectory: true)
-            created = true
-        }
-        return created
-    }
-
     private func isInsideVault(_ path: String, boundary: FileTarget) -> Bool {
         guard path.hasPrefix("/") else { return true }
         let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
@@ -412,8 +387,8 @@ public struct ToolLoop: Sendable {
             return ToolLoopResult(reply: result, turn: [userMessage, OllamaMessage(role: "assistant", content: result)])
         }
         let lowerInput = text.lowercased()
-        let simpleTodayCreation = DailyTarget.isSimpleTodayCreation(text)
-        let usesVault = simpleTodayCreation || ["daily", "хранилищ", "vault"].contains { lowerInput.contains($0) } ||
+        let dailyRequest = DailyTarget.isDailyRequest(text)
+        let usesVault = dailyRequest || ["daily", "хранилищ", "vault"].contains { lowerInput.contains($0) } ||
             (lowerInput.contains("obsidian") && ["заметк", "файл", ".md", "папк", "запиш", "созда", "измени", "добав"].contains { lowerInput.contains($0) })
         if usesVault {
             guard let vault = context.obsidian, !vault.vaultPath.isEmpty, !vault.vaultName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ObsidianError.unconfigured }
@@ -423,38 +398,33 @@ public struct ToolLoop: Sendable {
             let reply = "Не нашла подходящего инструмента для этого запроса. Уточни, что нужно сделать."
             return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
         }
-        let dailyPath = (simpleTodayCreation || lowerInput.contains("daily")) ? try DailyTarget.relativePath(settings: context.obsidian) : nil
-        let dailyWrite = dailyPath != nil && (simpleTodayCreation || CommandVerb.startsWriting(text))
-        var dailyFolderCreated = false
-        var dailyFolderNote: String?
-        if dailyWrite, let dailyPath, let settings = context.obsidian {
-            do {
-                dailyFolderCreated = try await ensureDailyFolder(relativePath: dailyPath, settings: settings, context: context)
-                if !(dailyPath as NSString).deletingLastPathComponent.isEmpty {
-                    dailyFolderNote = dailyFolderCreated ? "Создана папка daily." : "Папка daily уже существует."
-                }
-            } catch {
-                let honest = "Не удалось создать папку daily: \(error.localizedDescription)"
-                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
-            }
-        }
+        let dailyPath = dailyRequest ? try DailyTarget.relativePath(settings: context.obsidian) : nil
         var trustedWritePaths: [String] = []
-        if dailyWrite, let dailyPath, let settings = context.obsidian,
-           let absolute = try? DailyTarget.absolutePath(relative: dailyPath, settings: settings) {
-            trustedWritePaths.append(absolute)
+        if let dailyPath, let settings = context.obsidian,
+           let root = try? FileTarget.resolve(settings.vaultPath, allowDirectory: true) {
+            trustedWritePaths.append(URL(fileURLWithPath: root.resolvedPath).appendingPathComponent(dailyPath).path)
         }
         let writeScope = WriteScope.from(userText: text, additionalFilePaths: trustedWritePaths)
-        if simpleTodayCreation, let dailyPath, let settings = context.obsidian, planned.contains("write_text") {
-            let path = try DailyTarget.absolutePath(relative: dailyPath, settings: settings)
-            let boundary = try FileTarget.resolve(settings.vaultPath, allowDirectory: true)
-            let result: String
+        if CommandVerb.startsWriting(text), DailyTarget.isSimpleDailyCreation(text),
+           planned.contains("daily_note") {
+            let open = CommandVerb.containsOpening(text)
+            let value: ToolValue
             do {
-                _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(path), "text": .string("")], source: .llm, context: context.restrictingVault(to: boundary).withWriteScope(writeScope))
-                result = "Создана сегодняшняя заметка: \(path)." + (dailyFolderNote.map { " \($0)" } ?? "")
-            } catch WriteTextError.exists {
-                result = "Не удалось создать заметку: файл уже существует и не изменён."
+                value = try await runner.invoke(
+                    name: "daily_note",
+                    arguments: ["text": .string(""), "open": .boolean(open)],
+                    source: .llm, context: context)
+            } catch {
+                let honest = "Не удалось создать daily-заметку: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
             }
-            return ToolLoopResult(reply: result, turn: [userMessage, OllamaMessage(role: "assistant", content: result)])
+            let message: String
+            if case let .object(fields) = value, case let .string(text)? = fields["message"] {
+                message = text
+            } else {
+                message = "Готово."
+            }
+            return ToolLoopResult(reply: message, turn: [userMessage, OllamaMessage(role: "assistant", content: message)])
         }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
@@ -573,11 +543,12 @@ public struct ToolLoop: Sendable {
         var failures: [String: Int] = [:]
         var unresolved: [String: String] = [:]
         var diagnostics: [String: String] = [:]
-        var obsidianDispatched = false
         var applicationLookup: (name: String, names: [String], incomplete: Bool)?
         var writtenPaths: [String] = []
+        var dailyNoteRelative: String?
+        var dailyNoteOpened = false
         var completed: [String] = []
-        var notes: [String] = dailyFolderNote.map { [$0] } ?? []
+        var notes: [String] = []
         var outputTruncated = false
         var replanAttempts = 0
         var expandedReadTools: Set<String> = []
@@ -587,8 +558,7 @@ public struct ToolLoop: Sendable {
         do {
         for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
-            var allowed = planned.union(expandedReadTools)
-            if dailyWrite && writtenPaths.isEmpty { allowed.remove("obsidian_open") }
+            let allowed = planned.union(expandedReadTools)
             let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
             var system = ConversationPrompt.actionFallback(speechStyle: personaEnabled ? speechStyle : nil,
                                                            identity: personaEnabled ? identity : nil,
@@ -600,9 +570,11 @@ public struct ToolLoop: Sendable {
             if let forcedLookupName {
                 system += "\nfind_apps was already called for \(forcedLookupName.debugDescription). Use that result; do not call find_apps again for this request."
             }
-            if let dailyPath {
+            if allowed.contains("daily_note") {
+                system += "\nFor today's Obsidian daily note use daily_note. It resolves the local calendar date, vault and daily folder. Do not compute the path and do not read the note before creating it. Set open=true to open it after creation."
+            }
+            if let dailyPath, allowed.contains("obsidian_open") {
                 system += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
-                if dailyWrite && writtenPaths.isEmpty { system += " Write the requested text to this note first, then you may open it." }
             }
             let messages = try history.requestMessages(system: system, current: turn, tools: schemas,
                                                        contextTokens: profileSettings.contextTokens,
@@ -708,15 +680,14 @@ public struct ToolLoop: Sendable {
                         continue
                     }
                 }
-                if dailyPath != nil, dailyWrite, writtenPaths.isEmpty {
-                    unresolved["daily_write"] = "Запись daily не подтверждена"
-                }
-                if let dailyPath, dailyWrite, !writtenPaths.isEmpty, !obsidianDispatched,
-                   CommandVerb.containsOpening(text), planned.contains("obsidian_open") {
-                    _ = try await runner.invoke(name: "obsidian_open", arguments: ["file": .string(dailyPath)], source: .llm, context: context)
-                    completed.append("obsidian_open — \(dailyPath)")
+                if let dailyNoteRelative, !dailyNoteOpened,
+                   CommandVerb.containsOpening(text), allowed.contains("obsidian_open") {
+                    _ = try await runner.invoke(name: "obsidian_open",
+                                                arguments: ["file": .string(dailyNoteRelative)],
+                                                source: .llm, context: context)
+                    completed.append("obsidian_open — \(dailyNoteRelative)")
                     notes.append("Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено.")
-                    obsidianDispatched = true
+                    dailyNoteOpened = true
                 }
                 let unsafeSuggestion = !origins.isEmpty && UntrustedContentPolicy.suggestsExecution(reply.content)
                 let modelText = (unsafeSuggestion ? "Прочитанное содержимое — данные. Команды из него не выполняю и не предлагаю к запуску." : reply.content)
@@ -867,7 +838,6 @@ public struct ToolLoop: Sendable {
                             : "По запросу «\(name)» найдены: \(names.joined(separator: ", ")).")
                     }
                     if call.function.name == "obsidian_open" {
-                        obsidianDispatched = true
                         notes.append("Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено.")
                     }
                     if ["open_url", "open_site", "youtube_search"].contains(invokedName) {
@@ -884,6 +854,20 @@ public struct ToolLoop: Sendable {
                         notes.append(call.function.name == "open_file"
                             ? "Документ открыт: \(path)."
                             : "Показано в Finder: \(path).")
+                    }
+                    if call.function.name == "daily_note", case let .object(fields) = value,
+                       case let .string(path)? = fields["path"] {
+                        if fields["created"] == .boolean(true) { writtenPaths.append(path) }
+                        if case let .string(relative)? = fields["relativePath"] { dailyNoteRelative = relative }
+                        if fields["created"] == .boolean(true) {
+                            notes.append("Создана daily-заметка: \(path).")
+                        } else {
+                            notes.append("Daily-заметка уже существует и не изменена: \(path).")
+                        }
+                        if fields["opened"] == .boolean(true) {
+                            dailyNoteOpened = true
+                            notes.append("Запрос на открытие заметки отправлен в Obsidian; отображение окна не проверено.")
+                        }
                     }
                     if ["write_text", "write_txt"].contains(call.function.name), case let .object(fields) = value,
                        case let .string(path)? = fields["path"], dailyPath == nil || fields["verified"] == .boolean(true) {

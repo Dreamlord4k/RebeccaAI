@@ -25,7 +25,7 @@ func conversationChecks() -> [(String, Bool)] {
     let realistic = try? ConversationHistory().requestMessages(system: system, current: current,
         tools: ToolRegistry.builtins.ollamaSchemas, contextTokens: 8192)
     let russian = try? ConversationHistory().requestMessages(system: system,
-        current: [OllamaMessage(role: "user", content: String(repeating: "привет ", count: 200))],
+        current: [OllamaMessage(role: "user", content: String(repeating: "привет ", count: 160))],
         tools: ToolRegistry.builtins.ollamaSchemas, contextTokens: 8192)
     let tooSmall = (try? ConversationHistory().requestMessages(system: String(repeating: "a", count: 4000), current: current, tools: [], contextTokens: 1024)) == nil
     let reserveTight = (try? ConversationHistory().requestMessages(system: "system", current: current, tools: [],

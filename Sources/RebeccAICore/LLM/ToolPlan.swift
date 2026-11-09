@@ -38,6 +38,23 @@ public enum ToolPlan {
         let presentation = CommandVerb.containsPresentation(value) && !CommandVerb.isHowTo(value)
         let command = CommandVerb.executionSubject(value)
         let writing = CommandVerb.startsWriting(value)
+        // Daily notes are one routed capability, not a phrase list. Any clear
+        // daily-note request reaches daily_note; extra actions fall back to the
+        // generic plan so a read/delete request cannot silently become a write.
+        let dailyFileLiteral = value.range(of: #"daily(?:\.[a-z0-9]{1,8}\b|/)"#,
+                                            options: .regularExpression) != nil
+        let dailySignal = !dailyFileLiteral && (value.contains("daily") || value.contains("ежедневн")
+            || value.contains("дневник") || (value.contains("сегодня") && value.contains("заметк")))
+        let otherDailyAction = ["прочита", "покажи", "найди", "удали", "переимен",
+                                "перемест", "скопир"].contains { value.contains($0) }
+        if dailySignal && !otherDailyAction {
+            if writing {
+                var wanted: Set<String> = ["daily_note"]
+                if opening { wanted.insert("obsidian_open") }
+                return wanted.intersection(Set(registry.tools.keys))
+            }
+            if opening { return Set(["obsidian_open"]).intersection(Set(registry.tools.keys)) }
+        }
         let installQuestion = value.contains("установлен") || value.contains("установить")
         let applicationLookup = (value.contains("прилож") || value.contains("программ"))
             && (value.contains("найди") || value.contains("найти") || value.contains("проверь")

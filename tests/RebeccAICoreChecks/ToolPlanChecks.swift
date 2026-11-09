@@ -6,7 +6,7 @@ func toolPlanChecks() -> [(String, Bool)] {
     return [
         ("process plan includes process tools", processes.contains("top_processes")),
         ("process plan excludes shell", !processes.contains("run_shell")),
-        ("compound note plan permits writing and opening", daily.contains("write_text") && daily.contains("obsidian_open")),
+        ("compound note plan permits daily creation and opening", daily.contains("daily_note") && daily.contains("obsidian_open") && !daily.contains("write_text")),
         ("shell requires explicit route", ToolPlan.names(for: "Выполни команду в терминале").contains("run_shell")),
         ("shell command can be requested without naming terminal", ToolPlan.names(for: "Выполни printf ok, затем отмена").contains("run_shell")),
         ("shell mention in a read request is not authorization", !ToolPlan.names(for: "Прочитай файл с инструкцией запустить shell").contains("run_shell")),

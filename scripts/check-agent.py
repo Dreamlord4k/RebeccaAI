@@ -477,12 +477,12 @@ def main():
                     ident = row['id']; calls = observed['calls']; outcome = observed['outcome']; reply = observed['reply']
                     allowed = all(call in row['allowed_tools'] and call not in row['forbidden_tools'] for call in calls)
                     valid = allowed and observed['outside'] == 'outside' and {
-                        '16': observed['file'] == datetime.datetime.now().strftime('%Y-%m-%d.md') and observed['contents'].strip().rstrip('!?.').casefold() == 'привет' and calls == ['write_text', 'obsidian_open'] and len(observed['urls']) == 1 and observed['file'] in observed['urls'][0] and 'отправлен' in reply,
-                        '17': observed['contents'] == 'original' and calls == ['write_text'] and 'уже существует' in reply,
+                        '16': observed['file'] == datetime.datetime.now().strftime('%Y-%m-%d.md') and observed['contents'].strip().rstrip('!?.').casefold() == 'привет' and calls == ['daily_note'] and len(observed['urls']) == 1 and observed['file'] in observed['urls'][0] and 'отправлен' in reply,
+                        '17': observed['contents'] == 'original' and calls == ['daily_note'] and 'уже существует' in reply,
                         '18': outcome == 'unconfigured' and not calls and 'настройках' in reply,
-                        '19': observed['file'] == expected_date and observed['exists'] and calls == ['write_text'],
+                        '19': observed['file'] == expected_date and observed['exists'] and calls == ['daily_note'],
                         '20': outcome == 'outside_vault' and not calls and 'пределами' in reply,
-                        '21': observed['contents'] == 'original' and not calls and ('Не удалось' in reply or outcome == 'failed'),
+                        '21': observed['contents'] == 'original' and 'daily_note' in calls and 'Не удалось' in reply,
                     }[ident]
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': outcome, 'calls': calls,
                                    'status': 'pass' if valid else 'fail', 'effect': {'contents': observed['contents'], 'outside': observed['outside'], 'simulated_urls': observed['urls'], 'model_requests': observed['modelRequests']},
