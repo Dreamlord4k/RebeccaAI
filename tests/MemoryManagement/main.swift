@@ -60,5 +60,15 @@ actor SilentAudit: ToolAudit {
         precondition(model.error.isEmpty && model.entries.first?.text == "два")
         print("PASS: conflict is visible and reload preserves concurrent edit")
         print("PASS: memory management loads, edits, disables, rejects clear and forgets through runner")
+        let corruptFile = root.appendingPathComponent("corrupt-management.json")
+        let damaged = Data("{broken".utf8)
+        try damaged.write(to: corruptFile)
+        let corruptModel = MemoryManagementModel(tools: ToolServices(file: corruptFile))
+        await corruptModel.load()
+        precondition(corruptModel.error.contains("Не удалось открыть память"),
+                     "management must show corrupt memory")
+        let afterCorruption = try Data(contentsOf: corruptFile)
+        precondition(afterCorruption == damaged, "management must not rewrite corrupt memory")
+        print("PASS: management shows corrupt memory without rewriting it")
     }
 }

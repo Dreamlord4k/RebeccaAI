@@ -11,11 +11,21 @@ public enum MemoryServiceError: Error, LocalizedError, Equatable {
 }
 
 /// Shared operations; callers must establish user authorization before invoking mutations.
-public struct MemoryService: Sendable {
+public struct MemoryService: Sendable, MemorySnapshotProviding {
     private let store: MemoryStore
-    public init(store: MemoryStore) { self.store = store }
+    private let reader: any MemorySnapshotProviding
 
-    public func list() async throws -> MemorySnapshot { try await store.load() }
+    public init(store: MemoryStore) {
+        self.store = store
+        self.reader = store
+    }
+
+    public init(store: MemoryStore, reader: any MemorySnapshotProviding) {
+        self.store = store
+        self.reader = reader
+    }
+
+    public func list() async throws -> MemorySnapshot { try await reader.list() }
 
     @discardableResult
     public func remember(text: String, kind: MemoryKind, scope: MemoryScope,
@@ -27,11 +37,20 @@ public struct MemoryService: Sendable {
         try await store.migrateAddresses(names)
     }
 
-    public func resolvedAddress(legacyNames: [String] = []) async throws -> String? {
-        let snapshot = try await store.load()
-        guard snapshot.enabled else { return nil }
-        let selected = MemoryRecord.currentAddress(in: snapshot.records)?.text
-        return selected ?? (snapshot.migrationComplete ? nil : legacyNames.first)
+    public func resolvedAddress(legacyNames: [String] = [],
+                                onUnavailable: (@Sendable (String) -> Void)? = nil) async throws -> String? {
+        do {
+            let snapshot = try await reader.list()
+            guard snapshot.enabled else { return nil }
+            let selected = MemoryRecord.currentAddress(in: snapshot.records)?.text
+            return selected ?? (snapshot.migrationComplete ? nil : legacyNames.first)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            NSLog("RebeccAI memory address unavailable: %@", error.localizedDescription)
+            onUnavailable?("Память недоступна: \(error.localizedDescription)")
+            return legacyNames.first
+        }
     }
 
     public func findUnique(text: String) async throws -> MemoryRecord {

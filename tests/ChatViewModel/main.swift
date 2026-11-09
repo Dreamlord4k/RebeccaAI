@@ -9,11 +9,29 @@ enum ChatToolEvent: Sendable {
 
 enum ChoiceTestError: Error { case save }
 
+actor AttachmentGate {
+    private var started = false
+    private var released = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func markStarted() { started = true }
+    func isStarted() -> Bool { started }
+    func waitForRelease() async {
+        if released { return }
+        await withCheckedContinuation { continuation = $0 }
+    }
+    func release() {
+        released = true
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
 @MainActor final class ToolServices {
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -27,6 +45,7 @@ enum ChoiceTestError: Error { case save }
     var receivedAttachments: [ChatAttachment] = []
     var receivedThinkingOverrides: [ThinkingMode?] = []
     var simulateMemory = false
+    var memoryWarningToSend: String?
     func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
         guard simulateMemory, MemoryIntent.parse(text) != nil, !hasAttachments else { return nil }
         return ToolLoopResult.memoryReply(userText: text, reply: "Запомнила.")
@@ -37,6 +56,7 @@ enum ChoiceTestError: Error { case save }
               thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
               onStatus: @MainActor (String) -> Void = { _ in },
+              onMemoryUnavailable: @escaping @Sendable (String) async -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
@@ -47,6 +67,21 @@ enum ChoiceTestError: Error { case save }
         receivedAttachments = attachments
         receivedThinkingOverrides.append(thinkingOverride)
         await onEstimate(123, 2048, "test")
+        if let warning = memoryWarningToSend {
+            await onMemoryUnavailable(warning)
+        }
+        if mode == .success {
+            return ToolLoopResult(reply: "Ответ", turn: [
+                OllamaMessage(role: "user", content: text),
+                OllamaMessage(role: "assistant", content: "Ответ"),
+            ])
+        }
+        if mode == .oversizedTurn {
+            return ToolLoopResult(reply: "Ответ", turn: [
+                OllamaMessage(role: "user", content: text),
+                OllamaMessage(role: "assistant", content: String(repeating: "x", count: 17000)),
+            ])
+        }
         if mode == .lateCompletion {
             try? await Task.sleep(for: .milliseconds(300))
             await onDelta("Старый ответ")
@@ -246,6 +281,17 @@ enum ChoiceTestError: Error { case save }
             precondition(chat.messageThinkingChoice == .automatic,
                          "per-message thinking override did not reset")
         }
+        services.mode = .success
+        services.memoryWarningToSend = "Память недоступна: файл повреждён, данные не изменены."
+        chat.newChat()
+        chat.input = "Привет"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.message.contains("Память недоступна"),
+                     "memory availability warning was not shown in chat status")
+        precondition(chat.lines.contains { $0.role == "Ответ" && $0.text == "Ответ" })
+        services.memoryWarningToSend = nil
+        print("PASS: memory availability warning is visible in chat status")
         chat.input = "черновик"
         let beforeSelectionLines = chat.lines.count
         chat.appendSelectionTranslation(SelectionTranslation(
@@ -277,6 +323,57 @@ enum ChoiceTestError: Error { case save }
         try await waitUntil { !chat.busy }
         precondition(chat.messageThinkingChoice == .automatic,
                      "new request override did not reset after its own turn")
+        services.mode = .oversizedTurn
+        chat.newChat()
+        let failedAttachment = ChatAttachment(kind: .text, displayName: "too-big.txt", mimeType: "text/plain",
+                                              byteCount: 5, text: "привет")
+        chat.attachments = [failedAttachment]
+        chat.input = "Смотри вложение"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.attachments.isEmpty, "failed history append kept attachments for resend")
+        precondition(chat.message.contains("не сохранён"))
+        services.mode = .partialFailure
+        chat.input = "Ещё"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(services.receivedAttachments.isEmpty,
+                     "failed history append leaked attachments into the next request")
+        print("PASS: failed history append clears attachments")
+        let gate = AttachmentGate()
+        let oldURL = URL(fileURLWithPath: "/tmp/v1r-old.txt")
+        let newURL = URL(fileURLWithPath: "/tmp/v1r-new.txt")
+        let isolated = ChatViewModel(services: services, attachmentLoader: { url in
+            if url == oldURL {
+                await gate.markStarted()
+                await gate.waitForRelease()
+                return ChatAttachment(kind: .text, displayName: "old.txt", mimeType: "text/plain",
+                                      byteCount: 1, text: "old")
+            }
+            return ChatAttachment(kind: .text, displayName: "new.txt", mimeType: "text/plain",
+                                  byteCount: 1, text: "new")
+        }, attachmentDataLoader: { data, name in
+            ChatAttachment(kind: .text, displayName: name, mimeType: "text/plain",
+                           byteCount: data.count, text: String(decoding: data, as: UTF8.self))
+        })
+        isolated.addAttachments(urls: [oldURL])
+        for _ in 0..<100 {
+            if await gate.isStarted() { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let oldStarted = await gate.isStarted()
+        isolated.cancelAttachmentProcessing()
+        isolated.addAttachments(urls: [newURL])
+        try await waitUntil { !isolated.attachmentBusy && isolated.attachments.count == 1 }
+        await gate.release()
+        try await Task.sleep(for: .milliseconds(100))
+        precondition(oldStarted, "old attachment task did not start")
+        precondition(isolated.attachments.map(\.displayName) == ["new.txt"],
+                     "canceled attachment task mutated newer attachments")
+        precondition(isolated.attachmentError == nil,
+                     "canceled attachment task changed newer error state")
+        precondition(!isolated.attachmentBusy, "canceled attachment task changed newer busy state")
+        print("PASS: canceled attachment task cannot mutate a newer operation")
         print("PASS: selection translation preserves the draft and clears on new chat")
         print("PASS: memory request is routed without a model")
         print("PASS: selected-result history, partial stream, cancellation, attachments and safe retry")

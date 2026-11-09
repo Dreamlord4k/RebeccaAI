@@ -94,9 +94,13 @@ public struct ConversationHistory: Sendable {
         return (nonASCII + 1) / 2 + (data.count - nonASCII + 2) / 3
     }
     private static func characters(_ messages: [OllamaMessage]) -> Int {
-        messages.reduce(0) { sum, message in
+        let limits = AttachmentLimits()
+        return messages.reduce(0) { sum, message in
             let calls = message.toolCalls.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self).count } ?? 0
-            return sum + message.content.count + calls + (message.images?.count ?? 0) * 4000
+            let attachmentCost = message.attachmentTokenCost > 0
+                ? message.attachmentTokenCost
+                : (message.images?.count ?? 0) * limits.imageTokenCost
+            return sum + message.content.count + calls + attachmentCost
         }
     }
     private static func boundedToolMessage(_ message: OllamaMessage) -> OllamaMessage {
