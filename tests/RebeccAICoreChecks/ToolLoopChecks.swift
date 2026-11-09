@@ -85,6 +85,12 @@ private actor FailingLoopInvoker: ToolInvoking {
         throw ToolRunnerError.invalidArguments("path")
     }
 }
+private actor ReadFailWriteOkInvoker: ToolInvoking {
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
+        if name == "loop_read" { throw ToolRunnerError.invalidArguments("path") }
+        return .string("written")
+    }
+}
 private actor LookupInvoker: ToolInvoking {
     var names: [String] = []
     func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
@@ -188,6 +194,19 @@ func toolLoopChecks() async -> [(String, Bool)] {
     let partial = try? await ToolLoop(model: partialModel, runner: FailingLoopInvoker(succeedFirst: true), registry: registry, plan: testPlan).run(text: "сделай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     let noFalseSuccess = partial?.reply.contains("Не удалось выполнить") == true &&
         partial?.reply.contains("Уже выполнено") == true && partial?.reply.contains("loop_read") == true
+
+    let createAfterReadModel = LoopModel([
+        call("loop_read"),
+        OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "loop_write", arguments: [:]))]),
+        OllamaMessage(role: "assistant", content: "Готово."),
+    ])
+    let createAfterRead = try? await ToolLoop(model: createAfterReadModel, runner: ReadFailWriteOkInvoker(),
+                                               registry: registry, plan: testPlan)
+        .run(text: "создай", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let createAfterReadReply = createAfterRead?.reply ?? ""
+    let createAfterReadHonest = !createAfterReadReply.contains("Не удалось выполнить")
+        && createAfterReadReply.contains("Диагностика")
+        && createAfterRead?.turn.contains { $0.toolName == "loop_write" } == true
 
     let claimModel = LoopModel([OllamaMessage(role: "assistant", content: "Готово, записала в /tmp/x.md")])
     let claimResult = try? await ToolLoop(model: claimModel, runner: runner, registry: registry, plan: testPlan).run(text: "запиши привет в /tmp/x.md", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
@@ -326,6 +345,7 @@ func toolLoopChecks() async -> [(String, Bool)] {
         ("repeated model tool calls are bounded", limited),
         ("consecutive tool failures stop the loop", failureStopped),
         ("partial failure keeps completed steps and failure reason", noFalseSuccess),
+        ("successful create clears an earlier read failure into diagnostics", createAfterReadHonest),
         ("false success claim without a tool is rejected", falseClaimRejected),
         ("compound site and process results are both kept", compoundKept),
         ("cancellation after a completed step is not an error", cancellationKept),
