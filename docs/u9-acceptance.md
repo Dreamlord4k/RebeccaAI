@@ -1,0 +1,220 @@
+# U9 acceptance matrix — chat fixes and honest Rebecca resources
+
+Status: implementation baseline, 2026-11-09. HEAD `517718c` plus the pre-existing
+working-tree changes. This document is the contract for U9.01–U9.07; it does not
+replace `TASKS.md` or `docs/next-phases-contract.md`.
+
+User decision 2026-11-09: U9 starts while R1/V1 remain open. U9.03
+(PresentationResult / tool outcome) is blocked until R1.09 and is not implemented
+here. Telemetry and the independent chat fixes are implemented in U9.01, U9.02,
+U9.04, U9.05, U9.06. U9.07 acceptance stays open until U9.03 exists.
+
+## 1. Baseline inventory
+
+| ID | Area | Baseline defect | Evidence |
+|---|---|---|---|
+| B01 | chat scroll | No initial scroll-to-bottom; on a long chat the first layout leaves the view at the top. | `ChatTimeline.swift:73-76` only reacts to later changes. |
+| B02 | chat scroll | Scroll state is local `@StateObject`; window recreation/detach can lose the current reading position. | `ChatTimeline.swift:8-10,19`. |
+| B03 | chat scroll | No “new answer below” indicator while the user reads old messages. | `ChatTimeline.swift:73-82`. |
+| B04 | chat copy | A visible “Копировать LaTeX” button exists for every display formula. | `ChatMessageView.swift:148`. |
+| B05 | chat copy | Per-formula context action is the only way to copy one formula; the whole-message action is labelled “Копировать исходный текст”. | `ChatMessageView.swift:50-53,80-86`. |
+| B06 | chat modes | Inheritance is labelled “Как в настройках”; the actual Fast/Think decision is not shown in the tooltip. | `ChatViewModel.swift:18-22`; `MascotMenuView.swift:52-69`. |
+| B07 | telemetry | HUD “CPU” is the whole Mac CPU, not Rebecca. | `MenuMetricsModel.swift:78-82`; `MascotHUDView.swift:23`. |
+| B08 | telemetry | HUD “GPU (общий)” is device-wide and can be misread as Rebecca GPU. | `GPUProvider.swift:19-48`; `MascotHUDView.swift:34`. |
+| B09 | telemetry | “Температура” is a hard-coded “Нет данных”; thermal state is a separate row but the reason is not exposed. | `MascotHUDView.swift:32-33`. |
+| B10 | telemetry | Stress index normalizes memory to a fixed 30 GiB and treats high CPU as a standalone critical condition. | `Stress.swift:50-52,85`. |
+| B11 | telemetry | Model sampler is called from the HUD model; there is no shared snapshot contract for I1 and no explicit not-running state. | `ModelProcessSampler.swift:14-17,49-51`; `MenuMetricsModel.swift:36-60`. |
+| B12 | presentation | Tool events are formatted as raw JSON/tool names in the chat feed. | `ReportedToolRunner.swift:18-21`; `ChatViewModel.swift:383-394`; `ChatTimeline.swift:127-132`. Blocked by R1. |
+
+Baseline is code inspection only; defects B01–B11 are re-tested by the U9
+acceptance cases below.
+
+## 2. Metric contract
+
+All values are produced by one sampler and exposed as `ResourceSnapshot`
+(`Sources/RebeccAICore/System/ResourceSnapshot.swift`, added in U9.06). HUD and
+I1 only read snapshots; neither creates its own timer.
+
+| Metric | Definition | Unit | Source | Attribution | States |
+|---|---|---|---|---|---|
+| App CPU | Sum of `ri_user_time + ri_system_time` deltas for Rebecca’s process tree, divided by monotonic elapsed and `activeProcessorCount` ×100. | 0–100% of all Mac CPUs | `proc_pid_rusage`, PID + start time identity | `app` (UI/маскот + its workers) | measuring (first sample/new PID), fresh, stale, unavailable |
+| App memory | Sum of `phys_footprint` for the same process tree. Repeated shared pages are possible; this is not unique physical bytes. | bytes | `proc_pid_rusage` | `app` | measuring, fresh, stale, unavailable |
+| Model backend CPU/RAM | Sum for Ollama `llama-server` runners, labelled by runner count and selected model only when unambiguous. | % / bytes | `proc_pid_rusage`, Ollama `/api/ps` | `sharedBackend` | fresh, stale, unavailable, not-running |
+| GPU | Device-wide AGX `Device Utilization %` only. No process-attributed GPU source is assumed. | % | IORegistry `AGXAccelerator` | `system` | fresh, unavailable |
+| Temperature | No verified °C source on the current hardware. Show public `ProcessInfo.thermalState` as a state, not °C. | none | `ProcessInfo.processInfo.thermalState` | `system` | fresh, unknown |
+| System memory pressure | Kernel memory-pressure events / sysctl, normalized 0…1. | ratio | `DispatchSourceMemoryPressure` / `kern.memorystatus_vm_pressure_level` | `system` | fresh, unavailable |
+| Swap activity | Swap-in + swap-out page delta per second. | bytes/s | `host_statistics64` | `system` | measuring, fresh, stale, unavailable |
+
+Numeric examples used by U9.05/U9.06 tests:
+
+- CPU: a 2 s interval, UI + worker deltas `0.50 s + 0.25 s` on a 10-CPU Mac →
+  `0.75 / 2 / 10 × 100 = 3.75%` of all CPUs (37.5% of one core). A missing
+  worker reading on that interval makes the whole app CPU `unavailable`, not
+  3.75% or 0%.
+- Memory: footprints `120 MiB + 30 MiB` → `150 MiB` app footprint. The loaded
+  model weight and VRAM are not added; a missing footprint makes the sum
+  unavailable. This is not “unique physical bytes”.
+- Shared backend: two `llama-server` runners → one “Ollama” row with a count and
+  an ambiguity note; app CPU/RAM rows are unchanged and are not summed with the
+  backend.
+- Disappearance: a runner seen in the previous sample and gone now drops its
+  baseline; the next model sample is `notRunning`/`unavailable`, never `0%`.
+- GPU: `Device Utilization % = 43` is a system value; the Rebecca GPU row is
+  `unavailable` unless process attribution exists. Temperature: thermal state
+  `fair` is shown as “Повышенное”, not `43 °C`.
+
+Rules:
+
+- Unknown is not zero. A missing process reading makes the aggregate unknown, not
+  a smaller sum.
+- PID reuse is rejected by comparing PID + `start_tvsec` + `start_tvusec`.
+- A disappeared process drops its baseline; the next sample is `measuring`.
+- Ollama is a shared backend. Its runners are not added to “Rebecca” unless
+  exclusive ownership is proven. The HUD shows “Приложение” and “Ollama” as
+  separate rows.
+- Device GPU never counts as Rebecca GPU. If no process-attributed source exists,
+  the main Rebecca GPU value is `unavailable` and the device value is shown only
+  in the system section.
+- Temperature is never presented as °C without a verified sensor source.
+
+## 3. Stress index (fixed before U9.06 code)
+
+The existing 0–4 character level becomes “Напряжение системы”. It is an
+explainable heuristic, not a physical measurement.
+
+Inputs and weights:
+
+| Signal | Weight | Normalization | Direct critical rule |
+|---|---|---|---|
+| Memory pressure | 0.40 | 0…0.6 → 0…1 | pressure ≥ 0.6 sustained 10 s → level 4 |
+| Available memory | 0.25 | `1 - available/total`, clamped 0…1 | none |
+| Swap activity | 0.15 | 16 MiB/s → 1 | none |
+| Thermal state | 0.15 | nominal/fair/serious/critical → 0/0.35/0.75/1 | critical sustained 10 s → level 4 |
+| CPU | 0.05 | 0…100% → 0…1 | none |
+
+Available memory uses free + inactive pages; total is physical memory. No fixed
+GiB constant is used. A scale-free ratio is tested with 8/16/32/64 GiB fixtures:
+the same used fraction must produce the same score.
+
+Smoothing/hysteresis: 20 s exponential smoothing; rise requires 10 s and one
+level per update; fall requires 20 s. Stale input (>2 intervals old) keeps the
+last level and marks `stale`; an all-unknown input keeps the last level and does
+not become 0. High CPU alone never forces level 4.
+
+## 4. Contracts
+
+### ResourceSnapshot
+
+Conceptual Swift contract; field names may be adjusted only with a migration note
+for I1.
+
+```swift
+enum ResourceKind { case cpu, memory, gpu, temperature, memoryPressure, swap }
+enum ResourceUnit { case percent, bytes, bytesPerSecond, ratio, thermalState }
+enum ResourceAttribution { case app, sharedBackend, system }
+enum ResourceStatus { case measuring, fresh, stale, unavailable, notRunning }
+
+struct ResourceSnapshot {
+    let kind: ResourceKind
+    let value: Double?
+    let unit: ResourceUnit
+    let timestamp: TimeInterval
+    let source: String
+    let attribution: ResourceAttribution
+    let status: ResourceStatus
+    let detail: String?
+    let thermalLevel: ThermalLevel?
+}
+```
+
+### PresentationResult (blocked until R1.09)
+
+The chat feed must receive a user-facing summary, links and an outcome
+(`answered`, `partial`, `failed`, `declined`, `needsClarification`). Exact shell
+commands, write targets and their origin stay in the tool log/audit and in the
+confirmation UI. The model cannot make an effect “completed” without a service
+result. No regex cleanup of a finished reply. This contract is recorded here but
+not implemented before R1.
+
+### Safety confirmations that must stay exact
+
+The feed may summarize these, but the approval/audit record must keep the exact
+payload; none of them is “noise” to be stripped:
+
+1. `run_shell` — exact `command`, `explanation`, `source`, `resultOrigins`, risk
+   and the read-only allowlist decision.
+2. Manual `write_text`/`write_txt` — exact path, text or replacement, expected
+   version, overwrite flag, `source` and `resultOrigins`.
+3. Memory clear (`memory_clear`) — exact operation, explicit user request and
+   confirmation result; a summary cannot grant it.
+4. Any denied/cancelled approval — the exact request and denial/cancel outcome,
+   so “nothing happened” is distinguishable from “partially happened”.
+5. Tool failures/timeouts after a possible effect — exact tool, arguments and the
+   fact that the effect may be partial; the chat summary must not claim success.
+
+## 5. Acceptance matrix
+
+Source values: `real` = actual app/hardware; `sim` = fake clock/process/store or
+deterministic unit check; `manual` = Gallery run without a hardware claim.
+Initial status is baseline, not a result.
+
+| ID | Criterion | Test / evidence | Source | Status |
+|---|---|---|---|---|
+| U9-01 | Chat opens at the last message on a long history. | Gallery reopen with >30 lines; scroll policy unit check. | manual + sim | FAIL (B01) |
+| U9-02 | Detach/attach and window recreation keep the reading position. | Gallery detach/attach; policy state test. | manual + sim | FAIL (B02) |
+| U9-03 | Streaming does not jump if the user scrolled up; follow only at the bottom. | Gallery long stream + manual scroll; policy test. | manual + sim | FAIL (B03) |
+| U9-04 | New-answer indicator appears while reading old content and scrolls down on click. | Gallery; policy test. | manual + sim | FAIL (B03) |
+| U9-05 | Resize and long code/formulas keep the bottom anchored when following. | Gallery resize; layout check. | manual | NOT TESTED |
+| U9-06 | Whole-message copy returns Markdown with code/formula source; no clipboard write on display. | `ChatMarkup`/copy unit checks; Gallery mixed selection. | sim + manual | FAIL (B05) |
+| U9-07 | Selected formula copies its LaTeX source without a visible LaTeX button. | Gallery formula context menu; no button in source. | manual | FAIL (B04) |
+| U9-08 | Unicode/mixed selection and Cmd+C work; clipboard is not modified by generation. | Gallery; deterministic copy value check. | sim + manual | NOT TESTED |
+| U9-09 | Mode picker shows “По умолчанию” with the actual global Fast/Think in a tooltip; override resets after the turn; an old request cannot clear a new override. | ChatViewModel test + Gallery. | sim + manual | FAIL (B06) |
+| U9-10 | App CPU matches sum of test processes within the documented interval and 10-CPU scale. | Fake PID/start samples + `tests/ModelProcess`. | sim | NOT TESTED |
+| U9-11 | PID reuse and process disappearance reset the baseline and never produce a false zero. | Fake identity checks. | sim | NOT TESTED |
+| U9-12 | App memory is one documented metric, not RSS + footprint + weights + VRAM. | Source/contract check + unit sum test. | sim | NOT TESTED |
+| U9-13 | Model backend is separate when attribution is ambiguous; no false “Rebecca” sum. | Fake multiple runners + real idle/generate. | sim + real | NOT TESTED |
+| U9-14 | GPU is honest: device-wide or unavailable; no process-share claim. | IORegistry probe + real hardware. | real | NOT TESTED |
+| U9-15 | Temperature is thermal state, not °C; unavailable °C has a reason. | Real hardware + HUD. | real | NOT TESTED |
+| U9-16 | One sampler; 1 s/3 s polling; no hidden graph when HUD is hidden; subscriptions cancel. | Energy/sampler checks + Gallery hide/show. | sim + manual | NOT TESTED |
+| U9-17 | First sample is measuring; stale/unknown are not 0; unloaded model does not zero UI usage. | Fake clock/process tests. | sim | NOT TESTED |
+| U9-18 | Stress uses pressure/available memory/swap/thermal, no 30 GiB constant, CPU alone cannot force level 4. | `StressChecks` + 8/16/32/64 GiB fixtures. | sim | FAIL (B10) |
+| U9-19 | HUD shows units, attribution and unavailable reasons; system state is separate from Rebecca. | Gallery + real HUD. | manual + real | FAIL (B07–B09) |
+| U9-20 | Live idle/generate/unload/restart sequence compared with OS activity; shared backend labelled. | Manual checkpoint log; no second app/model copy. | real | NOT TESTED |
+| U9-21 | Presentation feed has no raw paths/JSON/tool names; errors/partial/decline visible; confirmation keeps exact command/target/origin. | Blocked by R1.09. | sim + manual | BLOCKED |
+| U9-22 | Full offline/release run and updated validation. | `scripts/check.sh` + `scripts/check-ui.sh`; one final run. | sim | NOT TESTED |
+
+## 6. Gallery scenarios
+
+Add to the existing UI Gallery, without a new panel:
+
+1. Chat, long history: open, check last message; scroll up, append while streaming,
+   confirm the indicator appears and no jump occurs; click it.
+2. Chat, detach/attach and resize: confirm reading position is preserved; go to
+   bottom and confirm follow resumes.
+3. Chat, mixed answer: text + inline formula + code block + display formula +
+   table; copy whole message, copy one formula, Cmd+C on mixed selection; confirm
+   clipboard contents and that rendering alone does not change the clipboard.
+4. Chat, modes: “По умолчанию”, actual global mode in tooltip; Fast/Think override;
+   after one turn the picker returns to default.
+5. HUD idle: app CPU/memory, Ollama row, system state, GPU unavailable reason,
+   thermal state.
+6. HUD during generation and after unload: app rows remain, model row changes to
+   not-running/unavailable, no zero substitution.
+7. Shared backend: two runners/ambiguous model → “Ollama” is separate and the
+   main Rebecca rows do not include it.
+8. Stress fixtures: 8/16/32/64 GiB, pressure/swap/thermal, stale and unknown.
+
+## 7. Hardware limitations to resolve explicitly
+
+These are not “done” by showing `unavailable`:
+
+- Process-attributed GPU utilization is not assumed available on this Mac. If the
+  read-only IORegistry probe has no per-process source, the main Rebecca GPU value
+  stays unavailable and the device value stays in the system section.
+- °C temperature has no verified public source. The UI shows “Тепловое состояние”;
+  the °C row is hidden with a reason in details.
+- Ollama runner ownership is not proven. The model row is labelled as a shared
+  backend unless a future explicit mechanism proves exclusivity.
+
+User approval of these limitations is required before U9.05/U9.07 can be called
+complete.

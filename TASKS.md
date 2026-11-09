@@ -1128,7 +1128,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 
 ## U9 — фиксы чата и потребление ресурсов Ребеккой
 
-- [ ] **U9.01 — Инвентаризация и контракты.** ChatTimeline/Input/Markup, HUD,
+- [x] **U9.01 — Инвентаризация и контракты.** ChatTimeline/Input/Markup, HUD,
   Stress/ModelProcess adapters. Создать `docs/u9-acceptance.md`: baseline дефектов,
   таблица показателей/единиц/атрибуции, PresentationResult/ResourceSnapshot, сценарии
   Gallery. Разделить владельцев chat/telemetry. **Готово:** численные примеры CPU/RAM,
