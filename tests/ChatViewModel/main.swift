@@ -9,6 +9,24 @@ enum ChatToolEvent: Sendable {
 
 enum ChoiceTestError: Error { case save }
 
+actor AttachmentGate {
+    private var started = false
+    private var released = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func markStarted() { started = true }
+    func isStarted() -> Bool { started }
+    func waitForRelease() async {
+        if released { return }
+        await withCheckedContinuation { continuation = $0 }
+    }
+    func release() {
+        released = true
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
 @MainActor final class ToolServices {
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
@@ -277,6 +295,40 @@ enum ChoiceTestError: Error { case save }
         try await waitUntil { !chat.busy }
         precondition(chat.messageThinkingChoice == .automatic,
                      "new request override did not reset after its own turn")
+        let gate = AttachmentGate()
+        let oldURL = URL(fileURLWithPath: "/tmp/v1r-old.txt")
+        let newURL = URL(fileURLWithPath: "/tmp/v1r-new.txt")
+        let isolated = ChatViewModel(services: services, attachmentLoader: { url in
+            if url == oldURL {
+                await gate.markStarted()
+                await gate.waitForRelease()
+                return ChatAttachment(kind: .text, displayName: "old.txt", mimeType: "text/plain",
+                                      byteCount: 1, text: "old")
+            }
+            return ChatAttachment(kind: .text, displayName: "new.txt", mimeType: "text/plain",
+                                  byteCount: 1, text: "new")
+        }, attachmentDataLoader: { data, name in
+            ChatAttachment(kind: .text, displayName: name, mimeType: "text/plain",
+                           byteCount: data.count, text: String(decoding: data, as: UTF8.self))
+        })
+        isolated.addAttachments(urls: [oldURL])
+        for _ in 0..<100 {
+            if await gate.isStarted() { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let oldStarted = await gate.isStarted()
+        isolated.cancelAttachmentProcessing()
+        isolated.addAttachments(urls: [newURL])
+        try await waitUntil { !isolated.attachmentBusy && isolated.attachments.count == 1 }
+        await gate.release()
+        try await Task.sleep(for: .milliseconds(100))
+        precondition(oldStarted, "old attachment task did not start")
+        precondition(isolated.attachments.map(\.displayName) == ["new.txt"],
+                     "canceled attachment task mutated newer attachments")
+        precondition(isolated.attachmentError == nil,
+                     "canceled attachment task changed newer error state")
+        precondition(!isolated.attachmentBusy, "canceled attachment task changed newer busy state")
+        print("PASS: canceled attachment task cannot mutate a newer operation")
         print("PASS: selection translation preserves the draft and clears on new chat")
         print("PASS: memory request is routed without a model")
         print("PASS: selected-result history, partial stream, cancellation, attachments and safe retry")

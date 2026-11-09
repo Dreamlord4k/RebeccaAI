@@ -79,6 +79,7 @@ final class ChatViewModel: ObservableObject {
     private var lastRequestText = ""
     private var lastAttachments: [ChatAttachment] = []
     private var attachmentTask: Task<Void, Never>?
+    private var attachmentOperationID = UUID()
     private var requestHasTools = false
     private var telemetryModelName: String?
     private let services: ToolServices
@@ -86,8 +87,26 @@ final class ChatViewModel: ObservableObject {
     private var task: Task<Void, Never>?
     private var choiceTask: Task<Void, Never>?
     private var sessionID = UUID()
+    typealias AttachmentLoader = @Sendable (URL) async throws -> ChatAttachment
+    typealias AttachmentDataLoader = @Sendable (Data, String) async throws -> ChatAttachment
+    private let attachmentLoader: AttachmentLoader
+    private let attachmentDataLoader: AttachmentDataLoader
 
-    init(services: ToolServices) { self.services = services }
+    init(services: ToolServices,
+         attachmentLoader: @escaping AttachmentLoader = { url in
+             try await Task.detached(priority: .userInitiated) {
+                 try AttachmentProcessor.load(url: url)
+             }.value
+         },
+         attachmentDataLoader: @escaping AttachmentDataLoader = { data, name in
+             try await Task.detached(priority: .userInitiated) {
+                 try AttachmentProcessor.load(data: data, displayName: name)
+             }.value
+         }) {
+        self.services = services
+        self.attachmentLoader = attachmentLoader
+        self.attachmentDataLoader = attachmentDataLoader
+    }
     func send(intent: RequestIntent? = nil) {
         guard !busy, !choiceBusy else { return }
         applicationChoice = nil
@@ -305,6 +324,7 @@ final class ChatViewModel: ObservableObject {
         attachmentBusy = false
         thinkingDecision = nil
         messageThinkingChoice = .automatic
+        attachmentOperationID = UUID()
         attachmentTask?.cancel()
         attachmentTask = nil
         input = ""
@@ -379,6 +399,8 @@ final class ChatViewModel: ObservableObject {
         attachmentBusy = true
         attachmentError = nil
         let generation = sessionID
+        let operationID = UUID()
+        attachmentOperationID = operationID
         attachmentTask = Task { [weak self] in
             guard let self else { return }
             var accepted: [ChatAttachment] = []
@@ -386,16 +408,14 @@ final class ChatViewModel: ObservableObject {
             for url in urls {
                 if Task.isCancelled { break }
                 do {
-                    let item = try await Task.detached(priority: .userInitiated) {
-                        try AttachmentProcessor.load(url: url)
-                    }.value
+                    let item = try await attachmentLoader(url)
                     accepted.append(item)
                 } catch {
                     errors.append("\(url.lastPathComponent): \(error.localizedDescription)")
                 }
             }
             await MainActor.run {
-                guard self.sessionID == generation else { return }
+                guard self.sessionID == generation, self.attachmentOperationID == operationID else { return }
                 do {
                     let combined = self.attachments + accepted
                     try AttachmentPolicy.validateTotal(combined)
@@ -415,17 +435,17 @@ final class ChatViewModel: ObservableObject {
         attachmentBusy = true
         attachmentError = nil
         let generation = sessionID
+        let operationID = UUID()
+        attachmentOperationID = operationID
         attachmentTask = Task { [weak self] in
             guard let self else { return }
             var item: ChatAttachment?
             var failure: String?
             do {
-                item = try await Task.detached(priority: .userInitiated) {
-                    try AttachmentProcessor.load(data: data, displayName: name)
-                }.value
+                item = try await attachmentDataLoader(data, name)
             } catch { failure = error.localizedDescription }
             await MainActor.run {
-                guard self.sessionID == generation else { return }
+                guard self.sessionID == generation, self.attachmentOperationID == operationID else { return }
                 if let item {
                     do {
                         let combined = self.attachments + [item]
@@ -451,6 +471,7 @@ final class ChatViewModel: ObservableObject {
     }
 
     func cancelAttachmentProcessing() {
+        attachmentOperationID = UUID()
         attachmentTask?.cancel()
         attachmentTask = nil
         attachmentBusy = false
