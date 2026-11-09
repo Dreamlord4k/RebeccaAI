@@ -180,6 +180,20 @@ stderr ограничен 4 KiB и не попадает в пользовате
 недоступен и зафиксирован как limitation. `posix_spawn` с
 `POSIX_SPAWN_SETPGROUP` используется в spike, а не предполагается.
 
+## Parser (MATH1.02)
+
+`MathParser` — собственный рекурсивный descent/lexer. Он не вызывает `eval`,
+`exec`, `sympify` или `parse_expr`; AST кодируется в JSON для worker. Проверки до
+вычисления: длина, глубина скобок/AST, число узлов, цифры литерала, степень
+(включая константную свёртку и `2^(2^1000)`), factorial, размеры/прямоугольность
+матрицы, whitelist функций/символов, assumptions и поля, не применимые к операции.
+`MathRequestParser` отделяет solve-уравнения, integral bounds, limit point,
+matrixB и выдаёт типизированные коды ошибок.
+
+Тест: `REBECCAI_CHECK_DIR=.build/math-check-data .build/.../RebeccAICoreChecks`
+(или соответствующий `check.sh`). На 2026-11-09: `PASS: 524 core checks`, включая
+все 30 задач и 15 hostile-случаев. Отдельный engine/security-прогон — MATH1.03/05.
+
 ## Acceptance matrix
 
 | Критерий MATH1.01 | Проверка | Артефакт | Источник | Статус |
@@ -189,7 +203,7 @@ stderr ограничен 4 KiB и не попадает в пользовате
 | Версия/лицензия/поставка engine | pinned SHA + фактическая установка | `docs/math-engine.md`, `scripts/fetch-math-runtime.sh` | real | PASS |
 | Остановка worker на macOS доказана | spike: CPU limit, group kill | `spikes/math-worker/` | real | PASS |
 | Memory cap | spike: rlimit/ulimit | этот документ | real | NOT TESTED / недоступно; limitation |
-| MATH1.02 parser | отдельная задача | — | — | PENDING |
+| MATH1.02 parser | `MathParserChecks` + 30/15 corpus | `Sources/RebeccAICore/Math/`, `tests/RebeccAICoreChecks/MathParserChecks.swift` | real | PASS |
 | MATH1.03 worker | отдельная задача | — | — | PENDING |
 | MATH1.04 tool/Runner | зависит от R1 | — | — | BLOCKED |
 | MATH1.05 live 30/Gallery | зависит от R1/U9 | — | — | BLOCKED |
