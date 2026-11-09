@@ -16,6 +16,10 @@ actor WarningCapture {
     func count() -> Int { messages.count }
 }
 
+struct CancellingMemory: MemorySnapshotProviding {
+    func list() async throws -> MemorySnapshot { throw CancellationError() }
+}
+
 @main struct MemoryAwareModelChecks {
     static func main() async throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memory-model-\(UUID())")
@@ -69,6 +73,30 @@ actor WarningCapture {
         } catch {}
         let afterCorruption = try Data(contentsOf: corrupt)
         precondition(afterCorruption == damaged, "corrupt memory file must remain untouched")
+        let cancelledWarnings = WarningCapture()
+        let cancellingAdapter = MemoryAwareModel(underlying: model, memory: CancellingMemory(), currentText: "Привет",
+                                                 onUnavailable: { message in
+                                                     Task { await cancelledWarnings.add(message) }
+                                                 })
+        var cancelled = false
+        do {
+            _ = try await cancellingAdapter.chat(messages: messages, tools: [], settings: settings)
+        } catch is CancellationError {
+            cancelled = true
+        } catch {}
+        try await Task.sleep(for: .milliseconds(50))
+        let cancelledWarningCount = await cancelledWarnings.count()
+        precondition(cancelled, "memory CancellationError must propagate")
+        precondition(cancelledWarningCount == 0, "cancellation is not a memory warning")
+        let cancellingService = MemoryService(store: store, reader: CancellingMemory())
+        var addressCancelled = false
+        do {
+            _ = try await cancellingService.resolvedAddress(legacyNames: ["Старое имя"])
+        } catch is CancellationError {
+            addressCancelled = true
+        } catch {}
+        precondition(addressCancelled, "resolvedAddress CancellationError must propagate")
+        print("PASS: memory cancellation propagates without a warning")
         print("PASS: corrupt memory degrades chat while mutations stay safe")
         print("PASS: actual chat and stream requests include memory; forget and off affect next call")
     }

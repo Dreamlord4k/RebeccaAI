@@ -174,3 +174,7 @@ public actor MemoryStore {
         return try body()
     }
 }
+
+extension MemoryStore: MemorySnapshotProviding {
+    public func list() async throws -> MemorySnapshot { try load() }
+}
