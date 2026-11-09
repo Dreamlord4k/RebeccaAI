@@ -169,12 +169,12 @@ Initial status is baseline, not a result.
 | U9-07 | Selected formula copies its LaTeX source without a visible LaTeX button. | Gallery formula context menu; no button in source. | manual | FAIL (B04) |
 | U9-08 | Unicode/mixed selection and Cmd+C work; clipboard is not modified by generation. | Gallery; deterministic copy value check. | sim + manual | NOT TESTED |
 | U9-09 | Mode picker shows “По умолчанию” with the actual global Fast/Think in a tooltip; override resets after the turn; an old request cannot clear a new override. | ChatViewModel test + Gallery. | sim + manual | FAIL (B06) |
-| U9-10 | App CPU matches sum of test processes within the documented interval and 10-CPU scale. | Fake PID/start samples + `tests/ModelProcess`. | sim | NOT TESTED |
-| U9-11 | PID reuse and process disappearance reset the baseline and never produce a false zero. | Fake identity checks. | sim | NOT TESTED |
-| U9-12 | App memory is one documented metric, not RSS + footprint + weights + VRAM. | Source/contract check + unit sum test. | sim | NOT TESTED |
-| U9-13 | Model backend is separate when attribution is ambiguous; no false “Rebecca” sum. | Fake multiple runners + real idle/generate. | sim + real | NOT TESTED |
-| U9-14 | GPU is honest: device-wide or unavailable; no process-share claim. | IORegistry probe + real hardware. | real | NOT TESTED |
-| U9-15 | Temperature is thermal state, not °C; unavailable °C has a reason. | Real hardware + HUD. | real | NOT TESTED |
+| U9-10 | App CPU matches sum of test processes within the documented interval and 10-CPU scale. | Fake PID/start samples + `tests/ProcessTree/check.sh`. | sim + real | PASS (sim + real prototype) |
+| U9-11 | PID reuse and process disappearance reset the baseline and never produce a false zero. | Fake identity checks in `ResourceChecks`. | sim | PASS (sim) |
+| U9-12 | App memory is one documented metric, not RSS + footprint + weights + VRAM. | Source/contract check + `ProcessTreeMath.footprint`. | sim | PASS (sim) |
+| U9-13 | Model backend is separate when attribution is ambiguous; no false “Rebecca” sum. | Fake multiple runners + real idle/generate. | sim + real | PARTIAL (sim; HUD integration pending U9.06) |
+| U9-14 | GPU is honest: device-wide or unavailable; no process-share claim. | IORegistry probe + real hardware. | real | LIMITATION (device-wide only; no per-process source) |
+| U9-15 | Temperature is thermal state, not °C; unavailable °C has a reason. | Real hardware + HUD. | real | LIMITATION (no verified °C source) |
 | U9-16 | One sampler; 1 s/3 s polling; no hidden graph when HUD is hidden; subscriptions cancel. | Energy/sampler checks + Gallery hide/show. | sim + manual | NOT TESTED |
 | U9-17 | First sample is measuring; stale/unknown are not 0; unloaded model does not zero UI usage. | Fake clock/process tests. | sim | NOT TESTED |
 | U9-18 | Stress uses pressure/available memory/swap/thermal, no 30 GiB constant, CPU alone cannot force level 4. | `StressChecks` + 8/16/32/64 GiB fixtures. | sim | FAIL (B10) |
@@ -218,3 +218,27 @@ These are not “done” by showing `unavailable`:
 
 User approval of these limitations is required before U9.05/U9.07 can be called
 complete.
+
+### Probe evidence (2026-11-09, this Mac)
+
+Read-only commands, no sudo, no private/undocumented API call:
+
+- `ioreg -r -c AGXAccelerator -d 1`: `PerformanceStatistics` contains
+  `Device Utilization %` (28 at probe time), `Renderer Utilization %`, `Tiler
+  Utilization %`, `In use system memory`, `Alloc system memory`. No PID, task or
+  process field is present. This is a device-wide source, not Rebecca’s GPU.
+- `sysctl -a | grep -iE 'thermal|temperature|xcpm'`: no CPU/GPU temperature key.
+- `ioreg -r -c AppleSMC -d 1`: no AppleSMC object on this Apple Silicon Mac.
+  The battery service exposes `Temperature=3359` (33.59 °C) — battery only, not
+  CPU/GPU.
+- `ProcessInfo.processInfo.thermalState` is available and is a state
+  (`nominal/fair/serious/critical`), not °C.
+- `powermetrics` was not used: it requires elevated privileges and was not
+  approved. IOReport exposes GPU temperature channels, but reading them is not a
+  verified public °C source for this task and is not implemented.
+
+Real-process prototype: `tests/ProcessTree/check.sh` sampled the test process
+tree, reported 1 process, CPU 0.00% after a valid baseline and footprint
+2,228,680 bytes. The app process itself is expected to be the same single root
+unless it starts child workers; Ollama is not a child and is not included.
+

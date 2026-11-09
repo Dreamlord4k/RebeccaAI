@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ThermalLevel: Sendable { case nominal, fair, serious, critical, unknown }
+public enum ThermalLevel: Equatable, Sendable { case nominal, fair, serious, critical, unknown }
 
 public struct StressInput: Sendable {
     public let cpuPercent: Double?
