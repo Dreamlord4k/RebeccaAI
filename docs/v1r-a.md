@@ -96,11 +96,26 @@
   cancellation propagates, mutations stay safe.
 - `tests/MemoryManagement` — PASS: corrupt memory is visible and not rewritten.
 - `tests/MemoryStore/check.sh` — PASS.
-- `tests/MemoryAddress`, `tests/MemoryMigration` — PASS.
+- `tests/MemoryRestart/check.sh` — PASS (save/read/forget/empty).
+- `tests/MemoryAddress`, `tests/MemoryMigration`, `tests/MemoryPrompt` — PASS.
 - `python3 scripts/check-agent.py --mode deterministic` — PASS, 37/37; мок
   `CancelChoiceProbe` обновлён под `onMemoryUnavailable` (commit `19750ae`).
 - selection probe (`CancelChoiceProbe` + ChatViewModel) — compile/run PASS.
 - `swift build --product RebeccAI` — PASS (app build).
+
+### Замечание по standalone-сборкам
+
+`ce9adcc` объявлял `MemorySnapshotProviding` в `MemoryService.swift`, а conformance
+`MemoryStore: MemorySnapshotProviding` — в `MemoryStore.swift`. Списки компиляции,
+которые берут `MemoryStore.swift` без `MemoryService.swift`, переставали собираться:
+
+- `tests/MemoryRestart/check.sh`;
+- `memoryprompt` в `scripts/check-ui.sh`.
+
+Протокол перенесён в `MemoryStore.swift`, поэтому оба списка собираются без правок
+скриптов. Повторно проверены `MemoryRestart`, `MemoryStore`, `MemoryAddress`,
+`MemoryMigration`, `MemoryPrompt` и полный deterministic. Скрипты `scripts/*` не
+изменялись.
 
 
 ## Не проверено
