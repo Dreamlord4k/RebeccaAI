@@ -77,6 +77,8 @@ public actor MathWorker: MathComputing {
         let stdout = try readBounded(output, limit: 128 * 1024)
         let stderr = (try? readBounded(errors, limit: 4096)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         guard !stdout.isEmpty else {
+            let termination = status & 0x7f
+            if termination == SIGXCPU || termination == SIGKILL { throw MathError.timeout }
             let detail = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
             throw MathError.workerFailed(detail.isEmpty ? "worker exited with status \(status)" : detail)
         }
@@ -143,7 +145,10 @@ public actor MathWorker: MathComputing {
             var status: Int32 = 0
             let result = waitpid(pid, &status, WNOHANG)
             if result == pid { return status }
-            if result < 0 { throw MathError.workerFailed("waitpid failed") }
+            if result < 0 {
+                if errno == EINTR { continue }
+                throw MathError.workerFailed("waitpid failed")
+            }
             if Task.isCancelled {
                 terminate(pid)
                 throw MathError.cancelled
