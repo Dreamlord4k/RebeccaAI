@@ -1290,3 +1290,12 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS live на Qwen3.5 Q4_K_M и Gemma 4 E4B: в фактическом prompt есть предыдущее число, нет tool/toolCalls; «переведи в гигабайты» → 1.53 ГБ / 1.5 ГБ; перевод serendipity корректен. Реестр единиц не понадобился.
 - PASS offline: полный `sh scripts/check.sh` после C1 — exit 0; S7-перевод выделения и обычный чат не затронуты.
 - ОГРАНИЧЕНИЕ: конвертация остаётся арифметикой модели (1024³ vs 1000³, округление); при будущей ошибке нужен общий конвертер отдельным решением, не хардкод единиц в C1. Детали и сырые ответы — `docs/chat-context-units.md`.
+
+## U9 — chat fixes and telemetry (worktree `u9-telemetry`, 2026-11-09)
+
+- PASS offline (twice, second after copying ignored sprites into the worktree): 506 core checks, 37/37 deterministic agent cases, exact-text/dialogue/safety checks, release `.app`, full `scripts/check-ui.sh` including new ChatScroll/ChatCopy/ProcessTree/ResourceSampler checks. Logs: `.build/u9-check.log`, `.build/u9-check-2.log`, `.build/u9-ui.log`.
+- PASS simulated invariants: app CPU scale and first-sample measuring; PID reuse/disappearance; footprint sum vs unavailable; 8/16/32/64 GiB stress fixtures; pressure/thermal direct critical; CPU alone cannot reach level 4; one sampler cadence 1/3 s visible and 5/15 s hidden.
+- PASS real process prototype: `tests/ProcessTree/check.sh` sampled the test process tree and reported 1 process, CPU 0.00%, footprint ~2.2 MB. PASS real device GPU probe: IORegistry `Device Utilization %` is available (0–100), but only device-wide.
+- NOT TESTED: Gallery manual reopen/detach/resize, mixed Cmd+C/clipboard, mode tooltip, HUD idle/generate/unload/restart, and live model/shared-backend comparison. The running production app was not replaced and no second app/model copy was started.
+- LIMITATION: no process-attributed GPU source and no verified public °C source on this Mac. HUD shows “GPU (общий)” under “Система”, “GPU” of Rebecca as unavailable, and “Тепловое состояние” instead of °C. Ollama runners are labelled “общий backend” and never added to Rebecca’s CPU/RAM. User approval is required before U9.05/U9.07 are closed.
+- BLOCKED: U9.03 PresentationResult/tool outcome waits for R1.09. The branch is not merged into `main`; R1/MATH1 work in the main worktree was left untouched.

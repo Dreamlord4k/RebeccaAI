@@ -6,8 +6,10 @@ import RebeccAICore
 final class MenuMetricsModel: ObservableObject {
     @Published var appCPU = "Измеряем…"
     @Published var appMemory = "Измеряем…"
+    @Published var appGPU = "Недоступно"
     @Published var appCPUDetail = "Процессы Ребекки"
     @Published var appMemoryDetail = "Сумма footprint процессов"
+    @Published var appGPUDetail = "Нет process-attributed источника GPU"
     @Published var appCPURatio: Double?
     @Published var appMemoryRatio: Double?
     @Published var cpu = "Измеряем…"          // system CPU
@@ -74,6 +76,7 @@ final class MenuMetricsModel: ObservableObject {
         history.reset()
         appCPU = "Измеряем…"; appMemory = "Измеряем…"
         appCPURatio = nil; appMemoryRatio = nil
+        appGPU = "Недоступно"; appGPUDetail = "Нет process-attributed источника GPU"
         cpu = "Измеряем…"; memory = "Измеряем…"; memoryRatio = nil
         thermal = "Недоступно"; disk = "Недоступно"; diskRatio = nil
         gpu = "Нет данных"; gpuDetail = "Общая загрузка GPU"

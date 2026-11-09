@@ -32,8 +32,11 @@ struct MascotHUDView: View {
                             .accessibilityLabel("CPU Ребекки: \(metrics.appCPU). \(metrics.appCPUDetail)")
                         row("RAM", metrics.appMemory)
                             .accessibilityLabel("RAM Ребекки: \(metrics.appMemory). \(metrics.appMemoryDetail)")
+                        row("GPU", metrics.appGPU)
+                            .accessibilityLabel("GPU Ребекки: \(metrics.appGPU). \(metrics.appGPUDetail)")
                         detail(metrics.appCPUDetail, typography, theme)
                         detail(metrics.appMemoryDetail, typography, theme)
+                        detail(metrics.appGPUDetail, typography, theme)
 
                         sectionTitle("OLLAMA · ОБЩИЙ BACKEND", typography)
                         row("CPU модели", metrics.modelCPU)

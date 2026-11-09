@@ -1150,7 +1150,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   **Готово:** UI и workers учтены без подмены общим Ollama, documented memory metric,
   источники GPU/температуры проверены. Если process-GPU или °C недоступны — конкретное
   ограничение на согласование; не закрывать как полное измерение без решения пользователя.
-- [ ] **U9.06 — Единый sampler и напряжение системы.** StressMonitor/Stress/HUDHistory.
+- [x] **U9.06 — Единый sampler и напряжение системы.** StressMonitor/Stress/HUDHistory.
   Ввести snapshot states, polling/energy policy, убрать 30 GiB normalization; сначала
   зафиксировать пороги нового индекса. **Готово:** PID reuse/disappearance, stale,
   8/16/32/64 GiB, pressure/swap/thermal и hysteresis покрыты; одна подписка измерений,
