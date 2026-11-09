@@ -1193,16 +1193,16 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 
 ## MATH1 — вычисления и высшая математика
 
-- [ ] **MATH1.01 — Выбор вычислителя и контракт.** `docs/math-engine.md`, spike вне
+- [x] **MATH1.01 — Выбор вычислителя и контракт.** `docs/math-engine.md`, spike вне
   production. Операции, AST, assumptions, лимиты, версия/лицензия/поставка SymPy или
   альтернативы; запрос согласования зависимости до установки. **Готово:** 30 известных
   задач по всем категориям и 15 hostile/oversized случаев зафиксированы; способ
   ограничения/остановки worker на macOS доказан, не предполагается.
-- [ ] **MATH1.02 — Безопасный parser.** Ограниченная грамматика/AST, поля операций,
+- [x] **MATH1.02 — Безопасный parser.** Ограниченная грамматика/AST, поля операций,
   whitelist functions/symbols, лимиты AST/чисел/матриц. **Готово:** нет raw eval/exec/
   sympify для пользовательской строки; imports, file/network access, огромные степени,
   nesting и некорректные assumptions отклоняются до вычисления.
-- [ ] **MATH1.03 — Worker и вычисления.** Изолированный процесс, typed request/result,
+- [x] **MATH1.03 — Worker и вычисления.** Изолированный процесс, typed request/result,
   exact/approx/conditions/unevaluated, deadline/cancel/restart, bounded output.
   **Готово:** reference answers/подстановки, singular matrix, divergent limit,
   empty/infinite solution, worker hang/crash; после отмены процесс не продолжает считать.

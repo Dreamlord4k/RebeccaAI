@@ -28,4 +28,13 @@ mkdir -p "$APP/Contents/Resources/characters" "$APP/Contents/Resources/fonts"
 cp -R "$BIN/SwiftMath_SwiftMath.bundle" "$APP/Contents/Resources/"
 rsync -a --delete --exclude='.DS_Store' "$ROOT/characters/" "$APP/Contents/Resources/characters/"
 rsync -a --delete --exclude='.DS_Store' "$ROOT/resources/fonts/" "$APP/Contents/Resources/fonts/"
+mkdir -p "$APP/Contents/Resources/math"
+cp "$ROOT/resources/math/math_worker.py" "$APP/Contents/Resources/math/math_worker.py"
+cp "$ROOT/resources/math/THIRD_PARTY_LICENSES.md" "$APP/Contents/Resources/math/THIRD_PARTY_LICENSES.md"
+if [ -x "$ROOT/.build/math-runtime/python/bin/python3" ]; then
+  mkdir -p "$APP/Contents/Resources/math-runtime"
+  rsync -a --delete "$ROOT/.build/math-runtime/python/" "$APP/Contents/Resources/math-runtime/python/"
+else
+  echo "warning: math runtime is missing; run scripts/fetch-math-runtime.sh for a working math tool" >&2
+fi
 printf '%s\n' "$APP"
