@@ -37,6 +37,15 @@
 - Проверка 2026-11-10: `PASS: 550 core checks` с реальным runtime; тест
   `math tool is not in builtins until R1/U9` подтверждает, что registry не изменён.
 
+## Packaging check
+
+2026-11-10 в отдельном worktree собран release `.app` (`scripts/build-app.sh`).
+`Contents/Resources/math-runtime/python/bin/python3 -I` импортирует SymPy 1.14.0
+и mpmath 1.4.1; `Contents/Resources/math/math_worker.py` из bundle вернул
+`exact: sqrt(2)`, `approx: 1.414...` для тестового запроса. Размер `.app` — 167 MB.
+GeneratedToolRegistry содержит 27 прежних tools и **не содержит** `MathTool`,
+поэтому R1 tool set не изменён. Сам app не запускался (UI/Gallery — MATH1.05).
+
 ## Live-routing corpus
 
 `tests/fixtures/math-routing.jsonl` — 30 русских запросов, по одному на каждую
@@ -57,7 +66,8 @@ MATH1.05 должен прогнать его через live routing и про�
 | U9 обычное копирование/без LaTeX-кнопки | U9 acceptance | — | BLOCKED U9 |
 | 30 live routing | live model + real Runner | `math-routing.jsonl` | BLOCKED R1/U9 |
 | Gallery русский текст/матрицы/пределы | app Gallery | — | BLOCKED U9 |
-| package/offline app launch | release `.app` | `build-app.sh` | NOT TESTED (phase end) |
+| release `.app` + bundled runtime | isolated worktree build, worker request | `build-app.sh`, `.app` | PASS (2026-11-10) |
+| app launch / offline UI | запуск `.app` | — | NOT TESTED (MATH1.05) |
 
 ## Risks
 
