@@ -97,6 +97,9 @@
 - `tests/MemoryManagement` — PASS: corrupt memory is visible and not rewritten.
 - `tests/MemoryStore/check.sh` — PASS.
 - `tests/MemoryAddress`, `tests/MemoryMigration` — PASS.
+- `python3 scripts/check-agent.py --mode deterministic` — PASS, 37/37; мок
+  `CancelChoiceProbe` обновлён под `onMemoryUnavailable` (commit `19750ae`).
+- selection probe (`CancelChoiceProbe` + ChatViewModel) — compile/run PASS.
 - `swift build --product RebeccAI` — PASS (app build).
 
 
