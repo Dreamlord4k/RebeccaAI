@@ -121,6 +121,7 @@ public enum MathTool: Tool {
             "status": .string(result.status.rawValue),
             "operation": .string(result.operation?.rawValue ?? ""),
             "message": .string(message(result)),
+            "markdown": .string(markdown(result)),
         ]
         func add(_ key: String, _ value: String?) {
             if let value { fields[key] = .string(value) }
@@ -148,6 +149,31 @@ public enum MathTool: Tool {
             fields["warnings"] = .array(result.warnings.map { .string($0) })
         }
         return .object(fields)
+    }
+
+    private static func markdown(_ result: MathWorkerResult) -> String {
+        var parts: [String] = []
+        if let latex = result.latex, !latex.isEmpty {
+            parts.append("$$\n\(latex)\n$$")
+        }
+        switch result.status {
+        case .noSolution:
+            parts.append("Решений нет в выбранной области.")
+        case .infiniteFamily:
+            parts.append("Бесконечное семейство решений: \(result.family ?? result.exact ?? "—").")
+        case .unevaluated:
+            parts.append("Вычисление не доведено до результата; это не решение.")
+        default:
+            if let exact = result.exact { parts.append("Точный результат: `\(exact)`") }
+            if let approx = result.approx { parts.append("Приближённо: `\(approx)`") }
+            if !result.conditions.isEmpty {
+                parts.append("Условия: \(result.conditions.joined(separator: "; "))")
+            }
+        }
+        if !result.warnings.isEmpty {
+            parts.append(result.warnings.joined(separator: "\n"))
+        }
+        return parts.joined(separator: "\n\n")
     }
 
     private static func message(_ result: MathWorkerResult) -> String {

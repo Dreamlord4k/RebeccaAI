@@ -54,8 +54,13 @@ func mathToolChecks() async -> [(String, Bool)] {
         let message = fields?["message"].flatMap { value -> String? in
             if case let .string(text) = value { return text }; return nil
         }
+        let markdown = fields?["markdown"].flatMap { value -> String? in
+            if case let .string(text) = value { return text }; return nil
+        }
         results.append(("math tool returns exact and approx",
                         status && exact && approx?.isEmpty == false && message?.contains("Точный") == true))
+        results.append(("math tool returns Markdown with LaTeX",
+                        markdown?.contains("$$") == true && markdown?.contains("\\sqrt{2}") == true))
     } catch {
         results.append(("math tool returns exact and approx", false))
     }

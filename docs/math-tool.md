@@ -19,7 +19,7 @@
 
 Вызов идёт через общий `ToolRunner`; `read` не требует approval. Результат —
 `ToolValue.object` с `status`, `normalized`, `exact`, `approx`, `latex`,
-`matrix`, `solutions`, `family`, `conditions`, `warnings`, `engine`, `message`.
+`matrix`, `solutions`, `family`, `conditions`, `warnings`, `engine`, `message`, `markdown` (LaTeX в `$$...$$`).
 `error`/`timeout`/`cancelled` выбрасываются как `MathError`; `unevaluated`
 возвращается с явным статусом и не выдаётся за решение. UI показывает
 вычисленный ответ отдельно от объяснения модели; объяснение не называется
@@ -34,7 +34,7 @@
 - `MathToolChecks` — явный `ToolRegistry([RegisteredTool(MathTool.self)])`:
   definition/read-only, exact+approx, `1/0`, singular inverse, unresolved
   integral, routing metadata, order bound, отсутствие approval.
-- Проверка 2026-11-10: `PASS: 549 core checks` с реальным runtime; тест
+- Проверка 2026-11-10: `PASS: 550 core checks` с реальным runtime; тест
   `math tool is not in builtins until R1/U9` подтверждает, что registry не изменён.
 
 ## Live-routing corpus
