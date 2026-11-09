@@ -13,6 +13,7 @@ enum ComparisonProfile {
         settings.numPredictChat = Int(environment["REBECCAI_NUM_PREDICT_CHAT"] ?? environment["REBECCAI_NUM_PREDICT"] ?? "") ?? 512
         settings.numPredictAction = Int(environment["REBECCAI_NUM_PREDICT_ACTION"] ?? environment["REBECCAI_NUM_PREDICT"] ?? "") ?? 2048
         settings.numPredict = settings.numPredictChat
+        settings.temperature = Double(environment["REBECCAI_TEMPERATURE"] ?? "") ?? settings.temperature
         settings.chatTemperature = Double(environment["REBECCAI_CHAT_TEMPERATURE"] ?? "") ?? 0.7
         settings.actionTemperature = Double(environment["REBECCAI_ACTION_TEMPERATURE"] ?? "") ?? 0.1
         settings.idleSeconds = Int(environment["REBECCAI_IDLE_SECONDS"] ?? "") ?? 300
