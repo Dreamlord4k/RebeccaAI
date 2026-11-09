@@ -63,13 +63,16 @@
 
 ## Проверки
 
-- `RebeccAICoreChecks`: 495 PASS, включая `DailyTarget`, `ToolPlan`,
+- `RebeccAICoreChecks`: 496 PASS, включая `DailyTarget`, `ToolPlan`,
   `DailyProgress`, `DailyCorpus`, `Obsidian`.
 - `python3 scripts/check-agent.py --mode deterministic`: 37/37.
 - Live daily 16–21: 6/6 PASS.
 - Live case 19 отдельно: 3/3 PASS, ровно один `daily_note`, правильная локальная
   дата, без вызова модели.
 - `sh scripts/check.sh`: exit 0 (core checks, UI, app build).
+- Полный live 37: 35/37. Оба FAIL — case 22 и case 23 (`FileSafetyProbe`):
+  модель выбирает `read_text`/`create_directory` вместо записи. Это
+  pre-existing поведение модели, не daily-маршрут; V1.1.03 не закрыт.
 
 ## Ограничения
 

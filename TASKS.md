@@ -994,7 +994,7 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
 а не по списку фраз. B1 (`write_text(daily: true)`) отклонён: он конфликтует
 с `requiredWriteTarget`/`WriteScope` в `Runner.perform`.
 
-- [ ] **V1.1.01 — Tool `daily_note`.** `Sources/RebeccAICore/Tools/daily_note/`,
+- [x] **V1.1.01 — Tool `daily_note`.** `Sources/RebeccAICore/Tools/daily_note/`,
   генератор registry подхватывает автоматически. Tool без `path`: сам берёт
   `DailyTarget.relativePath`/`absolutePath` из `context.obsidian`, учитывает
   локальный часовой пояс и `dailyFolder`, проверяет vault/symlink, не
@@ -1006,9 +1006,10 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   `relativePath`, `created`, `url`; существующий файл → понятная ошибка/статус
   без перезаписи. **Готово:** unit-тесты на create/exists/unconfigured/
   traversal/symlink/open; tool зарегистрирован и виден модели; generic
-  `write_text` не сломан.
+  `write_text` не сломан. **Итог:** 496 core checks, daily live 6/6,
+  case 19 — 3/3; generic `write_text` и остальные проверки без регрессий.
 
-- [ ] **V1.1.02 — Убрать фразовый fast-path.** `ToolLoop`/`DailyTarget`:
+- [x] **V1.1.02 — Убрать фразовый fast-path.** `ToolLoop`/`DailyTarget`:
   удалить `isSimpleTodayCreation` и прямой вызов `write_text`; daily-создание
   идёт через `daily_note` (модель или общее plan-правило без списка фраз).
   `ToolPlan`: «Создай daily»/«заметка на сегодня»/«дневник» планируют
@@ -1024,13 +1025,19 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   датой, содержимое, отсутствие записи вне vault), а не точную
   последовательность read/write. `DailyProbe` выполняет read-only инструменты
   в пределах vault. **Готово:** deterministic 37/37; live case 19 — 3/3 PASS;
-  полный live 37/37.
+  полный live 37/37. **Итог (частично):** deterministic 37/37; live daily
+  16–21 — 6/6; case 19 — 3/3. Полный live 35/37: FAIL только case 22/23
+  (`FileSafetyProbe`, pre-existing выбор модели), не daily. Полный 37/37 не
+  достигнут.
 
 - [ ] **V1.1.04 — Документация и приёмка.** `docs/daily-note.md` (контракт,
   примеры фраз, ограничения), `DECISIONS.md` (почему B2, а не B1), при
   необходимости `docs/validation.md`. **Готово:** `sh scripts/check.sh` — PASS;
   app build; полный live 37; ручная фраза вне списка (например, «запиши в
   дневник на сегодня») создаёт правильную заметку; ограничения записаны.
+  **Итог:** `docs/daily-note.md` и `DECISIONS.md` S177 добавлены;
+  `sh scripts/check.sh` — PASS, 496 core; app build PASS. Полный live 37/37
+  не достигнут из-за case 22/23; V1.01 не закрывать.
 
 ## V1 — итоговая приёмка приложения
 
