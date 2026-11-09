@@ -307,3 +307,5 @@
 | S171 | 2026-11-09: S7.07 — приёмка на синтетике: TextEdit AX/COPY, Chrome AX, Preview PDF AX; RU→EN с URL, injection, code, 6001/14000, no-AX, offline, timeout, truncated, busy, cancel, race и смена фокуса. `sh scripts/check.sh` exit 0 (480 core, deterministic 37 PASS). Ограничения: Safari, Chrome copy-fallback и Finder не поддержаны; физическая клавиша, Secure Input и реальный busy остаются ручными проверками. Полный отчёт — `docs/selection-translation-acceptance.md`. |
 
 | P1.07 | 2026-11-09: память принята по offline-прогону, живым запросам и работающему чату Gallery с перезапуском; ограничения и поддерживаемые формулировки — в `docs/memory-acceptance.md`. |
+
+| S172 | 2026-11-09: per-message thinking override передаётся параметром в ToolServices.chat, а не общим mutable-свойством; defer сбрасывает выбор/busy только при совпадении generation. Старый запрос больше не может очистить или перехватить override нового. |

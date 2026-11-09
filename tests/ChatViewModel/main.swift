@@ -13,7 +13,7 @@ enum ChoiceTestError: Error { case save }
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -25,7 +25,6 @@ enum ChoiceTestError: Error { case save }
     var delayedChoiceFailure = false
     var selectResult: ToolValue = .object(["status": .string("launched"), "name": .string("Test")])
     var receivedAttachments: [ChatAttachment] = []
-    var thinkingOverride: ThinkingMode?
     var receivedThinkingOverrides: [ThinkingMode?] = []
     var simulateMemory = false
     func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
@@ -35,6 +34,7 @@ enum ChoiceTestError: Error { case save }
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
               attachments: [ChatAttachment] = [],
+              thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
               onStatus: @MainActor (String) -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
@@ -46,8 +46,12 @@ enum ChoiceTestError: Error { case save }
         invocations += 1
         receivedAttachments = attachments
         receivedThinkingOverrides.append(thinkingOverride)
-        thinkingOverride = nil
         await onEstimate(123, 2048, "test")
+        if mode == .lateCompletion {
+            try? await Task.sleep(for: .milliseconds(300))
+            await onDelta("Старый ответ")
+            throw OllamaError.timeout
+        }
         if mode == .waiting {
             try await Task.sleep(for: .milliseconds(200))
             throw OllamaError.timeout
@@ -254,9 +258,29 @@ enum ChoiceTestError: Error { case save }
         chat.onNewChat = { clearedSelection = true }
         chat.newChat()
         precondition(clearedSelection, "new chat must clear the pending selection result")
+        services.mode = .lateCompletion
+        chat.newChat()
+        chat.input = "Старый запрос"
+        chat.send()
+        try await Task.sleep(for: .milliseconds(50))
+        chat.newChat()
+        services.mode = .cancellable
+        chat.input = "Новый запрос"
+        chat.messageThinkingChoice = .think
+        chat.send()
+        try await Task.sleep(for: .milliseconds(450))
+        precondition(chat.messageThinkingChoice == .think,
+                     "old request defer cleared the new message override")
+        precondition((services.receivedThinkingOverrides.last ?? nil) == .always,
+                     "new request did not receive its own override")
+        chat.cancel()
+        try await waitUntil { !chat.busy }
+        precondition(chat.messageThinkingChoice == .automatic,
+                     "new request override did not reset after its own turn")
         print("PASS: selection translation preserves the draft and clears on new chat")
         print("PASS: memory request is routed without a model")
         print("PASS: selected-result history, partial stream, cancellation, attachments and safe retry")
         print("PASS: per-message thinking override is passed once and reset")
+        print("PASS: late old request cannot clear a new override")
     }
 }

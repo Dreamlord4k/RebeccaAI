@@ -131,13 +131,12 @@ final class ChatViewModel: ObservableObject {
         activity = .waiting
         busy = true
         services.onPoseChange?(.thinking)
-        services.thinkingOverride = messageThinkingChoice.mode
+        let thinkingOverride = messageThinkingChoice.mode
         let generation = sessionID
         task = Task {
             defer {
-                self.messageThinkingChoice = .automatic
-                self.services.thinkingOverride = nil
                 if self.sessionID == generation {
+                    self.messageThinkingChoice = .automatic
                     busy = false
                     activity = .idle
                     task = nil
@@ -147,29 +146,35 @@ final class ChatViewModel: ObservableObject {
                 thinkingDecision = nil
                 let response: ToolLoopResult
                 if let memoryResponse = try await services.memoryChat(text: text, hasAttachments: !activeAttachments.isEmpty) {
+                    guard generation == self.sessionID else { return }
                     response = memoryResponse
                 } else {
-                    response = try await services.chat(text: text, history: history, intent: intent, attachments: activeAttachments, onThinking: { decision in
-                    await MainActor.run { if generation == self.sessionID { self.thinkingDecision = decision } }
-                }, onStatus: { status in
-                    if generation == self.sessionID { self.message = status }
-                }, onDelta: { delta in
-                    await MainActor.run {
-                        guard generation == self.sessionID else { return }
-                        self.activity = .generating
-                        self.appendDelta(delta)
-                    }
-                }, onToolEvent: { event in
-                    await MainActor.run { if generation == self.sessionID { self.recordToolEvent(event) } }
-                }, onEstimate: { estimate, limit, name in
-                    await MainActor.run { if generation == self.sessionID { self.recordEstimate(estimate, limit: limit, name: name) } }
-                }, onTelemetry: { telemetry in
-                    await MainActor.run { if generation == self.sessionID { self.recordTelemetry(telemetry) } }
-                }, onProgress: {
-                    await MainActor.run { if generation == self.sessionID { self.activity = .generating } }
-                }, onChoice: { choice, completed in
-                    try await self.waitForChoice(choice, completed: completed, generation: generation)
-                })
+                    try Task.checkCancellation()
+                    guard generation == self.sessionID else { return }
+                    response = try await services.chat(text: text, history: history, intent: intent,
+                                                       attachments: activeAttachments,
+                                                       thinkingOverride: thinkingOverride,
+                                                       onThinking: { decision in
+                        await MainActor.run { if generation == self.sessionID { self.thinkingDecision = decision } }
+                    }, onStatus: { status in
+                        if generation == self.sessionID { self.message = status }
+                    }, onDelta: { delta in
+                        await MainActor.run {
+                            guard generation == self.sessionID else { return }
+                            self.activity = .generating
+                            self.appendDelta(delta)
+                        }
+                    }, onToolEvent: { event in
+                        await MainActor.run { if generation == self.sessionID { self.recordToolEvent(event) } }
+                    }, onEstimate: { estimate, limit, name in
+                        await MainActor.run { if generation == self.sessionID { self.recordEstimate(estimate, limit: limit, name: name) } }
+                    }, onTelemetry: { telemetry in
+                        await MainActor.run { if generation == self.sessionID { self.recordTelemetry(telemetry) } }
+                    }, onProgress: {
+                        await MainActor.run { if generation == self.sessionID { self.activity = .generating } }
+                    }, onChoice: { choice, completed in
+                        try await self.waitForChoice(choice, completed: completed, generation: generation)
+                    })
                 }
                 guard generation == self.sessionID else { return }
                 streamedText = ""
@@ -300,7 +305,6 @@ final class ChatViewModel: ObservableObject {
         attachmentBusy = false
         thinkingDecision = nil
         messageThinkingChoice = .automatic
-        services.thinkingOverride = nil
         attachmentTask?.cancel()
         attachmentTask = nil
         input = ""
