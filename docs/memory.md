@@ -1,6 +1,6 @@
 # P1: explicit local memory contract
 
-Status: P1.01 contract; storage location and limits approved by the user on 2026-11-09. This document specifies behavior; it does not claim that memory is implemented. M.T remains open, so implementation and integration are deferred.
+Status: P1 implemented and accepted on 2026-11-09. Storage location and limits were approved by the user; checks and remaining limitations are recorded in [memory-acceptance.md](memory-acceptance.md).
 
 ## Boundary and storage
 

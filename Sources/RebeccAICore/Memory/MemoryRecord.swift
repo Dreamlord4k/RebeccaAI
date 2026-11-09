@@ -19,6 +19,15 @@ public struct MemoryRecord: Codable, Equatable, Identifiable, Sendable {
     public let revision: Int
 }
 
+extension MemoryRecord {
+    static func currentAddress(in records: [MemoryRecord]) -> MemoryRecord? {
+        records.filter { $0.kind == .address && $0.scope == .global }.sorted { left, right in
+            if left.updatedAt != right.updatedAt { return left.updatedAt > right.updatedAt }
+            return left.id.uuidString < right.id.uuidString
+        }.first
+    }
+}
+
 public struct MemorySnapshot: Codable, Equatable, Sendable {
     public static let currentVersion = 1
     public internal(set) var schemaVersion = currentVersion

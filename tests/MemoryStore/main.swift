@@ -63,6 +63,14 @@ struct MemoryStoreChecks {
             fatalError("corrupt data was replaced")
         } catch MemoryStoreError.corrupt { print("PASS: corrupt file rejected") }
         check(try Data(contentsOf: corrupt) == damaged, "corrupt data remains untouched")
+        let oversized = root.appendingPathComponent("oversized.json")
+        let oversizedData = Data(repeating: 0x20, count: MemoryStore.maxFileBytes + 1)
+        try oversizedData.write(to: oversized)
+        do {
+            _ = try await MemoryStore(file: oversized).load()
+            fatalError("oversized file was accepted")
+        } catch MemoryStoreError.corrupt { print("PASS: oversized file rejected") }
+        check(try Data(contentsOf: oversized) == oversizedData, "oversized file remains untouched")
         let future = root.appendingPathComponent("future.json")
         let futureData = Data("{\"schemaVersion\":999}".utf8)
         try futureData.write(to: future)

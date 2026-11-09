@@ -30,11 +30,7 @@ public struct MemoryService: Sendable {
     public func resolvedAddress(legacyNames: [String] = []) async throws -> String? {
         let snapshot = try await store.load()
         guard snapshot.enabled else { return nil }
-        let selected = snapshot.records.filter { $0.kind == .address && $0.scope == .global }
-            .sorted { left, right in
-                if left.createdAt != right.createdAt { return left.createdAt < right.createdAt }
-                return left.id.uuidString < right.id.uuidString
-            }.first?.text
+        let selected = MemoryRecord.currentAddress(in: snapshot.records)?.text
         return selected ?? (snapshot.migrationComplete ? nil : legacyNames.first)
     }
 

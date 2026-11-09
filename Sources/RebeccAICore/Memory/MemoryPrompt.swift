@@ -7,7 +7,9 @@ public enum MemoryPrompt {
     public static func block(snapshot: MemorySnapshot, userText: String, maxBytes: Int = maximumBytes) -> String? {
         guard snapshot.enabled else { return nil }
         let limit = min(maximumBytes, max(0, maxBytes))
+        let currentAddress = MemoryRecord.currentAddress(in: snapshot.records)
         let records = snapshot.records.filter { record in
+            if record.kind == .address, record.scope == .global, record.id != currentAddress?.id { return false }
             switch record.scope {
             case .global: return true
             case let .topic(topic): return topicMatches(topic, in: userText)

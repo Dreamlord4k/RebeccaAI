@@ -19,11 +19,21 @@ public actor MemoryStore {
         try validate(text: text, scope: scope)
         return try locked {
             var snapshot = try read()
-            if let existing = snapshot.records.first(where: { $0.kind == kind && $0.text == text && $0.scope == scope }) {
-                return existing
+            let selected = kind == .address && scope == .global ? MemoryRecord.currentAddress(in: snapshot.records) : nil
+            if let index = snapshot.records.firstIndex(where: { $0.kind == kind && $0.text == text && $0.scope == scope }) {
+                let existing = snapshot.records[index]
+                guard let selected, selected.id != existing.id else { return existing }
+                guard existing.revision < Int.max else { throw MemoryStoreError.limitExceeded }
+                let timestamp = Date(timeIntervalSinceReferenceDate: max(Date().timeIntervalSinceReferenceDate, selected.updatedAt.timeIntervalSinceReferenceDate.nextUp))
+                let promoted = MemoryRecord(id: existing.id, kind: existing.kind, text: existing.text, scope: existing.scope,
+                                            source: existing.source, createdAt: existing.createdAt, updatedAt: timestamp,
+                                            revision: existing.revision + 1)
+                snapshot.records[index] = promoted
+                try commit(&snapshot)
+                return promoted
             }
             guard snapshot.records.count < Self.maxRecords else { throw MemoryStoreError.limitExceeded }
-            let now = Date()
+            let now = selected.map { Date(timeIntervalSinceReferenceDate: max(Date().timeIntervalSinceReferenceDate, $0.updatedAt.timeIntervalSinceReferenceDate.nextUp)) } ?? Date()
             let record = MemoryRecord(id: UUID(), kind: kind, text: text, scope: scope, source: source,
                                       createdAt: now, updatedAt: now, revision: 1)
             snapshot.records.append(record)
@@ -114,6 +124,8 @@ public actor MemoryStore {
 
     private func read() throws -> MemorySnapshot {
         guard FileManager.default.fileExists(atPath: file.path) else { return MemorySnapshot() }
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        guard let size = attributes[.size] as? NSNumber, size.uint64Value <= Self.maxFileBytes else { throw MemoryStoreError.corrupt }
         let data = try Data(contentsOf: file)
         guard data.count <= Self.maxFileBytes else { throw MemoryStoreError.corrupt }
         struct Version: Decodable { let schemaVersion: Int }
