@@ -2,8 +2,13 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 CACHE="$ROOT/.build/ModuleCache"
-PRODUCTS="$ROOT/.build/swiftpm/out/Products/Debug"
-OBJECTS="$ROOT/.build/swiftpm/out/Intermediates.noindex/RebeccAI.build/Debug/RebeccAICore-t.build/Objects-normal/arm64"
+if [ -f "$ROOT/.build/swiftpm/out/Products/Release/RebeccAICore.swiftmodule" ]; then
+  CONFIG=Release
+else
+  CONFIG=Debug
+fi
+PRODUCTS="$ROOT/.build/swiftpm/out/Products/$CONFIG"
+OBJECTS="$ROOT/.build/swiftpm/out/Intermediates.noindex/RebeccAI.build/$CONFIG/RebeccAICore-t.build/Objects-normal/arm64"
 OUT="$ROOT/.build/ui-checks"
 mkdir -p "$CACHE" "$OUT"
 xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" \

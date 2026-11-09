@@ -11,10 +11,13 @@ struct ModelProcessSample: Equatable, Sendable {
     let detail: String
     let loadedSizeBytes: UInt64?
     let loadedVRAMBytes: UInt64?
+    let cpuStatus: ResourceStatus
+    let memoryStatus: ResourceStatus
     static let unknown = ModelProcessSample(cpuPercent: nil, corePercent: nil, residentBytes: nil,
                                             footprintBytes: nil, label: "Нет данных",
                                             detail: "Процесс выбранной модели не определён",
-                                            loadedSizeBytes: nil, loadedVRAMBytes: nil)
+                                            loadedSizeBytes: nil, loadedVRAMBytes: nil,
+                                            cpuStatus: .unavailable, memoryStatus: .unavailable)
 }
 
 struct ModelProcessReading: Equatable, Sendable {
@@ -48,7 +51,16 @@ final class ModelProcessSampler: @unchecked Sendable {
         let runners = runnerProcesses()
         guard !runners.isEmpty else {
             previous.removeAll()
-            return .unknown
+            let status: ResourceStatus = models.isEmpty ? .notRunning : .unavailable
+            return ModelProcessSample(
+                cpuPercent: nil, corePercent: nil, residentBytes: nil, footprintBytes: nil,
+                label: models.isEmpty ? "Модель не загружена" : "Нет данных",
+                detail: models.isEmpty
+                    ? "Ollama не держит выбранную модель в памяти."
+                    : "Модель указана загруженной, но процесс llama-server не найден.",
+                loadedSizeBytes: nil, loadedVRAMBytes: nil,
+                cpuStatus: status, memoryStatus: status
+            )
         }
         var cpuDelta: UInt64 = 0
         var cpuKnown = true
@@ -94,6 +106,9 @@ final class ModelProcessSampler: @unchecked Sendable {
         let cpu = cpuKnown ? ModelProcessMath.cpuPercent(deltaCPU: cpuDelta, deltaWall: deltaWall,
                                                           activeCPUs: ProcessInfo.processInfo.activeProcessorCount) : nil
         let core = cpuKnown ? ModelProcessMath.corePercent(deltaCPU: cpuDelta, deltaWall: deltaWall) : nil
+        let cpuStatus: ResourceStatus = usageMissing ? .unavailable
+            : (!cpuKnown ? .measuring : (cpu == nil ? .unavailable : .fresh))
+        let memoryStatus: ResourceStatus = memory.resident == nil ? .unavailable : .fresh
         let detail: String
         if singleModel, let selected, usageMissing {
             detail = "\(selected.name), PID \(runners[0].identity.pid); метрики процесса недоступны (процесс завершился или rusage недоступен)."
@@ -106,7 +121,8 @@ final class ModelProcessSampler: @unchecked Sendable {
         return ModelProcessSample(cpuPercent: cpu, corePercent: core, residentBytes: memory.resident,
                                   footprintBytes: memory.footprint, label: label, detail: detail,
                                   loadedSizeBytes: singleModel ? selected?.sizeBytes : nil,
-                                  loadedVRAMBytes: singleModel ? selected?.sizeVRAMBytes : nil)
+                                  loadedVRAMBytes: singleModel ? selected?.sizeVRAMBytes : nil,
+                                  cpuStatus: cpuStatus, memoryStatus: memoryStatus)
     }
 
     static func summedMemory(_ readings: [ModelProcessReading?]) -> (resident: UInt64?, footprint: UInt64?) {

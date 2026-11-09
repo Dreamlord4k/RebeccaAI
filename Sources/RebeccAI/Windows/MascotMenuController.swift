@@ -20,15 +20,18 @@ final class MascotMenuController: NSObject {
     private let openCenter: () -> Void
     private let services: ToolServices
     private let chat: ChatViewModel
+    private let resources: ResourceSampler
     var onPanelsChanged: (() -> Void)?
     var onChatOpened: (() -> Void)?
     var isVisible: Bool { panel?.isVisible == true || hud?.isVisible == true }
     var visibleFrames: [CGRect] { [panel, hud].compactMap { $0?.isVisible == true ? $0?.frame : nil } }
 
-    init(mascot: NSPanel, services: ToolServices, chat: ChatViewModel, openCenter: @escaping () -> Void) {
+    init(mascot: NSPanel, services: ToolServices, chat: ChatViewModel,
+         resources: ResourceSampler, openCenter: @escaping () -> Void) {
         self.mascot = mascot
         self.services = services
         self.chat = chat
+        self.resources = resources
         self.openCenter = openCenter
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSWindow.didMoveNotification, object: mascot)
@@ -59,7 +62,7 @@ final class MascotMenuController: NSObject {
         window.hidesOnDeactivate = false
         window.collectionBehavior = mascot.collectionBehavior
         window.onDismiss = { [weak self] in self?.dismiss() }
-        let metrics = MenuMetricsModel()
+        let metrics = MenuMetricsModel(sampler: resources)
         self.metrics = metrics
         let hosting = NSHostingView(rootView: MascotMenuView(
             dismiss: { [weak self] in self?.dismiss() }, services: services, approvals: services.approvals, chat: chat, windowState: chatWindowState))
@@ -90,8 +93,6 @@ final class MascotMenuController: NSObject {
         hud.orderFront(nil)
         metrics.start(energySaving: services.settings?.energy.enabled ?? true, status: { [weak services] in
             await services?.modelStatus() ?? .unknown
-        }, modelSample: { [weak services] in
-            services?.modelProcessSample() ?? .unknown
         })
         window.makeKeyAndOrderFront(nil)
         onPanelsChanged?()
@@ -170,8 +171,6 @@ final class MascotMenuController: NSObject {
             hud.orderFront(nil)
             metrics.start(energySaving: services.settings?.energy.enabled ?? true, status: { [weak services] in
                 await services?.modelStatus() ?? .unknown
-            }, modelSample: { [weak services] in
-                services?.modelProcessSample() ?? .unknown
             })
         }
         onPanelsChanged?()

@@ -14,6 +14,13 @@ final class ProcessTreeSampler: @unchecked Sendable {
         self.rootPID = rootPID
     }
 
+    func resetBaseline() {
+        lock.lock()
+        previous = nil
+        previousWall = nil
+        lock.unlock()
+    }
+
     func sample(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> ProcessAggregate {
         lock.lock()
         defer { lock.unlock() }

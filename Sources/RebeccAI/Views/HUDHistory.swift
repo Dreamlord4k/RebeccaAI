@@ -9,6 +9,18 @@ struct HUDSample {
     let cpu: Double?
     let memory: Double?
     let disk: Double?
+    let appCPU: Double?
+    let appMemory: Double?
+
+    init(time: TimeInterval, cpu: Double?, memory: Double?, disk: Double?,
+         appCPU: Double? = nil, appMemory: Double? = nil) {
+        self.time = time
+        self.cpu = cpu
+        self.memory = memory
+        self.disk = disk
+        self.appCPU = appCPU
+        self.appMemory = appMemory
+    }
 }
 
 struct HUDHistory {
