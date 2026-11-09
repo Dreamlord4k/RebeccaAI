@@ -49,7 +49,7 @@ struct MascotMenuView: View {
             if chat.canRetry { Button("Повторить запрос") { chat.retry() }.font(typography.body(13)) }
             ChatAttachmentStrip(chat: chat, theme: theme)
             HStack(spacing: 8) {
-                Text("Режим сообщения")
+                Text("Режим")
                     .font(typography.body(12))
                     .foregroundStyle(theme.secondaryText)
                 Picker("Режим сообщения", selection: $chat.messageThinkingChoice) {
@@ -61,7 +61,9 @@ struct MascotMenuView: View {
                 .labelsHidden()
                 .frame(maxWidth: 320)
                 .disabled(chat.busy)
+                .help(chat.automaticThinkingHint)
                 .accessibilityLabel("Режим thinking для следующего сообщения")
+                .accessibilityHint(chat.automaticThinkingHint)
                 if chat.messageThinkingChoice != .automatic {
                     Text("на один ответ")
                         .font(typography.body(12))

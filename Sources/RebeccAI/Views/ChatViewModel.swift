@@ -17,7 +17,7 @@ enum ChatThinkingChoice: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .automatic: "Как в настройках"
+        case .automatic: "По умолчанию"
         case .fast: "Быстро"
         case .think: "Подумать"
         }
@@ -108,6 +108,13 @@ final class ChatViewModel: ObservableObject {
         self.attachmentLoader = attachmentLoader
         self.attachmentDataLoader = attachmentDataLoader
     }
+
+    /// Actual global mode behind the “По умолчанию” inheritance choice.
+    var automaticThinkingHint: String {
+        let mode = services.settings?.model.thinkingMode ?? .auto
+        return "Как в настройках: \(mode.title)"
+    }
+
     func send(intent: RequestIntent? = nil) {
         guard !busy, !choiceBusy else { return }
         applicationChoice = nil

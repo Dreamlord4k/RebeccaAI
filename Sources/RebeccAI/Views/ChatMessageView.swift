@@ -48,8 +48,8 @@ struct ChatMessageView: View {
             return .handled
         })
         .contextMenu {
-            Button("Копировать исходный текст") { copy(source) }
-            if !streaming { Button("Выделить исходный текст") { display.showSource = true } }
+            Button("Копировать сообщение") { copy(ChatCopy.message(source)) }
+            if !streaming { Button("Показать исходный текст") { display.showSource = true } }
         }
     }
 
@@ -78,10 +78,10 @@ struct ChatMessageView: View {
                 }
             }
             .contextMenu {
-                Button("Копировать исходный текст") { copy(source) }
-                Button("Выделить исходный ответ") { display.showSource = true }
+                Button("Копировать сообщение") { copy(ChatCopy.message(source)) }
+                Button("Показать исходный ответ") { display.showSource = true }
                 ForEach(Array(pieces.filter { $0.1 && $0.3 }.enumerated()), id: \.offset) { index, item in
-                    Button("Копировать LaTeX \(index + 1)") { copy(item.0) }
+                    Button("Копировать формулу \(index + 1)") { copy(ChatCopy.formula(item.0)) }
                 }
             }
     }
@@ -113,7 +113,7 @@ struct ChatMessageView: View {
                 Text(language.isEmpty ? "Код" : language).font(InterfaceTypography.shared.body(12))
                     .foregroundStyle(theme.secondaryText)
                 Spacer()
-                Button("Копировать") { copy(code) }.buttonStyle(.plain)
+                Button("Копировать") { copy(ChatCopy.code(code)) }.buttonStyle(.plain)
                     .font(InterfaceTypography.shared.body(12)).foregroundStyle(theme.primary)
             }
             ScrollView(.horizontal) {
@@ -142,15 +142,15 @@ struct ChatMessageView: View {
 
     @ViewBuilder private func formula(_ latex: String, raw: String) -> some View {
         if let image = mathImage(latex, mode: .display) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Spacer()
-                    Button("Копировать LaTeX") { copy(latex) }.buttonStyle(.plain)
-                        .font(InterfaceTypography.shared.body(12)).foregroundStyle(theme.primary)
-                }
-                ScrollView(.horizontal) {
-                    Image(nsImage: image).accessibilityLabel("Формула: \(latex)")
-                }
+            ScrollView(.horizontal) {
+                Image(nsImage: image)
+                    .accessibilityLabel("Формула: \(latex)")
+                    .accessibilityAction(named: Text("Копировать формулу")) {
+                        copy(ChatCopy.formula(latex))
+                    }
+                    .contextMenu {
+                        Button("Копировать формулу") { copy(ChatCopy.formula(latex)) }
+                    }
             }
         } else {
             Text(raw).font(.system(size: 14, design: .monospaced)).textSelection(.enabled)

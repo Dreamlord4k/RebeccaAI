@@ -281,6 +281,15 @@ actor AttachmentGate {
             precondition(chat.messageThinkingChoice == .automatic,
                          "per-message thinking override did not reset")
         }
+        var settings = Settings()
+        settings.model.thinkingMode = .always
+        services.settings = settings
+        precondition(chat.automaticThinkingHint == "Как в настройках: Подумать")
+        settings.model.thinkingMode = .never
+        services.settings = settings
+        precondition(chat.automaticThinkingHint == "Как в настройках: Быстро")
+        services.settings = nil
+        precondition(chat.automaticThinkingHint == "Как в настройках: Авто")
         services.mode = .success
         services.memoryWarningToSend = "Память недоступна: файл повреждён, данные не изменены."
         chat.newChat()
