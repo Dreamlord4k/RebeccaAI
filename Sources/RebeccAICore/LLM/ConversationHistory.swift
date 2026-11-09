@@ -115,7 +115,7 @@ public struct ConversationHistory: Sendable {
         guard let final = turn.last, final.role == "assistant",
               final.toolCalls?.isEmpty != false,
               !final.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return [final.withoutThinking()]
+        return [input.withoutThinking(), final.withoutThinking()]
     }
     private static func replacingContent(_ message: OllamaMessage, _ content: String) -> OllamaMessage {
         OllamaMessage(role: message.role, content: content, toolCalls: message.toolCalls, toolName: message.toolName,

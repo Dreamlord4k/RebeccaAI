@@ -36,7 +36,9 @@ func conversationChecks() -> [(String, Bool)] {
     try? mixed.append([OllamaMessage(role: "user", content: "Привет"), OllamaMessage(role: "assistant", content: "Привет!")])
     try? mixed.append([OllamaMessage(role: "user", content: "Прочитай файл /private/example"), OllamaMessage(role: "tool", content: "секретный результат"), OllamaMessage(role: "assistant", content: "Готово")])
     let chatHistory = try? mixed.requestMessages(system: "chat", current: current, tools: [], contextTokens: 8192, conversationOnly: true)
-    let filtered = chatHistory?.contains(where: { $0.content == "Привет!" }) == true && chatHistory?.contains(where: { $0.content.contains("/private/") || $0.content.contains("секретный") || $0.role == "tool" }) == false
+    let filtered = chatHistory?.contains(where: { $0.content == "Привет!" }) == true
+        && chatHistory?.contains(where: { $0.content == "Готово" }) == true
+        && chatHistory?.contains(where: { $0.role == "tool" || $0.content.contains("секретный") || $0.toolCalls?.isEmpty == false }) == false
     var actionHistory = ConversationHistory()
     try? actionHistory.append([
         OllamaMessage(role: "user", content: "Сколько свободно?"),
@@ -63,6 +65,8 @@ func conversationChecks() -> [(String, Bool)] {
     let chatProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 0,
                                               now: chatClock, timeZone: TimeZone(secondsFromGMT: 0)!)
     let chatFacts = chatProfile.contains("1970-01-01 00:00:00") && chatProfile.contains("GMT") && !chatProfile.contains("/tmp/vault")
+    let unitRule = chatProfile.contains("конвертация единиц") && chatProfile.contains("переводи текст")
+        && chatProfile.contains("При неоднозначности уточни") && system.contains("конвертацию единиц")
     let identityProfile = ConversationPrompt.chat(speechStyle: "Сдержанно", identity: "Ты Ребекка из Найт-Сити.", userName: nil)
     let neutralProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil)
     let identityOnlyInPersona = identityProfile.contains("Ребекка") && identityProfile.contains("emoji") &&
@@ -111,13 +115,14 @@ func conversationChecks() -> [(String, Bool)] {
         ("context budget fits realistic tool schemas and Russian input", realistic != nil && russian != nil),
         ("context budget rejects oversized mandatory text", tooSmall),
         ("context budget reserves the actual numPredict", reserveTight && reserveFits),
-        ("chat history preserves dialogue and excludes technical turns", filtered),
+        ("chat history preserves dialogue and excludes tool output", filtered),
         ("conversationOnly keeps a completed action answer without tool data", actionCompact),
         ("conversationOnly drops a tool-only action turn without a final answer", toolOnlyExcluded),
         ("conversation examples rotate and request paraphrasing", rotated),
         ("action prompt has required mechanics and Russian character", actionRules && actionBeforePersona && actionNoExamples && actionDynamic && actionNoExampleInChat),
         ("action fallback keeps Russian rules and one directive", fallbackChecks),
         ("chat prompt contains local clock and no private vault", chatFacts),
+        ("chat and action prompts distinguish unit conversion from text translation", unitRule),
         ("pack identity is included only when persona is enabled", identityOnlyInPersona),
         ("history limit differs from request budget", historyLimit && requestBudget),
     ]
