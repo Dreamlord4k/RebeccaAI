@@ -88,16 +88,18 @@ final class SettingsViewModel: ObservableObject {
                     message = "Не удалось перенести обращения в память. Старые настройки сохранены: \(error.localizedDescription)"
                 }
                 saved = migrated
-                readOnly = false
+                readOnly = addressMigrationPending
                 reset()
                 onApplied?(migrated)
             case .invalid(let settings, let fieldErrors):
+                addressMigrationPending = try await !memory.list().migrationComplete
                 saved = settings
                 readOnly = false
                 reset()
                 errors = fieldErrors
                 message = "Некоторые поля настроек неверны. Исправьте их и сохраните; исходный файл не изменён."
             case .recovered(let settings, let backup):
+                addressMigrationPending = try await !memory.list().migrationComplete
                 saved = settings
                 readOnly = false
                 reset()

@@ -45,9 +45,22 @@ struct SettingsViewModelChecks {
         let failureModel = SettingsViewModel(storeFile: failureFile, autoLoad: false)
         await failureModel.load()
         let untouched = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: failureFile))
-        precondition(untouched.userNames == ["Сэм", "Солнышко"] && failureModel.addressMigrationPending)
+        precondition(untouched.userNames == ["Сэм", "Солнышко"] && failureModel.addressMigrationPending && failureModel.readOnly)
         precondition(failureModel.message.contains("Не удалось перенести"))
         print("PASS: failed migration retains legacy settings")
+
+        let invalidFile = root.appendingPathComponent("invalid-settings.json")
+        var invalidSettings = settings
+        invalidSettings.liveliness = 99
+        try JSONEncoder().encode(invalidSettings).write(to: invalidFile)
+        let invalidModel = SettingsViewModel(storeFile: invalidFile, autoLoad: false)
+        await invalidModel.load()
+        precondition(!invalidModel.addressMigrationPending && !invalidModel.readOnly)
+        invalidModel.draft.liveliness = 2
+        await invalidModel.save()
+        let repaired = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: invalidFile))
+        precondition(repaired.userNames == nil)
+        print("PASS: invalid settings cannot reintroduce migrated legacy addresses")
 
         // S7.02: the save path canonicalizes, validates and blocks a conflicting
         // hotkey without touching the stored file.
