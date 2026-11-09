@@ -1,8 +1,9 @@
 import Foundation
 
 public enum SelectionSource: String, Codable, Sendable {
+    /// AX is the only accepted source. Cmd+C is not used: it cannot prove which
+    /// text/writer produced the new pasteboard value.
     case accessibility
-    case copyFallback
 }
 
 public struct SelectionSnapshot: Equatable, Sendable {
@@ -29,12 +30,7 @@ public enum SelectionCaptureFailure: Error, Equatable, Sendable, LocalizedError 
     case secureInput
     case protectedField
     case focusChanged
-    case clipboardTooLarge
-    case clipboardUnreadable
-    case copyTimeout
-    case copyRace
-    case notText(String)
-    case lengthMismatch(expected: Int, actual: Int)
+    case fallbackDisabled
     case unavailable(String)
 
     public var errorDescription: String? { shortMessage }
@@ -55,18 +51,8 @@ public enum SelectionCaptureFailure: Error, Equatable, Sendable, LocalizedError 
             return "Защищённое поле: текст не читается."
         case .focusChanged:
             return "Фокус сменился; выделение не читалось."
-        case .clipboardTooLarge:
-            return "Буфер обмена слишком большой для безопасного восстановления."
-        case .clipboardUnreadable:
-            return "Буфер обмена нельзя сохранить целиком."
-        case .copyTimeout:
-            return "Выделение не скопировалось за 300 мс."
-        case .copyRace:
-            return "Буфер изменился во время копирования; текст не переведён."
-        case .notText(let type):
-            return "Скопирован не текст (\(type))."
-        case .lengthMismatch(let expected, let actual):
-            return "Копия не совпала с выделением (\(actual) вместо \(expected))."
+        case .fallbackDisabled:
+            return "AX не отдал текст выделения. Copy-fallback отключён: нельзя доказать, что скопирован именно выделенный текст."
         case .unavailable(let reason):
             return "Не удалось прочитать выделение: \(reason)"
         }

@@ -73,6 +73,7 @@ public struct SelectionTranslationPlan: Sendable {
     public let settings: ModelSettings
     public let target: TranslationTarget
     public let sourceTokens: Int
+    public let promptTokens: Int
     public let outputTokens: Int
 }
 
@@ -115,10 +116,8 @@ public enum SelectionTranslator {
 
         let target = target(for: source)
         let sourceTokens = max(1, ConversationHistory.estimateTextTokens(source))
-        let context = max(2048, contextTokens)
-        guard 2 * sourceTokens + 320 <= context - 512 else {
-            throw SelectionTranslationError.budgetExceeded
-        }
+        let context = contextTokens
+        guard context > 0 else { throw SelectionTranslationError.budgetExceeded }
         let outputTokens = min(4096, max(1024, sourceTokens * 2 + 256))
 
         var options = settings
@@ -142,9 +141,22 @@ public enum SelectionTranslator {
             OllamaMessage(role: "system", content: system),
             OllamaMessage(role: "user", content: user),
         ]
+
+        // The whole request plus the reserved response and a safety margin must
+        // fit the actual context. A smaller model context is never raised.
+        let promptTokens: Int
+        do {
+            promptTokens = try ConversationHistory.estimateRequestTokens(messages: messages, tools: [])
+        } catch {
+            throw SelectionTranslationError.budgetExceeded
+        }
+        let safetyMargin = 256
+        guard promptTokens + outputTokens + safetyMargin <= context else {
+            throw SelectionTranslationError.budgetExceeded
+        }
         return SelectionTranslationPlan(messages: messages, settings: options,
                                         target: target, sourceTokens: sourceTokens,
-                                        outputTokens: outputTokens)
+                                        promptTokens: promptTokens, outputTokens: outputTokens)
     }
 
     public static func validate(reply: String, isTruncated: Bool) throws -> String {

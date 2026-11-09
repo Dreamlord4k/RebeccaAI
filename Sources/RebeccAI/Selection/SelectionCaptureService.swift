@@ -10,8 +10,7 @@ struct SelectionCaptureService: SelectionCapturing {
         if probe.secureInput { return .failure(.secureInput) }
         if probe.isSecureField { return .failure(.protectedField) }
 
-        if let selected = probe.selectedText, !selected.isEmpty,
-           ProcessInfo.processInfo.environment["REBECCAI_FORCE_COPY"] != "1" {
+        if let selected = probe.selectedText, !selected.isEmpty {
             guard probe.frontmostMatchesFocus else { return .failure(.focusChanged) }
             let text = SelectionText.normalize(selected)
             guard !text.isEmpty else { return .failure(.noSelection) }
@@ -21,15 +20,11 @@ struct SelectionCaptureService: SelectionCapturing {
         }
 
         guard probe.frontmostMatchesFocus else { return .failure(.focusChanged) }
-        guard probe.selectedRangeLength > 0 else { return .failure(.noSelection) }
-
-        switch PasteboardFallback.copy(probe: probe) {
-        case .success(let text):
-            return .success(SelectionSnapshot(text: text, source: .copyFallback,
-                                              appName: probe.frontmostName,
-                                              bundleID: probe.frontmostBundleID))
-        case .failure(let failure):
-            return .failure(failure)
-        }
+        // Cmd+C cannot prove whether the new pasteboard value came from this
+        // selection or from another writer. A same-length foreign copy would be
+        // translated and the newer clipboard overwritten, so the product never
+        // sends Cmd+C. Only AX-provided text is accepted.
+        if probe.selectedRangeLength > 0 { return .failure(.fallbackDisabled) }
+        return .failure(.noSelection)
     }
 }

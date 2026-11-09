@@ -1,7 +1,10 @@
 # S7 selection spike
 
 Throwaway AppKit prototype for S7.01. It proves which selection-capture paths
-exist before any product code is written.
+exist before any product code is written. **The product does not use the copy
+fallback:** review showed that `changeCount`/length/types cannot prove the copy
+came from the current selection, and a late Cmd+C could change the clipboard
+after a timeout. The shipped app is AX-only; this spike is historical.
 
 ## Build and run
 
