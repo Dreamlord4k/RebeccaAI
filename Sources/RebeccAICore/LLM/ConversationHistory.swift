@@ -42,10 +42,7 @@ public struct ConversationHistory: Sendable {
         let limit = contextTokens - reserve
         guard limit > 0 else { throw ConversationError.requestBudget }
         let systemMessage = OllamaMessage(role: "system", content: system)
-        var older = conversationOnly ? turns.filter { turn in
-            guard let input = turn.first?.content, !turn.contains(where: { $0.role == "tool" || $0.toolCalls?.isEmpty == false }) else { return false }
-            return RequestIntent.classify(input) != .action
-        } : turns
+        var older = conversationOnly ? turns.compactMap(Self.conversationOnlyTurn) : turns
         var active = current.map(Self.boundedToolMessage)
         func combined() -> [OllamaMessage] { [systemMessage] + older.flatMap { $0 } + active }
         func cost() throws -> Int {
@@ -105,6 +102,20 @@ public struct ConversationHistory: Sendable {
     private static func boundedToolMessage(_ message: OllamaMessage) -> OllamaMessage {
         guard message.role == "tool", message.content.count > AgentLimits.maxToolOutputCharacters else { return message }
         return replacingContent(message, AgentLimits.boundToolOutput(message.content))
+    }
+
+    /// Conversational requests must not receive tool output or tool-call
+    /// arguments. A completed action turn still contributes its final answer,
+    /// because the next chat request may refer to that result.
+    private static func conversationOnlyTurn(_ turn: [OllamaMessage]) -> [OllamaMessage]? {
+        guard let input = turn.first, input.role == "user" else { return nil }
+        let technical = turn.contains { $0.role == "tool" || $0.toolCalls?.isEmpty == false }
+        let action = RequestIntent.classify(input.content) == .action
+        guard technical || action else { return turn }
+        guard let final = turn.last, final.role == "assistant",
+              final.toolCalls?.isEmpty != false,
+              !final.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return [final.withoutThinking()]
     }
     private static func replacingContent(_ message: OllamaMessage, _ content: String) -> OllamaMessage {
         OllamaMessage(role: message.role, content: content, toolCalls: message.toolCalls, toolName: message.toolName,

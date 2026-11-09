@@ -37,6 +37,27 @@ func conversationChecks() -> [(String, Bool)] {
     try? mixed.append([OllamaMessage(role: "user", content: "Прочитай файл /private/example"), OllamaMessage(role: "tool", content: "секретный результат"), OllamaMessage(role: "assistant", content: "Готово")])
     let chatHistory = try? mixed.requestMessages(system: "chat", current: current, tools: [], contextTokens: 8192, conversationOnly: true)
     let filtered = chatHistory?.contains(where: { $0.content == "Привет!" }) == true && chatHistory?.contains(where: { $0.content.contains("/private/") || $0.content.contains("секретный") || $0.role == "tool" }) == false
+    var actionHistory = ConversationHistory()
+    try? actionHistory.append([
+        OllamaMessage(role: "user", content: "Сколько свободно?"),
+        OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "system_stats", arguments: [:]))]),
+        OllamaMessage(role: "tool", content: "{\"memory_available_bytes\":1646182400}", toolName: "system_stats"),
+        OllamaMessage(role: "assistant", content: "Свободно 1646182400 байт."),
+    ])
+    let actionChat = try? actionHistory.requestMessages(system: "chat", current: [OllamaMessage(role: "user", content: "переведи в гигабайты")],
+                                                         tools: [], contextTokens: 8192, conversationOnly: true)
+    let actionCompact = actionChat?.contains(where: { $0.role == "assistant" && $0.content.contains("1646182400") }) == true
+        && actionChat?.contains(where: { $0.role == "tool" || $0.content.contains("memory_available_bytes") || $0.toolCalls?.isEmpty == false }) == false
+    var toolOnlyHistory = ConversationHistory()
+    try? toolOnlyHistory.append([
+        OllamaMessage(role: "user", content: "Сколько свободно?"),
+        OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "system_stats", arguments: [:]))]),
+        OllamaMessage(role: "tool", content: "1646182400", toolName: "system_stats"),
+        OllamaMessage(role: "assistant", content: ""),
+    ])
+    let toolOnlyChat = try? toolOnlyHistory.requestMessages(system: "chat", current: [OllamaMessage(role: "user", content: "переведи в гигабайты")],
+                                                            tools: [], contextTokens: 8192, conversationOnly: true)
+    let toolOnlyExcluded = toolOnlyChat?.contains(where: { $0.role == "tool" || $0.content.contains("1646182400") }) == false
     let examples = (0..<5).map { CharacterDialogueExample(user: "question-\($0)", assistant: "answer-\($0)", technique: "technique-\($0)") }
     let chatClock = Date(timeIntervalSince1970: 0)
     let chatProfile = ConversationPrompt.chat(speechStyle: nil, userName: nil, examples: examples, exampleOffset: 0,
@@ -91,6 +112,8 @@ func conversationChecks() -> [(String, Bool)] {
         ("context budget rejects oversized mandatory text", tooSmall),
         ("context budget reserves the actual numPredict", reserveTight && reserveFits),
         ("chat history preserves dialogue and excludes technical turns", filtered),
+        ("conversationOnly keeps a completed action answer without tool data", actionCompact),
+        ("conversationOnly drops a tool-only action turn without a final answer", toolOnlyExcluded),
         ("conversation examples rotate and request paraphrasing", rotated),
         ("action prompt has required mechanics and Russian character", actionRules && actionBeforePersona && actionNoExamples && actionDynamic && actionNoExampleInChat),
         ("action fallback keeps Russian rules and one directive", fallbackChecks),
