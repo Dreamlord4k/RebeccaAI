@@ -51,17 +51,54 @@
   следующий запрос получает пустые attachments.
 - Commit: `481736e`.
 
+## Residual findings
+
+### 5. Passive action claims
+
+- Добавлены пассивные формы (`создан/создана/…`, `открыт/открыта/…`,
+  `сохранён/…`, `записан/…`, `удалён/…`, `изменён/…`, `заменён/…`,
+  `обновлён/…`, `добавлен/…`, `скопирован/…`, `проверен/…`, `выполнен/…`,
+  `запущен/…`, `передан/…`, `найден/…`, `вставлен/…`, `переписан/…`,
+  `дописан/…`, `поправлен/…`).
+- Отрицание работает по клаузе: «Файл не создан», «создан, но не открыт»,
+  «не только создан».
+- Тесты: `passive creation`, `negated passive creation`, `passive scope`,
+  `passive not-only`, `opened/saved`.
+- Commit: `39b87b8`.
+
+### 6. Visible memory degradation
+
+- `MemoryAwareModel` сообщает об ошибке чтения через callback; ToolServices
+  дедуплицирует предупреждение на запрос (`MemoryWarningBox`), ChatViewModel
+  показывает его в существующем `message`/status, не трогая streaming.
+- Management уже показывает ошибку через `MemoryManagementModel.error`;
+  добавлен corrupt-store тест и проверка, что файл не перезаписан.
+- Mutations памяти по-прежнему падают безопасно.
+- Commit: `9cff4a0`.
+
+### 7. Cancellation propagation
+
+- `MemoryAwareModel.addingMemory` и `MemoryService.resolvedAddress` сначала
+  пробрасывают `CancellationError`, и только потом деградируют/логируют.
+- Для теста добавлен `MemorySnapshotProviding` и reader-injection в
+  `MemoryService`; `MemoryStore` ему соответствует.
+- Тест: отменяемый reader → chat/resolvedAddress бросают `CancellationError`,
+  предупреждение не появляется.
+- Commit: `ce9adcc`.
+
 ## Targeted-проверки
 
-- `RebeccAICoreChecks` — **PASS, 484 core checks** (включая 4 ActionClaim и
-  conversation/history attachment tests).
-- `tests/ChatViewModel` — PASS: late old request, failed history append,
-  canceled attachment operation, per-message override.
-- `tests/MemoryAwareModel` — PASS, включая corrupt memory.
-- `tests/MemoryStore/check.sh` — PASS (corrupt/unsupported/permission/limits).
-- `tests/MemoryAddress`, `tests/MemoryMigration`, `tests/MemoryPrompt`,
-  `tests/MemoryRequest` — PASS.
+- `RebeccAICoreChecks` — **PASS, 489 core checks** (включая 4 ActionClaim
+  active + 5 passive/negation tests и conversation/history attachment tests).
+- `tests/ChatViewModel` — PASS: memory warning in chat status, late old request,
+  failed history append, canceled attachment operation, per-message override.
+- `tests/MemoryAwareModel` — PASS: corrupt memory degrades chat, warning once,
+  cancellation propagates, mutations stay safe.
+- `tests/MemoryManagement` — PASS: corrupt memory is visible and not rewritten.
+- `tests/MemoryStore/check.sh` — PASS.
+- `tests/MemoryAddress`, `tests/MemoryMigration` — PASS.
 - `swift build --product RebeccAI` — PASS (app build).
+
 
 ## Не проверено
 
