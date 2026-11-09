@@ -305,3 +305,5 @@
 | S170 | 2026-11-09: S7.06 — перевод показывается в существующем PhrasePanel (5 строк, 360×132, таймер 10–30 с, hover, «Полностью в чате»); клик и обычное открытие чата через mascot переносят пару ровно один раз без вызова модели и без потери черновика. Idle-фразы не вытесняют перевод; placement учитывает размер и открытые панели. Новый чат/выход очищают pending. |
 
 | S171 | 2026-11-09: S7.07 — приёмка на синтетике: TextEdit AX/COPY, Chrome AX, Preview PDF AX; RU→EN с URL, injection, code, 6001/14000, no-AX, offline, timeout, truncated, busy, cancel, race и смена фокуса. `sh scripts/check.sh` exit 0 (480 core, deterministic 37 PASS). Ограничения: Safari, Chrome copy-fallback и Finder не поддержаны; физическая клавиша, Secure Input и реальный busy остаются ручными проверками. Полный отчёт — `docs/selection-translation-acceptance.md`. |
+
+| P1.07 | 2026-11-09: память принята по offline-прогону, живым запросам и работающему чату Gallery с перезапуском; ограничения и поддерживаемые формулировки — в `docs/memory-acceptance.md`. |

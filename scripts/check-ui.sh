@@ -17,6 +17,13 @@ simple() {
     "$OUT/$name"
 }
 
+simple_library() {
+    name=$1
+    shift
+    xcrun swiftc -parse-as-library -module-cache-path "$CACHE" "$@" -o "$OUT/$name"
+    "$OUT/$name"
+}
+
 core() {
     name=$1
     shift
@@ -24,6 +31,17 @@ core() {
     "$OUT/$name"
 }
 
+# P1: explicit memory, persistence, request budgeting and management.
+simple_library memoryintent "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryIntent.swift" "$ROOT/tests/MemoryIntent/main.swift"
+simple_library memorymigration "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryStore.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryService.swift" "$ROOT/tests/MemoryMigration/main.swift"
+simple_library memoryprompt "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryStore.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryPrompt.swift" "$ROOT/tests/MemoryPrompt/main.swift"
+sh "$ROOT/tests/MemoryStore/check.sh"
+sh "$ROOT/tests/MemoryRestart/check.sh"
+core memoryrunner "$ROOT/tests/MemoryRunner/main.swift"
+core memoryaudit "$ROOT/tests/MemoryAudit/main.swift"
+core memoryrequest "$ROOT/tests/MemoryRequest/main.swift"
+core memoryaware "$ROOT/tests/MemoryAwareModel/main.swift"
+core memorymanagement "$ROOT/tests/MemoryManagement/main.swift" "$ROOT/Sources/RebeccAI/Views/MemoryManagementModel.swift"
 simple panels "$ROOT/Sources/RebeccAICore/MenuPlacement.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/PanelPlacement/main.swift"
 simple bubble "$ROOT/Sources/RebeccAI/Windows/SpeechBubblePolicy.swift" "$ROOT/Sources/RebeccAI/Windows/PanelPlacement.swift" "$ROOT/tests/SpeechBubble/main.swift"
 simple hud "$ROOT/Sources/RebeccAI/Views/HUDHistory.swift" "$ROOT/tests/HUDHistory/main.swift"
