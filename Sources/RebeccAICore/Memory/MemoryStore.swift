@@ -1,6 +1,12 @@
 import Darwin
 import Foundation
 
+/// Read-only snapshot source. Lives with the store so every compile list that
+/// includes `MemoryStore.swift` also sees the conformance at the bottom.
+public protocol MemorySnapshotProviding: Sendable {
+    func list() async throws -> MemorySnapshot
+}
+
 /// Independent persistence only. Authorization and logging belong to the runner.
 public actor MemoryStore {
     public static let maxRecords = 200

@@ -1,9 +1,5 @@
 import Foundation
 
-public protocol MemorySnapshotProviding: Sendable {
-    func list() async throws -> MemorySnapshot
-}
-
 public enum MemoryServiceError: Error, LocalizedError, Equatable {
     case ambiguous, confirmationRequired
     public var errorDescription: String? {
