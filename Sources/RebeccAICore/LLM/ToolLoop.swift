@@ -17,6 +17,7 @@ extension ToolRunner: ToolInvoking {}
 public enum ToolLoopError: Error, LocalizedError, Sendable {
     case tooManyRounds, tooManyCalls, repeatedCall, invalidModelReply
     case declined, repeatedFailure(String), unverifiedTarget, disallowedTool(String), repeatedDialogueExample
+    case missingParent(String, creationAuthorized: Bool)
     public var errorDescription: String? {
         switch self {
         case .tooManyRounds, .tooManyCalls, .repeatedCall: "Модель превысила ограничение вызовов функций. Некоторые действия могли уже выполниться; проверьте журнал перед повтором."
@@ -26,6 +27,10 @@ public enum ToolLoopError: Error, LocalizedError, Sendable {
         case .repeatedFailure(let name): "Функция \(name) повторно завершилась ошибкой. Выполнение остановлено; проверьте журнал: предыдущие действия могли уже выполниться."
         case .invalidModelReply: "Модель вернула пустой или некорректный ответ."
         case .repeatedDialogueExample: "Не удалось сформулировать ответ без повторения примера. Попробуй ещё раз."
+        case .missingParent(let path, let authorized):
+            authorized
+                ? "Родительская папка отсутствует; её создание разрешено запросом: \(path)."
+                : "Родительская папка отсутствует. Создание не подтверждено текущим запросом; уточните путь."
         }
     }
 }
@@ -35,15 +40,32 @@ private struct ShellExitError: Error, LocalizedError {
     var errorDescription: String? { "Команда завершилась с кодом \(code). Она могла частично выполниться; проверь журнал." }
 }
 
+public enum ToolTaskStatus: String, Sendable {
+    case answered, needsClarification, partial, failed
+}
+
 public struct ToolLoopResult: Sendable {
     public let reply: String
     public let turn: [OllamaMessage]
     /// Number of recovery requests used for this user turn (0 or 1).
     public let recoveries: Int
-    public init(reply: String, turn: [OllamaMessage], recoveries: Int = 0) {
+    /// A typed continuation for a missing path or a pending candidate choice.
+    public let pending: ToolTaskState?
+    /// Effects confirmed by actual tool results in this turn.
+    public let completed: [String]
+    /// Typed request targets that were not confirmed.
+    public let remaining: [String]
+    public let status: ToolTaskStatus
+    public init(reply: String, turn: [OllamaMessage], recoveries: Int = 0,
+                pending: ToolTaskState? = nil, completed: [String] = [],
+                remaining: [String] = [], status: ToolTaskStatus = .answered) {
         self.reply = reply
         self.turn = turn
         self.recoveries = recoveries
+        self.pending = pending
+        self.completed = completed
+        self.remaining = remaining
+        self.status = status
     }
 }
 
@@ -70,17 +92,22 @@ public struct PartialChoiceError: Error, LocalizedError, Sendable {
 
 public struct PartialExecutionError: Error, LocalizedError, Sendable {
     public let completed: [String]
+    public let remaining: [String]
+    public let task: ToolTaskState?
     public let reason: String
     public let cancelled: Bool
-    public init(completed: [String], reason: String, cancelled: Bool = false) {
-        self.completed = completed; self.reason = reason; self.cancelled = cancelled
+    public init(completed: [String], remaining: [String] = [], task: ToolTaskState? = nil,
+                reason: String, cancelled: Bool = false) {
+        self.completed = completed; self.remaining = remaining; self.task = task
+        self.reason = reason; self.cancelled = cancelled
     }
     public var errorDescription: String? {
         let status = completed.isEmpty ? "" : "Выполнено: \(completed.joined(separator: "; ")). "
+        let left = remaining.isEmpty ? "" : "Осталось: \(remaining.joined(separator: "; ")). "
         if cancelled {
-            return "Запрос остановлен. \(status)Остальные шаги не подтверждены. \(reason)"
+            return "Запрос остановлен. \(status)\(left)Остальные шаги не подтверждены. \(reason)"
         }
-        return "\(status)Остальные шаги не подтверждены. \(reason) Не повторяй запись без проверки."
+        return "\(status)\(left)Остальные шаги не подтверждены. \(reason) Не повторяй запись без проверки."
     }
 }
 
@@ -89,11 +116,16 @@ public struct ToolLoop: Sendable {
     private let runner: any ToolInvoking
     private let registry: ToolRegistry
     private let plan: @Sendable (String) -> Set<String>
+    private let selectionMode: ToolSelectionMode
     public init(model: any OllamaChatting, runner: any ToolInvoking, registry: ToolRegistry = .builtins,
-                plan: (@Sendable (String) -> Set<String>)? = nil) {
+                plan: (@Sendable (String) -> Set<String>)? = nil,
+                selectionMode: ToolSelectionMode? = nil) {
         self.model = model; self.runner = runner
         self.registry = registry
         self.plan = plan ?? { ToolPlan.names(for: $0, registry: registry) }
+        // Production uses the measured group selector. A and legacy remain
+        // explicit test modes; there is no UI switch.
+        self.selectionMode = selectionMode ?? (plan == nil ? .groups : .legacy)
     }
     private static func attachmentNotice(_ attachments: [ChatAttachment]) -> String {
         guard !attachments.isEmpty else { return "" }
@@ -161,6 +193,142 @@ public struct ToolLoop: Sendable {
             return ("system_stats", [:])
         }
         return nil
+    }
+
+    /// A reply to a path question must be a single path, optionally quoted.
+    /// It cannot contain a new action or an injected instruction.
+    private static func pathReply(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 4096,
+              !trimmed.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
+              !trimmed.contains("\n"), !trimmed.contains("\r") else { return nil }
+        let quoted = trimmed.count >= 2 && (trimmed.first == "\"" || trimmed.first == "«" || trimmed.first == "“")
+            && (trimmed.last == "\"" || trimmed.last == "»" || trimmed.last == "”")
+        let candidate = quoted ? String(trimmed.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces) : trimmed
+        guard candidate.hasPrefix("/") || candidate.hasPrefix("~/") else { return nil }
+        guard candidate.count <= 4096 else { return nil }
+        return candidate
+    }
+
+    private static func isAuthorizationDenial(_ error: ToolRunnerError) -> Bool {
+        switch error {
+        case .unrequestedEffect: return true
+        default: return false
+        }
+    }
+
+    private static func blockedReply(name: String, completed: [String], truncated: Bool) -> String {
+        var parts = ["Действие \(name) не разрешено текущим запросом; оно не выполнено."]
+        if !completed.isEmpty { parts.append("Уже сделано: " + completed.joined(separator: "; ") + ".") }
+        if truncated { parts.append("Вывод инструмента сокращён.") }
+        return parts.joined(separator: "\n")
+    }
+
+    private static func openingRefersToCompletedWrite(_ text: String) -> Bool {
+        guard let range = CommandVerb.openingRanges(in: text).last else { return false }
+        let subject = (text as NSString).substring(from: range.upperBound)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        let value = subject.lowercased()
+        return ["его", "её", "ее", "этот файл", "эту заметку", "этот документ",
+                "файл", "документ", "заметку", "созданный файл"].contains(value)
+    }
+
+    private static func operationSignature(_ name: String, _ arguments: [String: ToolValue]) -> String {
+        var normalized = arguments
+        if name == "write_text" { normalized.removeValue(forKey: "version") }
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        let data = (try? encoder.encode(ToolValue.object(normalized))) ?? Data()
+        return name + ":" + String(decoding: data, as: UTF8.self)
+    }
+
+    private static func explicitOccurrences(_ text: String) -> Int {
+        let masked = ToolAuthorization.maskQuotes(text).lowercased()
+        if let range = masked.range(of: #"(\d+)\s*(?:раз|раза)"#, options: .regularExpression) {
+            let digits = masked[range].prefix(while: \.isNumber)
+            if let value = Int(digits), value > 0 { return value }
+        }
+        for (word, value) in [("дважды", 2), ("трижды", 3), ("четырежды", 4)] where masked.contains(word) {
+            return value
+        }
+        return 1
+    }
+
+    private static func continuationTask(text: String, effectiveTask: ToolTaskState?,
+                                         authority: UserToolAuthority, completed: [String],
+                                         remaining: [String], operations: [TaskOperation],
+                                         pending: ToolTaskState.Pending? = nil) -> ToolTaskState {
+        ToolTaskState(originalText: effectiveTask?.originalText ?? text,
+                      effects: authority.request.effects.union(authority.inheritedEffects),
+                      filePaths: authority.filePaths, directoryPaths: authority.directoryPaths,
+                      urls: authority.urls, completed: completed, remaining: remaining,
+                      operations: operations, pending: pending)
+    }
+
+    private static func outcomeStatus(route: RequestIntent, completed: [String], remaining: [String],
+                                      unresolved: [String: String], diagnostics: [String: String]) -> ToolTaskStatus {
+        if !remaining.isEmpty || (!completed.isEmpty && !unresolved.isEmpty) {
+            if !completed.isEmpty { return .partial }
+            return route == .unclear || route == .question ? .needsClarification : .failed
+        }
+        if !completed.isEmpty { return .answered }
+        if !unresolved.isEmpty || !diagnostics.isEmpty { return .failed }
+        switch route {
+        case .conversation, .question: return .answered
+        case .unclear: return .needsClarification
+        case .action: return .failed
+        }
+    }
+
+    private static func openedAfterWrite(_ file: String, completed: [String]) -> Bool {
+        completed.contains { $0.hasPrefix("write_text — \(file)") || $0.hasPrefix("write_txt — \(file)") }
+    }
+
+    private static func remainingTargets(_ authority: UserToolAuthority, completed: [String]) -> [String] {
+        func done(_ prefix: String, _ target: String) -> Bool {
+            completed.contains { $0 == "\(prefix) — \(target)" }
+        }
+        var remaining: [String] = []
+        for directory in authority.directoryPaths.sorted() where authority.allows(.directoryWrite) {
+            if !done("create_directory", directory) { remaining.append("create_directory — \(directory)") }
+        }
+        let masked = ToolAuthorization.maskQuotes(authority.fullText).lowercased()
+        for file in authority.filePaths.sorted() {
+            if authority.allows(.fileWrite), !done("write_text", file), !done("write_txt", file) {
+                remaining.append("write_text — \(file)")
+            }
+            let openedByRequest = masked.contains(file.lowercased()) || openedAfterWrite(file, completed: completed)
+            if authority.allows(.openFile), openedByRequest, !done("open_file", file) {
+                remaining.append("open_file — \(file)")
+            }
+            if authority.allows(.reveal), CommandVerb.containsPresentation(masked),
+               !CommandVerb.containsOpening(masked), !done("reveal_in_finder", file) {
+                remaining.append("reveal_in_finder — \(file)")
+            }
+        }
+        for url in authority.urls.sorted() where authority.allows(.openURL) {
+            if !done("open_url", url) && !done("open_site", url) { remaining.append("open_url — \(url)") }
+        }
+        return remaining
+    }
+
+    private static func openingRefersToDailyNote(_ text: String) -> Bool {
+        guard let range = CommandVerb.openingRanges(in: ToolAuthorization.maskQuotes(text)).last else { return false }
+        let subject = (text as NSString).substring(from: range.upperBound)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        return subject.isEmpty || ["её", "ее", "заметку", "daily", "дневник", "сегодняшнюю заметку"].contains(subject.lowercased())
+    }
+
+    private static func hasConditionalClause(_ text: String) -> Bool {
+        let masked = ToolAuthorization.maskQuotes(text).lowercased()
+        return ["если", "при условии", "только если", "в случае"].contains { masked.contains($0) }
+    }
+
+    private static func paths(from value: ToolValue) -> [String] {
+        guard case let .object(fields) = value, case let .array(values)? = fields["paths"] else { return [] }
+        return values.compactMap { item in
+            guard case let .string(path) = item, path.hasPrefix("/") else { return nil }
+            return path
+        }
     }
 
     private func formatLocalSystem(name: String, value: ToolValue) -> String {
@@ -273,7 +441,7 @@ public struct ToolLoop: Sendable {
 
     public func run(text: String, history: ConversationHistory, settings: ModelSettings,
                     context: ToolContext, speechStyle: String? = nil, identity: String? = nil, userName: String? = nil,
-                    intent: RequestIntent? = nil, conversationGuidance: String? = nil,
+                    intent: RequestIntent? = nil, task: ToolTaskState? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
                     attachments: [ChatAttachment] = [],
                     thinkingOverride: ThinkingMode? = nil,
@@ -285,13 +453,128 @@ public struct ToolLoop: Sendable {
                     onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
         let userMessage = try AttachmentComposer.userMessage(text: text, attachments: attachments)
-        let route = RequestIntent.classify(text, selection: intent)
-        var planned = plan(text)
-        let howTo = CommandVerb.isHowTo(text)
-        if howTo { planned.removeAll() }
-        if route == .question {
-            planned = planned.filter { registry.tools[$0]?.definition.risk == .read }
+        let replyContext = UserRequestContext(text: text)
+        let modelToolNames = Set(registry.tools.values.filter { $0.definition.modelVisible }.map(\.definition.name))
+        var effectiveTask: ToolTaskState?
+        var selectedPath: String?
+        var clarifiedPath: String?
+        var clarifiedIsDirectory = false
+
+        if let task, intent == nil || intent == .action {
+            switch task.pending {
+            case .path(let kind):
+                if let path = Self.pathReply(text), CommandVerb.actionRanges(in: text).isEmpty {
+                    effectiveTask = task
+                    clarifiedPath = path
+                    clarifiedIsDirectory = kind == .directory
+                }
+            case .fileChoice(let paths):
+                switch ChoiceReply.parse(text, count: paths.count) {
+                case .selected(let index): selectedPath = paths[index]
+                case .cancel:
+                    let reply = "Выбор отменён."
+                    return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                          completed: task.completed)
+                case .unrelated: break
+                }
+            case .memoryChoice, .none:
+                // A task can continue after a partial failure without a new
+                // pending question. The caller supplies what was confirmed.
+                if task.pending == nil, !task.completed.isEmpty { effectiveTask = task }
+            }
         }
+        if selectedPath == nil,
+           let listed = HistoryReferences.lastListedPaths(in: history)
+            ?? HistoryReferences.lastAssistantListedPaths(in: history),
+           CommandVerb.containsOpening(text), text.lowercased().contains("файл"),
+           let index = ChoiceReply.reference(in: text, count: listed.count) {
+            selectedPath = listed[index]
+        }
+
+        var requestContext = context.authorizingUserRequest(text, selection: intent)
+        if let effectiveTask {
+            if let clarifiedPath {
+                requestContext = context.authorizingUserRequest(text, task: effectiveTask,
+                                                                clarifiedPath: clarifiedPath,
+                                                                isDirectory: clarifiedIsDirectory)
+            } else {
+                requestContext = context.authorizingUserRequest(text, task: effectiveTask, reply: replyContext)
+            }
+        } else if selectedPath == nil {
+            let lower = text.lowercased()
+            let referenceToFile = ["её", "ее", "его", "это", "этот файл", "эту заметку"].contains { lower.contains($0) }
+            if CommandVerb.containsOpening(text), referenceToFile,
+               let path = HistoryReferences.lastReadPath(in: history)
+                ?? HistoryReferences.lastAssistantPath(in: history) {
+                requestContext = context.authorizingUserRequest(text, selection: intent, referencedFile: path)
+            } else if CommandVerb.containsOpening(text),
+                      ["тот же", "ту же", "этот же", "та же"].contains(where: { lower.contains($0) }),
+                      let url = HistoryReferences.lastUserURL(in: history) {
+                requestContext = context.authorizingUserRequest(text, referencedURL: url)
+            } else if CommandVerb.startsWriting(text),
+                      ["туда", "в неё", "в нее", "в него", "в этот файл"].contains(where: { lower.contains($0) }),
+                      let path = HistoryReferences.lastReadPath(in: history)
+                        ?? HistoryReferences.lastFileTarget(in: history)
+                        ?? HistoryReferences.lastAssistantPath(in: history) {
+                requestContext = context.authorizingUserRequest(text, selection: intent, referencedFile: path)
+            }
+        }
+        let context = requestContext
+        let authority = context.userAuthority ?? UserToolAuthority(text: text, selection: intent)
+
+        if let selectedPath {
+            let choiceContext = task.map {
+                context.authorizingUserRequest(text, task: $0, clarifiedPath: selectedPath, isDirectory: false)
+            } ?? context.authorizingUserRequest(text, selection: intent, referencedFile: selectedPath)
+            _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(selectedPath)],
+                                        source: .llm, context: choiceContext)
+            let reply = "Открыт выбранный файл: \(selectedPath)."
+            var completed = effectiveTask?.completed ?? []
+            completed.append("open_file — \(selectedPath)")
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                  completed: completed)
+        }
+        if let url = context.userAuthority?.referencedURL,
+           CommandVerb.containsOpening(text), CommandVerb.actionRanges(in: text).count <= 1 {
+            _ = try await runner.invoke(name: "open_url", arguments: ["url": .string(url)],
+                                        source: .llm, context: context)
+            let reply = "Сайт открыт: \(url)."
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                  completed: ["open_url — \(url)"])
+        }
+
+        let hasReference = context.userAuthority?.referencedFile != nil || context.userAuthority?.referencedURL != nil
+        let route: RequestIntent
+        if effectiveTask != nil || hasReference { route = .action } else { route = RequestIntent.classify(text, selection: intent) }
+        let howTo = CommandVerb.isHowTo(text)
+        let selectionText = effectiveTask?.originalText ?? text
+        let legacyPlan = plan(selectionText)
+        var planned: Set<String>
+        if selectionMode == .legacy, effectiveTask != nil || hasReference {
+            planned = ToolSelector.names(mode: .legacy, registry: registry, context: context,
+                                         route: route, text: selectionText, legacyPlan: legacyPlan)
+        } else if let effectiveTask {
+            // A continuation needs the tools of the original task, not every
+            // tool in the registry. The full set is for a normal action turn.
+            planned = ToolSelector.taskNames(registry: registry, context: context,
+                                             effects: effectiveTask.effects.union(authority.inheritedEffects))
+        } else if hasReference {
+            planned = ToolSelector.taskNames(registry: registry, context: context,
+                                             effects: authority.request.effects.union(authority.inheritedEffects))
+        } else {
+            planned = ToolSelector.names(mode: selectionMode, registry: registry, context: context,
+                                         route: route, text: selectionText, legacyPlan: legacyPlan)
+        }
+        if hasReference {
+            if context.userAuthority?.referencedURL != nil {
+                planned.formUnion(["open_url", "open_site"].filter { modelToolNames.contains($0) })
+            }
+            if context.userAuthority?.referencedFile != nil {
+                planned.formUnion(["open_file", "reveal_in_finder", "read_text", "write_text", "write_txt"]
+                    .filter { modelToolNames.contains($0) })
+            }
+        }
+        if howTo { planned.removeAll() }
         let chatRoute = route == .conversation || (route == .question && (howTo || planned.isEmpty))
         let budget = ModelBudget.resolve(settings: settings, capabilities: settings.capabilities)
         var profileSettings = settings
@@ -304,7 +587,7 @@ public struct ToolLoop: Sendable {
                                             capabilities: settings.capabilities)
         profileSettings.think = thinking.enabled
         if let onThinking { await onThinking(thinking) }
-        if route == .unclear { throw IntentChoiceRequired() }
+        if route == .unclear && CommandVerb.containsAmbiguousAction(text) { throw IntentChoiceRequired() }
         if chatRoute {
             let current = [userMessage]
             let personaForRequest = personaEnabled && attachments.isEmpty
@@ -371,7 +654,8 @@ public struct ToolLoop: Sendable {
             return ToolLoopResult(reply: reply, turn: current + [answer.withoutThinking()],
                                   recoveries: recoveryUsed ? 1 : 0)
         }
-        if planned.contains("run_shell"), let command = CommandVerb.explicitShellCommand(text) {
+        if planned.contains("run_shell"), CommandVerb.actionRanges(in: text).count <= 1,
+           let command = CommandVerb.explicitShellCommand(text) {
             let explanation = "Явная команда из запроса пользователя."
             let origins = UntrustedContentPolicy.origins(in: history.turns.flatMap { $0 }, registry: registry)
             let value: ToolValue
@@ -404,36 +688,82 @@ public struct ToolLoop: Sendable {
            let root = try? FileTarget.resolve(settings.vaultPath, allowDirectory: true) {
             trustedWritePaths.append(URL(fileURLWithPath: root.resolvedPath).appendingPathComponent(dailyPath).path)
         }
-        let writeScope = WriteScope.from(userText: text, additionalFilePaths: trustedWritePaths)
-        if CommandVerb.startsWriting(text), DailyTarget.isSimpleDailyCreation(text),
-           planned.contains("daily_note") {
-            let open = CommandVerb.containsOpening(text)
-            let value: ToolValue
+        let baseScope = WriteScope.from(userText: text, additionalFilePaths: trustedWritePaths)
+        let writeScope = WriteScope(filePaths: baseScope.filePaths.union(authority.filePaths),
+                                    directoryPaths: baseScope.directoryPaths.union(authority.directoryPaths),
+                                    directoryFileRoots: baseScope.directoryFileRoots)
+        let pathToolPlanned = ["write_text", "write_txt", "create_directory", "daily_note"].contains { planned.contains($0) }
+        let mentionsFileTarget = text.range(of: #"(?i)(?:файл|папк|каталог|директори|\.md|\.txt)"#,
+                                            options: .regularExpression) != nil
+        if effectiveTask == nil, pathToolPlanned, mentionsFileTarget,
+           authority.allows(.fileWrite) || authority.allows(.directoryWrite),
+           authority.filePaths.isEmpty, authority.directoryPaths.isEmpty,
+           !DailyTarget.isDailyRequest(text) {
+            let kind: ToolWriteTarget = authority.allows(.directoryWrite) && !authority.allows(.fileWrite) ? .directory : .file
+            let effects = authority.request.effects.union(authority.inheritedEffects)
+            let pending = ToolTaskState(originalText: text, effects: effects,
+                                        pending: .path(kind))
+            let question = kind == .directory ? "Укажи полный путь для новой папки?" : "Укажи полный путь для файла?"
+            return ToolLoopResult(reply: question, turn: [userMessage, OllamaMessage(role: "assistant", content: question)],
+                                  pending: pending, status: .needsClarification)
+        }
+        if planned.contains("create_directory"), authority.allows(.directoryWrite),
+           !authority.allows(.fileWrite), authority.directoryPaths.count == 1,
+           !Self.hasConditionalClause(text),
+           CommandVerb.actionRanges(in: ToolAuthorization.maskQuotes(text)).count <= 1,
+           let directory = authority.directoryPaths.first,
+           !FileManager.default.fileExists(atPath: directory) {
             do {
-                value = try await runner.invoke(
-                    name: "daily_note",
-                    arguments: ["text": .string(""), "open": .boolean(open)],
-                    source: .llm, context: context)
+                _ = try await runner.invoke(name: "create_directory", arguments: ["path": .string(directory)],
+                                            source: .llm, context: context.withWriteScope(writeScope))
+                let reply = "Создана папка: \(directory)."
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                      completed: ["create_directory — \(directory)"])
             } catch {
-                let honest = "Не удалось создать daily-заметку: \(error.localizedDescription)"
-                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
+                let reply = "Не удалось создать папку: \(error.localizedDescription)"
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
             }
-            let message: String
-            if case let .object(fields) = value, case let .string(text)? = fields["message"] {
-                message = text
-            } else {
-                message = "Готово."
-            }
-            return ToolLoopResult(reply: message, turn: [userMessage, OllamaMessage(role: "assistant", content: message)])
         }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
         var attemptedSemanticSuggestion = false
         let rememberChoiceSubject = CommandVerb.openingSubjectAfterRememberChoice(input)
-        let subject = CommandVerb.actionRanges(in: input).count > 1 && rememberChoiceSubject == nil
+        let subject = (CommandVerb.actionRanges(in: input).count > 1 && rememberChoiceSubject == nil)
+            || context.userAuthority?.referencedFile != nil
+            || context.userAuthority?.referencedURL != nil
             ? nil : (CommandVerb.openingSubject(input) ?? rememberChoiceSubject)
         let openTarget = subject.map {
             OpenTargetParser.parse($0, aliases: context.siteAliases, siteNouns: siteNouns)
+        }
+
+        if case .file(let name)? = openTarget, !name.hasPrefix("/"), !name.hasPrefix("~/"),
+           planned.contains("find_files"), !name.isEmpty {
+            let found = try await runner.invoke(name: "find_files", arguments: ["query": .string(name)],
+                                                source: .llm, context: context)
+            let paths = Self.paths(from: found)
+            if paths.isEmpty {
+                let reply = "Не нашла файл «\(name)». Уточни полный путь?"
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
+            }
+            if paths.count == 1 {
+                let path = paths[0]
+                let openContext = context.authorizingUserRequest(text, selection: intent, referencedFile: path)
+                _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(path)],
+                                            source: .llm, context: openContext)
+                let reply = "Документ открыт: \(path)."
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                      completed: ["open_file — \(path)"])
+            }
+            let inheritedCompleted = effectiveTask?.completed ?? []
+            let pending = Self.continuationTask(
+                text: text, effectiveTask: effectiveTask, authority: authority,
+                completed: inheritedCompleted,
+                remaining: Self.remainingTargets(authority, completed: inheritedCompleted),
+                operations: effectiveTask?.operations ?? [], pending: .fileChoice(paths: paths))
+            let list = paths.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+            let reply = "Нашла несколько файлов. Какой открыть?\n\(list)"
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                  pending: pending, status: .needsClarification)
         }
 
         if case .file(let path)? = openTarget, OpenTargetParser.isFileLike(path),
@@ -538,47 +868,106 @@ public struct ToolLoop: Sendable {
         var turn = [userMessage]
         var counts: [String: Int] = [:]
         var completedEffects: Set<String> = []
+        var operations: [TaskOperation] = effectiveTask?.operations ?? []
         var resumedAfterSelection = false
         var callCount = 0
         var failures: [String: Int] = [:]
+        var blocked: [String: String] = [:]
         var unresolved: [String: String] = [:]
         var diagnostics: [String: String] = [:]
         var applicationLookup: (name: String, names: [String], incomplete: Bool)?
-        var writtenPaths: [String] = []
+        var writtenPaths: [String] = (effectiveTask?.completed ?? []).compactMap { entry in
+            for prefix in ["write_text — ", "write_txt — "] where entry.hasPrefix(prefix) {
+                return String(entry.dropFirst(prefix.count))
+            }
+            return nil
+        }
         var dailyNoteRelative: String?
         var dailyNoteOpened = false
-        var completed: [String] = []
+        var completed: [String] = effectiveTask?.completed ?? []
         var notes: [String] = []
         var outputTruncated = false
-        var replanAttempts = 0
-        var expandedReadTools: Set<String> = []
+        var unavailableAttempts = 0
         var lastSystemResult: (name: String, value: ToolValue)?
         var attemptedForcedLookup = false
         var forcedLookupName: String?
         do {
         for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
-            let allowed = planned.union(expandedReadTools)
-            let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
+            let allowed = planned.filter { registry.tools[$0]?.definition.modelVisible == true }
+            let selectedRegistry = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) })
+            // A large schema set can otherwise evict the read/tool turn that a
+            // write needs for its version. Compact schemas keep every tool and
+            // parameter while preserving that evidence in the context budget.
+            let historyHasToolResult = history.turns.contains { turn in
+                turn.contains { $0.role == "tool" }
+            }
+            var schemas = selectedRegistry.ollamaSchemas(compact: historyHasToolResult && allowed.count > 8)
+            var extra = Self.attachmentNotice(attachments)
+            if let referenced = context.userAuthority?.referencedFile {
+                extra += "\nThe user refers to the previously read file \(referenced.debugDescription). Use this exact path; do not invent another one."
+            }
+            if let referenced = context.userAuthority?.referencedURL {
+                extra += "\nThe user refers to the previously requested URL \(referenced.debugDescription). Use this exact URL; do not invent another one."
+            }
+            if let effectiveTask {
+                extra += "\nContinue the earlier request only for its missing target; do not repeat completed effects. Earlier request: \(effectiveTask.originalText.debugDescription)."
+            }
+            if authority.request.desiredState, !authority.request.filePaths.isEmpty || !authority.request.directoryPaths.isEmpty {
+                extra += "\nThe user described a desired state with an explicit target. Treat it as an action request and use the matching tool; do not ask how to create or change it unless the target is ambiguous."
+            }
+            if authority.request.desiredState, let target = authority.request.filePaths.first,
+               !FileManager.default.fileExists(atPath: target) {
+                extra += "\nThe target file does not exist yet. Create it with write_text without a version; do not ask to read a missing file first."
+            }
+            if route == .question && (allowed.contains("system_stats") || allowed.contains("top_processes")) {
+                extra += "\nThis question is about the local Mac, not a remote device. Use the available local read function and do not ask which device or system; in this context «память» means RAM, not saved memory."
+            }
+            if let forcedLookupName {
+                extra += "\nfind_apps was already called for \(forcedLookupName.debugDescription). Use that result; do not call find_apps again for this request."
+            }
+            if allowed.contains("daily_note") {
+                extra += "\nFor today's Obsidian daily note use daily_note. It resolves the local calendar date, vault and daily folder. Do not compute the path and do not read the note before creating it. Set open=true to open it after creation."
+            }
+            if let dailyPath, allowed.contains("obsidian_open") {
+                extra += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
+            }
             var system = ConversationPrompt.actionFallback(speechStyle: personaEnabled ? speechStyle : nil,
                                                            identity: personaEnabled ? identity : nil,
                                                            userName: userName,
                                                            obsidian: usesVault ? context.obsidian : nil,
                                                            availableTools: allowed,
-                                                           guidance: personaEnabled ? conversationGuidance : nil)
-            system += Self.attachmentNotice(attachments)
-            if let forcedLookupName {
-                system += "\nfind_apps was already called for \(forcedLookupName.debugDescription). Use that result; do not call find_apps again for this request."
-            }
-            if allowed.contains("daily_note") {
-                system += "\nFor today's Obsidian daily note use daily_note. It resolves the local calendar date, vault and daily folder. Do not compute the path and do not read the note before creating it. Set open=true to open it after creation."
-            }
-            if let dailyPath, allowed.contains("obsidian_open") {
-                system += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
-            }
-            let messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                                                           guidance: personaEnabled ? conversationGuidance : nil,
+                                                           requiresAction: route != .unclear) + extra
+            let messages: [OllamaMessage]
+            do {
+                messages = try history.requestMessages(system: system, current: turn, tools: schemas,
                                                        contextTokens: profileSettings.contextTokens,
                                                        numPredict: profileSettings.numPredict)
+            } catch ConversationError.requestBudget {
+                // Keep every tool and parameter, but drop long field
+                // descriptions when the full schemas alone do not fit.
+                schemas = selectedRegistry.ollamaSchemas(compact: true)
+                do {
+                    messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                                                           contextTokens: profileSettings.contextTokens,
+                                                           numPredict: profileSettings.numPredict)
+                } catch ConversationError.requestBudget {
+                    // The full prose rules plus schemas still do not fit. Keep
+                    // the persona and safety contract, but rely on the schemas
+                    // for per-tool instructions.
+                    system = ConversationPrompt.compactActionFallback(
+                        speechStyle: personaEnabled ? speechStyle : nil,
+                        identity: personaEnabled ? identity : nil,
+                        userName: userName,
+                        obsidian: usesVault ? context.obsidian : nil,
+                        availableTools: allowed,
+                        requiresAction: route != .unclear) + extra
+                    messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                                                           contextTokens: profileSettings.contextTokens,
+                                                           numPredict: profileSettings.numPredict)
+                }
+            }
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: schemas) { await onEstimate?(estimate) }
             let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)
             var reply: OllamaMessage
@@ -610,7 +999,31 @@ public struct ToolLoop: Sendable {
             if let telemetry = reply.telemetry { await onTelemetry?(telemetry) }
             try Task.checkCancellation()
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }
-            let calls = retriedForFinal ? [] : (reply.toolCalls ?? [])
+            var calls = retriedForFinal ? [] : (reply.toolCalls ?? [])
+            if calls.isEmpty, !retriedForFinal {
+                switch RawToolCallParser.parse(reply.content, registry: registry) {
+                case .call(let raw):
+                    calls = [raw]
+                case .invalid:
+                    let prefix = completed.isEmpty
+                        ? ""
+                        : "Уже выполнено: " + completed.joined(separator: "; ") + ". "
+                    let answer = prefix + "Модель вернула вызов инструмента в текстовом виде; он не исполнен. Повтори вызов через tool_calls или ответь без действия."
+                    let remaining = Self.remainingTargets(authority, completed: completed)
+                    let status = Self.outcomeStatus(route: route, completed: completed,
+                                                    remaining: remaining,
+                                                    unresolved: unresolved, diagnostics: diagnostics)
+                    let pending = (status == .partial || !remaining.isEmpty)
+                        ? Self.continuationTask(text: text, effectiveTask: effectiveTask, authority: authority,
+                                                completed: completed, remaining: remaining, operations: operations)
+                        : nil
+                    turn.append(OllamaMessage(role: "assistant", content: answer))
+                    return ToolLoopResult(reply: answer, turn: turn, pending: pending,
+                                          completed: completed, remaining: remaining, status: status)
+                case .none:
+                    break
+                }
+            }
             if calls.isEmpty {
                 let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if turn.count == 1, let subject = CommandVerb.openingSubject(input),
@@ -657,10 +1070,12 @@ public struct ToolLoop: Sendable {
                                                actionRoute: route == .action)
                         turn.append(OllamaMessage(role: "assistant", content: answer))
                         return ToolLoopResult(reply: answer, turn: turn,
-                                              recoveries: retriedForFinal ? 1 : 0)
+                                              recoveries: retriedForFinal ? 1 : 0,
+                                              completed: completed)
                     }
                     if retriedForFinal, !completed.isEmpty {
                         throw PartialExecutionError(completed: completed,
+                                                    remaining: Self.remainingTargets(authority, completed: completed),
                                                     reason: "Модель вернула размышления без финального ответа.")
                     }
                     throw ToolLoopError.invalidModelReply
@@ -681,7 +1096,8 @@ public struct ToolLoop: Sendable {
                     }
                 }
                 if let dailyNoteRelative, !dailyNoteOpened,
-                   CommandVerb.containsOpening(text), allowed.contains("obsidian_open") {
+                   CommandVerb.containsOpening(text), allowed.contains("obsidian_open"),
+                   Self.openingRefersToDailyNote(text) {
                     _ = try await runner.invoke(name: "obsidian_open",
                                                 arguments: ["file": .string(dailyNoteRelative)],
                                                 source: .llm, context: context)
@@ -696,71 +1112,117 @@ public struct ToolLoop: Sendable {
                                        unresolved: unresolved, diagnostics: diagnostics,
                                        outputTruncated: outputTruncated,
                                        actionRoute: route == .action)
+                let remaining = Self.remainingTargets(authority, completed: completed)
+                let status = Self.outcomeStatus(route: route, completed: completed, remaining: remaining,
+                                                unresolved: unresolved, diagnostics: diagnostics)
+                let pending = (status == .partial || !remaining.isEmpty)
+                    ? Self.continuationTask(text: text, effectiveTask: effectiveTask, authority: authority,
+                                            completed: completed, remaining: remaining, operations: operations)
+                    : nil
                 turn.append(OllamaMessage(role: "assistant", content: honest))
                 return ToolLoopResult(reply: honest, turn: turn,
-                                      recoveries: retriedForFinal ? 1 : 0)
+                                      recoveries: retriedForFinal ? 1 : 0,
+                                      pending: pending, completed: completed,
+                                      remaining: remaining, status: status)
             }
             guard callCount + calls.count <= AgentLimits.maxToolCalls else { throw ToolLoopError.tooManyCalls }
             turn.append(reply.withoutThinking())
             for call in calls {
                 try Task.checkCancellation()
-                guard allowed.contains(call.function.name), registry.tools[call.function.name] != nil else {
-                    replanAttempts += 1
-                    guard replanAttempts <= 1 else { throw ToolLoopError.disallowedTool(call.function.name) }
-                    let definition = registry.tools[call.function.name]?.definition
-                    let readOnlyExpansion = route != .conversation && definition?.risk == .read
-                    if readOnlyExpansion { expandedReadTools.insert(call.function.name) }
-                    let message = readOnlyExpansion
-                        ? "Функция \(call.function.name) добавлена как read-only в рамках текущего запроса. Повтори вызов без расширения прав."
-                        : "Функция \(call.function.name) не разрешена текущим запросом. Выбери другую доступную функцию или ответь без неё."
-                    if !readOnlyExpansion, let risk = definition?.risk, risk != .read {
-                        unresolved["disallowed:\(call.function.name)"] = message
-                    }
+                // Schema selection is a presentation optimization. Registered
+                // calls still pass the same Runner authorization even if the
+                // model did not receive their schema in this request.
+                guard registry.tools[call.function.name] != nil else {
+                    unavailableAttempts += 1
+                    guard unavailableAttempts <= 1 else { throw ToolRunnerError.unknownTool }
                     let failure: ToolValue = .object([
-                        "error": .boolean(true),
-                        "code": .string(readOnlyExpansion ? "read_tool_added" : "tool_unavailable"),
-                        "message": .string(message),
-                        "next": .string("Не вызывай write или shell вне исходного плана.")
+                        "error": .boolean(true), "code": .string("tool_unavailable"),
+                        "message": .string("Функция не зарегистрирована. Выбери доступную функцию или ответь без неё.")
                     ])
                     let encoded = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
-                    let bounded = AgentLimits.boundToolOutput(encoded)
-                    if bounded != encoded { outputTruncated = true }
-                    turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name, toolCallID: call.id))
+                    turn.append(OllamaMessage(role: "tool", content: AgentLimits.boundToolOutput(encoded),
+                                              toolName: call.function.name, toolCallID: call.id))
                     continue
-                }
-                if call.function.name == "run_shell", !origins.isEmpty {
-                    guard case let .string(command)? = call.function.arguments["command"],
-                          !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                          text.contains(command) else { throw ToolLoopError.disallowedTool(call.function.name) }
                 }
                 let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                 let data = try encoder.encode(ToolValue.object(call.function.arguments))
                 let identity = call.function.name + ":" + String(decoding: data, as: UTF8.self)
-                if resumedAfterSelection && completedEffects.contains(identity) {
-                    turn.append(OllamaMessage(role: "tool", content: "Действие уже выполнено; повтор заблокирован.", toolName: call.function.name, toolCallID: call.id))
-                    continue
-                }
+                let isAppend = call.function.name == "write_text"
+                    && call.function.arguments["append"] == .boolean(true)
+                let isEffect = registry.tools[call.function.name]?.definition.risk != .read
                 let target = ["path", "file", "name", "url"].compactMap { key -> String? in
                     guard case let .string(value)? = call.function.arguments[key] else { return nil }
                     return value
                 }.first ?? ""
                 let failureKey = call.function.name + ":" + target
+                let signature = Self.operationSignature(call.function.name, call.function.arguments)
+                var operationIndex: Int?
+                if isEffect {
+                    let requested = Self.explicitOccurrences(authority.fullText)
+                    let confirmed = operations.filter { $0.signature == signature && $0.state == .confirmed }.count
+                    if confirmed >= requested {
+                        let message = "Это действие уже выполнено; повтор заблокирован. Если нужно повторить его ещё раз, уточните."
+                        diagnostics[failureKey] = message
+                        unresolved[failureKey] = message
+                        let failure: ToolValue = .object([
+                            "error": .boolean(true), "code": .string("duplicate_operation"),
+                            "message": .string(message),
+                            "next": .string("Не повторяй вызов; уточни у пользователя, нужно ли выполнить его ещё раз."),
+                        ])
+                        let encoded = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
+                        turn.append(OllamaMessage(role: "tool", content: AgentLimits.boundToolOutput(encoded),
+                                                  toolName: call.function.name, toolCallID: call.id))
+                        continue
+                    }
+                    if let index = operations.lastIndex(where: { $0.signature == signature && $0.state != .confirmed }) {
+                        operations[index].attempts += 1
+                        operationIndex = index
+                    } else {
+                        operations.append(TaskOperation(signature: signature, tool: call.function.name, target: target))
+                        operationIndex = operations.count - 1
+                    }
+                }
                 counts[identity, default: 0] += 1
                 guard counts[identity, default: 0] <= AgentLimits.maxIdenticalCalls else { throw ToolLoopError.repeatedCall }
                 callCount += 1
-                if call.function.name == "open_url" { throw ToolLoopError.unverifiedTarget }
-                if call.function.name == "open_site", case let .string(name)? = call.function.arguments["name"],
-                   !Self.userMentioned(name, in: text) { throw ToolLoopError.unverifiedTarget }
-                if call.function.name == "open_app_choice" { throw ToolLoopError.unverifiedTarget }
-                if call.function.name == "open_app" { throw ToolLoopError.unverifiedTarget }
                 var proposedApplication: ApplicationChoiceRequired?
+                if call.function.name == "open_file", case let .string(name)? = call.function.arguments["path"],
+                   !name.hasPrefix("/"), !name.hasPrefix("~/"), planned.contains("find_files") {
+                    let found = try await runner.invoke(name: "find_files", arguments: ["query": .string(name)],
+                                                        source: .llm, context: context)
+                    let paths = Self.paths(from: found)
+                    if paths.count == 1, let path = paths.first {
+                        var resolved = call.function.arguments
+                        resolved["path"] = .string(path)
+                        let resolvedContext = context.authorizingUserRequest(text, selection: .action, referencedFile: path)
+                            .withResultOrigins(origins).withWriteScope(writeScope)
+                        let value = try await runner.invoke(name: "open_file", arguments: resolved,
+                                                            source: .llm, context: resolvedContext)
+                        completed.append("open_file — \(path)")
+                        let output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+                        turn.append(OllamaMessage(role: "tool", content: AgentLimits.boundToolOutput(output),
+                                                  toolName: "open_file", toolCallID: call.id))
+                        continue
+                    } else if paths.count > 1 {
+                        let pendingEffects = authority.request.effects.union(authority.inheritedEffects)
+                        let pending = Self.continuationTask(
+                            text: text, effectiveTask: effectiveTask, authority: authority,
+                            completed: completed,
+                            remaining: Self.remainingTargets(authority, completed: completed),
+                            operations: operations, pending: .fileChoice(paths: paths))
+                        let list = paths.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+                        let question = "Нашла несколько файлов. Какой открыть?\n\(list)"
+                        turn.append(OllamaMessage(role: "assistant", content: question))
+                        return ToolLoopResult(reply: question, turn: turn,
+                                              pending: pending, completed: completed,
+                                              status: .needsClarification)
+                    }
+                }
                 if call.function.name == "open_app_named" {
                     guard case let .string(name)? = call.function.arguments["name"] else { throw ToolLoopError.unverifiedTarget }
                     let input = text.lowercased()
                     let subject = CommandVerb.openingSubject(input) ?? input
-                    let checkOnly = input.contains("установлен") || input.contains("проверь")
                     let explicitlyOpen = CommandVerb.containsOpening(input)
-                    if checkOnly && !explicitlyOpen { throw ToolLoopError.unverifiedTarget }
                     if !Self.userMentioned(name, in: text) && !ApplicationCatalog.equivalent(name, subject) {
                         guard explicitlyOpen, let applications = context.applicationTargets else { throw ToolLoopError.unverifiedTarget }
                         let proposals = await applications.findApplications(named: name)
@@ -797,18 +1259,33 @@ public struct ToolLoop: Sendable {
                                 arguments["path"] = .string(resolved)
                             }
                         }
-                        if let dailyPath, invokedName == "obsidian_open", case let .string(file)? = arguments["file"],
-                           file != dailyPath, !Self.userMentioned(file, in: text) {
-                            throw ToolLoopError.unverifiedTarget
-                        }
                         if ["read_text", "write_text", "write_txt", "create_directory", "open_file", "reveal_in_finder", "list_directory"].contains(invokedName),
                            case let .string(path)? = arguments["path"], !path.hasPrefix("/") {
                             arguments["path"] = .string(try VaultTarget.absolutePath(path, settings: settings))
                         }
                     }
+                    if invokedName == "open_file", case let .string(path)? = arguments["path"],
+                       writtenPaths.contains(path), Self.openingRefersToCompletedWrite(text) {
+                        // "Open it" after a confirmed write refers to that
+                        // exact completed target, not to a new permission.
+                        invocationContext = invocationContext.authorizingUserRequest(text, selection: .action, referencedFile: path)
+                    }
                     if ["write_text", "write_txt"].contains(invokedName),
-                       case let .string(path)? = arguments["path"], writtenPaths.contains(path) {
-                        throw ToolLoopError.repeatedCall
+                       case let .string(path)? = arguments["path"] {
+                        let parent = URL(fileURLWithPath: path).deletingLastPathComponent().standardizedFileURL.path
+                        var isDirectory: ObjCBool = false
+                        let exists = FileManager.default.fileExists(atPath: parent, isDirectory: &isDirectory)
+                        if !exists || !isDirectory.boolValue {
+                            // A missing parent is a dependent operation, not an
+                            // implicit permission to create it. The model must
+                            // issue create_directory through the normal path.
+                            let authorized = authority.allows(.directoryWrite)
+                                && authority.directoryPaths.contains(parent)
+                            throw ToolLoopError.missingParent(parent, creationAuthorized: authorized)
+                        }
+                        if writtenPaths.contains(path) && !isAppend {
+                            throw ToolLoopError.repeatedCall
+                        }
                     }
                     let value = try await runner.invoke(name: invokedName, arguments: arguments,
                                                         source: .llm, context: invocationContext)
@@ -817,6 +1294,7 @@ public struct ToolLoop: Sendable {
                     }
                     if registry.tools[invokedName]?.definition.risk != .read {
                         completedEffects.insert(identity)
+                        if let operationIndex { operations[operationIndex].state = .confirmed }
                         clearSupersededReadFailures(unresolved: &unresolved, diagnostics: &diagnostics)
                     }
                     if call.function.name == "run_shell", case let .object(fields) = value,
@@ -879,13 +1357,20 @@ public struct ToolLoop: Sendable {
                     unresolved.removeValue(forKey: failureKey)
                     output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
                 } catch is CancellationError { throw CancellationError() }
-                catch ToolRunnerError.denied { throw ToolLoopError.declined }
-                catch ToolRunnerError.timeout { throw ToolRunnerError.timeout }
+                catch ToolRunnerError.denied {
+                    if let operationIndex { operations[operationIndex].state = .failed }
+                    throw ToolLoopError.declined
+                }
+                catch ToolRunnerError.timeout {
+                    if let operationIndex { operations[operationIndex].state = .failed }
+                    throw ToolRunnerError.timeout
+                }
                 catch ToolLoopError.repeatedCall { throw ToolLoopError.repeatedCall }
                 catch let choice as ApplicationChoiceRequired {
                     guard let onChoice else { throw choice }
                     let result = try await onChoice(.application(choice), completed)
                     completedEffects.insert(identity)
+                    if let operationIndex { operations[operationIndex].state = .confirmed }
                     resumedAfterSelection = true
                     completed.append("Выбрано приложение: \(choice.name)")
                     output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
@@ -894,11 +1379,33 @@ public struct ToolLoop: Sendable {
                     guard let onChoice else { throw choice }
                     let result = try await onChoice(.website(choice), completed)
                     completedEffects.insert(identity)
+                    if let operationIndex { operations[operationIndex].state = .confirmed }
                     resumedAfterSelection = true
                     completed.append("Выбран сайт: \(choice.name)")
                     output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
                 }
+                catch let error as ToolRunnerError where Self.isAuthorizationDenial(error) {
+                    if let operationIndex { operations[operationIndex].state = .failed }
+                    let message = error.localizedDescription
+                    diagnostics[failureKey] = message
+                    unresolved.removeValue(forKey: failureKey)
+                    if blocked[call.function.name] != nil {
+                        if completed.isEmpty { throw ToolLoopError.disallowedTool(call.function.name) }
+                        let answer = Self.blockedReply(name: call.function.name, completed: completed,
+                                                       truncated: outputTruncated)
+                        turn.append(OllamaMessage(role: "assistant", content: answer))
+                        return ToolLoopResult(reply: answer, turn: turn, completed: completed, status: .answered)
+                    }
+                    blocked[call.function.name] = message
+                    let failure: ToolValue = .object([
+                        "error": .boolean(true), "code": .string("not_authorized"),
+                        "message": .string("Действие не разрешено текущим запросом; не повторяй его."),
+                        "next": .string("Выбери другой шаг или ответь по уже полученным результатам."),
+                    ])
+                    output = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
+                }
                 catch {
+                    if let operationIndex { operations[operationIndex].state = .failed }
                     failures[call.function.name, default: 0] += 1
                     unresolved[failureKey] = error.localizedDescription
                     guard failures[call.function.name, default: 0] < AgentLimits.maxConsecutiveFailures else { throw ToolLoopError.repeatedFailure(call.function.name) }
@@ -921,7 +1428,11 @@ public struct ToolLoop: Sendable {
             }
             let cancelled = error is CancellationError
             let reason = (cancelled ? "Запрос остановлен пользователем." : error.localizedDescription) + (outputTruncated ? " Вывод инструмента сокращён." : "")
-            throw PartialExecutionError(completed: completed, reason: reason, cancelled: cancelled)
+            let remaining = Self.remainingTargets(authority, completed: completed)
+            let task = Self.continuationTask(text: text, effectiveTask: effectiveTask, authority: authority,
+                                             completed: completed, remaining: remaining, operations: operations)
+            throw PartialExecutionError(completed: completed, remaining: remaining, task: task,
+                                        reason: reason, cancelled: cancelled)
         }
     }
 }

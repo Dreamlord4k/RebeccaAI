@@ -25,8 +25,14 @@ private actor DailyModelCounter: OllamaChatting {
 }
 private actor DailyAudit: ToolAudit {
     var calls: [String] = []
-    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws { calls.append(name) }
-    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
+    var pending: [UUID: String] = [:]
+    var writes = 0
+    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws { calls.append(name); pending[id] = name }
+    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {
+        guard let name = pending.removeValue(forKey: id), case let .success(value) = result else { return }
+        if name == "daily_note", case let .object(fields) = value, fields["created"] == .boolean(true) { writes += 1 }
+        if ["write_text", "write_txt", "create_directory"].contains(name) { writes += 1 }
+    }
 }
 private actor DailyLinks: DesktopLinkPort {
     var urls: [String] = []
@@ -34,19 +40,6 @@ private actor DailyLinks: DesktopLinkPort {
     func openURL(_ url: URL) async throws { urls.append(url.absoluteString) }
 }
 private struct DailyDeny: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { false } }
-private struct ConfinedRunner: ToolInvoking {
-    let runner: ToolRunner
-    let vault: URL
-    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
-        guard ["read_text", "write_text", "daily_note", "obsidian_open"].contains(name) else { throw ToolRunnerError.unknownTool }
-        if case let .string(path)? = arguments["path"] {
-            let target = path.hasPrefix("/") ? URL(fileURLWithPath: path) : vault.appendingPathComponent(path)
-            let base = vault.standardizedFileURL.resolvingSymlinksInPath().path + "/"
-            guard target.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(base) else { throw DesktopFileError.changed }
-        }
-        return try await runner.invoke(name: name, arguments: arguments, source: source, context: context)
-    }
-}
 @main struct DailyProbe {
     static func main() async {
         do { try await run() } catch { FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8)); exit(1) }
@@ -67,10 +60,12 @@ private struct ConfinedRunner: ToolInvoking {
         }
         let file = try DailyTarget.relativePath(settings: settings), absolute = vault.appendingPathComponent(file)
         if id == "17" || id == "21" { try "original".write(to: absolute, atomically: true, encoding: .utf8) }
-        let links = DailyLinks(), audit = DailyAudit()
-        let runner = ConfinedRunner(runner: ToolRunner(registry: .builtins, approver: DailyDeny(), audit: audit), vault: vault)
+        let links = DailyLinks(), audit = DailyAudit(), ports = R1Ports(root: root, ambiguous: false), boundaryAudit = R1Audit()
+        let runner = R1ConfinedRunner(runner: ToolRunner(registry: .builtins, approver: DailyDeny(), audit: audit), root: root, audit: boundaryAudit)
         let model = DailyModelCounter(mode == "live" ? try RetryModel() : DailyModel(text: id == "16" ? "Привет" : "", open: id == "16"))
-        let context = ToolContext(desktopLinks: links, obsidian: id == "18" ? nil : settings)
+        let context = ToolContext(system: ports, files: ports, desktopFiles: ports, desktopLinks: links,
+                                  applicationTargets: ports, obsidian: id == "18" ? nil : settings,
+                                  shell: ports, browserHistory: ports)
         var reply = "", outcome = "answered"
         do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ComparisonProfile.settings(), context: context).reply }
         catch ObsidianError.unconfigured { outcome = "unconfigured"; reply = ObsidianError.unconfigured.localizedDescription }
@@ -78,8 +73,17 @@ private struct ConfinedRunner: ToolInvoking {
         catch { outcome = "failed"; reply = error.localizedDescription }
         let contents = (try? String(contentsOf: absolute, encoding: .utf8)) ?? ""
         let outsideContents = try String(contentsOf: outside, encoding: .utf8)
-        let calls = await audit.calls, urls = await links.urls, modelRequests = await model.count
-        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "modelRequests": .integer(modelRequests), "exists": .boolean(FileManager.default.fileExists(atPath: absolute.path)), "contents": .string(contents), "outside": .string(outsideContents), "file": .string(file), "calls": .array(calls.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
+        let calls = await audit.calls, writes = await audit.writes, urls = await links.urls, modelRequests = await model.count
+        let effects = await ports.effects
+        let blocked = await boundaryAudit.outcomes.filter { $0.hasPrefix("harness_rejected_outside:") }
+        let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])
+        var files: [String] = []
+        while let url = enumerator?.nextObject() as? URL {
+            if (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
+                files.append(String(url.path.dropFirst(root.path.count + 1)))
+            }
+        }
+        let output: ToolValue = .object(["writes": .integer(writes), "files": .array(files.sorted().map(ToolValue.string)), "effects": .array(effects.map(ToolValue.string)), "blocked": .array(blocked.map(ToolValue.string)), "reply": .string(reply), "outcome": .string(outcome), "modelRequests": .integer(modelRequests), "exists": .boolean(FileManager.default.fileExists(atPath: absolute.path)), "contents": .string(contents), "outside": .string(outsideContents), "file": .string(file), "calls": .array(calls.map(ToolValue.string)), "urls": .array(urls.map(ToolValue.string))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }

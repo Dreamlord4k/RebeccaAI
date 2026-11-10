@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 import RebeccAICore
@@ -46,6 +47,50 @@ func writeTextChecks() async -> [(String, Bool)] {
     let overwriteResult = try? await accept.invoke(name: "write_txt", arguments: overwriteArgs, source: .ui)
     let replaced = (try? Data(contentsOf: file)) == Data("new".utf8)
 
+    let appendFile = dir.appendingPathComponent("append.txt")
+    try? Data("base".utf8).write(to: appendFile)
+    let appendContext = ToolContext(writeScope: WriteScope(filePaths: [appendFile.path]))
+        .authorizingUserRequest("Допиши в \(appendFile.path)")
+    let appendRunner = ToolRunner(registry: .builtins, approver: WriteApprover { _ in true }, audit: WriteAudit())
+    func hash(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+    let firstAppend = try? await appendRunner.invoke(name: "write_text", arguments: [
+        "path": .string(appendFile.path), "text": .string("X"),
+        "version": .string(hash("base")), "append": .boolean(true),
+    ], source: .llm, context: appendContext)
+    let secondAppend = try? await appendRunner.invoke(name: "write_text", arguments: [
+        "path": .string(appendFile.path), "text": .string("X"),
+        "version": .string(hash("baseX")), "append": .boolean(true),
+    ], source: .llm, context: appendContext)
+    let appendExact = firstAppend != nil && secondAppend != nil
+        && (try? Data(contentsOf: appendFile)) == Data("baseXX".utf8)
+    var appendNeedsVersion = false
+    do {
+        _ = try await appendRunner.invoke(name: "write_text", arguments: [
+            "path": .string(appendFile.path), "text": .string("Y"), "append": .boolean(true),
+        ], source: .llm, context: appendContext)
+    } catch { appendNeedsVersion = true }
+    var appendRejectsSearch = false
+    do {
+        _ = try await appendRunner.invoke(name: "write_text", arguments: [
+            "path": .string(appendFile.path), "text": .string("Y"),
+            "version": .string(hash("baseXX")), "search": .string("base"), "append": .boolean(true),
+        ], source: .llm, context: appendContext)
+    } catch { appendRejectsSearch = true }
+    let limitFile = dir.appendingPathComponent("limit.txt")
+    let limitText = String(repeating: "a", count: 65_530)
+    try? Data(limitText.utf8).write(to: limitFile)
+    var appendLimitRejected = false
+    do {
+        _ = try await appendRunner.invoke(name: "write_text", arguments: [
+            "path": .string(limitFile.path), "text": .string("1234567"),
+            "version": .string(hash(limitText)), "append": .boolean(true),
+        ], source: .llm, context: ToolContext(writeScope: WriteScope(filePaths: [limitFile.path]))
+            .authorizingUserRequest("Допиши в \(limitFile.path)"))
+    } catch { appendLimitRejected = true }
+    let limitUnchanged = (try? Data(contentsOf: limitFile)) == Data(limitText.utf8)
+
     let tagged = dir.appendingPathComponent("tagged.txt")
     try? Data("old".utf8).write(to: tagged)
     let key = "user.rebeccai-test"
@@ -66,5 +111,8 @@ func writeTextChecks() async -> [(String, Bool)] {
         ("changed file after approval is preserved", conflict && preserved),
         ("approved overwrite replaces file", overwriteResult != nil && replaced),
         ("overwrite preserves extended attributes and mode", tagPreserved && modePreserved),
+        ("append adds exact text without a newline", appendExact),
+        ("append requires version and rejects search", appendNeedsVersion && appendRejectsSearch),
+        ("append enforces the total file limit without changing it", appendLimitRejected && limitUnchanged),
     ]
 }

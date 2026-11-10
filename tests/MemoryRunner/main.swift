@@ -39,9 +39,9 @@ actor Audit: ToolAudit {
         do {
             _ = try await runner.invoke(name: "memory_save", arguments: [:], source: .llm, context: denied)
             fatalError("missing user intent accepted")
-        } catch MemoryToolError.unauthorized { print("PASS: absent current user authorization denied") }
+        } catch ToolRunnerError.unrequestedEffect { print("PASS: absent current user authorization denied") }
         let text = "личный секрет для проверки"
-        let requested = ToolContext(memory: service, memoryIntent: .remember(text))
+        let requested = ToolContext(memory: service, memoryIntent: .remember(text)).authorizingUserRequest("Запомни \(text)")
         _ = try await runner.invoke(name: "memory_save", arguments: [:], source: .llm, context: requested)
         let saved = try await service.list()
         precondition(saved.records.count == 1 && saved.records[0].text == text)
@@ -54,12 +54,12 @@ actor Audit: ToolAudit {
             _ = try await runner.invoke(name: "memory_list", arguments: [:], source: .llm, context: denied)
             fatalError("unrequested list accepted")
         } catch MemoryToolError.unauthorized { print("PASS: memory list requires explicit request") }
-        let update = ToolContext(memory: service, memoryIntent: .change(old: "секрет", new: "новое значение"))
+        let update = ToolContext(memory: service, memoryIntent: .change(old: "секрет", new: "новое значение")).authorizingUserRequest("Измени секрет на новое значение")
         _ = try await runner.invoke(name: "memory_update", arguments: [:], source: .llm, context: update)
         let updated = try await service.list()
         precondition(updated.records.count == 1 && updated.records[0].text == "новое значение")
         print("PASS: identified entry updated through runner")
-        let clear = ToolContext(memory: service, memoryIntent: .clear, memoryExpectedRevision: updated.revision)
+        let clear = ToolContext(memory: service, memoryIntent: .clear, memoryExpectedRevision: updated.revision).authorizingUserRequest("Очисти память", selection: .action)
         do {
             _ = try await runner.invoke(name: "memory_clear", arguments: [:], source: .llm, context: clear)
             fatalError("clear without confirmation accepted")

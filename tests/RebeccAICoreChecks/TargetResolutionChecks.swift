@@ -57,7 +57,7 @@ func targetExecutionChecks() async -> [(String, Bool)] {
     let second = TargetCandidate(id: "two", label: "Telegram", kind: .application, source: .applicationCatalog, address: "/two/Telegram.app", bundleIdentifier: "test.two")
     let port = TargetProbe([first, second])
     let runner = ToolRunner(registry: .builtins, approver: TargetAllow(), audit: TargetAudit())
-    let context = ToolContext(applicationTargets: port)
+    let context = ToolContext(applicationTargets: port).authorizingUserRequest("Открой Telegram")
     let lookup = try? await runner.invoke(name: "find_apps", arguments: ["name": .string("Telegram")], source: .llm, context: context)
     var ambiguity = false
     do { _ = try await runner.invoke(name: "open_app_named", arguments: ["name": .string("Telegram")], source: .llm, context: context) }
@@ -73,7 +73,7 @@ func targetExecutionChecks() async -> [(String, Bool)] {
     let denyRunner = ToolRunner(registry: .builtins, approver: TargetDeny(), audit: TargetAudit())
     let choiceArgs: [String: ToolValue] = ["name": .string("Telegram"), "path": .string(first.address), "bundleId": .string("test.one"), "candidateId": .string("one")]
     var deniedModel = false
-    do { _ = try await denyRunner.invoke(name: "open_app_choice", arguments: choiceArgs, source: .llm, context: context) } catch ToolRunnerError.denied { deniedModel = true } catch {}
+    do { _ = try await denyRunner.invoke(name: "open_app_choice", arguments: choiceArgs, source: .llm, context: context) } catch ToolRunnerError.unrequestedEffect { deniedModel = true } catch {}
     let explicitChoice = try? await denyRunner.invoke(name: "open_app_choice", arguments: choiceArgs, source: .userSelection, context: context)
     let finalCount = await port.launchCount
     return [("model cannot impersonate explicit user selection", deniedModel && explicitChoice != nil && finalCount == 2),

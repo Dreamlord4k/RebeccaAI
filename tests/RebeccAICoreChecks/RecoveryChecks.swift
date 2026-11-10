@@ -30,7 +30,7 @@ func recoveryChecks() async -> [(String, Bool)] {
     let model = RecoveryModel(path: file.path), runner = RecoveryRunner(file: file)
     var reported = false
     do {
-        _ = try await ToolLoop(model: model, runner: runner).run(text: "Запиши текст в файл", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+        _ = try await ToolLoop(model: model, runner: runner).run(text: "Запиши текст в файл \(file.path)", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
     } catch let error as PartialExecutionError {
         reported = error.completed.contains { $0.contains(file.path) }
     } catch {}

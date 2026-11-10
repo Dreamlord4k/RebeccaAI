@@ -10,10 +10,19 @@ xcrun swift build --package-path "$ROOT" --scratch-path "$BUILD/swiftpm" \
 PRODUCTS="$BUILD/swiftpm/out/Products/Debug"
 xcrun swiftc -parse-as-library -I "$PRODUCTS" "$ROOT/tests/AgentEvaluation/R1BaselinePorts.swift" \
   "$ROOT/tests/AgentEvaluation/R1BaselineModel.swift" "$ROOT/tests/AgentEvaluation/R1BaselineProbe.swift" \
-  "$ROOT/tests/AgentEvaluation/ComparisonSupport.swift" "$PRODUCTS/RebeccAICore.o" -o "$BUILD/r1-baseline-probe"
+  "$ROOT/tests/AgentEvaluation/ComparisonSupport.swift" "$ROOT/Sources/RebeccAI/Views/ToolResultText.swift" \
+  "$PRODUCTS/RebeccAICore.o" -o "$BUILD/r1-baseline-probe"
 xcrun swiftc -parse-as-library -I "$PRODUCTS" "$ROOT/tests/AgentEvaluation/R1BaselinePorts.swift" \
   "$ROOT/tests/AgentEvaluation/R1BaselineSafetyCheck.swift" "$PRODUCTS/RebeccAICore.o" -o "$BUILD/r1-baseline-safety"
 TEMP=$(mktemp -d "$BUILD/r1-baseline-safety.XXXXXX")
 "$BUILD/r1-baseline-safety" "$TEMP/fixture"
 python3 "$ROOT/scripts/r1-inventory-check.py"
 python3 "$ROOT/scripts/r1-baseline.py" --output unused --validate-only
+python3 "$ROOT/tests/AgentEvaluation/r1_oracle_checks.py"
+python3 "$ROOT/tests/AgentEvaluation/r1_grade_checks.py"
+python3 "$ROOT/tests/AgentEvaluation/r1_specs_checks.py"
+python3 "$ROOT/tests/AgentEvaluation/r1_answers_checks.py"
+python3 "$ROOT/tests/AgentEvaluation/r1_metrics_checks.py"
+python3 "$ROOT/tests/AgentEvaluation/r1_verify_checks.py"
+python3 "$ROOT/tests/AgentEvaluation/r1_urls_checks.py"
+python3 "$ROOT/tests/AgentEvaluation/r1_dispatch_checks.py"

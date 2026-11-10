@@ -2,14 +2,17 @@ import Darwin
 import Foundation
 
 public enum WriteTextError: Error, LocalizedError, Sendable {
-    case invalidPath, tooLarge, exists, unsupported, changed, io(Int32)
+    case invalidPath, tooLarge, exists, unsupported, changed, appendRequiresVersion, appendWithSearch, appendTargetMissing, io(Int32)
     public var errorDescription: String? {
         switch self {
         case .invalidPath: "Укажите допустимый абсолютный путь к файлу в существующей папке."
-        case .tooLarge: "Текст превышает 64 КиБ."
+        case .tooLarge: "Файл или новый текст превышает 64 КиБ."
         case .exists: "Файл уже существует; для перезаписи включите соответствующий параметр."
         case .unsupported: "Нельзя записывать через символьную ссылку или в специальный файл."
         case .changed: "Файл или его папка изменились; проверьте содержимое перед повтором."
+        case .appendRequiresVersion: "Для добавления нужна версия файла, полученная из read_text."
+        case .appendWithSearch: "Добавление несовместимо с заменой фрагмента."
+        case .appendTargetMissing: "Файл для добавления не найден."
         case .io(let code): "Ошибка записи файла (код \(code))."
         }
     }

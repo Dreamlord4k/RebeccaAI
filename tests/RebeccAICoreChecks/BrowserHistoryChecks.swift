@@ -50,7 +50,7 @@ func browserHistoryChecks() async -> [(String, Bool)] {
     let selectedSecond = routedChoice?.candidates.count == 2 && beforeSelection.isEmpty && afterSelection == ["https://example.org/two"] && WebsiteResolver.resolve("курс", aliases: remembered.effectiveSiteAliases) == .needsClarification
     if let second = routedChoice?.candidates.last { try? remembered.setSiteAlias(name: "курс", url: second.address) }
     let searchesBeforeRepeat = await probe.calls
-    _ = try? await runner.invoke(name: "open_site", arguments: ["name": .string("курс")], source: .llm, context: ToolContext(desktopLinks: links, siteAliases: remembered.effectiveSiteAliases, browserHistory: probe))
+    _ = try? await runner.invoke(name: "open_site", arguments: ["name": .string("курс")], source: .llm, context: ToolContext(desktopLinks: links, siteAliases: remembered.effectiveSiteAliases, browserHistory: probe).authorizingUserRequest("Открой курс"))
     let searchesAfterRepeat = await probe.calls, afterRepeat = await links.addresses
     let rememberedRepeat = selectedSecond && WebsiteResolver.resolve("курс", aliases: remembered.effectiveSiteAliases) == .resolved(URL(string: "https://example.org/two")!) && searchesBeforeRepeat == searchesAfterRepeat && afterRepeat == ["https://example.org/two", "https://example.org/two"]
     let sequenceLinks = HistoryLinks(), sequenceHistory = HistoryProbe()

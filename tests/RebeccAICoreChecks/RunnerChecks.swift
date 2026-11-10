@@ -113,7 +113,7 @@ func runnerChecks() async -> [(String, Bool)] {
     let denied = ToolRunner(registry: registry, approver: TestApprover(answer: false), audit: TestAudit())
     await RunnerProbe.shared.reset()
     var deniedCorrectly = false
-    do { _ = try await denied.invoke(name: "write_fixture", arguments: changed, source: .llm) }
+    do { _ = try await denied.invoke(name: "write_fixture", arguments: changed, source: .llm, context: ToolContext().authorizingUserRequest("Сделай действие")) }
     catch ToolRunnerError.denied { deniedCorrectly = true } catch {}
     let noneAfterDenial = await RunnerProbe.shared.values.isEmpty
     let failAudit = ToolRunner(registry: registry, approver: TestApprover(answer: true), audit: TestAudit(fail: true))
@@ -213,7 +213,7 @@ func runnerChecks() async -> [(String, Bool)] {
     let origin = ToolResultOrigin(tool: "read_text", target: "/fixture/source.txt")
     let originApproval = TestApprover(answer: false)
     let originRunner = ToolRunner(registry: registry, approver: originApproval, audit: TestAudit())
-    do { _ = try await originRunner.invoke(name: "write_fixture", arguments: original, source: .llm, context: ToolContext(resultOrigins: [origin])) } catch {}
+    do { _ = try await originRunner.invoke(name: "write_fixture", arguments: original, source: .llm, context: ToolContext(resultOrigins: [origin]).authorizingUserRequest("Сделай действие")) } catch {}
     let originRequest = await originApproval.requests.first
     let directApproval = TestApprover(answer: false)
     let directRunner = ToolRunner(registry: registry, approver: directApproval, audit: TestAudit())

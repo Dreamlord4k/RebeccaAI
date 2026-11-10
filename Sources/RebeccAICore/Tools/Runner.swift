@@ -3,7 +3,7 @@ import Foundation
 
 public enum ToolSource: String, Sendable, Hashable { case ui, llm, userSelection, historySelection }
 public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
-    case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull, busy, unrequestedWrite(String)
+    case unknownTool, invalidArguments(String), missingPreview, denied, timeout, queueFull, busy, unrequestedWrite(String), unrequestedEffect(String)
     public var errorDescription: String? {
         switch self {
         case .unknownTool: "Инструмент не найден."
@@ -14,6 +14,7 @@ public enum ToolRunnerError: Error, LocalizedError, Equatable, Sendable {
         case .queueFull: "Очередь действий переполнена."
         case .busy: "Дождитесь завершения текущего действия."
         case .unrequestedWrite(let path): "Запись по пути \(path) не разрешена текущим запросом. Уточните путь или попросите запись явно."
+        case .unrequestedEffect(let name): "Действие \(name) или его цель не подтверждены текущим запросом. Уточните, что выполнить."
         }
     }
 }
@@ -132,6 +133,8 @@ public struct ToolRunner: Sendable {
             let permitted = target == .file ? scope.permitsFile(path) : scope.permitsDirectory(path)
             guard permitted else { throw ToolRunnerError.unrequestedWrite(path) }
         }
+        let authority = ToolAuthorization.decide(definition: tool.definition, arguments: validated, source: source, context: context)
+        guard authority != .deny else { throw ToolRunnerError.unrequestedEffect(name) }
         let action = try tool.prepare(validated, context)
         if tool.definition.risk != .read {
             if tool.definition.risk == .shell {
@@ -151,7 +154,7 @@ public struct ToolRunner: Sendable {
             let request = ApprovalRequest(id: UUID(), name: name, risk: tool.definition.risk,
                                           arguments: validated.values, preview: preview, source: source,
                                           resultOrigins: source == .llm ? context.resultOrigins : [])
-            let automatic = tool.definition.risk == .write && tool.definition.automaticApprovalSources.contains(source)
+            let automatic = authority != .confirm && tool.definition.risk == .write && tool.definition.automaticApprovalSources.contains(source)
             let approved = (bypass || automatic) ? true : try await withTimeout(remaining(deadline)) { try await approver.approve(request) }
             try Task.checkCancellation()
             guard approved else { throw ToolRunnerError.denied }

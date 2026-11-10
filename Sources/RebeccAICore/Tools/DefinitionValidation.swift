@@ -12,6 +12,10 @@ extension ToolDefinition {
         var errors: [String] = []
         if !isIdentifier(name) { errors.append("invalid name") }
         if description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { errors.append("empty description") }
+        if authorityRule == .shell && risk != .shell { errors.append("shell authority requires shell risk") }
+        if authorityRule != .explicitApproval && authorityRule != .shell && risk != .write {
+            errors.append("effect authority requires write risk")
+        }
         if Set(fields.map(\.name)).count != fields.count { errors.append("duplicate parameter") }
         for field in fields {
             if !isParameterIdentifier(field.name) || field.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

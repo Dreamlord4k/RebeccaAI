@@ -6,7 +6,7 @@ public enum TopProcessesTool: Tool {
                       allowedValues: ["cpu", "memory"]),
             ToolField(name: "limit", description: "Maximum number of processes; default 10.", type: .integer,
                       required: false, minimum: 1, maximum: 50),
-        ], risk: .read, routingKeywords: ["процесс", "нагруз", "памят", "cpu", "ram", "батаре", "диск"], ui: ToolUI(title: "Топ процессов", fieldLabels: ["sort": "Сортировка: cpu или memory", "limit": "Количество (1–50)"]))
+        ], risk: .read, selectionGroup: .system, routingKeywords: ["процесс", "нагруз", "памят", "cpu", "ram", "батаре", "диск"], ui: ToolUI(title: "Топ процессов", fieldLabels: ["sort": "Сортировка: cpu или memory", "limit": "Количество (1–50)"]))
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         guard let system = context.system else { throw SystemPortError.unavailable }
         let sort: ProcessSort

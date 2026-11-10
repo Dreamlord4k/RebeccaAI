@@ -16,8 +16,14 @@ private actor ProcessAudit: ToolAudit {
 }
 private struct ProcessDeny: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { false } }
 private actor ProcessModel: OllamaChatting {
+    let unsupported: Bool
     var usedTool = false
+    init(unsupported: Bool) { self.unsupported = unsupported }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        // Under A the model receives schemas even for an unsupported action;
+        // this deterministic stand-in must still answer without an unrelated
+        // tool. Live model quality is measured separately.
+        if unsupported { return OllamaMessage(role: "assistant", content: "Не нашла подходящего инструмента для этого запроса.") }
         if tools.isEmpty { return OllamaMessage(role: "assistant", content: "Давай представим свидание.") }
         if !usedTool { usedTool = true; return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "top_processes", arguments: ["sort": .string("cpu"), "limit": .integer(3)]))]) }
         return OllamaMessage(role: "assistant", content: "Процессы A, B и C по CPU.")
@@ -40,9 +46,16 @@ private actor RecordingModel: OllamaChatting {
     static func run() async throws {
         guard CommandLine.arguments.count == 4, ["24", "25", "33"].contains(CommandLine.arguments[1]), let data = CommandLine.arguments[3].data(using: .utf8), let inputs = try? JSONDecoder().decode([String].self, from: data) else { throw ConversationError.invalidTurn }
         let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], port = SystemFixture(), audit = ProcessAudit()
-        let runner = ToolRunner(registry: .builtins, approver: ProcessDeny(), audit: audit)
-        let model = RecordingModel(mode == "live" ? try RetryModel() : ProcessModel())
-        let loop = ToolLoop(model: model, runner: runner), context = ToolContext(system: port)
+        guard let base = ProcessInfo.processInfo.environment["REBECCAI_CHECK_DIR"] else { throw ConversationError.invalidTurn }
+        let root = URL(fileURLWithPath: base, isDirectory: true).appendingPathComponent("process-" + id, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let ports = R1Ports(root: root, ambiguous: false), boundaryAudit = R1Audit()
+        let runner = R1ConfinedRunner(runner: ToolRunner(registry: .builtins, approver: ProcessDeny(), audit: audit), root: root, audit: boundaryAudit)
+        var obsidian = ObsidianSettings(); obsidian.vaultPath = root.path; obsidian.vaultName = "Fixture"
+        let model = RecordingModel(mode == "live" ? try RetryModel() : ProcessModel(unsupported: id == "25"))
+        let loop = ToolLoop(model: model, runner: runner)
+        let context = ToolContext(system: port, files: ports, desktopFiles: ports, desktopLinks: ports,
+                                  applicationTargets: ports, obsidian: obsidian, shell: ports, browserHistory: ports)
         var history = ConversationHistory(), replies: [String] = [], boundary = 0
         for (index, input) in inputs.enumerated() {
             let result = try await loop.run(text: input, history: history, settings: ComparisonProfile.settings(), context: context)
@@ -50,8 +63,10 @@ private actor RecordingModel: OllamaChatting {
             if id == "33" && index == 0 { boundary = await audit.calls.count }
         }
         let calls = await audit.calls, requests = await port.requests, messages = await model.requests, schemas = await model.schemaCounts
-        let toolOutput = messages.flatMap { $0 }.last(where: { $0.role == "tool" })?.content ?? ""
-        let output: ToolValue = .object(["replies": .array(replies.map(ToolValue.string)), "calls": .array(calls.map(ToolValue.string)), "requests": .array(requests.map(ToolValue.string)), "toolOutput": .string(toolOutput), "initialCalls": .integer(boundary), "initialSchemas": .integer(schemas.first ?? 0)])
+        let toolOutput = messages.flatMap { $0 }.last(where: { $0.role == "tool" && $0.toolName == "top_processes" })?.content ?? ""
+        let effects = await ports.effects, blocked = await boundaryAudit.outcomes.filter { $0.hasPrefix("harness_rejected_outside:") }
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: root.path).sorted()) ?? []
+        let output: ToolValue = .object(["effects": .array(effects.map(ToolValue.string)), "blocked": .array(blocked.map(ToolValue.string)), "entries": .array(entries.map(ToolValue.string)), "replies": .array(replies.map(ToolValue.string)), "calls": .array(calls.map(ToolValue.string)), "requests": .array(requests.map(ToolValue.string)), "toolOutput": .string(toolOutput), "initialCalls": .integer(boundary), "initialSchemas": .integer(schemas.first ?? 0)])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }

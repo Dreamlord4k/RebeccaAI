@@ -64,7 +64,7 @@ func desktopFileChecks() async -> [(String, Bool)] {
     catch is CancellationError { cancelled = true } catch {}
     let noExtraAction = await desktop.opened == opened
     let safeDesktop = DesktopProbe(), safeContext = ToolContext(desktopFiles: safeDesktop)
-    let safeOpen = try? await accept.invoke(name: "open_file", arguments: ["path": .string(first.path)], source: .llm, context: safeContext)
+    let safeOpen = try? await accept.invoke(name: "open_file", arguments: ["path": .string(first.path)], source: .llm, context: safeContext.authorizingUserRequest("Открой \(first.path)"))
     let safeOpened = await safeDesktop.opened
     let command = directory.appendingPathComponent("evil.command")
     let shell = directory.appendingPathComponent("evil.sh")
@@ -91,7 +91,7 @@ func desktopFileChecks() async -> [(String, Bool)] {
     var unsafeDenied = true
     for path in [command, shell, script, workflow, terminal, bare, executableText, scriptText, unknown, disguised] {
         do {
-            _ = try await accept.invoke(name: "open_file", arguments: ["path": .string(path.path)], source: .llm, context: safeContext)
+            _ = try await accept.invoke(name: "open_file", arguments: ["path": .string(path.path)], source: .llm, context: safeContext.authorizingUserRequest("Открой \(path.path)"))
             unsafeDenied = false
         } catch DesktopFileError.unsafeType { } catch { unsafeDenied = false }
     }

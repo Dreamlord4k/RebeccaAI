@@ -39,7 +39,8 @@ struct Audit: ToolAudit {
         let events = Events()
         let runner = ToolRunner(registry: ToolRegistry([RegisteredTool(FakeWrite.self)]), approver: Approval(), audit: Audit())
         let reported = ReportedToolRunner(runner: runner) { await events.add($0) }
-        do { _ = try await reported.invoke(name: "fake_write", arguments: [:], source: .llm, context: ToolContext()); preconditionFailure("failure swallowed") }
+        do { _ = try await reported.invoke(name: "fake_write", arguments: [:], source: .llm,
+                                           context: ToolContext().authorizingUserRequest("Сделай действие")); preconditionFailure("failure swallowed") }
         catch FakeError.afterWrite {}
         let writes = await FakeWrite.counter.read()
         let counts = await events.counts()

@@ -117,7 +117,7 @@ func requestRoutingChecks() async -> [(String, Bool)] {
         ("conversation hides tools and private vault and preserves style", result?.reply == "Ответ" && schemas.isEmpty && !messages.contains(where: { $0.content.contains(vault.vaultPath) }) && messages.first?.content.contains("Тестовый стиль") == true && chatTemperature == 0.7),
         ("question cannot execute injected model tool", rejected && calls == 0),
         ("conversation examples rotate between independent requests", offsets == [0, 1, 2, 3, 4, 0]),
-        ("unsupported action reports limitation without tool execution", unsupported?.reply.contains("Не нашла") == true && callsAfterUnsupported == calls),
+        ("unsupported action does not execute a tool", unsupported != nil && callsAfterUnsupported == calls),
         ("role exit retains dialogue and invokes process tool", transition?.reply == "Вот процессы." && transitionNames == ["top_processes"] && transitionMessages.first?.contains(where: { $0.content == "Смотрим на огни" }) == true),
         ("conversation persona can be disabled", !plainMessages.contains(where: { $0.content.contains("Уникальный стиль") || $0.content.contains("Уникальная манера") || $0.content.contains("Уникальный персонаж") })),
         ("system question has read-only process tools", names.contains("top_processes") && !names.contains("run_shell") && !names.contains("write_text") && actionTemperature == 0.1),

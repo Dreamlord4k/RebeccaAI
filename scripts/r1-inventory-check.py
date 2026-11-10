@@ -9,7 +9,7 @@ inventory = (root / 'docs/tool-selection.md').read_text()
 found = {}
 for path in sorted((root / 'Sources/RebeccAICore/Tools').glob('*/*.swift')):
     source = path.read_text()
-    if '// rebeccai-tool:' not in source:
+    if path.name != path.parent.name + '.swift' or not re.search(r'^// rebeccai-tool:\s+[A-Za-z_][A-Za-z_0-9]*\s*$', source, re.MULTILINE):
         continue
     name = re.search(r'\bname:\s*"([^"\n]+)"', source)
     risk = re.search(r'\brisk:\s*\.(read|write|shell)\b', source)

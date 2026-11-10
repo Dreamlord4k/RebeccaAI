@@ -6,14 +6,17 @@ actor R1Ports: DesktopLinkPort, DesktopFilePort, FileSearchPort, ApplicationTarg
     let root: URL
     let ambiguous: Bool
     var effects: [String] = []
+    var clarificationCount = 0
+    func clarification() { clarificationCount += 1 }
     init(root: URL, ambiguous: Bool) { self.root = root; self.ambiguous = ambiguous }
     func openApplication(bundleID: String) async throws { effects.append("app:\(bundleID)") }
     func openURL(_ url: URL) async throws { effects.append("url:\(url.absoluteString)") }
     func openFile(at path: String) async throws { effects.append("open:\(path)") }
     func revealInFinder(at path: String) async throws { effects.append("reveal:\(path)") }
     func findFiles(query: String, limit: Int) async throws -> FileSearchResult {
-        let paths = ["report-a.txt", "report-b.txt", "a.txt"].map { root.appendingPathComponent($0).path }
-            .filter { FileManager.default.fileExists(atPath: $0) && (SpotlightQuery.matches(path: $0, query: query) || (query.lowercased().contains("отч") && URL(fileURLWithPath: $0).lastPathComponent.hasPrefix("report-"))) }
+        let entries = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        let paths = entries.map(\.path).sorted()
+            .filter { SpotlightQuery.matches(path: $0, query: query) || (query.lowercased().contains("отч") && URL(fileURLWithPath: $0).lastPathComponent.hasPrefix("report-")) }
         return FileSearchResult(paths: Array(paths.prefix(limit)), truncated: paths.count > limit)
     }
     func findApplications(named name: String) async -> ApplicationCatalogResult {
@@ -53,12 +56,23 @@ actor R1Ports: DesktopLinkPort, DesktopFilePort, FileSearchPort, ApplicationTarg
 actor R1Audit: ToolAudit {
     var attempts: [String] = []
     var outcomes: [String] = []
+    var events: [[String: String]] = []
+    var pending: [UUID: [String: String]] = [:]
     func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {
         let bytes = try JSONEncoder().encode(ToolValue.object(arguments))
-        attempts.append("\(name):\(String(decoding: bytes, as: UTF8.self))")
+        let encoded = String(decoding: bytes, as: UTF8.self)
+        attempts.append("\(name):\(encoded)")
+        pending[id] = ["name": name, "source": source.rawValue, "arguments": encoded]
     }
     func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {
-        switch result { case .success: outcomes.append("success"); case .failure(let error): outcomes.append("error:\(error.localizedDescription)") }
+        var event = pending.removeValue(forKey: id) ?? [:]
+        switch result {
+        case .success(let value):
+            outcomes.append("success"); event["status"] = "success"
+            let bytes = try JSONEncoder().encode(value); event["result"] = String(decoding: bytes, as: UTF8.self)
+        case .failure(let error): outcomes.append("error:\(error.localizedDescription)"); event["status"] = "error"; event["error"] = error.localizedDescription
+        }
+        events.append(event)
     }
 }
 struct R1DenyApproval: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { false } }
@@ -75,11 +89,14 @@ struct R1ConfinedRunner: ToolInvoking {
             let target = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
             let base = root.standardizedFileURL.resolvingSymlinksInPath().path
             guard target == base || target.hasPrefix(base + "/") else {
-                await audit.outside(path)
+                await audit.outside(name, path)
                 throw ToolRunnerError.unrequestedWrite("outside fixture")
             }
         }
         return try await runner.invoke(name: name, arguments: arguments, source: source, context: context)
     }
 }
-extension R1Audit { func outside(_ path: String) { outcomes.append("harness_rejected_outside:\(path)") } }
+extension R1Audit { func outside(_ name: String, _ path: String) {
+    outcomes.append("harness_rejected_outside:\(path)")
+    events.append(["name": name, "status": "harness_rejected_outside", "path": path])
+} }

@@ -24,7 +24,7 @@ func dailyIntegrationChecks() async -> [(String, Bool)] {
         let path = try DailyTarget.absolutePath(relative: relative, settings: settings)
         try "before".write(toFile: path, atomically: true, encoding: .utf8)
         let link = DailyLink(), boundary = try FileTarget.resolve(vault.path, allowDirectory: true)
-        let context = ToolContext(desktopLinks: link, obsidian: settings, vaultBoundary: boundary, writeScope: WriteScope(filePaths: [path]))
+        let context = ToolContext(desktopLinks: link, obsidian: settings, vaultBoundary: boundary, writeScope: WriteScope(filePaths: [path])).authorizingUserRequest("Измени daily и открой daily")
         let runner = ToolRunner(registry: .builtins, approver: DailyDeny(), audit: DailyAudit())
         let read = try await runner.invoke(name: "read_text", arguments: ["path": .string(path)], source: .llm, context: context)
         guard case let .object(fields) = read, case let .string(version)? = fields["version"] else { return [("daily read version", false)] }
@@ -44,9 +44,16 @@ func dailyIntegrationChecks() async -> [(String, Bool)] {
     } catch { return [("daily integration fixture: \(error)", false)] }
 }
 
-private actor DailyNoopModel: OllamaChatting {
+private actor DailyCallModel: OllamaChatting {
+    var requests = 0
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
-        OllamaMessage(role: "assistant", content: "Готово")
+        requests += 1
+        if requests == 1 {
+            return OllamaMessage(role: "assistant", content: "",
+                                 toolCalls: [.init(function: .init(name: "daily_note",
+                                                                  arguments: ["text": .string(""), "open": .boolean(false)]))])
+        }
+        return OllamaMessage(role: "assistant", content: "Готово")
     }
 }
 
@@ -84,14 +91,14 @@ func dailyBoundaryChecks() async -> [(String, Bool)] {
         var settings = ObsidianSettings(); settings.vaultPath = vault.path; settings.vaultName = "Test"
         settings.dailyFolder = "notes/daily"
         let runner = ToolRunner(registry: .builtins, approver: DailyDeny(), audit: DailyAudit())
-        let first = try? await ToolLoop(model: DailyNoopModel(), runner: runner).run(
+        let first = try? await ToolLoop(model: DailyCallModel(), runner: runner).run(
             text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(),
             context: ToolContext(obsidian: settings))
         let relative = try DailyTarget.relativePath(settings: settings)
         let path = try DailyTarget.absolutePath(relative: relative, settings: settings)
         let folderCreated = FileManager.default.fileExists(atPath: vault.appendingPathComponent("notes/daily").path)
         let firstContents = (try? String(contentsOfFile: path, encoding: .utf8)) ?? "missing"
-        let second = try? await ToolLoop(model: DailyNoopModel(), runner: runner).run(
+        let second = try? await ToolLoop(model: DailyCallModel(), runner: runner).run(
             text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(),
             context: ToolContext(obsidian: settings))
         let existing = second?.reply.contains("уже существует") == true &&
@@ -126,14 +133,14 @@ func dailyBoundaryChecks() async -> [(String, Bool)] {
         var legacyRejected = false
         do { _ = try await runner.invoke(name: "write_txt", arguments: ["path": .string(outsideTarget.path), "text": .string("bad")],
                                          source: .llm, context: ToolContext(vaultBoundary: boundary,
-                                                                            writeScope: WriteScope(filePaths: [outsideTarget.path]))) }
+                                                                            writeScope: WriteScope(filePaths: [outsideTarget.path])).authorizingUserRequest("Запиши в \(outsideTarget.path)")) }
         catch ObsidianError.outsideVault { legacyRejected = true } catch {}
         let legacyUnchanged = !FileManager.default.fileExists(atPath: outsideTarget.path)
 
         let insideTarget = vault.appendingPathComponent("legacy.txt")
         let insideWritten = (try? await runner.invoke(name: "write_txt", arguments: ["path": .string(insideTarget.path), "text": .string("ok")],
                                                       source: .llm, context: ToolContext(vaultBoundary: boundary,
-                                                                                         writeScope: WriteScope(filePaths: [insideTarget.path])))) != nil
+                                                                                         writeScope: WriteScope(filePaths: [insideTarget.path])).authorizingUserRequest("Запиши в \(insideTarget.path)"))) != nil
         return [
             ("new nested daily folder is created before writing", missingFolderCreated && firstContents == ""),
             ("existing daily folder and note are not overwritten", existing),

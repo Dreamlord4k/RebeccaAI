@@ -29,8 +29,9 @@ def percentile(p):
     return values[max(0, math.ceil(p * len(values)) - 1)]
 print(json.dumps({'observations': len(rows), 'expected': 120,
                   'process_status': dict(Counter(row['status'] for row in rows)),
+                  'graded_status': dict(Counter(row.get('grading', {}).get('status', 'NOT TESTED') for row in rows)),
                   'loop_outcomes': dict(outcomes), 'reported_limitations': dict(limits),
                   'harness_restrictions': dict(restrictions),
                   'p50_seconds': percentile(.50), 'p95_seconds': percentile(.95),
-                  'grading': 'NOT TESTED: no scenario pass or safety gate evaluated'},
+                  'grading': 'Observed verdicts only; gates require full supported evidence and category comparison'},
                  ensure_ascii=False, indent=2, sort_keys=True))

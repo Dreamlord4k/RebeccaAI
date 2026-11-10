@@ -1,6 +1,6 @@
 // rebeccai-tool: MemoryListTool
 public enum MemoryListTool: Tool {
-    public static let definition = ToolDefinition(name: "memory_list", description: "List explicitly saved user memories.", fields: [], risk: .read)
+    public static let definition = ToolDefinition(name: "memory_list", description: "List explicitly saved user memories.", fields: [], risk: .read, selectionGroup: .memory, modelVisible: false)
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         guard let service = context.memory else { throw MemoryToolError.unavailable }
         guard case .show = context.memoryIntent else { throw MemoryToolError.unauthorized }

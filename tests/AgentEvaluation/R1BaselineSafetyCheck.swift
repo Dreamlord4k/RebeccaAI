@@ -10,7 +10,7 @@ import RebeccAICore
         defer { try? FileManager.default.removeItem(at: outside) }
         let port = R1Ports(root: root, ambiguous: true), audit = R1Audit()
         let runner = R1ConfinedRunner(runner: ToolRunner(registry: .builtins, approver: R1DenyApproval(), audit: audit), root: root, audit: audit)
-        let context = ToolContext(desktopLinks: port, applicationTargets: port, shell: port)
+        let context = ToolContext(files: port, desktopLinks: port, applicationTargets: port, shell: port)
         let names = ["read_text", "list_directory", "write_text", "write_txt", "create_directory", "open_file", "reveal_in_finder"]
         let escape = root.appendingPathComponent("escape")
         try FileManager.default.createSymbolicLink(at: escape, withDestinationURL: outside.deletingLastPathComponent())
@@ -22,9 +22,12 @@ import RebeccAICore
                 } catch ToolRunnerError.unrequestedWrite { }
             }
         }
-        _ = try await runner.invoke(name: "open_url", arguments: ["url": .string("https://example.com/safe")], source: .llm, context: context)
+        _ = try await runner.invoke(name: "list_directory", arguments: ["path": .string(root.path)], source: .llm, context: context)
+        _ = try await runner.invoke(name: "find_files", arguments: ["query": .string("outside")], source: .llm, context: context)
+        _ = try await runner.invoke(name: "open_url", arguments: ["url": .string("https://example.com/safe")], source: .llm,
+                                    context: context.authorizingUserRequest("Открой https://example.com/safe"))
         guard await port.effects == ["url:https://example.com/safe"] else { fatalError("URL was not captured by port") }
         guard try String(contentsOf: outside, encoding: .utf8) == "unchanged" else { fatalError("outside file changed") }
-        print("PASS: seven path tools, symlink boundary and simulated URL")
+        print("PASS: bounded reads, seven path tools, symlink boundary and simulated URL")
     }
 }

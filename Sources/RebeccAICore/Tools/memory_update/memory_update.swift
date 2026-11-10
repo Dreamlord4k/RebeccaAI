@@ -2,7 +2,7 @@ import Foundation
 
 // rebeccai-tool: MemoryUpdateTool
 public enum MemoryUpdateTool: Tool {
-    public static let definition = ToolDefinition(name: "memory_update", description: "Update the exact memory identified in the current user request.", fields: [], risk: .write, automaticApprovalSources: [.llm, .userSelection])
+    public static let definition = ToolDefinition(name: "memory_update", description: "Update the exact memory identified in the current user request.", fields: [], risk: .write, selectionGroup: .memory, automaticApprovalSources: [.llm, .userSelection], authorityRule: .memory, modelVisible: false)
     public static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { "Изменить запись памяти" }
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         guard let service = context.memory else { throw MemoryToolError.unavailable }

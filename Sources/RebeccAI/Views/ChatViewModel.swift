@@ -66,6 +66,8 @@ final class ChatViewModel: ObservableObject {
     var onNewChat: (() -> Void)?
     @Published var applicationChoice: ApplicationChoiceRequired?
     @Published var intentChoice = false
+    /// Missing path or candidate choice that continues the same task.
+    @Published private(set) var pendingTask: ToolTaskState?
     @Published var choiceBusy = false
     @Published var attachments: [ChatAttachment] = []
     @Published var attachmentError: String?
@@ -126,6 +128,12 @@ final class ChatViewModel: ObservableObject {
         catch { message = error.localizedDescription; return }
         let originalText = (intent == nil ? input : pendingIntentText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let text = originalText.isEmpty && !activeAttachments.isEmpty ? "Опиши вложение." : originalText
+        let requestTask: ToolTaskState?
+        if let pendingTask {
+            requestTask = pendingTask.pending == nil && !Self.isContinuationCommand(text) ? nil : pendingTask
+        } else {
+            requestTask = nil
+        }
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
         if !services.busy && !services.status.isEmpty {
@@ -173,13 +181,16 @@ final class ChatViewModel: ObservableObject {
             do {
                 thinkingDecision = nil
                 let response: ToolLoopResult
-                if let memoryResponse = try await services.memoryChat(text: text, hasAttachments: !activeAttachments.isEmpty) {
+                if let memoryResponse = try await services.memoryChat(text: text, hasAttachments: !activeAttachments.isEmpty,
+                                                                       task: requestTask) {
                     guard generation == self.sessionID else { return }
+                    pendingTask = memoryResponse.pending
                     response = memoryResponse
                 } else {
                     try Task.checkCancellation()
                     guard generation == self.sessionID else { return }
                     response = try await services.chat(text: text, history: history, intent: intent,
+                                                       task: requestTask,
                                                        attachments: activeAttachments,
                                                        thinkingOverride: thinkingOverride,
                                                        onThinking: { decision in
@@ -209,6 +220,7 @@ final class ChatViewModel: ObservableObject {
                     })
                 }
                 guard generation == self.sessionID else { return }
+                pendingTask = response.pending
                 streamedText = ""
                 activity = .idle
                 let answer = ChatLine(role: "Ответ", text: response.reply)
@@ -282,6 +294,7 @@ final class ChatViewModel: ObservableObject {
                 activity = .idle
                 preservePartialStream()
                 canRetry = false
+                pendingTask = partial.cancelled ? nil : partial.task
                 message = composedMessage(partial.errorDescription ?? "Запрос остановлен. Проверьте журнал.")
                 services.onPoseChange?(partial.cancelled ? .idle : .error)
             } catch is CancellationError {
@@ -320,11 +333,17 @@ final class ChatViewModel: ObservableObject {
         }
     }
 
+    private static func isContinuationCommand(_ text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return ["продолжай", "продолжи", "продолжить", "дальше", "заверши", "завершить"].contains(value)
+    }
+
     func newChat() {
         finishPendingChoice(.failure(CancellationError()))
         task?.cancel()
         choiceTask?.cancel()
         services.cancel()
+        pendingTask = nil
         sessionID = UUID()
         task = nil
         choiceTask = nil
@@ -615,7 +634,7 @@ final class ChatViewModel: ObservableObject {
         finishPendingChoice(.failure(CancellationError()))
         applicationChoice = nil; pendingChoiceCompleted = []; message = "Выбор отменён."
     }
-    func cancel() { attachmentTask?.cancel(); finishPendingChoice(.failure(CancellationError())); task?.cancel() }
+    func cancel() { attachmentTask?.cancel(); finishPendingChoice(.failure(CancellationError())); pendingTask = nil; task?.cancel() }
 
     private func waitForChoice(_ choice: PendingChoice, completed: [String], generation: UUID) async throws -> ToolValue {
         guard generation == sessionID, !Task.isCancelled else { throw CancellationError() }

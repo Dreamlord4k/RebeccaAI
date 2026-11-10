@@ -25,21 +25,21 @@ func websiteCorpusChecks() async -> [(String, Bool)] {
     let port = CorpusWebsitePort(), audit = CorpusWebsiteAudit()
     let runner = ToolRunner(registry: .builtins, approver: CorpusWebsiteDeny(), audit: audit)
     let context = ToolContext(desktopLinks: port, siteAliases: [SiteAlias(name: "ulearn", url: "https://ulearn.me")])
-    let first = try? await runner.invoke(name: "open_site", arguments: ["name": .string("ulearn")], source: .llm, context: context)
+    let first = try? await runner.invoke(name: "open_site", arguments: ["name": .string("ulearn")], source: .llm, context: context.authorizingUserRequest("Открой ulearn"))
     let firstAddresses = await port.addresses
-    let second = try? await runner.invoke(name: "open_site", arguments: ["name": .string("https://example.com/a")], source: .llm, context: context)
+    let second = try? await runner.invoke(name: "open_site", arguments: ["name": .string("https://example.com/a")], source: .llm, context: context.authorizingUserRequest("Открой https://example.com/a"))
     let secondAddresses = await port.addresses
     var unknown = false
     do { _ = try await ToolLoop(model: CorpusWebsiteModel(), runner: runner).run(text: "Открой мой портал", history: ConversationHistory(), settings: ModelSettings(), context: context) }
     catch is WebsiteChoiceRequired { unknown = true } catch {}
     let afterUnknown = await port.addresses
     var unsafe = false
-    do { _ = try await runner.invoke(name: "open_site", arguments: ["name": .string("file:///tmp/test")], source: .llm, context: context) }
+    do { _ = try await runner.invoke(name: "open_site", arguments: ["name": .string("file:///tmp/test")], source: .llm, context: context.authorizingUserRequest("Открой file:///tmp/test")) }
     catch DesktopLinkError.invalidURL { unsafe = true } catch {}
     let afterUnsafe = await port.addresses
     let failingPort = CorpusWebsitePort(fail: true)
     var error = false
-    do { _ = try await runner.invoke(name: "open_site", arguments: ["name": .string("https://example.com/a")], source: .llm, context: ToolContext(desktopLinks: failingPort)) }
+    do { _ = try await runner.invoke(name: "open_site", arguments: ["name": .string("https://example.com/a")], source: .llm, context: ToolContext(desktopLinks: failingPort).authorizingUserRequest("Открой https://example.com/a")) }
     catch DesktopLinkError.unavailable { error = true } catch {}
     let failingAddresses = await failingPort.addresses
     return [

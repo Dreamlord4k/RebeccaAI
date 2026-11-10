@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import RebeccAICore
 
 private struct AcceptanceSystem: SystemPort {
@@ -59,12 +60,16 @@ func toolAcceptanceChecks() async -> [(String, Bool)] {
         ("write_txt", ["path": .string(automaticText.path), "text": .string("model")]),
     ]
     var automaticCount = 0
-    for (name, args) in modelCalls {
-        if (try? await deny.invoke(name: name, arguments: args, source: .llm, context: context)) != nil { automaticCount += 1 }
+    let requests = ["Открой \(note.path)", "Покажи в Finder \(note.path)", "Открой com.apple.TextEdit",
+                    "Открой https://example.com", "Найди test на YouTube", "Открой заметку note.md",
+                    "Запиши в \(automaticText.path)"]
+    for ((name, args), request) in zip(modelCalls, requests) {
+        if (try? await deny.invoke(name: name, arguments: args, source: .llm, context: context.authorizingUserRequest(request))) != nil { automaticCount += 1 }
     }
-    let overwritten = try? await deny.invoke(name: "write_txt", arguments: ["path": .string(automaticText.path), "text": .string("updated"), "overwrite": .boolean(true)], source: .llm, context: context)
+    let version = SHA256.hash(data: Data("model".utf8)).map { String(format: "%02x", $0) }.joined()
+    let overwritten = try? await deny.invoke(name: "write_txt", arguments: ["path": .string(automaticText.path), "text": .string("updated"), "overwrite": .boolean(true), "version": .string(version)], source: .llm, context: context.authorizingUserRequest("Измени \(automaticText.path)"))
     var shellDenied = false
-    do { _ = try await deny.invoke(name: "run_shell", arguments: ["command": .string("printf ok"), "explanation": .string("Проверка")], source: .llm, context: context) }
+    do { _ = try await deny.invoke(name: "run_shell", arguments: ["command": .string("printf ok"), "explanation": .string("Проверка")], source: .llm, context: context.authorizingUserRequest("Выполни printf ok")) }
     catch ToolRunnerError.denied { shellDenied = true } catch {}
     let modelWrite = overwritten != nil && (try? String(contentsOf: automaticText, encoding: .utf8)) == "updated"
     let entries = (try? await log.entries()) ?? []

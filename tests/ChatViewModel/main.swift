@@ -31,7 +31,7 @@ actor AttachmentGate {
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success, pendingTask, partialTask }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -44,14 +44,16 @@ actor AttachmentGate {
     var selectResult: ToolValue = .object(["status": .string("launched"), "name": .string("Test")])
     var receivedAttachments: [ChatAttachment] = []
     var receivedThinkingOverrides: [ThinkingMode?] = []
+    var receivedTask: ToolTaskState?
     var simulateMemory = false
     var memoryWarningToSend: String?
-    func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
+    func memoryChat(text: String, hasAttachments: Bool, task: ToolTaskState? = nil) async throws -> ToolLoopResult? {
         guard simulateMemory, MemoryIntent.parse(text) != nil, !hasAttachments else { return nil }
         return ToolLoopResult.memoryReply(userText: text, reply: "Запомнила.")
     }
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+              task: ToolTaskState? = nil,
               attachments: [ChatAttachment] = [],
               thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
@@ -66,6 +68,7 @@ actor AttachmentGate {
         invocations += 1
         receivedAttachments = attachments
         receivedThinkingOverrides.append(thinkingOverride)
+        receivedTask = task
         await onEstimate(123, 2048, "test")
         if let warning = memoryWarningToSend {
             await onMemoryUnavailable(warning)
@@ -75,6 +78,33 @@ actor AttachmentGate {
                 OllamaMessage(role: "user", content: text),
                 OllamaMessage(role: "assistant", content: "Ответ"),
             ])
+        }
+        if mode == .partialTask {
+            if let task {
+                return ToolLoopResult(reply: "Остаток выполнен", turn: [
+                    OllamaMessage(role: "user", content: text),
+                    OllamaMessage(role: "assistant", content: "Остаток выполнен"),
+                ], completed: task.completed + ["write_text — /tmp/work/note.txt"])
+            }
+            let pending = ToolTaskState(originalText: "Создай папку /tmp/work и файл /tmp/work/note.txt",
+                                        effects: [.fileWrite, .directoryWrite],
+                                        filePaths: ["/tmp/work/note.txt"],
+                                        directoryPaths: ["/tmp/work"],
+                                        completed: ["create_directory — /tmp/work"],
+                                        remaining: ["write_text — /tmp/work/note.txt"],
+                                        operations: [TaskOperation(signature: "write_text:/tmp/work/note.txt",
+                                                                   tool: "write_text", target: "/tmp/work/note.txt",
+                                                                   state: .failed)])
+            throw PartialExecutionError(completed: ["create_directory — /tmp/work"],
+                                        remaining: ["write_text — /tmp/work/note.txt"],
+                                        task: pending, reason: "Файл записать не удалось.")
+        }
+        if mode == .pendingTask {
+            let pending = ToolTaskState(originalText: text, effects: [.fileWrite], pending: .path(.file))
+            return ToolLoopResult(reply: "Укажи полный путь для файла.", turn: [
+                OllamaMessage(role: "user", content: text),
+                OllamaMessage(role: "assistant", content: "Укажи полный путь для файла."),
+            ], pending: pending)
         }
         if mode == .oversizedTurn {
             return ToolLoopResult(reply: "Ответ", turn: [
@@ -382,6 +412,51 @@ actor AttachmentGate {
         precondition(isolated.attachmentError == nil,
                      "canceled attachment task changed newer error state")
         precondition(!isolated.attachmentBusy, "canceled attachment task changed newer busy state")
+        services.mode = .partialTask
+        chat.newChat()
+        chat.input = "Создай папку /tmp/work и файл /tmp/work/note.txt"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.pendingTask != nil, "partial task was not kept for continuation")
+        services.mode = .success
+        chat.input = "Привет"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(services.receivedTask == nil, "unrelated reply resumed a partial task")
+        services.mode = .partialTask
+        chat.input = "Создай папку /tmp/work и файл /tmp/work/note.txt"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.pendingTask != nil)
+        services.mode = .partialTask
+        chat.input = "Продолжай"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(services.receivedTask?.remaining == ["write_text — /tmp/work/note.txt"],
+                     "continuation did not receive the exact remaining work")
+        precondition(chat.pendingTask == nil, "completed continuation kept pending state")
+        services.mode = .partialTask
+        chat.newChat()
+        chat.input = "Создай папку /tmp/work и файл /tmp/work/note.txt"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        chat.cancel()
+        precondition(chat.pendingTask == nil, "cancel must clear a partial task")
+        services.mode = .pendingTask
+        chat.newChat()
+        chat.input = "Создай файл"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.pendingTask != nil, "path clarification was not kept for the next turn")
+        chat.cancel()
+        precondition(chat.pendingTask == nil, "cancel must clear the pending task")
+        chat.input = "Создай файл"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.pendingTask != nil)
+        chat.newChat()
+        precondition(chat.pendingTask == nil, "new chat must clear the pending task")
+        print("PASS: pending task survives the turn and is cleared by cancel/new chat")
         print("PASS: canceled attachment task cannot mutate a newer operation")
         print("PASS: selection translation preserves the draft and clears on new chat")
         print("PASS: memory request is routed without a model")

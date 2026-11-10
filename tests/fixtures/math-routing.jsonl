@@ -1,0 +1,30 @@
+{"id":"route-01","taskID":"arith-01","request":"Посчитай (2/3 + 5/6) * 12"}
+{"id":"route-02","taskID":"arith-02","request":"Сколько будет 2 в десятой степени минус 24/6?"}
+{"id":"route-03","taskID":"arith-03","request":"Вычисли корень из 144 плюс 3 в кубе"}
+{"id":"route-04","taskID":"arith-04","request":"Посчитай (1/7 + 2/7) * 7"}
+{"id":"route-05","taskID":"arith-05","request":"Вычисли модуль -17 плюс факториал 5"}
+{"id":"route-06","taskID":"simple-01","request":"Упрости (x^2 - 1)/(x - 1)"}
+{"id":"route-07","taskID":"simple-02","request":"Упрости sin(x)^2 + cos(x)^2"}
+{"id":"route-08","taskID":"simple-03","request":"Разложи на множители x^2 - 5*x + 6"}
+{"id":"route-09","taskID":"simple-04","request":"Раскрой скобки (x + 2)^3"}
+{"id":"route-10","taskID":"simple-05","request":"Упрости (x^2 + 2*x + 1)/(x + 1)"}
+{"id":"route-11","taskID":"solve-01","request":"Реши 2*x + 3 = 11"}
+{"id":"route-12","taskID":"solve-02","request":"Реши x^2 - 5*x + 6 = 0"}
+{"id":"route-13","taskID":"solve-03","request":"Реши x^2 + 1 = 0 на действительных числах"}
+{"id":"route-14","taskID":"solve-04","request":"Реши систему x + y = 5; x - y = 1"}
+{"id":"route-15","taskID":"solve-05","request":"Вырази x из x + y = 1"}
+{"id":"route-16","taskID":"calc-01","request":"Найди производную x^3 + 2*x^2 - 5*x + 1"}
+{"id":"route-17","taskID":"calc-02","request":"Найди производную sin(x)*exp(x)"}
+{"id":"route-18","taskID":"calc-03","request":"Найди вторую производную x^4 - 3*x^2"}
+{"id":"route-19","taskID":"calc-04","request":"Найди неопределённый интеграл x^2 + 3*x"}
+{"id":"route-20","taskID":"calc-05","request":"Вычисли интеграл x^2 от 0 до 3"}
+{"id":"route-21","taskID":"calc-06","request":"Найди интеграл sin(x)"}
+{"id":"route-22","taskID":"calc-07","request":"Найди предел sin(x)/x при x->0"}
+{"id":"route-23","taskID":"calc-08","request":"Найди предел 1/x при x->0 справа"}
+{"id":"route-24","taskID":"matrix-01","request":"Найди определитель [[1, 2], [3, 4]]"}
+{"id":"route-25","taskID":"matrix-02","request":"Найди определитель [[1, 2, 3], [0, 1, 4], [5, 6, 0]]"}
+{"id":"route-26","taskID":"matrix-03","request":"Найди ранг [[1, 2, 3], [2, 4, 6], [1, 1, 1]]"}
+{"id":"route-27","taskID":"matrix-04","request":"Найди обратную матрицу [[1, 2], [3, 4]]"}
+{"id":"route-28","taskID":"matrix-05","request":"Умножь [[1, 2], [3, 4]] на [[5, 6], [7, 8]]"}
+{"id":"route-29","taskID":"matrix-06","request":"Транспонируй [[1, 2, 3], [4, 5, 6]]"}
+{"id":"route-30","taskID":"matrix-07","request":"Найди определитель [[1, 2], [2, 4]]"}

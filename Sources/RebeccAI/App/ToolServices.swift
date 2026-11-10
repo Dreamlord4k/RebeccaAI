@@ -156,6 +156,7 @@ final class ToolServices: ObservableObject {
     }
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+              task: ToolTaskState? = nil,
               attachments: [ChatAttachment] = [],
               thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
@@ -193,7 +194,7 @@ final class ToolServices: ObservableObject {
             let userName = try await memory.resolvedAddress(legacyNames: settings?.userNames ?? [],
                                                             onUnavailable: warningHandler)
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, thinkingOverride: thinkingOverride, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
+                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, task: task, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, thinkingOverride: thinkingOverride, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
                 }, onTelemetry: onTelemetry, onProgress: onProgress, onChoice: onChoice)
             }
@@ -319,9 +320,10 @@ extension ToolServices {
         return try? await memory.resolvedAddress(legacyNames: settings?.userNames ?? [])
     }
 
-    func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
+    func memoryChat(text: String, hasAttachments: Bool, task: ToolTaskState? = nil) async throws -> ToolLoopResult? {
         let memory = MemoryService(store: MemoryStore(file: AppStoragePaths.file("memory.json")))
-        let result = try await MemoryChatBridge(runner: runner, memory: memory).respond(text: text, hasAttachments: hasAttachments)
+        let result = try await MemoryChatBridge(runner: runner, memory: memory)
+            .respond(text: text, hasAttachments: hasAttachments, task: task)
         await collectAuditWarning()
         return result
     }
