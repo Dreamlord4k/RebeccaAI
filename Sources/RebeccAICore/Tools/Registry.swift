@@ -25,16 +25,24 @@ public struct ToolRegistry: Sendable {
 
     public static var builtins: ToolRegistry { ToolRegistry(GeneratedToolRegistry.tools) }
 
-    public var ollamaSchemas: [ToolValue] {
-        tools.values.map(\.definition).sorted { $0.name < $1.name }.map(\.ollamaSchema)
+    public var ollamaSchemas: [ToolValue] { ollamaSchemas(compact: false) }
+
+    /// Compact schemas keep every tool and every parameter name/type but drop
+    /// long field descriptions. This is a deterministic budget fallback, not a
+    /// permission change and not a hidden shortlist.
+    public func ollamaSchemas(compact: Bool) -> [ToolValue] {
+        tools.values.map(\.definition).sorted { $0.name < $1.name }.map { $0.ollamaSchema(compact: compact) }
     }
 }
 
 extension ToolDefinition {
-    public var ollamaSchema: ToolValue {
+    public var ollamaSchema: ToolValue { ollamaSchema(compact: false) }
+
+    public func ollamaSchema(compact: Bool) -> ToolValue {
         var properties: [String: ToolValue] = [:]
         for field in fields {
-            var schema: [String: ToolValue] = ["type": .string(field.type.rawValue), "description": .string(field.description)]
+            var schema: [String: ToolValue] = ["type": .string(field.type.rawValue)]
+            if !compact { schema["description"] = .string(field.description) }
             if let value = field.minimum { schema["minimum"] = .number(value) }
             if let value = field.maximum { schema["maximum"] = .number(value) }
             if let value = field.minLength { schema["minLength"] = .integer(value) }

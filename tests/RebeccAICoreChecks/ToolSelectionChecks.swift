@@ -1,0 +1,92 @@
+import Foundation
+import RebeccAICore
+
+private enum SelectionProbe: Tool {
+    static let definition = ToolDefinition(name: "selection_probe", description: "Test probe.", fields: [], risk: .read)
+    static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue { .string("probe") }
+}
+
+private actor SelectionRunner: ToolInvoking {
+    var names: [String] = []
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource,
+                context: ToolContext) async throws -> ToolValue {
+        names.append(name)
+        return .object(["status": .string("launched"), "urlDispatched": .boolean(true)])
+    }
+}
+
+private actor SelectionModel: OllamaChatting {
+    let tool: String?
+    var schemas: [[String]] = []
+    var requests = 0
+    init(tool: String? = nil) { self.tool = tool }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        requests += 1
+        schemas.append(tools.compactMap { value -> String? in
+            guard case let .object(root) = value, case let .object(function)? = root["function"],
+                  case let .string(name)? = function["name"] else { return nil }
+            return name
+        })
+        if requests == 1, let tool {
+            return OllamaMessage(role: "assistant", content: "",
+                                 toolCalls: [.init(function: .init(name: tool, arguments: [:]))])
+        }
+        return OllamaMessage(role: "assistant", content: "Готово.")
+    }
+}
+
+func toolSelectionChecks() async -> [(String, Bool)] {
+    let registry = ToolRegistry(Array(ToolRegistry.builtins.tools.values) + [RegisteredTool(SelectionProbe.self)])
+    let all = ToolSelector.names(mode: .all, registry: registry, context: ToolContext(),
+                                 route: .action, legacyPlan: [])
+    let conversation = ToolSelector.names(mode: .all, registry: registry, context: ToolContext(),
+                                          route: .conversation, legacyPlan: ["read_text"])
+    let question = ToolSelector.names(mode: .all, registry: registry, context: ToolContext(),
+                                      route: .question, legacyPlan: ["read_text", "write_text"])
+    let selector = all.contains("selection_probe")
+        && conversation.isEmpty
+        && question == ["read_text"]
+        && all.contains("write_text") && all.contains("open_url") && all.contains("run_shell")
+
+    let runner = SelectionRunner()
+    let model = SelectionModel(tool: "selection_probe")
+    let loop = ToolLoop(model: model, runner: runner, registry: registry, selectionMode: .all)
+    let result = try? await loop.run(text: "Сделай пробу", history: ConversationHistory(),
+                                     settings: ModelSettings(), context: ToolContext())
+    let calls = await runner.names
+    let schemas = await model.schemas
+    let registered = result?.reply == "Готово." && calls == ["selection_probe"]
+        && schemas.first?.contains("selection_probe") == true
+
+    let chatModel = SelectionModel()
+    _ = try? await ToolLoop(model: chatModel, runner: runner, registry: registry, selectionMode: .all)
+        .run(text: "Привет", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let chatSchemas = await chatModel.schemas
+    let chatHidden = chatSchemas.first?.isEmpty == true
+
+    let fastRunner = SelectionRunner()
+    let fastModel = SelectionModel()
+    let fast = try? await ToolLoop(model: fastModel, runner: fastRunner, registry: registry, selectionMode: .all)
+        .run(text: "Открой https://example.com", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let fastCalls = await fastRunner.names
+    let fastPath = fast?.reply.contains("Ссылка передана браузеру") == true
+        && fastCalls == ["open_site"]
+
+    var largeContext = ModelSettings()
+    largeContext.contextTokens = 8192
+    let budgetModel = SelectionModel(tool: "selection_probe")
+    let budgetResult = try? await ToolLoop(model: budgetModel, runner: runner, registry: registry, selectionMode: .all)
+        .run(text: "Сделай пробу", history: ConversationHistory(), settings: largeContext, context: ToolContext())
+    let budgetSchemas = await budgetModel.schemas
+    let budgetKeepsAll = budgetResult != nil && budgetSchemas.first?.contains("write_text") == true
+        && budgetSchemas.first?.contains("selection_probe") == true
+
+    return [
+        ("A selector depends on registry and mode, not keywords", selector),
+        ("A new registry tool reaches the model without a ToolLoop branch", registered),
+        ("A conversation hides all schemas", chatHidden),
+        ("A keeps the explicit fast path", fastPath),
+        ("A keeps every tool under the default context budget", budgetKeepsAll),
+    ]
+}

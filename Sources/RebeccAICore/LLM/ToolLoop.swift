@@ -96,11 +96,14 @@ public struct ToolLoop: Sendable {
     private let runner: any ToolInvoking
     private let registry: ToolRegistry
     private let plan: @Sendable (String) -> Set<String>
+    private let selectionMode: ToolSelectionMode
     public init(model: any OllamaChatting, runner: any ToolInvoking, registry: ToolRegistry = .builtins,
-                plan: (@Sendable (String) -> Set<String>)? = nil) {
+                plan: (@Sendable (String) -> Set<String>)? = nil,
+                selectionMode: ToolSelectionMode? = nil) {
         self.model = model; self.runner = runner
         self.registry = registry
         self.plan = plan ?? { ToolPlan.names(for: $0, registry: registry) }
+        self.selectionMode = selectionMode ?? (plan == nil ? .all : .legacy)
     }
     private static func attachmentNotice(_ attachments: [ChatAttachment]) -> String {
         guard !attachments.isEmpty else { return "" }
@@ -393,22 +396,25 @@ public struct ToolLoop: Sendable {
         let route: RequestIntent
         if effectiveTask != nil || hasReference { route = .action } else { route = RequestIntent.classify(text, selection: intent) }
         let howTo = CommandVerb.isHowTo(text)
-        var planned = plan(text)
-        if let effectiveTask {
-            planned = plan(effectiveTask.originalText)
-        } else if hasReference {
+        let selectionText = effectiveTask?.originalText ?? text
+        let legacyPlan = plan(selectionText)
+        var planned: Set<String>
+        if effectiveTask != nil || hasReference {
+            // A continuation needs the tools of the original task, not every
+            // tool in the registry. The full set is for a normal action turn.
+            planned = ToolSelector.names(mode: .legacy, registry: registry, context: context,
+                                         route: route, legacyPlan: legacyPlan)
+        } else {
+            planned = ToolSelector.names(mode: selectionMode, registry: registry, context: context,
+                                         route: route, legacyPlan: legacyPlan)
+        }
+        if hasReference {
             if context.userAuthority?.referencedURL != nil {
                 planned.formUnion(["open_url", "open_site"].filter { modelToolNames.contains($0) })
             }
             if context.userAuthority?.referencedFile != nil {
                 planned.formUnion(["open_file", "reveal_in_finder", "read_text", "write_text", "write_txt"]
                     .filter { modelToolNames.contains($0) })
-            }
-        } else if route == .unclear {
-            planned = modelToolNames
-        } else if route == .question {
-            planned = howTo ? [] : planned.filter {
-                registry.tools[$0]?.definition.modelVisible == true && registry.tools[$0]?.definition.risk == .read
             }
         }
         if howTo { planned.removeAll() }
@@ -725,7 +731,14 @@ public struct ToolLoop: Sendable {
         for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
             let allowed = planned.filter { registry.tools[$0]?.definition.modelVisible == true }
-            let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
+            let selectedRegistry = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) })
+            // A large schema set can otherwise evict the read/tool turn that a
+            // write needs for its version. Compact schemas keep every tool and
+            // parameter while preserving that evidence in the context budget.
+            let historyHasToolResult = history.turns.contains { turn in
+                turn.contains { $0.role == "tool" }
+            }
+            var schemas = selectedRegistry.ollamaSchemas(compact: historyHasToolResult && allowed.count > 8)
             var system = ConversationPrompt.actionFallback(speechStyle: personaEnabled ? speechStyle : nil,
                                                            identity: personaEnabled ? identity : nil,
                                                            userName: userName,
@@ -752,9 +765,19 @@ public struct ToolLoop: Sendable {
             if let dailyPath, allowed.contains("obsidian_open") {
                 system += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
             }
-            let messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+            let messages: [OllamaMessage]
+            do {
+                messages = try history.requestMessages(system: system, current: turn, tools: schemas,
                                                        contextTokens: profileSettings.contextTokens,
                                                        numPredict: profileSettings.numPredict)
+            } catch ConversationError.requestBudget {
+                // Keep every tool and parameter, but drop long field
+                // descriptions when the full schemas alone do not fit.
+                schemas = selectedRegistry.ollamaSchemas(compact: true)
+                messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                                                       contextTokens: profileSettings.contextTokens,
+                                                       numPredict: profileSettings.numPredict)
+            }
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: schemas) { await onEstimate?(estimate) }
             let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)
             var reply: OllamaMessage

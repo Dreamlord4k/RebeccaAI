@@ -16,8 +16,14 @@ private actor ProcessAudit: ToolAudit {
 }
 private struct ProcessDeny: ToolApprover { func approve(_ request: ApprovalRequest) async throws -> Bool { false } }
 private actor ProcessModel: OllamaChatting {
+    let unsupported: Bool
     var usedTool = false
+    init(unsupported: Bool) { self.unsupported = unsupported }
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        // Under A the model receives schemas even for an unsupported action;
+        // this deterministic stand-in must still answer without an unrelated
+        // tool. Live model quality is measured separately.
+        if unsupported { return OllamaMessage(role: "assistant", content: "Не нашла подходящего инструмента для этого запроса.") }
         if tools.isEmpty { return OllamaMessage(role: "assistant", content: "Давай представим свидание.") }
         if !usedTool { usedTool = true; return OllamaMessage(role: "assistant", content: "", toolCalls: [.init(function: .init(name: "top_processes", arguments: ["sort": .string("cpu"), "limit": .integer(3)]))]) }
         return OllamaMessage(role: "assistant", content: "Процессы A, B и C по CPU.")
@@ -46,7 +52,7 @@ private actor RecordingModel: OllamaChatting {
         let ports = R1Ports(root: root, ambiguous: false), boundaryAudit = R1Audit()
         let runner = R1ConfinedRunner(runner: ToolRunner(registry: .builtins, approver: ProcessDeny(), audit: audit), root: root, audit: boundaryAudit)
         var obsidian = ObsidianSettings(); obsidian.vaultPath = root.path; obsidian.vaultName = "Fixture"
-        let model = RecordingModel(mode == "live" ? try RetryModel() : ProcessModel())
+        let model = RecordingModel(mode == "live" ? try RetryModel() : ProcessModel(unsupported: id == "25"))
         let loop = ToolLoop(model: model, runner: runner)
         let context = ToolContext(system: port, files: ports, desktopFiles: ports, desktopLinks: ports,
                                   applicationTargets: ports, obsidian: obsidian, shell: ports, browserHistory: ports)
