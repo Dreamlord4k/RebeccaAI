@@ -183,7 +183,7 @@ Initial status is baseline, not a result.
 | U9-17 | First sample is measuring; stale/unknown are not 0; unloaded model does not zero UI usage. | `tests/ResourceSampler` + process/stress checks. | sim | PASS (sim) |
 | U9-18 | Stress uses pressure/available memory/swap/thermal, no 30 GiB constant, CPU alone cannot force level 4. | `StressChecks` + 8/16/32/64 GiB fixtures. | sim | PASS (sim) |
 | U9-19 | HUD shows units, attribution and unavailable reasons; system state is separate from Rebecca. | Gallery static texts; real probe. | manual + real | PASS (Gallery sections/units/reasons) |
-| U9-20 | Live idle/generate/unload/restart sequence compared with OS activity; shared backend labelled. | Manual checkpoint log; no second app/model copy. | real | PARTIAL (idle/shared backend live; generate/unload/restart blocked by concurrent agent model) |
+| U9-20 | Live idle/generate/unload/restart sequence compared with OS activity; shared backend labelled. | Manual checkpoint log; no second app/model copy. | real | PARTIAL (idle/restart + shared backend live; generate/unload blocked by concurrent agent model) |
 | U9-21 | Presentation feed has no raw paths/JSON/tool names; errors/partial/decline visible; confirmation keeps exact command/target/origin. | `tests/ToolPresentation`, ChatViewModel, ReportedRunner/InlineApproval. | sim | PASS (sim; Gallery pending) |
 | U9-22 | Full offline/release run and updated validation. | `scripts/check.sh` + `scripts/check-ui.sh`; one final run. | sim | PASS (600 core + 37 deterministic + UI + release) |
 
