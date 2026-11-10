@@ -1,5 +1,30 @@
 import Foundation
 
+/// An app-owned effect operation. The model's tool-call id is only an attempt
+/// identifier; it never creates a new logical operation by itself.
+public struct TaskOperation: Sendable, Equatable {
+    public enum State: String, Sendable, Equatable {
+        case attempted, confirmed, failed
+    }
+
+    public let id: String
+    public let signature: String
+    public let tool: String
+    public let target: String
+    public var state: State
+    public var attempts: Int
+
+    public init(id: String = UUID().uuidString, signature: String, tool: String, target: String,
+                state: State = .attempted, attempts: Int = 1) {
+        self.id = id
+        self.signature = signature
+        self.tool = tool
+        self.target = target
+        self.state = state
+        self.attempts = attempts
+    }
+}
+
 /// A typed continuation of one user task. It never stores assistant prose as
 /// authority; `originalText`, effects and targets come from the user or from
 /// actual tool results. Cancelled or new-chat tasks are discarded by the caller.
@@ -16,17 +41,22 @@ public struct ToolTaskState: Sendable, Equatable {
     public let directoryPaths: Set<String>
     public let urls: Set<String>
     public let completed: [String]
+    public let remaining: [String]
+    public let operations: [TaskOperation]
     public let pending: Pending?
 
     public init(originalText: String, effects: Set<ToolAuthorityRule>,
                 filePaths: Set<String> = [], directoryPaths: Set<String> = [], urls: Set<String> = [],
-                completed: [String] = [], pending: Pending? = nil) {
+                completed: [String] = [], remaining: [String] = [], operations: [TaskOperation] = [],
+                pending: Pending? = nil) {
         self.originalText = originalText
         self.effects = effects
         self.filePaths = filePaths
         self.directoryPaths = directoryPaths
         self.urls = urls
         self.completed = completed
+        self.remaining = remaining
+        self.operations = operations
         self.pending = pending
     }
 }

@@ -128,6 +128,12 @@ final class ChatViewModel: ObservableObject {
         catch { message = error.localizedDescription; return }
         let originalText = (intent == nil ? input : pendingIntentText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let text = originalText.isEmpty && !activeAttachments.isEmpty ? "Опиши вложение." : originalText
+        let requestTask: ToolTaskState?
+        if let pendingTask {
+            requestTask = pendingTask.pending == nil && !Self.isContinuationCommand(text) ? nil : pendingTask
+        } else {
+            requestTask = nil
+        }
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
         if !services.busy && !services.status.isEmpty {
@@ -176,7 +182,7 @@ final class ChatViewModel: ObservableObject {
                 thinkingDecision = nil
                 let response: ToolLoopResult
                 if let memoryResponse = try await services.memoryChat(text: text, hasAttachments: !activeAttachments.isEmpty,
-                                                                       task: pendingTask) {
+                                                                       task: requestTask) {
                     guard generation == self.sessionID else { return }
                     pendingTask = memoryResponse.pending
                     response = memoryResponse
@@ -184,7 +190,7 @@ final class ChatViewModel: ObservableObject {
                     try Task.checkCancellation()
                     guard generation == self.sessionID else { return }
                     response = try await services.chat(text: text, history: history, intent: intent,
-                                                       task: pendingTask,
+                                                       task: requestTask,
                                                        attachments: activeAttachments,
                                                        thinkingOverride: thinkingOverride,
                                                        onThinking: { decision in
@@ -288,6 +294,7 @@ final class ChatViewModel: ObservableObject {
                 activity = .idle
                 preservePartialStream()
                 canRetry = false
+                pendingTask = partial.cancelled ? nil : partial.task
                 message = composedMessage(partial.errorDescription ?? "Запрос остановлен. Проверьте журнал.")
                 services.onPoseChange?(partial.cancelled ? .idle : .error)
             } catch is CancellationError {
@@ -324,6 +331,11 @@ final class ChatViewModel: ObservableObject {
         } catch {
             message = "Перевод виден в чате, но не добавлен в контекст модели: \(error.localizedDescription)"
         }
+    }
+
+    private static func isContinuationCommand(_ text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return ["продолжай", "продолжи", "продолжить", "дальше", "заверши", "завершить"].contains(value)
     }
 
     func newChat() {

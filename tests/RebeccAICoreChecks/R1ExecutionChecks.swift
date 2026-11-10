@@ -88,6 +88,26 @@ private actor R1ReplayModel: OllamaChatting {
     }
 }
 
+private actor R1AppendReplayNewIDModel: OllamaChatting {
+    let path: String
+    let text: String
+    var step = 0
+    init(path: String, text: String) { self.path = path; self.text = text }
+
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        if step < 2 {
+            step += 1
+            let version = r1Hash(path) ?? ""
+            let call = OllamaToolCall(id: UUID().uuidString, function: .init(name: "write_text", arguments: [
+                "path": .string(path), "text": .string(text), "version": .string(version),
+                "append": .boolean(true),
+            ]))
+            return OllamaMessage(role: "assistant", content: "", toolCalls: [call])
+        }
+        return OllamaMessage(role: "assistant", content: "Готово.")
+    }
+}
+
 private actor R1AppendTwiceModel: OllamaChatting {
     let path: String
     let text: String
@@ -214,27 +234,6 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         && cancelError?.remaining.contains { $0.contains(cancelFile.path) } == true
         && !FileManager.default.fileExists(atPath: cancelFile.path)
 
-    // A typed continuation carries the confirmed directory and does not repeat
-    // its creation before the missing write.
-    let continueDir = root.appendingPathComponent("continue-dir")
-    try? FileManager.default.createDirectory(at: continueDir, withIntermediateDirectories: true)
-    let continueFile = continueDir.appendingPathComponent("d.txt")
-    let continueTask = ToolTaskState(originalText: "Создай \(continueFile.path) с «x»",
-                                     effects: [.fileWrite], filePaths: [continueFile.path],
-                                     completed: ["create_directory — \(continueDir.path)"])
-    let continueRunner = R1RecordingRunner(real: runner)
-    let continueModel = R1SequenceModel([
-        r1Call("write_text", ["path": .string(continueFile.path), "text": .string("x")]),
-        nil,
-    ])
-    let continueResult = try? await ToolLoop(model: continueModel, runner: continueRunner)
-        .run(text: "Продолжай", history: ConversationHistory(), settings: ModelSettings(),
-             context: ToolContext(), task: continueTask)
-    let continueCalls = await continueRunner.calls
-    let continueContent = try? String(contentsOf: continueFile, encoding: .utf8)
-    let continueOK = continueResult?.status == .answered
-        && continueCalls.map(\.0) == ["write_text"] && continueContent == "x"
-
     // Existing files are never overwritten by a create request, and an explicit
     // modify request is not intercepted by the old collision shortcut.
     let existing = root.appendingPathComponent("existing.txt")
@@ -283,6 +282,21 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let partialFinalOK = partialFinal?.status == .partial
         && partialFinal?.remaining.contains { $0.contains(partialFinalFile.path) } == true
         && partialFinal?.completed.contains { $0.contains(partialFinalDir.path) } == true
+
+    let continuationRunner = R1RecordingRunner(real: runner)
+    let continuationModel = R1SequenceModel([
+        r1Call("write_text", ["path": .string(partialFinalFile.path), "text": .string("x")]),
+        nil,
+    ])
+    let continuation = try? await ToolLoop(model: continuationModel, runner: continuationRunner)
+        .run(text: "Продолжай", history: ConversationHistory(), settings: ModelSettings(),
+             context: ToolContext(), task: partialFinal?.pending)
+    let continuationCalls = await continuationRunner.calls
+    let continuationContent = try? String(contentsOf: partialFinalFile, encoding: .utf8)
+    let continuationOK = partialFinal?.pending != nil
+        && continuation?.status == .answered
+        && continuationCalls.map(\.0) == ["write_text"] && continuationContent == "x"
+
 
     let noEffectFile = root.appendingPathComponent("no-effect.txt")
     let noEffectRunner = R1RecordingRunner(real: runner)
@@ -375,6 +389,16 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let twiceCalls = await twiceRunner.calls
     let twiceOK = twiceResult?.status == .answered && twiceContent == "baseXX"
         && twiceCalls.map(\.0) == ["write_text", "write_text"]
+
+    let newIDReplayFile = appendDir.appendingPathComponent("new-id-replay.txt")
+    try? "base".write(to: newIDReplayFile, atomically: true, encoding: .utf8)
+    let newIDReplayRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: R1AppendReplayNewIDModel(path: newIDReplayFile.path, text: "X"), runner: newIDReplayRunner)
+        .run(text: "Допиши «X» в \(newIDReplayFile.path)", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let newIDReplayCalls = await newIDReplayRunner.calls
+    let newIDReplayContent = try? String(contentsOf: newIDReplayFile, encoding: .utf8)
+    let newIDReplayOK = newIDReplayCalls.map(\.0) == ["write_text"] && newIDReplayContent == "baseX"
 
     let replayFile = appendDir.appendingPathComponent("replay.txt")
     try? "base".write(to: replayFile, atomically: true, encoding: .utf8)
@@ -722,12 +746,13 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 final answer without the requested step is failed", missingStepOK),
         ("r1 timeout after an effect reports partial", timeoutOK),
         ("r1 cancellation between effects preserves confirmed directory", cancelOK),
-        ("r1 continuation does not repeat the confirmed directory", continueOK),
+        ("r1 real partial state resumes only the remaining write", continuationOK),
         ("r1 create never overwrites an existing file", existingOK),
         ("r1 explicit modification is not treated as a collision", modifyOK),
         ("r1 append is exact and adds no newline", appendOK),
         ("r1 identical append text and path are two operations", twiceOK),
         ("r1 replayed append operation id is blocked", replayOK),
+        ("r1 replay with a new model call id is still blocked", newIDReplayOK),
         ("r1 append plus open completes both operations", appendOpenOK),
         ("r1 append plus independent action completes both operations", secondOK),
         ("r1 quoted action words in append text are data", quotedOK),

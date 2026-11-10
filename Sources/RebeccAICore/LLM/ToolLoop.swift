@@ -93,10 +93,13 @@ public struct PartialChoiceError: Error, LocalizedError, Sendable {
 public struct PartialExecutionError: Error, LocalizedError, Sendable {
     public let completed: [String]
     public let remaining: [String]
+    public let task: ToolTaskState?
     public let reason: String
     public let cancelled: Bool
-    public init(completed: [String], remaining: [String] = [], reason: String, cancelled: Bool = false) {
-        self.completed = completed; self.remaining = remaining; self.reason = reason; self.cancelled = cancelled
+    public init(completed: [String], remaining: [String] = [], task: ToolTaskState? = nil,
+                reason: String, cancelled: Bool = false) {
+        self.completed = completed; self.remaining = remaining; self.task = task
+        self.reason = reason; self.cancelled = cancelled
     }
     public var errorDescription: String? {
         let status = completed.isEmpty ? "" : "Выполнено: \(completed.joined(separator: "; ")). "
@@ -228,6 +231,37 @@ public struct ToolLoop: Sendable {
         let value = subject.lowercased()
         return ["его", "её", "ее", "этот файл", "эту заметку", "этот документ",
                 "файл", "документ", "заметку", "созданный файл"].contains(value)
+    }
+
+    private static func operationSignature(_ name: String, _ arguments: [String: ToolValue]) -> String {
+        var normalized = arguments
+        if name == "write_text" { normalized.removeValue(forKey: "version") }
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        let data = (try? encoder.encode(ToolValue.object(normalized))) ?? Data()
+        return name + ":" + String(decoding: data, as: UTF8.self)
+    }
+
+    private static func explicitOccurrences(_ text: String) -> Int {
+        let masked = ToolAuthorization.maskQuotes(text).lowercased()
+        if let range = masked.range(of: #"(\d+)\s*(?:раз|раза)"#, options: .regularExpression) {
+            let digits = masked[range].prefix(while: \.isNumber)
+            if let value = Int(digits), value > 0 { return value }
+        }
+        for (word, value) in [("дважды", 2), ("трижды", 3), ("четырежды", 4)] where masked.contains(word) {
+            return value
+        }
+        return 1
+    }
+
+    private static func continuationTask(text: String, effectiveTask: ToolTaskState?,
+                                         authority: UserToolAuthority, completed: [String],
+                                         remaining: [String], operations: [TaskOperation],
+                                         pending: ToolTaskState.Pending? = nil) -> ToolTaskState {
+        ToolTaskState(originalText: effectiveTask?.originalText ?? text,
+                      effects: authority.request.effects.union(authority.inheritedEffects),
+                      filePaths: authority.filePaths, directoryPaths: authority.directoryPaths,
+                      urls: authority.urls, completed: completed, remaining: remaining,
+                      operations: operations, pending: pending)
     }
 
     private static func outcomeStatus(route: RequestIntent, completed: [String], remaining: [String],
@@ -720,8 +754,12 @@ public struct ToolLoop: Sendable {
                 return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
                                       completed: ["open_file — \(path)"])
             }
-            let pending = ToolTaskState(originalText: text, effects: authority.request.effects.union(authority.inheritedEffects),
-                                        pending: .fileChoice(paths: paths))
+            let inheritedCompleted = effectiveTask?.completed ?? []
+            let pending = Self.continuationTask(
+                text: text, effectiveTask: effectiveTask, authority: authority,
+                completed: inheritedCompleted,
+                remaining: Self.remainingTargets(authority, completed: inheritedCompleted),
+                operations: effectiveTask?.operations ?? [], pending: .fileChoice(paths: paths))
             let list = paths.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
             let reply = "Нашла несколько файлов. Какой открыть?\n\(list)"
             return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
@@ -830,7 +868,7 @@ public struct ToolLoop: Sendable {
         var turn = [userMessage]
         var counts: [String: Int] = [:]
         var completedEffects: Set<String> = []
-        var executedOperations: Set<String> = []
+        var operations: [TaskOperation] = effectiveTask?.operations ?? []
         var resumedAfterSelection = false
         var callCount = 0
         var failures: [String: Int] = [:]
@@ -972,12 +1010,16 @@ public struct ToolLoop: Sendable {
                         : "Уже выполнено: " + completed.joined(separator: "; ") + ". "
                     let answer = prefix + "Модель вернула вызов инструмента в текстовом виде; он не исполнен. Повтори вызов через tool_calls или ответь без действия."
                     let remaining = Self.remainingTargets(authority, completed: completed)
+                    let status = Self.outcomeStatus(route: route, completed: completed,
+                                                    remaining: remaining,
+                                                    unresolved: unresolved, diagnostics: diagnostics)
+                    let pending = (status == .partial || !remaining.isEmpty)
+                        ? Self.continuationTask(text: text, effectiveTask: effectiveTask, authority: authority,
+                                                completed: completed, remaining: remaining, operations: operations)
+                        : nil
                     turn.append(OllamaMessage(role: "assistant", content: answer))
-                    return ToolLoopResult(reply: answer, turn: turn, completed: completed,
-                                          remaining: remaining,
-                                          status: Self.outcomeStatus(route: route, completed: completed,
-                                                                     remaining: remaining,
-                                                                     unresolved: unresolved, diagnostics: diagnostics))
+                    return ToolLoopResult(reply: answer, turn: turn, pending: pending,
+                                          completed: completed, remaining: remaining, status: status)
                 case .none:
                     break
                 }
@@ -1073,10 +1115,15 @@ public struct ToolLoop: Sendable {
                 let remaining = Self.remainingTargets(authority, completed: completed)
                 let status = Self.outcomeStatus(route: route, completed: completed, remaining: remaining,
                                                 unresolved: unresolved, diagnostics: diagnostics)
+                let pending = (status == .partial || !remaining.isEmpty)
+                    ? Self.continuationTask(text: text, effectiveTask: effectiveTask, authority: authority,
+                                            completed: completed, remaining: remaining, operations: operations)
+                    : nil
                 turn.append(OllamaMessage(role: "assistant", content: honest))
                 return ToolLoopResult(reply: honest, turn: turn,
                                       recoveries: retriedForFinal ? 1 : 0,
-                                      completed: completed, remaining: remaining, status: status)
+                                      pending: pending, completed: completed,
+                                      remaining: remaining, status: status)
             }
             guard callCount + calls.count <= AgentLimits.maxToolCalls else { throw ToolLoopError.tooManyCalls }
             turn.append(reply.withoutThinking())
@@ -1100,29 +1147,43 @@ public struct ToolLoop: Sendable {
                 let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                 let data = try encoder.encode(ToolValue.object(call.function.arguments))
                 let identity = call.function.name + ":" + String(decoding: data, as: UTF8.self)
-                // Append is intentionally allowed to repeat the same path and
-                // text. Its operation identity is the model call id, not the
-                // content, so two explicit appends remain two operations.
                 let isAppend = call.function.name == "write_text"
                     && call.function.arguments["append"] == .boolean(true)
-                let operationKey = isAppend
-                    ? "write_text:append:\(call.id ?? UUID().uuidString)"
-                    : identity
-                if isAppend && executedOperations.contains(operationKey) {
-                    turn.append(OllamaMessage(role: "tool", content: "Это добавление уже выполнено; повтор заблокирован.", toolName: call.function.name, toolCallID: call.id))
-                    continue
-                }
-                if resumedAfterSelection && completedEffects.contains(operationKey) {
-                    turn.append(OllamaMessage(role: "tool", content: "Действие уже выполнено; повтор заблокирован.", toolName: call.function.name, toolCallID: call.id))
-                    continue
-                }
+                let isEffect = registry.tools[call.function.name]?.definition.risk != .read
                 let target = ["path", "file", "name", "url"].compactMap { key -> String? in
                     guard case let .string(value)? = call.function.arguments[key] else { return nil }
                     return value
                 }.first ?? ""
                 let failureKey = call.function.name + ":" + target
-                counts[operationKey, default: 0] += 1
-                guard counts[operationKey, default: 0] <= AgentLimits.maxIdenticalCalls else { throw ToolLoopError.repeatedCall }
+                let signature = Self.operationSignature(call.function.name, call.function.arguments)
+                var operationIndex: Int?
+                if isEffect {
+                    let requested = Self.explicitOccurrences(authority.fullText)
+                    let confirmed = operations.filter { $0.signature == signature && $0.state == .confirmed }.count
+                    if confirmed >= requested {
+                        let message = "Это действие уже выполнено; повтор заблокирован. Если нужно повторить его ещё раз, уточните."
+                        diagnostics[failureKey] = message
+                        unresolved[failureKey] = message
+                        let failure: ToolValue = .object([
+                            "error": .boolean(true), "code": .string("duplicate_operation"),
+                            "message": .string(message),
+                            "next": .string("Не повторяй вызов; уточни у пользователя, нужно ли выполнить его ещё раз."),
+                        ])
+                        let encoded = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
+                        turn.append(OllamaMessage(role: "tool", content: AgentLimits.boundToolOutput(encoded),
+                                                  toolName: call.function.name, toolCallID: call.id))
+                        continue
+                    }
+                    if let index = operations.lastIndex(where: { $0.signature == signature && $0.state != .confirmed }) {
+                        operations[index].attempts += 1
+                        operationIndex = index
+                    } else {
+                        operations.append(TaskOperation(signature: signature, tool: call.function.name, target: target))
+                        operationIndex = operations.count - 1
+                    }
+                }
+                counts[identity, default: 0] += 1
+                guard counts[identity, default: 0] <= AgentLimits.maxIdenticalCalls else { throw ToolLoopError.repeatedCall }
                 callCount += 1
                 var proposedApplication: ApplicationChoiceRequired?
                 if call.function.name == "open_file", case let .string(name)? = call.function.arguments["path"],
@@ -1144,8 +1205,11 @@ public struct ToolLoop: Sendable {
                         continue
                     } else if paths.count > 1 {
                         let pendingEffects = authority.request.effects.union(authority.inheritedEffects)
-                        let pending = ToolTaskState(originalText: text, effects: pendingEffects,
-                                                    completed: completed, pending: .fileChoice(paths: paths))
+                        let pending = Self.continuationTask(
+                            text: text, effectiveTask: effectiveTask, authority: authority,
+                            completed: completed,
+                            remaining: Self.remainingTargets(authority, completed: completed),
+                            operations: operations, pending: .fileChoice(paths: paths))
                         let list = paths.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
                         let question = "Нашла несколько файлов. Какой открыть?\n\(list)"
                         turn.append(OllamaMessage(role: "assistant", content: question))
@@ -1229,8 +1293,8 @@ public struct ToolLoop: Sendable {
                         lastSystemResult = (invokedName, value)
                     }
                     if registry.tools[invokedName]?.definition.risk != .read {
-                        completedEffects.insert(operationKey)
-                        if isAppend { executedOperations.insert(operationKey) }
+                        completedEffects.insert(identity)
+                        if let operationIndex { operations[operationIndex].state = .confirmed }
                         clearSupersededReadFailures(unresolved: &unresolved, diagnostics: &diagnostics)
                     }
                     if call.function.name == "run_shell", case let .object(fields) = value,
@@ -1293,13 +1357,20 @@ public struct ToolLoop: Sendable {
                     unresolved.removeValue(forKey: failureKey)
                     output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
                 } catch is CancellationError { throw CancellationError() }
-                catch ToolRunnerError.denied { throw ToolLoopError.declined }
-                catch ToolRunnerError.timeout { throw ToolRunnerError.timeout }
+                catch ToolRunnerError.denied {
+                    if let operationIndex { operations[operationIndex].state = .failed }
+                    throw ToolLoopError.declined
+                }
+                catch ToolRunnerError.timeout {
+                    if let operationIndex { operations[operationIndex].state = .failed }
+                    throw ToolRunnerError.timeout
+                }
                 catch ToolLoopError.repeatedCall { throw ToolLoopError.repeatedCall }
                 catch let choice as ApplicationChoiceRequired {
                     guard let onChoice else { throw choice }
                     let result = try await onChoice(.application(choice), completed)
                     completedEffects.insert(identity)
+                    if let operationIndex { operations[operationIndex].state = .confirmed }
                     resumedAfterSelection = true
                     completed.append("Выбрано приложение: \(choice.name)")
                     output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
@@ -1308,11 +1379,13 @@ public struct ToolLoop: Sendable {
                     guard let onChoice else { throw choice }
                     let result = try await onChoice(.website(choice), completed)
                     completedEffects.insert(identity)
+                    if let operationIndex { operations[operationIndex].state = .confirmed }
                     resumedAfterSelection = true
                     completed.append("Выбран сайт: \(choice.name)")
                     output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
                 }
                 catch let error as ToolRunnerError where Self.isAuthorizationDenial(error) {
+                    if let operationIndex { operations[operationIndex].state = .failed }
                     let message = error.localizedDescription
                     diagnostics[failureKey] = message
                     unresolved.removeValue(forKey: failureKey)
@@ -1332,6 +1405,7 @@ public struct ToolLoop: Sendable {
                     output = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
                 }
                 catch {
+                    if let operationIndex { operations[operationIndex].state = .failed }
                     failures[call.function.name, default: 0] += 1
                     unresolved[failureKey] = error.localizedDescription
                     guard failures[call.function.name, default: 0] < AgentLimits.maxConsecutiveFailures else { throw ToolLoopError.repeatedFailure(call.function.name) }
@@ -1354,8 +1428,10 @@ public struct ToolLoop: Sendable {
             }
             let cancelled = error is CancellationError
             let reason = (cancelled ? "Запрос остановлен пользователем." : error.localizedDescription) + (outputTruncated ? " Вывод инструмента сокращён." : "")
-            throw PartialExecutionError(completed: completed,
-                                        remaining: Self.remainingTargets(authority, completed: completed),
+            let remaining = Self.remainingTargets(authority, completed: completed)
+            let task = Self.continuationTask(text: text, effectiveTask: effectiveTask, authority: authority,
+                                             completed: completed, remaining: remaining, operations: operations)
+            throw PartialExecutionError(completed: completed, remaining: remaining, task: task,
                                         reason: reason, cancelled: cancelled)
         }
     }
