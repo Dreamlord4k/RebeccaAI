@@ -3,7 +3,7 @@ import Foundation
 public enum ToolRisk: String, Codable, Sendable { case read, write, shell }
 public enum ToolWriteTarget: String, Codable, Sendable { case file, directory }
 public enum ToolGroup: String, Codable, Sendable, CaseIterable {
-    case files, system, applications, web, obsidian, shell, memory
+    case files, system, applications, web, obsidian, shell, memory, math
 }
 public enum ToolFieldType: String, Codable, Sendable { case string, integer, number, boolean }
 

@@ -73,6 +73,7 @@ private final class GalleryState: ObservableObject {
     @Published var showU8Concepts = false
     @Published var showPalettes = false
     @Published var showRendererProbe = false
+    @Published var showMath = false
     @Published var rendererStreaming = false
     @Published var u8Variant = 0
     @Published var typographyVariant: InterfaceTypographyVariant = .a
@@ -220,6 +221,8 @@ private struct InterfaceGallery: View {
             }
             if state.showPalettes {
                 PaletteComparisonView(onBack: { state.showPalettes = false })
+            } else if state.showMath {
+                MathGalleryView(onBack: { state.showMath = false })
             } else if state.showRendererProbe {
                 RendererPrototypeView(streaming: $state.rendererStreaming, onBack: { state.showRendererProbe = false })
             } else if state.showU8Concepts {
@@ -304,6 +307,7 @@ private struct InterfaceGallery: View {
             Button("Показать облачко", action: showBubble)
             Button("Проверить облачко с панелями", action: showBubbleWithPanels)
             Button("Сравнить форматирование") { state.showRendererProbe = true }
+            Button("Показать математику") { state.showMath = true }
             Button("Сравнить варианты U8") { state.showU8Concepts = true }
             Button("Сравнить палитры") { state.showPalettes = true }
             Button("Показать HUD") { state.showHUD = true }

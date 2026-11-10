@@ -22,6 +22,9 @@ public enum ToolSelector {
         .obsidian: ["obsidian", "daily", "дневник", "ежедневн", "vault", "хранилищ", "заметк"],
         .shell: ["shell", "терминал", "команд", "скрипт"],
         .memory: ["памят"],
+        .math: ["матем", "вычисл", "посчита", "сколько будет", "интеграл", "производн",
+                "предел", "матриц", "определител", "ранг", "факториз", "упрости",
+                "разложи", "уравнен"],
     ]
 
     public static func names(mode: ToolSelectionMode, registry: ToolRegistry,

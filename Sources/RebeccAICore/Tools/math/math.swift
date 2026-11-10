@@ -1,10 +1,4 @@
-// MATH1.04 staging.
-//
-// The tool registry generator only scans Tools/<folder>/<folder>.swift with a
-// `// rebeccai-tool:` marker. This file is intentionally named MathTool.swift and
-// has no marker: it must not enter GeneratedToolRegistry until R1 and U9 are
-// accepted and the owner of the shared registry agrees. MathToolChecks
-// instantiates it explicitly, so the implementation is testable now.
+// rebeccai-tool: MathTool
 import Foundation
 
 public enum MathTool: Tool {
@@ -38,7 +32,7 @@ public enum MathTool: Tool {
             ToolField(name: "precision", description: "Approximation precision in significant digits, 1 to 100.",
                       type: .integer, required: false, minimum: 1, maximum: 100),
         ],
-        risk: .read,
+        risk: .read, selectionGroup: .math,
         routingKeywords: ["матем", "вычисл", "посчита", "сколько будет", "упрости", "факториз",
                           "разложи", "реши", "производн", "интеграл", "предел", "матриц",
                           "определител", "ранг", "обратн"],

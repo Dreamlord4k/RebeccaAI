@@ -30,15 +30,21 @@ func mathFixtureChecks() -> [(String, Bool)] {
             try JSONDecoder().decode(MathRoutingFixture.self, from: Data($0.utf8))
         }
         let registry = ToolRegistry([RegisteredTool(MathTool.self)])
+        let mathSelection = ToolSelector.names(mode: .groups, registry: .builtins, context: ToolContext(),
+                                               route: .action, text: "посчитай интеграл x^2", legacyPlan: [])
+        let fileSelection = ToolSelector.names(mode: .groups, registry: .builtins, context: ToolContext(),
+                                               route: .action, text: "прочитай файл /tmp/a.txt", legacyPlan: [])
         return [
             ("30 routing requests map to 30 tasks",
              routes.count == 30 && Set(routes.map(\.id)).count == 30
                 && Set(routes.map(\.taskID)) == Set(tasks.map(\.id))
                 && routes.allSatisfy { !$0.request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
-            ("math tool staging is valid but not registered",
+            ("math tool is valid and registered",
              registry.diagnostics.isEmpty && MathTool.definition.definitionErrors().isEmpty
                 && MathTool.definition.risk == .read
-                && ToolRegistry.builtins.tools["math"] == nil),
+                && ToolRegistry.builtins.tools["math"] != nil),
+            ("math selection is isolated from file actions",
+             mathSelection == ["math"] && !fileSelection.contains("math")),
         ]
     } catch {
         return [("math routing fixture loads", false)]

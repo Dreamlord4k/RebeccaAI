@@ -22,11 +22,19 @@ func conversationChecks() -> [(String, Bool)] {
     let toolMessages = [OllamaMessage(role: "user", content: "check"), OllamaMessage(role: "assistant", content: "", toolCalls: [OllamaToolCall(function: .init(name: "test", arguments: [:]))]), OllamaMessage(role: "tool", content: String(repeating: "z", count: 9000), toolName: "test")]
     let trimmed = try? ConversationHistory().requestMessages(system: "system", current: toolMessages, tools: [], contextTokens: 2000)
     let shortened = trimmed?.last?.content.contains("[сокращено]") == true && (trimmed?.last?.content.count ?? 9000) < 4500
+    // R1 group selection sends only the applicable group, not every builtin
+    // schema. A math action is a realistic payload that includes the largest
+    // new schema and must still fit with Russian input.
+    let mathSelection = ToolSelector.names(mode: .groups, registry: .builtins, context: ToolContext(),
+                                           route: .action, text: "посчитай интеграл x^2", legacyPlan: [])
+    let realisticTools = ToolRegistry.builtins.tools.values
+        .filter { mathSelection.contains($0.definition.name) }
+        .map(\.definition.ollamaSchema)
     let realistic = try? ConversationHistory().requestMessages(system: system, current: current,
-        tools: ToolRegistry.builtins.ollamaSchemas, contextTokens: 8192)
+        tools: realisticTools, contextTokens: 8192)
     let russian = try? ConversationHistory().requestMessages(system: system,
         current: [OllamaMessage(role: "user", content: String(repeating: "привет ", count: 160))],
-        tools: ToolRegistry.builtins.ollamaSchemas, contextTokens: 8192)
+        tools: realisticTools, contextTokens: 8192)
     let tooSmall = (try? ConversationHistory().requestMessages(system: String(repeating: "a", count: 4000), current: current, tools: [], contextTokens: 1024)) == nil
     let reserveTight = (try? ConversationHistory().requestMessages(system: "system", current: current, tools: [],
                                                                    contextTokens: 1024, numPredict: 1024)) == nil
