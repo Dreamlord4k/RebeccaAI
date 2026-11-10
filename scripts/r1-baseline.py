@@ -69,6 +69,7 @@ def warm(model, settings, output):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', required=True, help='new directory name under .build')
+    parser.add_argument('--selection-mode', choices=['all', 'groups', 'legacy'], default='all')
     parser.add_argument('--validate-only', action='store_true')
     args = parser.parse_args()
     if Path(args.output).name != args.output or args.output in ('', '.', '..'):
@@ -93,13 +94,14 @@ def main():
     if len(matching) != 1:
         raise ValueError('default model tag not present exactly once')
     save_json(output / 'run.json', {'profile': settings, 'digest': matching[0]['digest'],
+              'selection_mode': args.selection_mode,
               'corpus_sha256': hashlib.sha256(CORPUS.read_bytes()).hexdigest(),
               'character_manifest_sha256': hashlib.sha256((ROOT / 'characters/rebecca/manifest.json').read_bytes()).hexdigest(),
               'core_source_sha256': source_hash((ROOT / 'Sources/RebeccAICore').rglob('*.swift')),
               'probe_sha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
               'production_commit': os.environ.get('R1_PRODUCTION_COMMIT') or subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
               'limitations': 'ungraded initial observation; see each result and docs/tool-selection.md'})
-    environment = dict(os.environ, **profile_environment(settings))
+    environment = dict(os.environ, **profile_environment(settings), R1_SELECTION_MODE=args.selection_mode)
     # An isolated source checkout must share the original workspace's lock;
     # otherwise two local evaluations could contend for one model unnoticed.
     lock_path = Path(os.environ.get('R1_MODEL_LOCK_PATH', str(BUILD / 's8c-dialogues.lock')))

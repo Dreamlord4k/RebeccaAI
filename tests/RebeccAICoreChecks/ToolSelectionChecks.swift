@@ -37,6 +37,8 @@ private actor SelectionModel: OllamaChatting {
 
 func toolSelectionChecks() async -> [(String, Bool)] {
     let registry = ToolRegistry(Array(ToolRegistry.builtins.tools.values) + [RegisteredTool(SelectionProbe.self)])
+    let visibleNames = Set(registry.tools.values.filter { $0.definition.modelVisible }.map(\.definition.name))
+
     let all = ToolSelector.names(mode: .all, registry: registry, context: ToolContext(),
                                  route: .action, text: "Сделай пробу", legacyPlan: [])
     let conversation = ToolSelector.names(mode: .all, registry: registry, context: ToolContext(),
@@ -110,7 +112,23 @@ func toolSelectionChecks() async -> [(String, Bool)] {
     let groupBudget = groupResult != nil && groupSchemas.first?.contains("write_text") == true
         && groupSchemas.first?.contains("selection_probe") == true
 
+    var denseVault = ObsidianSettings()
+    denseVault.vaultPath = "/Users/example/Documents/Очень длинное имя хранилища/Obsidian"
+    denseVault.vaultName = "Очень длинное имя хранилища"
+    let densePrompt = ConversationPrompt.compactActionFallback(
+        speechStyle: String(repeating: "дерзкая манера речи ", count: 30),
+        identity: String(repeating: "Ты локальный персонаж с длинной предысторией. ", count: 20),
+        userName: "Пользователь",
+        obsidian: denseVault,
+        availableTools: visibleNames,
+        requiresAction: true)
+    let denseTokens = (try? ConversationHistory.estimateRequestTokens(
+        messages: [OllamaMessage(role: "system", content: densePrompt), OllamaMessage(role: "user", content: "/tmp/x")],
+        tools: ToolRegistry(registry.tools.values.filter { visibleNames.contains($0.definition.name) }).ollamaSchemas(compact: true))) ?? -1
+    let denseFits = denseTokens > 0 && denseTokens < 8192 - 2048
+
     return [
+        ("compact action prompt and all schemas fit the action budget", denseFits),
         ("B groups preserve dependencies and expand on broad or quoted input", groupsWork),
         ("B expansion keeps the full set under budget", groupBudget),
         ("A selector depends on registry and mode, not keywords", selector),

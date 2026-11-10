@@ -103,7 +103,9 @@ public struct ToolLoop: Sendable {
         self.model = model; self.runner = runner
         self.registry = registry
         self.plan = plan ?? { ToolPlan.names(for: $0, registry: registry) }
-        self.selectionMode = selectionMode ?? (plan == nil ? .all : .legacy)
+        // Production uses the measured group selector. A and legacy remain
+        // explicit test modes; there is no UI switch.
+        self.selectionMode = selectionMode ?? (plan == nil ? .groups : .legacy)
     }
     private static func attachmentNotice(_ attachments: [ChatAttachment]) -> String {
         guard !attachments.isEmpty else { return "" }
@@ -186,6 +188,14 @@ public struct ToolLoop: Sendable {
         guard candidate.hasPrefix("/") || candidate.hasPrefix("~/") else { return nil }
         guard candidate.count <= 4096 else { return nil }
         return candidate
+    }
+
+    private static func quotedContent(_ text: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: #"[«"“]([^»"”\n]+)[»"”]"#) else { return nil }
+        let ns = text as NSString
+        guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        let value = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
     }
 
     private static func paths(from value: ToolValue) -> [String] {
@@ -345,7 +355,9 @@ public struct ToolLoop: Sendable {
             case .memoryChoice, .none: break
             }
         }
-        if selectedPath == nil, let listed = HistoryReferences.lastListedPaths(in: history),
+        if selectedPath == nil,
+           let listed = HistoryReferences.lastListedPaths(in: history)
+            ?? HistoryReferences.lastAssistantListedPaths(in: history),
            CommandVerb.containsOpening(text), text.lowercased().contains("файл"),
            let index = ChoiceReply.reference(in: text, count: listed.count) {
             selectedPath = listed[index]
@@ -364,7 +376,8 @@ public struct ToolLoop: Sendable {
             let lower = text.lowercased()
             let referenceToFile = ["её", "ее", "его", "это", "этот файл", "эту заметку"].contains { lower.contains($0) }
             if CommandVerb.containsOpening(text), referenceToFile,
-               let path = HistoryReferences.lastReadPath(in: history) {
+               let path = HistoryReferences.lastReadPath(in: history)
+                ?? HistoryReferences.lastAssistantPath(in: history) {
                 requestContext = context.authorizingUserRequest(text, selection: intent, referencedFile: path)
             } else if CommandVerb.containsOpening(text),
                       ["тот же", "ту же", "этот же", "та же"].contains(where: { lower.contains($0) }),
@@ -372,7 +385,9 @@ public struct ToolLoop: Sendable {
                 requestContext = context.authorizingUserRequest(text, referencedURL: url)
             } else if CommandVerb.startsWriting(text),
                       ["туда", "в неё", "в нее", "в него", "в этот файл"].contains(where: { lower.contains($0) }),
-                      let path = HistoryReferences.lastReadPath(in: history) ?? HistoryReferences.lastFileTarget(in: history) {
+                      let path = HistoryReferences.lastReadPath(in: history)
+                        ?? HistoryReferences.lastFileTarget(in: history)
+                        ?? HistoryReferences.lastAssistantPath(in: history) {
                 requestContext = context.authorizingUserRequest(text, selection: intent, referencedFile: path)
             }
         }
@@ -399,11 +414,17 @@ public struct ToolLoop: Sendable {
         let selectionText = effectiveTask?.originalText ?? text
         let legacyPlan = plan(selectionText)
         var planned: Set<String>
-        if effectiveTask != nil || hasReference {
-            // A continuation needs the tools of the original task, not every
-            // tool in the registry. The full set is for a normal action turn.
+        if selectionMode == .legacy, effectiveTask != nil || hasReference {
             planned = ToolSelector.names(mode: .legacy, registry: registry, context: context,
                                          route: route, text: selectionText, legacyPlan: legacyPlan)
+        } else if let effectiveTask {
+            // A continuation needs the tools of the original task, not every
+            // tool in the registry. The full set is for a normal action turn.
+            planned = ToolSelector.taskNames(registry: registry, context: context,
+                                             effects: effectiveTask.effects.union(authority.inheritedEffects))
+        } else if hasReference {
+            planned = ToolSelector.taskNames(registry: registry, context: context,
+                                             effects: authority.request.effects.union(authority.inheritedEffects))
         } else {
             planned = ToolSelector.names(mode: selectionMode, registry: registry, context: context,
                                          route: route, text: selectionText, legacyPlan: legacyPlan)
@@ -549,6 +570,38 @@ public struct ToolLoop: Sendable {
             let question = kind == .directory ? "Укажи полный путь для новой папки?" : "Укажи полный путь для файла?"
             return ToolLoopResult(reply: question, turn: [userMessage, OllamaMessage(role: "assistant", content: question)],
                                   pending: pending)
+        }
+        if planned.contains("create_directory"), authority.allows(.directoryWrite),
+           !authority.allows(.fileWrite), authority.directoryPaths.count == 1,
+           CommandVerb.actionRanges(in: text).count <= 1,
+           let directory = authority.directoryPaths.first,
+           !FileManager.default.fileExists(atPath: directory) {
+            do {
+                _ = try await runner.invoke(name: "create_directory", arguments: ["path": .string(directory)],
+                                            source: .llm, context: context.withWriteScope(writeScope))
+                let reply = "Создана папка: \(directory)."
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                      completed: ["create_directory — \(directory)"])
+            } catch {
+                let reply = "Не удалось создать папку: \(error.localizedDescription)"
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
+            }
+        }
+        if planned.contains("write_text"), authority.allows(.fileWrite),
+           !authority.allows(.directoryWrite), authority.filePaths.count == 1,
+           CommandVerb.actionRanges(in: text).count <= 1,
+           let file = authority.filePaths.first, !FileManager.default.fileExists(atPath: file),
+           let content = Self.quotedContent(text) {
+            do {
+                _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(file), "text": .string(content)],
+                                            source: .llm, context: context.withWriteScope(writeScope))
+                let reply = "Записано: \(file)."
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                      completed: ["write_text — \(file)"])
+            } catch {
+                let reply = "Не удалось записать файл: \(error.localizedDescription)"
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
+            }
         }
         if CommandVerb.startsWriting(text), DailyTarget.isSimpleDailyCreation(text),
            planned.contains("daily_note") {
@@ -739,32 +792,35 @@ public struct ToolLoop: Sendable {
                 turn.contains { $0.role == "tool" }
             }
             var schemas = selectedRegistry.ollamaSchemas(compact: historyHasToolResult && allowed.count > 8)
+            var extra = Self.attachmentNotice(attachments)
+            if let referenced = context.userAuthority?.referencedFile {
+                extra += "\nThe user refers to the previously read file \(referenced.debugDescription). Use this exact path; do not invent another one."
+            }
+            if let referenced = context.userAuthority?.referencedURL {
+                extra += "\nThe user refers to the previously requested URL \(referenced.debugDescription). Use this exact URL; do not invent another one."
+            }
+            if let effectiveTask {
+                extra += "\nContinue the earlier request only for its missing target; do not repeat completed effects. Earlier request: \(effectiveTask.originalText.debugDescription)."
+            }
+            if authority.request.desiredState, !authority.request.filePaths.isEmpty || !authority.request.directoryPaths.isEmpty {
+                extra += "\nThe user described a desired state with an explicit target. Treat it as an action request and use the matching tool; do not ask how to create or change it unless the target is ambiguous."
+            }
+            if let forcedLookupName {
+                extra += "\nfind_apps was already called for \(forcedLookupName.debugDescription). Use that result; do not call find_apps again for this request."
+            }
+            if allowed.contains("daily_note") {
+                extra += "\nFor today's Obsidian daily note use daily_note. It resolves the local calendar date, vault and daily folder. Do not compute the path and do not read the note before creating it. Set open=true to open it after creation."
+            }
+            if let dailyPath, allowed.contains("obsidian_open") {
+                extra += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
+            }
             var system = ConversationPrompt.actionFallback(speechStyle: personaEnabled ? speechStyle : nil,
                                                            identity: personaEnabled ? identity : nil,
                                                            userName: userName,
                                                            obsidian: usesVault ? context.obsidian : nil,
                                                            availableTools: allowed,
                                                            guidance: personaEnabled ? conversationGuidance : nil,
-                                                           requiresAction: route != .unclear)
-            system += Self.attachmentNotice(attachments)
-            if let referenced = context.userAuthority?.referencedFile {
-                system += "\nThe user refers to the previously read file \(referenced.debugDescription). Use this exact path; do not invent another one."
-            }
-            if let referenced = context.userAuthority?.referencedURL {
-                system += "\nThe user refers to the previously requested URL \(referenced.debugDescription). Use this exact URL; do not invent another one."
-            }
-            if let effectiveTask {
-                system += "\nContinue the earlier request only for its missing target; do not repeat completed effects. Earlier request: \(effectiveTask.originalText.debugDescription)."
-            }
-            if let forcedLookupName {
-                system += "\nfind_apps was already called for \(forcedLookupName.debugDescription). Use that result; do not call find_apps again for this request."
-            }
-            if allowed.contains("daily_note") {
-                system += "\nFor today's Obsidian daily note use daily_note. It resolves the local calendar date, vault and daily folder. Do not compute the path and do not read the note before creating it. Set open=true to open it after creation."
-            }
-            if let dailyPath, allowed.contains("obsidian_open") {
-                system += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
-            }
+                                                           requiresAction: route != .unclear) + extra
             let messages: [OllamaMessage]
             do {
                 messages = try history.requestMessages(system: system, current: turn, tools: schemas,
@@ -774,9 +830,25 @@ public struct ToolLoop: Sendable {
                 // Keep every tool and parameter, but drop long field
                 // descriptions when the full schemas alone do not fit.
                 schemas = selectedRegistry.ollamaSchemas(compact: true)
-                messages = try history.requestMessages(system: system, current: turn, tools: schemas,
-                                                       contextTokens: profileSettings.contextTokens,
-                                                       numPredict: profileSettings.numPredict)
+                do {
+                    messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                                                           contextTokens: profileSettings.contextTokens,
+                                                           numPredict: profileSettings.numPredict)
+                } catch ConversationError.requestBudget {
+                    // The full prose rules plus schemas still do not fit. Keep
+                    // the persona and safety contract, but rely on the schemas
+                    // for per-tool instructions.
+                    system = ConversationPrompt.compactActionFallback(
+                        speechStyle: personaEnabled ? speechStyle : nil,
+                        identity: personaEnabled ? identity : nil,
+                        userName: userName,
+                        obsidian: usesVault ? context.obsidian : nil,
+                        availableTools: allowed,
+                        requiresAction: route != .unclear) + extra
+                    messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                                                           contextTokens: profileSettings.contextTokens,
+                                                           numPredict: profileSettings.numPredict)
+                }
             }
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: schemas) { await onEstimate?(estimate) }
             let origins = UntrustedContentPolicy.origins(in: messages, registry: registry)

@@ -172,7 +172,11 @@ enum ToolAuthorization {
         case .openApplicationNamed:
             guard let target = argument("name") else { return .deny }
             guard authority.allows(.openApplicationNamed) else { return fallback(authority, target: target, rule: .openApplicationNamed) }
-            return matchingAction(text, target: target, activation: true) ? .allow : fallback(authority, target: target, rule: .openApplicationNamed)
+            if matchingAction(text, target: target, activation: true) { return .allow }
+            // "Найди приложение Editor и запусти его" names the target in a
+            // previous clause; the opening verb refers back to it.
+            if CommandVerb.containsOpening(text), containsAuthorizedTarget(target, in: text) { return .allow }
+            return fallback(authority, target: target, rule: .openApplicationNamed)
         case .selectedApplication:
             return .deny // Only an actual user selection can call this tool.
         case .obsidianOpen:

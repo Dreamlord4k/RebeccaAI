@@ -8,7 +8,7 @@ public enum WriteTextTool: Tool {
             ToolField(name: "text", description: "Text content, up to 64 KiB UTF-8.", type: .string, maxLength: 65536),
             ToolField(name: "overwrite", description: "Allow replacing an existing regular file, default false.", type: .boolean, required: false),
             ToolField(name: "version", description: "SHA-256 version from read_text; required for model-requested replacement.", type: .string, required: false, minLength: 64, maxLength: 64),
-        ], risk: .write, selectionGroup: .files, automaticApprovalSources: [.llm], requiredWriteTarget: .file, authorityRule: .legacyFileWrite, ui: ToolUI(title: "Записать текстовый файл", fieldLabels: ["path": "Путь к файлу .txt", "text": "Текст", "overwrite": "Разрешить перезапись", "version": "Версия файла"]))
+        ], risk: .write, selectionGroup: .files, automaticApprovalSources: [.llm], requiredWriteTarget: .file, authorityRule: .legacyFileWrite, modelVisible: false, ui: ToolUI(title: "Записать текстовый файл", fieldLabels: ["path": "Путь к файлу .txt", "text": "Текст", "overwrite": "Разрешить перезапись", "version": "Версия файла"]))
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(path)? = arguments.values["path"], case let .string(text)? = arguments.values["text"] else {
             throw WriteTextError.invalidPath

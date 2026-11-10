@@ -66,7 +66,8 @@ public struct UserRequestContext: Sendable, Equatable {
         let youtube = lower.contains("youtube") || lower.contains("ютуб")
         let memory = MemoryIntent.parse(text) != nil
         let directoryNoun = Self.has(#"(?<![\p{L}\p{N}_])(?:папк|каталог|директори)[\p{L}]*"#, in: lower)
-        let fileNoun = Self.has(#"(?<![\p{L}\p{N}_])(?:файл|заметк|документ|строк|текст|содержим|\.md|\.txt)[\p{L}]*"#, in: lower)
+        let fileNoun = Self.has(#"(?<![\p{L}\p{N}_])(?:файл|заметк|документ|строк|текст|содержим)[\p{L}]*"#, in: lower)
+            || lower.contains(".md") || lower.contains(".txt")
         let readSignal = Self.has(#"(?i)(?<![\p{L}\p{N}_])(?:видеть|посмотр|прочит|прочти|покаж|узнать)(?![\p{L}\p{N}_])"#, in: lower)
         let desired = Self.has(#"(?i)(?<![\p{L}\p{N}_])(?:хочу|хотел[ао]?|хотелось\s+бы|мне\s+бы|пусть|нужн[аоеы]?|нужен|сделай\s+так|сделайте\s+так|как\s+насчёт|давай)(?![\p{L}\p{N}_])"#, in: visible)
             && !CommandVerb.isHowTo(visible) && !CommandVerb.startsNegatedAction(visible)
@@ -83,7 +84,7 @@ public struct UserRequestContext: Sendable, Equatable {
                 effects.insert(.directoryWrite)
                 directories.formUnion(paths)
             }
-            if !directoryNoun {
+            if !directoryNoun || fileNoun {
                 effects.insert(.fileWrite)
                 files.formUnion(paths)
             }
@@ -212,7 +213,44 @@ public enum HistoryReferences {
                   let path = call.arguments["path"]?.stringValue, path.hasPrefix("/") else { continue }
             return path
         }
+        return lastUserPath(in: history)
+    }
+
+    /// A user reference can point at a path the user already named, even when
+    /// no tool result exists yet.
+    public static func lastUserPath(in history: ConversationHistory) -> String? {
+        for turn in history.turns.reversed() {
+            guard let user = turn.first, user.role == "user" else { continue }
+            let paths = Set(WriteScope.mentionedPaths(in: user.content))
+            if paths.count == 1 { return paths.first }
+        }
         return nil
+    }
+
+    /// Fallback for a single concrete target shown in the immediately previous
+    /// assistant turn. This identifies a target only; the current user request
+    /// still grants the action, and no assistant prose is treated as approval.
+    public static func lastAssistantPath(in history: ConversationHistory) -> String? {
+        guard let turn = history.turns.last, let answer = turn.last, answer.role == "assistant" else { return nil }
+        let paths = Set(WriteScope.mentionedPaths(in: answer.content))
+        return paths.count == 1 ? paths.first : nil
+    }
+
+    public static func lastAssistantListedPaths(in history: ConversationHistory) -> [String]? {
+        guard let turn = history.turns.last, let answer = turn.last, answer.role == "assistant" else { return nil }
+        guard let regex = try? NSRegularExpression(pattern: #"(?m)^\s*([0-9]+)[.)]\s+(/[^\r\n]+?)\s*$"#) else { return nil }
+        let ns = answer.content as NSString
+        let matches = regex.matches(in: answer.content, range: NSRange(location: 0, length: ns.length))
+        guard matches.count >= 2, matches.count <= 20 else { return nil }
+        var paths: [String] = []
+        for (index, match) in matches.enumerated() {
+            guard Int(ns.substring(with: match.range(at: 1))) == index + 1 else { return nil }
+            let path = ns.substring(with: match.range(at: 2))
+                .trimmingCharacters(in: CharacterSet(charactersIn: ".,;!?)]}›»"))
+            guard path.hasPrefix("/") else { return nil }
+            paths.append(path)
+        }
+        return paths
     }
 
     private static func calls(in history: ConversationHistory) -> [Call] {

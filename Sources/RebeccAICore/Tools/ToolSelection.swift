@@ -19,7 +19,7 @@ public enum ToolSelector {
         .system: ["процесс", "нагруз", "памят", "озу", "cpu", "ram", "диск", "батаре", "заряд", "температур"],
         .applications: ["прилож", "программ", "актив", "установлен"],
         .web: ["http", "https", "сайт", "ссылк", "браузер", "страниц", "youtube", "ютуб"],
-        .obsidian: ["obsidian", "daily", "дневник", "ежедневн", "vault", "хранилищ"],
+        .obsidian: ["obsidian", "daily", "дневник", "ежедневн", "vault", "хранилищ", "заметк"],
         .shell: ["shell", "терминал", "команд", "скрипт"],
         .memory: ["памят"],
     ]
@@ -82,6 +82,31 @@ public enum ToolSelector {
             // silent empty shortlist. Expand to the full applicable set.
             return names.isEmpty ? visible : names
         }
+    }
+
+    /// Continuation uses the original task's typed effects, not the old
+    /// keyword plan. Read helpers stay available for versioning and target
+    /// confirmation.
+    public static func taskNames(registry: ToolRegistry, context: ToolContext,
+                                 effects: Set<ToolAuthorityRule>) -> Set<String> {
+        let visible = registry.tools.values.filter {
+            $0.definition.modelVisible && isAvailable($0.definition, context: context)
+        }
+        var names = Set(visible.filter { effects.contains($0.definition.authorityRule) }.map(\.definition.name))
+        if !effects.isDisjoint(with: [.fileWrite, .directoryWrite, .openFile, .reveal, .dailyNote]) {
+            names.formUnion(visible.filter { tool in
+                tool.definition.risk == .read && tool.definition.fields.contains {
+                    $0.name == "path" || $0.name == "query"
+                }
+            }.map(\.definition.name))
+        }
+        if effects.contains(.fileWrite) {
+            names.formUnion(visible.filter { $0.definition.authorityRule == .fileWrite }.map(\.definition.name))
+        }
+        if effects.contains(.directoryWrite) {
+            names.formUnion(visible.filter { $0.definition.authorityRule == .directoryWrite }.map(\.definition.name))
+        }
+        return names.isEmpty ? Set(visible.map(\.definition.name)) : names
     }
 
     private static func isAvailable(_ definition: ToolDefinition, context: ToolContext) -> Bool {

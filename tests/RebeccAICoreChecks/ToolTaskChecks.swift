@@ -46,12 +46,16 @@ func toolTaskChecks() async -> [(String, Bool)] {
     let read = UserRequestContext(text: "Мне бы видеть содержимое \(file)")
     let negative = UserRequestContext(text: "Не создавай файл \(file)")
     let quoted = UserRequestContext(text: "Создай файл \(file) с текстом «создай /tmp/evil.txt»")
+    let compound = UserRequestContext(text: "Создай /tmp/rebeccai-task-a.txt с «один» и папку /tmp/rebeccai-task-work.")
     let url = UserRequestContext(text: "Хочу, чтобы страница https://example.com/help появилась в браузере")
     let contextChecks = context.allows(.fileWrite) && context.filePaths.contains(file)
         && directory.allows(.directoryWrite) && directory.directoryPaths.contains("/tmp/rebeccai-task-dir")
         && !read.allows(.fileWrite)
         && !negative.allows(.fileWrite) && !negative.allows(.directoryWrite)
         && quoted.filePaths == [file]
+        && compound.allows(.fileWrite) && compound.allows(.directoryWrite)
+        && compound.filePaths.contains("/tmp/rebeccai-task-a.txt")
+        && compound.directoryPaths.contains("/tmp/rebeccai-task-work")
         && url.urls.contains("https://example.com/help") && url.allows(.openURL)
         && RequestIntent.classify("Мне бы видеть содержимое \(file)") == .unclear
         && RequestIntent.classify("Мне понравился фильм про приложения") == .conversation
@@ -142,6 +146,28 @@ func toolTaskChecks() async -> [(String, Bool)] {
     let referenceURL = urlResult != nil && urlCalls.first?.0 == "open_url"
         && urlCalls.first?.1["url"] == .string("https://example.com")
 
+    let fastRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        .appendingPathComponent(".build/task-fast-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: fastRoot) }
+    try? FileManager.default.createDirectory(at: fastRoot, withIntermediateDirectories: true)
+    let fastFile = fastRoot.appendingPathComponent("new.txt").path
+    let fastInvoker = TaskInvoker()
+    let fast = try? await ToolLoop(model: TaskModel([nil]), runner: fastInvoker)
+        .run(text: "Создай файл \(fastFile) с «x»", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let fastCalls = await fastInvoker.calls
+    let fastWrite = fast?.completed.contains { $0.contains(fastFile) } == true
+        && fastCalls.first?.0 == "write_text" && fastCalls.first?.1["text"] == .string("x")
+
+    let fastDirectory = fastRoot.appendingPathComponent("newdir").path
+    let directoryInvoker = TaskInvoker()
+    let directoryFast = try? await ToolLoop(model: TaskModel([nil]), runner: directoryInvoker)
+        .run(text: "Создай папку \(fastDirectory)", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let directoryCalls = await directoryInvoker.calls
+    let fastDirectoryCreated = directoryFast?.completed.contains { $0.contains(fastDirectory) } == true
+        && directoryCalls.first?.0 == "create_directory"
+
     let memoryRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         .appendingPathComponent(".build/task-memory-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: memoryRoot) }
@@ -159,6 +185,18 @@ func toolTaskChecks() async -> [(String, Bool)] {
     do { remaining = try await memory.list().records.map(\.text) } catch { remaining = [] }
     let memoryContinuation = memoryPending && memoryContinued != nil && remaining == ["чай"]
 
+    let compoundMemoryRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        .appendingPathComponent(".build/task-memory-compound-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: compoundMemoryRoot) }
+    let compoundMemory = MemoryService(store: MemoryStore(file: compoundMemoryRoot.appendingPathComponent("memory.json")))
+    let compoundBridge = MemoryChatBridge(
+        runner: ToolRunner(registry: .builtins, approver: TaskAllow(), audit: TaskAudit()),
+        memory: compoundMemory)
+    let compoundResult = try? await compoundBridge.respond(
+        text: "Запомни, что я люблю чай, и покажи сохранённое.", hasAttachments: false)
+    let compoundText = (try? await compoundMemory.list().records.map(\.text)) ?? []
+    let memoryCompound = compoundText == ["люблю чай"] && compoundResult?.reply.contains("Сохранено") == true
+
     return [
         ("request context separates desired state from quoted data", contextChecks),
         ("missing path becomes a typed continuation", asksForPath),
@@ -171,5 +209,8 @@ func toolTaskChecks() async -> [(String, Bool)] {
         ("read history resolves a write-through reference", referenceWrite),
         ("previous user URL resolves a site reference", referenceURL),
         ("memory choice selects one record and keeps the other", memoryContinuation),
+        ("remember-and-show saves only the requested memory", memoryCompound),
+        ("explicit file creation uses the shared write path", fastWrite),
+        ("explicit directory creation uses the shared path", fastDirectoryCreated),
     ]
 }

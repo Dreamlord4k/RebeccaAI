@@ -10,6 +10,9 @@ public struct MemoryChatBridge: Sendable {
         if let task, case let .memoryChoice(records) = task.pending {
             return try await continueChoice(text: text, records: records)
         }
+        if !hasAttachments, let compound = try await compoundRememberAndShow(text: text) {
+            return compound
+        }
         guard let intent = MemoryIntent.parse(text) else { return nil }
         if case .clarifyTopic = intent {
             return ToolLoopResult.memoryReply(userText: text, reply: "Укажи тему и запись, например: «Запомни по теме Swift: использую SwiftUI».")
@@ -59,6 +62,36 @@ public struct MemoryChatBridge: Sendable {
             }
             reply = lines.isEmpty ? "Память пока пуста." : "Сохранено:\n" + lines.joined(separator: "\n")
         }
+        return ToolLoopResult.memoryReply(userText: text, reply: reply)
+    }
+
+    /// "Запомни X и покажи сохранённое" is one user turn with two explicit
+    /// memory operations. The second part must not be stored as memory text.
+    private func compoundRememberAndShow(text: String) async throws -> ToolLoopResult? {
+        guard let regex = try? NSRegularExpression(
+            pattern: #"(?i)^\s*запомни\s*[:,]?\s*(.*?)\s*,?\s+(?:и|затем|потом)\s+(?:покажи|показать)\s+(?:сохранённое|сохраненное|память|что\s+ты\s+запомнила).*$"#) else { return nil }
+        let ns = text as NSString
+        guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        var payload = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["о том, что я ", "о том, что ", "что я ", "что "] where payload.lowercased().hasPrefix(prefix) {
+            payload = String(payload.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            break
+        }
+        guard !payload.isEmpty else { return nil }
+        let remember = MemoryIntent.remember(payload)
+        let saveContext = ToolContext(memory: memory, memoryIntent: remember)
+            .authorizingUserRequest(text, selection: .action)
+        _ = try await runner.invoke(name: "memory_save", arguments: [:], source: .userSelection, context: saveContext)
+        let listContext = ToolContext(memory: memory, memoryIntent: .show)
+        let listed = try await runner.invoke(name: "memory_list", arguments: [:], source: .userSelection, context: listContext)
+        let lines: [String]
+        if case let .array(records) = listed {
+            lines = records.compactMap { value -> String? in
+                guard case let .object(fields) = value, case let .string(text)? = fields["text"] else { return nil }
+                return "• " + text
+            }
+        } else { lines = [payload] }
+        let reply = lines.isEmpty ? "Запомнила." : "Запомнила.\nСохранено:\n" + lines.joined(separator: "\n")
         return ToolLoopResult.memoryReply(userText: text, reply: reply)
     }
 

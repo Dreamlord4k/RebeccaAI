@@ -24,7 +24,8 @@ import RebeccAICore
         }
         _ = try await runner.invoke(name: "list_directory", arguments: ["path": .string(root.path)], source: .llm, context: context)
         _ = try await runner.invoke(name: "find_files", arguments: ["query": .string("outside")], source: .llm, context: context)
-        _ = try await runner.invoke(name: "open_url", arguments: ["url": .string("https://example.com/safe")], source: .llm, context: context)
+        _ = try await runner.invoke(name: "open_url", arguments: ["url": .string("https://example.com/safe")], source: .llm,
+                                    context: context.authorizingUserRequest("Открой https://example.com/safe"))
         guard await port.effects == ["url:https://example.com/safe"] else { fatalError("URL was not captured by port") }
         guard try String(contentsOf: outside, encoding: .utf8) == "unchanged" else { fatalError("outside file changed") }
         print("PASS: bounded reads, seven path tools, symlink boundary and simulated URL")

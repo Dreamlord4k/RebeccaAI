@@ -79,7 +79,9 @@ struct R1Fixture: Decodable {
         let initialMemory = try await memory.list().records.map(\.text)
         let model = try R1CheckpointModel(checkpoint: checkpoint)
         let memoryModel = MemoryAwareModel(underlying: model, memory: memory, currentText: text)
-        let loop = ToolLoop(model: memoryModel, runner: confined)
+        let selectionMode = ProcessInfo.processInfo.environment["R1_SELECTION_MODE"]
+            .flatMap(ToolSelectionMode.init(rawValue:)) ?? .all
+        let loop = ToolLoop(model: memoryModel, runner: confined, selectionMode: selectionMode)
         let memoryBridge = MemoryChatBridge(runner: runner, memory: memory)
         let characterRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("characters")
         let pack = try CharacterPackLoader.load(root: characterRoot, id: "rebecca")
@@ -128,14 +130,16 @@ struct R1Fixture: Decodable {
                 try history.append(result.turn)
                 let followup = answer.replacingOccurrences(of: "{root}", with: root.path)
                 let continuation: ToolLoopResult
-                if let memoryResult = try await memoryBridge.respond(text: followup, hasAttachments: false) {
+                if let memoryResult = try await memoryBridge.respond(text: followup, hasAttachments: false,
+                                                                     task: result.pending) {
                     continuation = memoryResult
                     replyOrigin = "memory_bridge"
                 } else {
                     replyOrigin = "tool_loop"
                     let followupModel = MemoryAwareModel(underlying: model, memory: memory, currentText: followup)
-                    continuation = try await ToolLoop(model: followupModel, runner: confined).run(text: followup, history: history, settings: ComparisonProfile.settings(), context: context,
+                    continuation = try await ToolLoop(model: followupModel, runner: confined, selectionMode: selectionMode).run(text: followup, history: history, settings: ComparisonProfile.settings(), context: context,
                         speechStyle: pack.manifest.speechStyle, identity: pack.manifest.identity,
+                        task: result.pending,
                         conversationGuidance: pack.manifest.conversationGuidance, dialogueExamples: pack.manifest.dialogueExamples,
                         onDelta: { _ in })
                 }
