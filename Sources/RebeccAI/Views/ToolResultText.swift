@@ -35,8 +35,8 @@ enum ToolResultText {
             let suffix = fields["truncated"] == .boolean(true) ? "\nПоказаны не все результаты." : ""
             return paths.joined(separator: "\n") + suffix
         }
-        guard let data = try? JSONEncoder().encode(value) else { return "Не удалось показать результат." }
-        return String(decoding: data, as: UTF8.self)
+        // The raw JSON is kept in the audit; the feed must not expose it.
+        return "Действие выполнено."
     }
 
     private static func percent(_ value: ToolValue?) -> String {

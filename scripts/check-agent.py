@@ -279,6 +279,7 @@ def main():
                                          str(ROOT / 'tests/AgentEvaluation/CancelChoiceProbe.swift'),
                                          str(ROOT / 'Sources/RebeccAI/Views/ChatViewModel.swift'),
                                          str(ROOT / 'Sources/RebeccAI/Views/ToolResultText.swift'),
+                                         str(ROOT / 'Sources/RebeccAI/App/ToolPresentation.swift'),
                                          str(products / 'RebeccAICore.o'), '-o', str(cancel_binary)],
                                         cwd=ROOT, env=env, capture_output=True, text=True)
         if cancel_compile.returncode:

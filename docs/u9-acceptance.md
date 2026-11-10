@@ -1,15 +1,16 @@
 # U9 acceptance matrix — chat fixes and honest Rebecca resources
 
 Status: implementation baseline, 2026-11-09. Branch `u9-telemetry` based on
-`0dfc121`, merged with `main` at `0b232e5` (MATH1 parser/worker); not yet merged
+`0dfc121`, merged with `main` at `0480612` (R1 outcome contract and MATH1); not yet merged
 back into `main` because the R1 worktree has uncommitted changes. This document is
 the contract for U9.01–U9.07; it does not replace `TASKS.md` or
 `docs/next-phases-contract.md`.
 
-User decision 2026-11-09: U9 starts while R1/V1 remain open. U9.03
-(PresentationResult / tool outcome) is blocked until R1.09 and is not implemented
-here. Telemetry and the independent chat fixes are implemented in U9.01, U9.02,
-U9.04, U9.05, U9.06. U9.07 acceptance stays open until U9.03 exists.
+User decision 2026-11-09: U9 starts while R1/V1 remain open. R1.09 is now complete,
+so U9.03 uses the R1 `ToolLoopResult.status`/`ToolTaskState` contract; it no longer
+waits for R1. Telemetry and chat fixes are implemented in U9.01–U9.06. U9.07
+acceptance stays open until Gallery/live checks and the explicit hardware
+limitations are accepted.
 
 ## 1. Baseline inventory
 
@@ -129,14 +130,15 @@ struct ResourceSnapshot {
 }
 ```
 
-### PresentationResult (blocked until R1.09)
+### PresentationResult (U9.03, R1.09 contract)
 
 The chat feed must receive a user-facing summary, links and an outcome
-(`answered`, `partial`, `failed`, `declined`, `needsClarification`). Exact shell
+(`success`, `partial`, `failed`, `declined`, `needsClarification`). Exact shell
 commands, write targets and their origin stay in the tool log/audit and in the
 confirmation UI. The model cannot make an effect “completed” without a service
-result. No regex cleanup of a finished reply. This contract is recorded here but
-not implemented before R1.
+result. No regex cleanup of a finished reply. Implemented in U9.03
+(`Sources/RebeccAICore/Tools/PresentationResult.swift` and
+`Sources/RebeccAI/App/ToolPresentation.swift`).
 
 ### Safety confirmations that must stay exact
 
@@ -182,7 +184,7 @@ Initial status is baseline, not a result.
 | U9-18 | Stress uses pressure/available memory/swap/thermal, no 30 GiB constant, CPU alone cannot force level 4. | `StressChecks` + 8/16/32/64 GiB fixtures. | sim | PASS (sim) |
 | U9-19 | HUD shows units, attribution and unavailable reasons; system state is separate from Rebecca. | Gallery + real HUD. | manual + real | IMPLEMENTED (Gallery/real pending) |
 | U9-20 | Live idle/generate/unload/restart sequence compared with OS activity; shared backend labelled. | Manual checkpoint log; no second app/model copy. | real | NOT TESTED |
-| U9-21 | Presentation feed has no raw paths/JSON/tool names; errors/partial/decline visible; confirmation keeps exact command/target/origin. | Blocked by R1.09. | sim + manual | BLOCKED |
+| U9-21 | Presentation feed has no raw paths/JSON/tool names; errors/partial/decline visible; confirmation keeps exact command/target/origin. | `tests/ToolPresentation`, ChatViewModel, ReportedRunner/InlineApproval. | sim | PASS (sim; Gallery pending) |
 | U9-22 | Full offline/release run and updated validation. | `scripts/check.sh` + `scripts/check-ui.sh`; one final run. | sim | NOT TESTED |
 
 ## 6. Gallery scenarios
@@ -216,9 +218,15 @@ Add to the existing UI Gallery, without a new panel:
   cancelled and history cleared on hide; the sampler continues at stress cadence.
 - HUD sections are “Ребекка”, “Ollama · общий backend” and “Система”; app CPU/RAM,
   backend CPU/RAM, device GPU and thermal state have separate labels and reasons.
-- Targeted tests: `RebeccAICoreChecks` (506 checks, including process attribution,
+- U9.03 uses `PresentationResult` + `ToolPresentation`: the feed renders a short
+  “Действие” card with outcome and a file/URL link; raw JSON, absolute paths and
+  tool names stay in the tool audit. Partial/failed/declined/needs-clarification
+  are separate outcomes. Shell/write approval still receives the exact
+  `ApprovalRequest` arguments, preview and origin.
+- Targeted tests: `RebeccAICoreChecks` (including process attribution and
   8/16/32/64 GiB stress fixtures), `tests/ProcessTree`, `tests/ResourceSampler`,
-  `tests/ChatScroll`, `tests/ChatCopy`; debug app build PASS.
+  `tests/ChatScroll`, `tests/ChatCopy`, `tests/ToolPresentation`; debug app build
+  PASS.
 
 ## 8. Hardware limitations to resolve explicitly
 

@@ -4,7 +4,7 @@ import RebeccAICore
 
 enum ChatToolEvent: Sendable {
     case started(UUID, String)
-    case finished(UUID, String, String)
+    case finished(UUID, PresentationResult)
 }
 
 enum ChoiceTestError: Error { case save }
@@ -124,7 +124,7 @@ actor AttachmentGate {
         if mode == .toolFailure {
             let id = UUID()
             await onToolEvent(.started(id, "write_text"))
-            await onToolEvent(.finished(id, "write_text", "Ошибка после записи"))
+            await onToolEvent(.finished(id, PresentationResult(summary: "Ошибка после записи", outcome: .failed)))
         } else {
             await onDelta("Частичный ответ")
         }
@@ -162,7 +162,7 @@ actor AttachmentGate {
         }
         let id = UUID()
         await onToolEvent(.started(id, name))
-        await onToolEvent(.finished(id, name, "Тестовый результат"))
+        await onToolEvent(.finished(id, PresentationResult(summary: "Тестовый результат")))
         return selectResult
     }
 }
@@ -191,7 +191,7 @@ actor AttachmentGate {
         chat.input = "Запиши"
         chat.send()
         try await waitUntil { !chat.busy }
-        precondition(!chat.canRetry && chat.lines.contains { $0.role == "Инструмент" && $0.text.contains("Ошибка после записи") })
+        precondition(!chat.canRetry && chat.lines.contains { $0.role == "Действие" && $0.text == "Ошибка после записи" && $0.outcome == .failed })
         precondition(services.invocations == 2, "write was retried")
 
         services.mode = .cancellable
@@ -216,13 +216,13 @@ actor AttachmentGate {
         chat.input = "Прочитай"
         chat.send()
         try await waitUntil { !chat.busy }
-        precondition(!chat.canRetry && chat.message.contains("Запрос остановлен") && chat.message.contains("read_text — /tmp/x"))
+        precondition(!chat.canRetry && chat.message.contains("Запрос отменён") && !chat.message.contains("read_text"))
 
         services.mode = .choiceAfterRead
         chat.input = "Открой неизвестный сайт"
         chat.send()
         try await waitUntil { !chat.busy }
-        precondition(chat.websiteChoice?.name == "unknown" && chat.message.contains("read_text — /tmp/x"))
+        precondition(chat.websiteChoice?.name == "unknown" && chat.message.contains("Часть действий уже выполнена") && !chat.message.contains("read_text"))
         chat.websiteAddress = "https://example.com"
         chat.rememberWebsite = true
         chat.saveSiteAlias = { _, _ in throw ChoiceTestError.save }
@@ -239,17 +239,17 @@ actor AttachmentGate {
         chat.submitWebsite()
         try await waitUntil { !chat.choiceBusy }
         precondition(chat.websiteChoice == nil && services.selectedCalls == 1)
-        precondition(chat.lines.contains { $0.role == "Инструмент" && $0.text.contains("open_url") })
+        precondition(chat.lines.contains { $0.role == "Действие" && !$0.text.contains("open_url") })
 
         services.mode = .choiceAppAfterRead
         chat.input = "Открой неизвестное приложение"
         chat.send()
         try await waitUntil { !chat.busy }
-        precondition(chat.applicationChoice?.name == "Test" && chat.message.contains("read_text — /tmp/x"))
+        precondition(chat.applicationChoice?.name == "Test" && chat.message.contains("Часть действий уже выполнена") && !chat.message.contains("read_text"))
         chat.chooseApplication(ToolServices.appCandidate)
         try await waitUntil { !chat.choiceBusy }
         precondition(chat.applicationChoice == nil && services.selectedCalls == 2)
-        precondition(chat.lines.contains { $0.role == "Инструмент" && $0.text.contains("open_app_choice") })
+        precondition(chat.lines.contains { $0.role == "Действие" && !$0.text.contains("open_app_choice") })
         chat.input = "Открой неизвестное приложение"
         chat.send()
         try await waitUntil { !chat.busy }
@@ -264,7 +264,7 @@ actor AttachmentGate {
         chat.input = "Прочитай и открой приложение"
         chat.send()
         try await waitUntil { chat.applicationChoice != nil }
-        precondition(chat.busy && chat.message.contains("read_text — /tmp/x"))
+        precondition(chat.busy && chat.message.contains("Часть действий уже выполнена") && !chat.message.contains("read_text"))
         chat.chooseApplication(ToolServices.appCandidate)
         try await waitUntil { !chat.busy }
         precondition(chat.applicationChoice == nil && services.selectedCalls == 4)

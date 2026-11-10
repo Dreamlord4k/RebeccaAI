@@ -3,7 +3,7 @@ import RebeccAICore
 
 enum ChatToolEvent: Sendable {
     case started(UUID, String)
-    case finished(UUID, String, String)
+    case finished(UUID, PresentationResult)
 }
 
 struct ReportedToolRunner: ToolInvoking {
@@ -15,19 +15,20 @@ struct ReportedToolRunner: ToolInvoking {
         await report(.started(id, name))
         do {
             let result = try await runner.invoke(name: name, arguments: arguments, source: source, context: context)
-            let data = try? JSONEncoder().encode(result)
-            let text = data.map { String(decoding: $0, as: UTF8.self) } ?? "Результат недоступен"
-            let display = String(text.prefix(1500)) + (text.count > 1500 ? "…" : "")
-            await report(.finished(id, name, display))
+            await report(.finished(id, ToolPresentation.result(name: name, arguments: arguments, value: result)))
             return result
         } catch let choice as WebsiteChoiceRequired {
-            await report(.finished(id, name, "Требуется выбор адреса."))
+            await report(.finished(id, PresentationResult(summary: "Нужно выбрать адрес сайта.",
+                                                         outcome: .needsClarification,
+                                                         detail: "Показаны варианты в чате.")))
             throw choice
         } catch let choice as ApplicationChoiceRequired {
-            await report(.finished(id, name, "Требуется выбор приложения."))
+            await report(.finished(id, PresentationResult(summary: "Нужно выбрать приложение.",
+                                                         outcome: .needsClarification,
+                                                         detail: "Показаны варианты в чате.")))
             throw choice
         } catch {
-            await report(.finished(id, name, "Ошибка: \(error.localizedDescription)"))
+            await report(.finished(id, ToolPresentation.failure(name: name, arguments: arguments, error: error)))
             throw error
         }
     }

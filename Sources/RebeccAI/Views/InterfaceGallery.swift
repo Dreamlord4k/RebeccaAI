@@ -94,7 +94,9 @@ private final class GalleryState: ObservableObject {
         services.settings = Settings()
         services.approvals.inlineEnabled = true
         chat.lines = [ChatLine(role: "Вы", text: "Покажи результат"),
-                      ChatLine(role: "Инструмент", text: "read_text: данные получены")]
+                      ChatLine(role: "Действие", text: "Файл прочитан: пример.txt.",
+                               links: [PresentationResult.Link(kind: .file, title: "пример.txt", address: "/tmp/пример.txt")],
+                               outcome: .success)]
         chat.estimatedContext = 1350
         chat.lastTelemetry = OllamaTelemetry(promptTokens: 1210, generatedTokens: 96, generationNanoseconds: 3_000_000_000)
         chat.speedHistory = [26, 28, 25, 32]

@@ -11,6 +11,7 @@ struct ChatTimeline: View {
     @ObservedObject var approvals: ApprovalCoordinator
     let theme: InterfaceTheme
     var openLink: (URL) -> Void = { _ in }
+    var revealFile: (URL) -> Void = { _ in }
     var status: String = ""
     var glitch: CGFloat = 0
     @StateObject private var scroll = ChatScrollPolicy()
@@ -196,11 +197,36 @@ struct ChatTimeline: View {
     }
 
     @ViewBuilder private func lineView(_ line: ChatLine, streaming: Bool = false) -> some View {
-        if line.role == "Инструмент" {
-            InterfaceCard(theme: theme, glitch: glitch) {
-                Text("ИНСТРУМЕНТ · \(line.text)").font(InterfaceTypography.shared.body(13))
-                    .foregroundStyle(theme.secondaryText).textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        if line.role == "Действие" || line.role == "Инструмент" {
+            InterfaceCard(theme: theme, accent: actionTint(line.outcome), glitch: glitch) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(actionLabel(line.outcome)).font(InterfaceTypography.shared.body(12, weight: 500))
+                        .foregroundStyle(actionTint(line.outcome))
+                    Text(line.text).font(InterfaceTypography.shared.body(13))
+                        .foregroundStyle(theme.secondaryText).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !line.links.isEmpty {
+                        HStack(spacing: 8) {
+                            ForEach(line.links) { link in
+                                Button {
+                                    let url = link.kind == .file
+                                        ? URL(fileURLWithPath: link.address)
+                                        : URL(string: link.address)
+                                    guard let url else { return }
+                                    if link.kind == .file { revealFile(url) } else { openLink(url) }
+                                } label: {
+                                    Label(link.title, systemImage: link.kind == .url ? "link" : "doc")
+                                        .font(InterfaceTypography.shared.body(12))
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(theme.primary)
+                                .accessibilityLabel(link.kind == .url
+                                                    ? "Открыть ссылку \(link.title)"
+                                                    : "Показать файл \(link.title) в Finder")
+                            }
+                        }
+                    }
+                }
             }
         } else {
             HStack {
@@ -220,6 +246,25 @@ struct ChatTimeline: View {
                     .background((line.role == "Вы" ? theme.secondary : theme.primary).opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
                 if line.role != "Вы" { Spacer(minLength: 24) }
             }
+        }
+    }
+
+    private func actionTint(_ outcome: PresentationResult.Outcome?) -> Color {
+        switch outcome {
+        case .failed, .declined: return theme.danger
+        case .partial, .needsClarification: return theme.secondary
+        default: return theme.primary
+        }
+    }
+
+    private func actionLabel(_ outcome: PresentationResult.Outcome?) -> String {
+        switch outcome {
+        case .success: return "ДЕЙСТВИЕ"
+        case .partial: return "ЧАСТИЧНО"
+        case .failed: return "ОШИБКА"
+        case .declined: return "ОТМЕНЕНО"
+        case .needsClarification: return "УТОЧНЕНИЕ"
+        case nil: return "ДЕЙСТВИЕ"
         }
     }
 }

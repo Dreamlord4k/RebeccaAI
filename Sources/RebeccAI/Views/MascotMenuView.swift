@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct MascotMenuView: View {
@@ -40,6 +41,10 @@ struct MascotMenuView: View {
                 if windowState.expanded { ChatMetricsStrip(chat: chat, services: services, theme: theme) }
                 ChatTimeline(chat: chat, approvals: approvals, theme: theme,
                              openLink: { services.startSelectedWebsite(address: $0.absoluteString, fromHistory: false) },
+                             revealFile: { url in
+                                 guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { return }
+                                 NSWorkspace.shared.activateFileViewerSelecting([url])
+                             },
                              status: services.status, glitch: services.interfaceGlitch)
             }
             if !chat.message.isEmpty {
