@@ -67,7 +67,7 @@ func toolTaskChecks() async -> [(String, Bool)] {
              settings: ModelSettings(), context: ToolContext())
     let questionCalls = await questionInvoker.calls
     let asksForPath = question?.pending != nil && question?.reply.contains("Укажи полный путь") == true
-        && questionCalls.isEmpty
+        && question?.status == .needsClarification && questionCalls.isEmpty
 
     let writeInvoker = TaskInvoker()
     let writeModel = TaskModel([toolCall("write_text", ["path": .string(file), "text": .string("готово")]), nil])
@@ -80,8 +80,8 @@ func toolTaskChecks() async -> [(String, Bool)] {
         continued = nil
     }
     let writeCalls = await writeInvoker.calls.filter { $0.0 == "write_text" }
-    let pathContinuation = continued?.pending == nil && writeCalls.count == 1
-        && continued?.completed.contains { $0.contains(file) } == true
+    let pathContinuation = continued?.pending == nil && continued?.status == .answered
+        && writeCalls.count == 1 && continued?.completed.contains { $0.contains(file) } == true
 
     let unrelatedInvoker = TaskInvoker()
     let unrelatedModel = TaskModel([nil])
@@ -95,7 +95,8 @@ func toolTaskChecks() async -> [(String, Bool)] {
     let listModel = TaskModel([nil])
     let choice = try? await ToolLoop(model: listModel, runner: listRunner)
         .run(text: "Открой файл отчёт", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
-    let choicePending = choice?.pending != nil && choice?.reply.contains("1. /tmp/report-a.txt") == true
+    let choicePending = choice?.pending != nil && choice?.status == .needsClarification
+        && choice?.reply.contains("1. /tmp/report-a.txt") == true
         && choice?.reply.contains("2. /tmp/report-b.txt") == true
     let choiceInvoker = TaskInvoker()
     let selected = try? await ToolLoop(model: TaskModel([nil]), runner: choiceInvoker)

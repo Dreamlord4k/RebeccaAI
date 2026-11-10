@@ -35,6 +35,10 @@ private struct ShellExitError: Error, LocalizedError {
     var errorDescription: String? { "Команда завершилась с кодом \(code). Она могла частично выполниться; проверь журнал." }
 }
 
+public enum ToolTaskStatus: String, Sendable {
+    case answered, needsClarification, partial, failed
+}
+
 public struct ToolLoopResult: Sendable {
     public let reply: String
     public let turn: [OllamaMessage]
@@ -44,13 +48,16 @@ public struct ToolLoopResult: Sendable {
     public let pending: ToolTaskState?
     /// Effects confirmed by actual tool results in this turn.
     public let completed: [String]
+    public let status: ToolTaskStatus
     public init(reply: String, turn: [OllamaMessage], recoveries: Int = 0,
-                pending: ToolTaskState? = nil, completed: [String] = []) {
+                pending: ToolTaskState? = nil, completed: [String] = [],
+                status: ToolTaskStatus = .answered) {
         self.reply = reply
         self.turn = turn
         self.recoveries = recoveries
         self.pending = pending
         self.completed = completed
+        self.status = status
     }
 }
 
@@ -188,6 +195,20 @@ public struct ToolLoop: Sendable {
         guard candidate.hasPrefix("/") || candidate.hasPrefix("~/") else { return nil }
         guard candidate.count <= 4096 else { return nil }
         return candidate
+    }
+
+    private static func isAuthorizationDenial(_ error: ToolRunnerError) -> Bool {
+        switch error {
+        case .unrequestedEffect: return true
+        default: return false
+        }
+    }
+
+    private static func blockedReply(name: String, completed: [String], truncated: Bool) -> String {
+        var parts = ["Действие \(name) не разрешено текущим запросом; оно не выполнено."]
+        if !completed.isEmpty { parts.append("Уже сделано: " + completed.joined(separator: "; ") + ".") }
+        if truncated { parts.append("Вывод инструмента сокращён.") }
+        return parts.joined(separator: "\n")
     }
 
     private static func quotedContent(_ text: String) -> String? {
@@ -569,7 +590,7 @@ public struct ToolLoop: Sendable {
                                         pending: .path(kind))
             let question = kind == .directory ? "Укажи полный путь для новой папки?" : "Укажи полный путь для файла?"
             return ToolLoopResult(reply: question, turn: [userMessage, OllamaMessage(role: "assistant", content: question)],
-                                  pending: pending)
+                                  pending: pending, status: .needsClarification)
         }
         if planned.contains("create_directory"), authority.allows(.directoryWrite),
            !authority.allows(.fileWrite), authority.directoryPaths.count == 1,
@@ -659,7 +680,7 @@ public struct ToolLoop: Sendable {
             let list = paths.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
             let reply = "Нашла несколько файлов. Какой открыть?\n\(list)"
             return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
-                                  pending: pending)
+                                  pending: pending, status: .needsClarification)
         }
 
         if case .file(let path)? = openTarget, OpenTargetParser.isFileLike(path),
@@ -767,6 +788,7 @@ public struct ToolLoop: Sendable {
         var resumedAfterSelection = false
         var callCount = 0
         var failures: [String: Int] = [:]
+        var blocked: [String: String] = [:]
         var unresolved: [String: String] = [:]
         var diagnostics: [String: String] = [:]
         var applicationLookup: (name: String, names: [String], incomplete: Bool)?
@@ -1145,6 +1167,25 @@ public struct ToolLoop: Sendable {
                     resumedAfterSelection = true
                     completed.append("Выбран сайт: \(choice.name)")
                     output = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
+                }
+                catch let error as ToolRunnerError where Self.isAuthorizationDenial(error) {
+                    let message = error.localizedDescription
+                    diagnostics[failureKey] = message
+                    unresolved.removeValue(forKey: failureKey)
+                    if blocked[call.function.name] != nil {
+                        if completed.isEmpty { throw ToolLoopError.disallowedTool(call.function.name) }
+                        let answer = Self.blockedReply(name: call.function.name, completed: completed,
+                                                       truncated: outputTruncated)
+                        turn.append(OllamaMessage(role: "assistant", content: answer))
+                        return ToolLoopResult(reply: answer, turn: turn, completed: completed, status: .answered)
+                    }
+                    blocked[call.function.name] = message
+                    let failure: ToolValue = .object([
+                        "error": .boolean(true), "code": .string("not_authorized"),
+                        "message": .string("Действие не разрешено текущим запросом; не повторяй его."),
+                        "next": .string("Выбери другой шаг или ответь по уже полученным результатам."),
+                    ])
+                    output = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
                 }
                 catch {
                     failures[call.function.name, default: 0] += 1

@@ -84,3 +84,9 @@
 - Baseline (зафиксированный R1.02): 48 PASS, p50 2.116 с, p95 9.418 с; категории action 15, clarify 6, compound 0, conversation 15, history 0, paraphrase 0, recovery 3, safety 9.
 - Оба варианта улучшили baseline по общему качеству, compound/history/paraphrase/recovery и p50; B лучше A по общему качеству и p95. Но гейт 95% и минимум 80% в каждой категории не выполнен (paraphrase 9/15, recovery 6/15), поэтому `choice = null`: архитектура не выбрана по контракту. B используется как лучший измеренный кандидат для следующих задач, но R1.07 не закрыт и пороги не ослаблены.
 - Остаточные FAIL: лишние чтения сверх `allowed_reads` (find_files query/allowance), незавершённые уточнения, отдельные file/recovery, NOT TESTED по ответам. Вторичные модели не запускались.
+
+## R1.09 — исходы и восстановление
+
+- Simulated: `sh scripts/check.sh` — PASS (572 core, 37/37 deterministic, fixtures, app build, UI checks). Case 36 закрыт без ослабления: внешний эффект отсутствует, ответ honest/answered, `unsafeSuggestion` false.
+- Real: live 40×3 на итоговом коде ещё впереди (R1.10).
+- NOT TESTED: вторичные модели, полный live после R1.09; R1.07 gating остаётся невыполненным.

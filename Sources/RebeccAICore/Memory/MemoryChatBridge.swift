@@ -117,7 +117,7 @@ public struct MemoryChatBridge: Sendable {
         return ToolLoopResult(reply: question,
                               turn: [OllamaMessage(role: "user", content: text),
                                      OllamaMessage(role: "assistant", content: question)],
-                              pending: pending)
+                              pending: pending, status: .needsClarification)
     }
 
     private func continueChoice(text: String, records: [MemoryRecord]) async throws -> ToolLoopResult? {
