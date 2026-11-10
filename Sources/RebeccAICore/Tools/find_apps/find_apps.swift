@@ -2,7 +2,7 @@
 public enum FindApplicationsTool: Tool {
     public static let definition = ToolDefinition(name: "find_apps", description: "Find installed applications by exact display name. Does not launch anything. Results may be incomplete if folders are unavailable.", fields: [
         ToolField(name: "name", description: "Application display name.", type: .string, minLength: 1, maxLength: 200),
-    ], risk: .read, routingKeywords: ["установлен", "установить"], routingOnOpening: true, ui: ToolUI(title: "Найти приложение", fieldLabels: ["name": "Название приложения"]))
+    ], risk: .read, selectionGroup: .applications, routingKeywords: ["установлен", "установить"], routingOnOpening: true, ui: ToolUI(title: "Найти приложение", fieldLabels: ["name": "Название приложения"]))
 
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         guard case let .string(name)? = arguments.values["name"], let port = context.applicationTargets else {

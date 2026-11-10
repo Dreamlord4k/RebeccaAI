@@ -1,6 +1,6 @@
 // rebeccai-tool: MemorySaveTool
 public enum MemorySaveTool: Tool {
-    public static let definition = ToolDefinition(name: "memory_save", description: "Save the exact current user request as an explicit memory.", fields: [], risk: .write, automaticApprovalSources: [.llm, .userSelection], authorityRule: .memory, modelVisible: false)
+    public static let definition = ToolDefinition(name: "memory_save", description: "Save the exact current user request as an explicit memory.", fields: [], risk: .write, selectionGroup: .memory, automaticApprovalSources: [.llm, .userSelection], authorityRule: .memory, modelVisible: false)
     public static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { "Сохранить запись в памяти" }
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         guard let service = context.memory else { throw MemoryToolError.unavailable }

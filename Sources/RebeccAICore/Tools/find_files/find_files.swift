@@ -9,7 +9,7 @@ public enum FindFilesTool: Tool {
                       minLength: 1, maxLength: 200),
             ToolField(name: "limit", description: "Maximum results, from 1 to 100; default 20.", type: .integer,
                       required: false, minimum: 1, maximum: 100),
-        ], risk: .read, routingKeywords: ["файл", "папк", "каталог", "текст", "заметк", "daily", "obsidian", ".md", ".txt"], ui: ToolUI(title: "Найти файлы", fieldLabels: ["query": "Часть имени файла", "limit": "Количество (1–100)"])
+        ], risk: .read, selectionGroup: .files, routingKeywords: ["файл", "папк", "каталог", "текст", "заметк", "daily", "obsidian", ".md", ".txt"], ui: ToolUI(title: "Найти файлы", fieldLabels: ["query": "Часть имени файла", "limit": "Количество (1–100)"])
     )
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         guard let files = context.files, case let .string(query)? = arguments.values["query"] else {

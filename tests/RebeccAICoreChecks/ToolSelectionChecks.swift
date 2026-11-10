@@ -38,11 +38,11 @@ private actor SelectionModel: OllamaChatting {
 func toolSelectionChecks() async -> [(String, Bool)] {
     let registry = ToolRegistry(Array(ToolRegistry.builtins.tools.values) + [RegisteredTool(SelectionProbe.self)])
     let all = ToolSelector.names(mode: .all, registry: registry, context: ToolContext(),
-                                 route: .action, legacyPlan: [])
+                                 route: .action, text: "Сделай пробу", legacyPlan: [])
     let conversation = ToolSelector.names(mode: .all, registry: registry, context: ToolContext(),
-                                          route: .conversation, legacyPlan: ["read_text"])
+                                          route: .conversation, text: "Привет", legacyPlan: ["read_text"])
     let question = ToolSelector.names(mode: .all, registry: registry, context: ToolContext(),
-                                      route: .question, legacyPlan: ["read_text", "write_text"])
+                                      route: .question, text: "Сколько RAM?", legacyPlan: ["read_text", "write_text"])
     let selector = all.contains("selection_probe")
         && conversation.isEmpty
         && question == ["read_text"]
@@ -82,7 +82,37 @@ func toolSelectionChecks() async -> [(String, Bool)] {
     let budgetKeepsAll = budgetResult != nil && budgetSchemas.first?.contains("write_text") == true
         && budgetSchemas.first?.contains("selection_probe") == true
 
+    let filesOnly = ToolSelector.names(mode: .groups, registry: registry, context: ToolContext(),
+                                       route: .action, text: "Создай файл /tmp/x", legacyPlan: [])
+    let compound = ToolSelector.names(mode: .groups, registry: registry, context: ToolContext(),
+                                      route: .action, text: "Открой https://example.com и создай файл /tmp/x", legacyPlan: [])
+    let broad = ToolSelector.names(mode: .groups, registry: registry, context: ToolContext(),
+                                   route: .action,
+                                   text: "Создай файл, открой https://example.com, покажи процессы и выполни shell",
+                                   legacyPlan: [])
+    let quoted = ToolSelector.names(mode: .groups, registry: registry, context: ToolContext(),
+                                    route: .action, text: "Прочитай «запусти shell»", legacyPlan: [])
+    let unknown = ToolSelector.names(mode: .groups, registry: registry, context: ToolContext(),
+                                     route: .action, text: "Сделай непонятное", legacyPlan: [])
+    let negative = ToolSelector.names(mode: .groups, registry: registry, context: ToolContext(),
+                                      route: .conversation, text: "Не создавай файл", legacyPlan: [])
+    let groupsWork = filesOnly.contains("write_text") && filesOnly.contains("read_text")
+        && !filesOnly.contains("open_site")
+        && compound.contains("write_text") && compound.contains("open_url")
+        && broad == all && quoted == all && unknown == all && negative.isEmpty
+
+    let groupModel = SelectionModel(tool: "selection_probe")
+    let groupLoop = ToolLoop(model: groupModel, runner: runner, registry: registry, selectionMode: .groups)
+    let groupResult = try? await groupLoop.run(
+        text: "Создай файл, открой https://example.com, покажи процессы и выполни shell",
+        history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let groupSchemas = await groupModel.schemas
+    let groupBudget = groupResult != nil && groupSchemas.first?.contains("write_text") == true
+        && groupSchemas.first?.contains("selection_probe") == true
+
     return [
+        ("B groups preserve dependencies and expand on broad or quoted input", groupsWork),
+        ("B expansion keeps the full set under budget", groupBudget),
         ("A selector depends on registry and mode, not keywords", selector),
         ("A new registry tool reaches the model without a ToolLoop branch", registered),
         ("A conversation hides all schemas", chatHidden),

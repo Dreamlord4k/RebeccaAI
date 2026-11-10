@@ -9,7 +9,7 @@ public enum DailyNoteTool: Tool {
             ToolField(name: "text", description: "Optional note content; empty creates an empty note.", type: .string, required: false, maxLength: 65536),
             ToolField(name: "open", description: "Open the note in Obsidian after creation.", type: .boolean, required: false),
         ],
-        risk: .write,
+        risk: .write, selectionGroup: .obsidian,
         // ToolPlan routes daily requests explicitly; the generic keyword route
         // must not offer this write tool for unrelated notes.
         automaticApprovalSources: [.llm],

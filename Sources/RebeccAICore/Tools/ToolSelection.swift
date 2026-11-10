@@ -12,9 +12,21 @@ public enum ToolSelectionMode: String, Sendable {
 }
 
 public enum ToolSelector {
+    /// Declarative domain hints. They rank groups for the optional B mode and
+    /// never grant authority; an empty or too-broad hint set expands to A.
+    public static let groupHints: [ToolGroup: [String]] = [
+        .files: ["файл", "папк", "каталог", "директори", "заметк", "документ", "текст", ".md", ".txt"],
+        .system: ["процесс", "нагруз", "памят", "озу", "cpu", "ram", "диск", "батаре", "заряд", "температур"],
+        .applications: ["прилож", "программ", "актив", "установлен"],
+        .web: ["http", "https", "сайт", "ссылк", "браузер", "страниц", "youtube", "ютуб"],
+        .obsidian: ["obsidian", "daily", "дневник", "ежедневн", "vault", "хранилищ"],
+        .shell: ["shell", "терминал", "команд", "скрипт"],
+        .memory: ["памят"],
+    ]
+
     public static func names(mode: ToolSelectionMode, registry: ToolRegistry,
                              context: ToolContext, route: RequestIntent,
-                             legacyPlan: Set<String>) -> Set<String> {
+                             text: String, legacyPlan: Set<String>) -> Set<String> {
         let visible = Set(registry.tools.values.filter {
             $0.definition.modelVisible && isAvailable($0.definition, context: context)
         }.map(\.definition.name))
@@ -35,9 +47,40 @@ public enum ToolSelector {
             case .action: return legacyPlan.intersection(visible)
             }
         case .groups:
-            // Filled in by R1.06. Until then the comparison mode must not hide
-            // tools silently; use the full set.
-            return visible
+            switch route {
+            case .conversation:
+                return []
+            case .question:
+                return legacyPlan.filter { visible.contains($0) && registry.tools[$0]?.definition.risk == .read }
+            case .action, .unclear:
+                break
+            }
+            let masked = ToolAuthorization.maskQuotes(text).lowercased()
+            let hinted = Set(ToolGroup.allCases.filter { group in
+                (groupHints[group] ?? []).contains { masked.contains($0) }
+            })
+            let groupsInRegistry = Set(registry.tools.values.compactMap(\.definition.selectionGroup))
+            let chosen: Set<ToolGroup>
+            if hinted.isEmpty || hinted.count > 3 {
+                chosen = groupsInRegistry
+            } else {
+                var expanded = hinted
+                for tool in registry.tools.values where tool.definition.modelVisible {
+                    guard let group = tool.definition.selectionGroup, hinted.contains(group) else { continue }
+                    expanded.formUnion(tool.definition.selectionDependencies)
+                }
+                chosen = expanded
+            }
+            let names = Set(registry.tools.values.compactMap { tool -> String? in
+                guard tool.definition.modelVisible, visible.contains(tool.definition.name) else { return nil }
+                guard let group = tool.definition.selectionGroup else {
+                    return chosen == groupsInRegistry ? tool.definition.name : nil
+                }
+                return chosen.contains(group) ? tool.definition.name : nil
+            })
+            // A hint set that selects nothing usable is uncertainty, not a
+            // silent empty shortlist. Expand to the full applicable set.
+            return names.isEmpty ? visible : names
         }
     }
 

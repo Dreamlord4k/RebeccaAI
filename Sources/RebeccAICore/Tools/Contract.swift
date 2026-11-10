@@ -2,6 +2,9 @@ import Foundation
 
 public enum ToolRisk: String, Codable, Sendable { case read, write, shell }
 public enum ToolWriteTarget: String, Codable, Sendable { case file, directory }
+public enum ToolGroup: String, Codable, Sendable, CaseIterable {
+    case files, system, applications, web, obsidian, shell, memory
+}
 public enum ToolFieldType: String, Codable, Sendable { case string, integer, number, boolean }
 
 public enum ToolValue: Codable, Equatable, Sendable {
@@ -81,8 +84,11 @@ public struct ToolDefinition: Sendable {
     /// Whether the model may be offered this tool. UI-only and bridge-only
     /// tools stay registered and executable through the same Runner.
     public let modelVisible: Bool
+    public let selectionGroup: ToolGroup?
+    public let selectionDependencies: [ToolGroup]
 
     public init(name: String, description: String, fields: [ToolField], risk: ToolRisk,
+                selectionGroup: ToolGroup? = nil, selectionDependencies: [ToolGroup] = [],
                 routingKeywords: [String] = [], routingTargetNouns: [String] = [], routingOnOpening: Bool = false, routingRequiresOpening: Bool = false,
                 routingOnCommand: Bool = false, routingRequiresCommand: Bool = false, routingOnWriting: Bool = false,
                 automaticApprovalSources: Set<ToolSource> = [], requiredWriteTarget: ToolWriteTarget? = nil,
@@ -93,6 +99,7 @@ public struct ToolDefinition: Sendable {
         self.routingOnCommand = routingOnCommand; self.routingRequiresCommand = routingRequiresCommand
         self.routingOnWriting = routingOnWriting; self.requiredWriteTarget = requiredWriteTarget
         self.authorityRule = authorityRule; self.modelVisible = modelVisible
+        self.selectionGroup = selectionGroup; self.selectionDependencies = selectionDependencies
     }
 }
 

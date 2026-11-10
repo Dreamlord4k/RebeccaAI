@@ -403,10 +403,10 @@ public struct ToolLoop: Sendable {
             // A continuation needs the tools of the original task, not every
             // tool in the registry. The full set is for a normal action turn.
             planned = ToolSelector.names(mode: .legacy, registry: registry, context: context,
-                                         route: route, legacyPlan: legacyPlan)
+                                         route: route, text: selectionText, legacyPlan: legacyPlan)
         } else {
             planned = ToolSelector.names(mode: selectionMode, registry: registry, context: context,
-                                         route: route, legacyPlan: legacyPlan)
+                                         route: route, text: selectionText, legacyPlan: legacyPlan)
         }
         if hasReference {
             if context.userAuthority?.referencedURL != nil {

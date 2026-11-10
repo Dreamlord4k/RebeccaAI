@@ -1,6 +1,6 @@
 // rebeccai-tool: MemoryClearTool
 public enum MemoryClearTool: Tool {
-    public static let definition = ToolDefinition(name: "memory_clear", description: "Clear all user memory after confirmation.", fields: [], risk: .write, authorityRule: .memory, modelVisible: false)
+    public static let definition = ToolDefinition(name: "memory_clear", description: "Clear all user memory after confirmation.", fields: [], risk: .write, selectionGroup: .memory, authorityRule: .memory, modelVisible: false)
     public static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? {
         guard case .clear = context.memoryIntent, context.memoryExpectedRevision != nil else { throw MemoryToolError.unauthorized }
         return "Удалить все записи памяти? Текст старой переписки останется."
