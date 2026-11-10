@@ -1172,7 +1172,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   таблица показателей/единиц/атрибуции, PresentationResult/ResourceSnapshot, сценарии
   Gallery. Разделить владельцев chat/telemetry. **Готово:** численные примеры CPU/RAM,
   состояния unavailable и полный список сохранённых safety-confirmations зафиксированы.
-- [ ] **U9.02 — Позиция и прокрутка.** ChatTimeline/window state. Открытие на последнем
+- [x] **U9.02 — Позиция и прокрутка.** ChatTimeline/window state. Открытие на последнем
   сообщении, следование за потоком только у нижней границы, индикатор новых ответов.
   **Готово:** reopen, drag/detach, resize, длинный код/формулы, ручная прокрутка во время
   ответа проверены в Gallery; нет возврата в середину и принудительного скачка вниз.
@@ -1180,11 +1180,11 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   tool outcome. Техническую трассу оставить в audit, краткий итог — в чате.
   **Готово:** открытие app без paths/JSON/tool names; файл со ссылкой, partial/error
   различимы; shell/write approval сохраняет точные аргументы и происхождение.
-- [ ] **U9.04 — Копирование и режимы.** ChatMarkup/Input. Обычное копирование Markdown/
+- [x] **U9.04 — Копирование и режимы.** ChatMarkup/Input. Обычное копирование Markdown/
   формулы без кнопки LaTeX; компактные режимы с точным смыслом наследования settings.
   **Готово:** mixed selection/code/math, Unicode, Cmd+C и clipboard без автозаписи;
   per-message override сбрасывается после хода, race старого запроса не меняет новый.
-- [ ] **U9.05 — Источники CPU/RAM/GPU/°C.** ModelProcessSampler/System adapters.
+- [x] **U9.05 — Источники CPU/RAM/GPU/°C.** ModelProcessSampler/System adapters.
   Прототип измерения и attribution до изменения HUD; fake PID/start + реальные процессы.
   **Готово:** UI и workers учтены без подмены общим Ollama, documented memory metric,
   источники GPU/температуры проверены. Если process-GPU или °C недоступны — конкретное

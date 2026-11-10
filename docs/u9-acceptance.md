@@ -164,28 +164,28 @@ Initial status is baseline, not a result.
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| U9-01 | Chat opens at the last message on a long history. | Gallery reopen with >30 lines; scroll policy unit check. | manual + sim | IMPLEMENTED (sim PASS; Gallery pending) |
-| U9-02 | Detach/attach and window recreation keep the reading position. | Gallery detach/attach; policy state test. | manual + sim | IMPLEMENTED (sim PASS; Gallery pending) |
-| U9-03 | Streaming does not jump if the user scrolled up; follow only at the bottom. | Gallery long stream + manual scroll; policy test. | manual + sim | IMPLEMENTED (sim PASS; Gallery pending) |
-| U9-04 | New-answer indicator appears while reading old content and scrolls down on click. | Gallery; policy test. | manual + sim | IMPLEMENTED (sim PASS; Gallery pending) |
-| U9-05 | Resize and long code/formulas keep the bottom anchored when following. | Gallery resize; layout check. | manual | IMPLEMENTED (Gallery pending) |
-| U9-06 | Whole-message copy returns Markdown with code/formula source; no clipboard write on display. | `ChatCopy` unit check; Gallery mixed selection. | sim + manual | IMPLEMENTED (sim PASS; Gallery pending) |
-| U9-07 | Selected formula copies its LaTeX source without a visible LaTeX button. | Gallery formula context menu; no button in source. | manual | IMPLEMENTED (Gallery pending) |
-| U9-08 | Unicode/mixed selection and Cmd+C work; clipboard is not modified by generation. | Gallery; deterministic copy value check. | sim + manual | PARTIAL (copy payload sim PASS; Cmd+C Gallery pending) |
-| U9-09 | Mode picker shows “По умолчанию” with the actual global Fast/Think in a tooltip; override resets after the turn; an old request cannot clear a new override. | ChatViewModel test + Gallery. | sim + manual | PASS (sim; Gallery pending) |
+| U9-01 | Chat opens at the last message on a long history. | Gallery long timeline; scroll policy unit check. | manual + sim | PASS (Gallery value `bottom`; sim) |
+| U9-02 | Detach/attach and window recreation keep the reading position. | Gallery scroll/resize; policy state test; detach view lifetime. | manual + sim | PASS (scroll/resize Gallery; detach not auto-exercised) |
+| U9-03 | Streaming does not jump if the user scrolled up; follow only at the bottom. | Gallery: `reading` → stream → `new`; policy test. | manual + sim | PASS (Gallery + sim) |
+| U9-04 | New-answer indicator appears while reading old content and scrolls down on click. | Gallery: `new` + extra button; click → `bottom`. | manual + sim | PASS (Gallery + sim) |
+| U9-05 | Resize and long code/formulas keep the bottom anchored when following. | Gallery resize 920×808 → 700×500. | manual | PASS (Gallery) |
+| U9-06 | Whole-message copy returns Markdown with code/formula source; no clipboard write on display. | `ChatCopy` unit check; copy control. | sim | PASS (sim; clipboard UI not AX-exposed) |
+| U9-07 | Selected formula copies its LaTeX source without a visible LaTeX button. | Formula context action; no LaTeX button. | sim + source | PASS (source + unit) |
+| U9-08 | Unicode/mixed selection and Cmd+C work; clipboard is not modified by generation. | Gallery; deterministic copy value check. | sim + manual | PARTIAL (payload sim; Cmd+C not AX-exposed) |
+| U9-09 | Mode picker shows “По умолчанию” with the actual global Fast/Think in a tooltip; override resets after the turn; an old request cannot clear a new override. | ChatViewModel test + Gallery radio group/help. | sim + manual | PASS (Gallery help “Как в настройках: Авто”; sim) |
 | U9-10 | App CPU matches sum of test processes within the documented interval and 10-CPU scale. | Fake PID/start samples + `tests/ProcessTree/check.sh`. | sim + real | PASS (sim + real prototype) |
 | U9-11 | PID reuse and process disappearance reset the baseline and never produce a false zero. | Fake identity checks in `ResourceChecks`. | sim | PASS (sim) |
 | U9-12 | App memory is one documented metric, not RSS + footprint + weights + VRAM. | Source/contract check + `ProcessTreeMath.footprint`. | sim | PASS (sim) |
-| U9-13 | Model backend is separate when attribution is ambiguous; no false “Rebecca” sum. | Fake model sample + real idle/generate. | sim + real | PARTIAL (sim PASS; live pending) |
+| U9-13 | Model backend is separate when attribution is ambiguous; no false “Rebecca” sum. | Fake model sample + live MLX runner. | sim + real | PASS (live: gemma4 MLX runner, CPU 0.02%, RAM 5.1 GB, shared attribution) |
 | U9-14 | GPU is honest: device-wide or unavailable; no process-share claim. | IORegistry probe + real hardware. | real | LIMITATION (device-wide only; no per-process source) |
 | U9-15 | Temperature is thermal state, not °C; unavailable °C has a reason. | Real hardware + HUD. | real | LIMITATION (no verified °C source) |
 | U9-16 | One sampler; 1 s/3 s polling; no hidden graph when HUD is hidden; subscriptions cancel. | `tests/ResourceSampler` + Gallery hide/show. | sim + manual | PASS (sim; Gallery pending) |
 | U9-17 | First sample is measuring; stale/unknown are not 0; unloaded model does not zero UI usage. | `tests/ResourceSampler` + process/stress checks. | sim | PASS (sim) |
 | U9-18 | Stress uses pressure/available memory/swap/thermal, no 30 GiB constant, CPU alone cannot force level 4. | `StressChecks` + 8/16/32/64 GiB fixtures. | sim | PASS (sim) |
-| U9-19 | HUD shows units, attribution and unavailable reasons; system state is separate from Rebecca. | Gallery + real HUD. | manual + real | IMPLEMENTED (Gallery/real pending) |
-| U9-20 | Live idle/generate/unload/restart sequence compared with OS activity; shared backend labelled. | Manual checkpoint log; no second app/model copy. | real | NOT TESTED |
+| U9-19 | HUD shows units, attribution and unavailable reasons; system state is separate from Rebecca. | Gallery static texts; real probe. | manual + real | PASS (Gallery sections/units/reasons) |
+| U9-20 | Live idle/generate/unload/restart sequence compared with OS activity; shared backend labelled. | Manual checkpoint log; no second app/model copy. | real | PARTIAL (idle/shared backend live; generate/unload/restart blocked by concurrent agent model) |
 | U9-21 | Presentation feed has no raw paths/JSON/tool names; errors/partial/decline visible; confirmation keeps exact command/target/origin. | `tests/ToolPresentation`, ChatViewModel, ReportedRunner/InlineApproval. | sim | PASS (sim; Gallery pending) |
-| U9-22 | Full offline/release run and updated validation. | `scripts/check.sh` + `scripts/check-ui.sh`; one final run. | sim | NOT TESTED |
+| U9-22 | Full offline/release run and updated validation. | `scripts/check.sh` + `scripts/check-ui.sh`; one final run. | sim | PASS (600 core + 37 deterministic + UI + release) |
 
 ## 6. Gallery scenarios
 

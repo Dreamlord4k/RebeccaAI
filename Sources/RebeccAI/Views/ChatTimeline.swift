@@ -1,11 +1,6 @@
 import RebeccAICore
 import SwiftUI
 
-private struct ChatBottomKey: PreferenceKey {
-    static var defaultValue: CGFloat { 0 }
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 struct ChatTimeline: View {
     @ObservedObject var chat: ChatViewModel
     @ObservedObject var approvals: ApprovalCoordinator
@@ -32,9 +27,8 @@ struct ChatTimeline: View {
         }
         .coordinateSpace(name: "chat-scroll")
         .scrollIndicators(.visible)
-        .onPreferenceChange(ChatBottomKey.self) { maxY in
-            scroll.viewportChanged(isAtBottom: maxY <= size.height + 28)
-        }
+        .accessibilityIdentifier("chat-timeline")
+        .accessibilityValue(scroll.showsNewContent ? "new" : (scroll.followsBottom ? "bottom" : "reading"))
         .onAppear {
             guard !scroll.hasOpened else { return }
             scroll.markOpened()
@@ -91,7 +85,11 @@ struct ChatTimeline: View {
             }
             choiceCards
             bottomMarker
-        }.frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
+        .background(ChatScrollObserver { atBottom in
+            scroll.viewportChanged(isAtBottom: atBottom)
+        })
     }
 
     private func announcementCard(_ announcement: String) -> some View {
@@ -135,9 +133,6 @@ struct ChatTimeline: View {
 
     private var bottomMarker: some View {
         Color.clear.frame(height: 1).id("bottom")
-            .background(GeometryReader { item in
-                Color.clear.preference(key: ChatBottomKey.self, value: item.frame(in: .named("chat-scroll")).maxY)
-            })
     }
 
     private func newContentButton(_ proxy: ScrollViewProxy) -> some View {

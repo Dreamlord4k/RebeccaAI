@@ -42,6 +42,20 @@ struct ChatMessageView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tint(theme.primary)
+        .overlay(alignment: .topTrailing) {
+            if !streaming {
+                Button { copy(ChatCopy.message(source)) } label: {
+                    Image(systemName: "doc.on.doc")
+                        .font(InterfaceTypography.shared.body(12))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(theme.secondaryText)
+                .padding(4)
+                .help("Копировать сообщение как Markdown")
+                .accessibilityLabel("Копировать сообщение")
+                .accessibilityIdentifier("copy-message")
+            }
+        }
         .environment(\.openURL, OpenURLAction { url in
             guard (try? DesktopLinkAction.validatedURL(url.absoluteString)) != nil else { return .discarded }
             openLink(url)

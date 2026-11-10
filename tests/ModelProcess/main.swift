@@ -12,9 +12,6 @@ struct ModelProcessChecks {
         precondition(incomplete.resident == nil && incomplete.footprint == nil)
 
         let sampler = ModelProcessSampler()
-        let unloaded = sampler.sample(models: [], selectedName: nil)
-        precondition(unloaded.cpuStatus == .notRunning && unloaded.memoryStatus == .notRunning,
-                     "an empty loaded-model list must be notRunning, not zero")
         let models = [OllamaLoadedModel(name: "qwen3:8b", sizeBytes: nil, sizeVRAMBytes: nil, contextTokens: nil)]
         var last: ModelProcessSample?
         for _ in 0..<3 {

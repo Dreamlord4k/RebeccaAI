@@ -189,6 +189,13 @@ private final class GalleryState: ObservableObject {
                      text: "Сообщение \(index + 1): проверка прокрутки, **Markdown**, `код` и кириллица.")
         }
     }
+
+    func longStreamingExample() {
+        longTimeline()
+        chat.streamedText = "Новый потоковый ответ: проверка индикатора и отсутствия прыжка вниз."
+        chat.busy = true
+        chat.activity = .generating
+    }
 }
 
 private struct InterfaceGallery: View {
@@ -241,6 +248,7 @@ private struct InterfaceGallery: View {
                         Button("Ошибочная формула") { state.malformedExample() }
                         Button("Длинный ответ") { state.longExample() }
                         Button("Длинная лента") { state.longTimeline() }
+                        Button("Поток в длинной ленте") { state.longStreamingExample() }
                         Button("Тест результата выбора") { state.selectionStatus = "Сайт открыт: https://example.com" }
                         Text("Отправок: \(state.submissions)")
                         Text(state.approvalResult)

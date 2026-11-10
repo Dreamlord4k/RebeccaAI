@@ -27,7 +27,7 @@ struct ModelProcessReading: Equatable, Sendable {
 }
 
 /// Read-only libproc sampler. It only attributes a process when the Ollama
-/// server has one loaded model and one llama-server runner; otherwise it shows
+/// server has one loaded model and one Ollama runner; otherwise it shows
 /// an explicitly labelled sum of Ollama runners instead of guessing.
 final class ModelProcessSampler: @unchecked Sendable {
     private struct Identity: Equatable {
@@ -57,7 +57,7 @@ final class ModelProcessSampler: @unchecked Sendable {
                 label: models.isEmpty ? "Модель не загружена" : "Нет данных",
                 detail: models.isEmpty
                     ? "Ollama не держит выбранную модель в памяти."
-                    : "Модель указана загруженной, но процесс llama-server не найден.",
+                    : "Модель указана загруженной, но процесс Ollama runner не найден.",
                 loadedSizeBytes: nil, loadedVRAMBytes: nil,
                 cpuStatus: status, memoryStatus: status
             )
@@ -116,7 +116,7 @@ final class ModelProcessSampler: @unchecked Sendable {
             detail = "\(selected.name), PID \(runners[0].identity.pid), start \(runners[0].identity.startSec). RSS и footprint — libproc."
         } else {
             let suffix = usageMissing ? " Часть метрик недоступна." : ""
-            detail = "Сумма \(runners.count) процессов llama-server; связь с выбранной моделью неоднозначна.\(suffix)"
+            detail = "Сумма \(runners.count) процессов Ollama runner; связь с выбранной моделью неоднозначна.\(suffix)"
         }
         return ModelProcessSample(cpuPercent: cpu, corePercent: core, residentBytes: memory.resident,
                                   footprintBytes: memory.footprint, label: label, detail: detail,
@@ -142,9 +142,15 @@ final class ModelProcessSampler: @unchecked Sendable {
         guard actual > 0 else { return [] }
         var result: [Runner] = []
         for pid in pids.prefix(Int(actual)) where pid > 0 {
-            guard let path = executablePath(pid), path.hasSuffix("/llama-server") else { continue }
-            guard let parent = parentProcess(pid), let parentPath = executablePath(parent),
-                  parentPath.lowercased().contains("ollama") else { continue }
+            guard let path = executablePath(pid) else { continue }
+            guard let parent = parentProcess(pid), let parentPath = executablePath(parent) else { continue }
+            // Ollama uses llama-server in older versions and an `ollama runner`
+            // child (MLX/llama.cpp backends) in current versions. The runner is a
+            // child of the Ollama server; the server itself is not a runner.
+            let isLlamaServer = path.hasSuffix("/llama-server")
+                && parentPath.lowercased().contains("ollama")
+            let isOllamaRunner = path.hasSuffix("/ollama") && parentPath.hasSuffix("/ollama")
+            guard isLlamaServer || isOllamaRunner else { continue }
             guard let info = bsdInfo(pid) else { continue }
             let identity = Identity(pid: pid, startSec: Int64(info.pbi_start_tvsec),
                                     startUsec: Int32(info.pbi_start_tvusec))
