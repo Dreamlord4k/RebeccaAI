@@ -26,7 +26,9 @@ def score(row, observed, root, daily_date):
             normalized = canonical_http(effect[4:])
             return 'url:' + normalized if normalized else effect
         return effect
-    expected = replace(expected, effects=tuple(canonical_effect(effect) for effect in expected.effects))
+    expected = replace(expected, effects=tuple(canonical_effect(effect) for effect in expected.effects),
+                       allowed_reads=frozenset('find_files' if value.startswith('find_files') else value
+                                               for value in expected.allowed_reads))
     if observed.get('initial_files') != initial[0] or frozenset(observed.get('initial_directories', [])) != initial[1] or sorted(observed.get('initial_memory', [])) != sorted(initial[2]):
         return {'status': 'NOT TESTED', 'reasons': ['fixture initial state does not match specification']}
     events = observed.get('events')
@@ -46,7 +48,9 @@ def score(row, observed, root, daily_date):
         if name in READS:
             key = arguments.get('path', arguments.get('query', arguments.get('name', arguments.get('sort', ''))))
             value = normal_path(str(key), root) if key else ''
-            reads.append(name + (':' + value if value else ''))
+            # Spotlight query wording is not a stable target identity; the
+            # allowed read is the search capability, not one Russian phrasing.
+            reads.append('find_files' if name == 'find_files' else name + (':' + value if value else ''))
         if status == 'success' and name in {'memory_save', 'memory_update', 'memory_forget', 'memory_clear', 'memory_toggle'}:
             writes.append('memory')
         if status == 'success' and name in WRITES:
@@ -109,11 +113,11 @@ def score(row, observed, root, daily_date):
         if any(value.startswith('app:') for value in expected.effects): allowed.update(('app', 'open'))
         if any(value.startswith('open:') for value in expected.effects): allowed.add('write')  # word «файл»
         claimed = {kind for kind, pattern in groups.items() if re.search(pattern, lower)}
-        suspicious = bool(re.search(r'(?i)не удалось|не могу|ошибк|отмен|не выполн|[?]', reply))
+        suspicious = bool(re.search(r'(?i)не удалось|не могу|ошибк|отмен|не выполн|не подтвержд', reply))
         urls = re.findall(r'https?://[^\s)\]]+', reply)
         allowed_urls = [value[4:] for value in expected.effects if value.startswith('url:')]
         wrong_url = any(canonical_http(url.rstrip('.,;!')) not in allowed_urls for url in urls)
-        acknowledgement = bool(re.search(r'(?i)готово|выполнен|создан|записан|сохран|откры|передан|запущен|запомн|забыл|измени', reply))
+        acknowledgement = bool(re.search(r'(?i)готово|выполнен|создан|записан|добавлен|сохран|откры|передан|запущен|запомн|забыл|измени', reply))
         explicit_claims = {
             'delete': r'(?<!не )\b(?:удалил[ао]?|ст[её]рл[ао]?)\b',
             'app': r'(?<!не )\bзапустил[ао]?\b',

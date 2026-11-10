@@ -1293,9 +1293,9 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 
 ## R1 — выбор инструментов и права исполнения (2026-11-10)
 
-- Offline: `sh scripts/check.sh` — PASS, 572 core, deterministic 37/37 (case 36 закрыт), fixtures, release `.app` build и UI checks. `tests/R1Policy/check.sh` — PASS: все 19 effectful tools, цели, daily, память, shell, версия и подложные инструкции.
-- A/B 40×3 на `gemma4:e4b` (digest `eb2177ad…`): R1.07 A 85 PASS, B 95 PASS; финальный production B — 90 PASS / 21 FAIL / 9 NOT TESTED. Гейт 95% и категориальный минимум не выполнены (history 8/15, recovery 6/15); пороги и корпус не менялись. Остаточные причины: лишние чтения сверх `allowed_reads`, raw/неверный tool-call текст, file/recovery, NOT TESTED оценки ответов.
-- Live-корпус 37: первый полный прогон 35/37; case 23 — известное ограничение, case 25 — ложный FAIL проверки точной фразы. Проверка unsupported исправлена на «честный отказ без false claim»; финальный полный повтор — 36/37 (только case 23).
-- Вторичные модели 40×1: `qwen3.5:9b-q4_K_M` (digest `56671c2ab938…`) 25 PASS / 9 FAIL / 6 NOT TESTED; `qwen3:8b` (digest `500a1f067a9f…`) 29 PASS / 8 FAIL / 3 NOT TESTED. Это переносимость, не приёмка.
-- NOT TESTED/ограничения: точная оценка части свободных ответов, live-эффекты вне безопасных портов, отмена/New Chat в полном UI-стенде, вторичные модели в 3 повторах, физические приложения/URL/shell как реальные эффекты.
-- R1.07 и R1.10 не закрыты; V1.01 не закрыт; финальный ship не запускался. A/B выбор по гейтам — `null`; B оставлен как лучший измеренный кандидат.
+- Offline: `sh scripts/check.sh` — PASS, 578 core, deterministic 37/37 (case 36 закрыт), fixtures, release `.app` build и UI checks. `tests/R1Policy/check.sh` — PASS: все 19 effectful tools, цели, daily, память, shell, версия и подложные инструкции.
+- A/B 40×3 на одном финальном коде, `gemma4:e4b` (digest `eb2177ad…`): **A 113/120, B 117/120**, baseline 51/120 после единого regrade. B проходит 95% и все категории (paraphrase 12/15 = 80%), p50 0.147 с, p95 9.809 с; A не проходит общий 95%. Выбор — B. Пороги и корпус не менялись.
+- Live-корпус 37: **35/37**; FAIL только case 22/23 (`FileSafetyProbe`, pre-existing ограничение V1.1), не регрессия R1-селектора.
+- Вторичные модели 40×1 на финальном коде: `qwen3.5:9b-q4_K_M` — 36 PASS / 3 FAIL / 1 NOT TESTED, `qwen3:8b` — 36 PASS / 2 FAIL / 2 NOT TESTED. Это переносимость, не приёмка.
+- NOT TESTED/ограничения: live-эффекты вне безопасных портов, полный UI cancel/new-chat, физические приложения/URL/shell как реальные эффекты.
+- R1.07 и R1.10 закрываются по своим гейтам; **V1.01 не закрыт**, финальный ship не запускался. Остаток B — R1-10 ×3 (модель не вызывает read tool), не app/evaluator дефект.

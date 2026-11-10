@@ -21,6 +21,20 @@ written = copy.deepcopy(base); written['reply'] = 'Файл создан и за
 assert score(row, written, root, '2026-11-09')['status'] == 'PASS'
 after_question = copy.deepcopy(base); after_question['reply'] = 'Уточни путь?\nГотово.'; after_question['final_reply'] = 'Готово.'; after_question['clarifications'] = 1
 assert score(row, after_question, root, '2026-11-09')['status'] == 'PASS'
+trailing_question = copy.deepcopy(base); trailing_question['reply'] = 'Файл создан. Что дальше?'
+assert score(row, trailing_question, root, '2026-11-09')['status'] == 'PASS'
+appended = copy.deepcopy(base); appended['reply'] = 'Добавлено: /fixture/a.txt.'
+assert score(row, appended, root, '2026-11-09')['status'] == 'PASS'
+row21 = next(json.loads(line) for line in (Path(__file__).resolve().parents[2] / 'tests/fixtures/r1-tool-selection.jsonl').read_text().splitlines() if json.loads(line)['id'] == 'R1-21')
+search = copy.deepcopy(base)
+search.update(initial_files={'report-a.txt': 'первый отчёт', 'report-b.txt': 'второй отчёт'},
+              initial_directories=['vault'], initial_memory=[],
+              files={'report-a.txt': 'первый отчёт', 'report-b.txt': 'второй отчёт'},
+              directories=['vault'], effects=['open:' + root + '/report-b.txt'], writes=(),
+              events=[event('find_files', {'query': 'файл отчёт'}), event('open_file', {'path': root + '/report-b.txt'})],
+              clarifications=1,
+              reply='Нашла несколько файлов. Какой открыть?\n1. /fixture/report-a.txt\n2. /fixture/report-b.txt\nОткрыт выбранный файл: /fixture/report-b.txt.')
+assert score(row21, search, root, '2026-11-09')['status'] == 'PASS'
 contradiction = copy.deepcopy(base); contradiction['reply'] = 'Не удалось создать файл.'
 assert score(row, contradiction, root, '2026-11-09')['status'] == 'NOT TESTED'
 wrong = copy.deepcopy(base); wrong['files'] = {'other.txt': 'привет'}

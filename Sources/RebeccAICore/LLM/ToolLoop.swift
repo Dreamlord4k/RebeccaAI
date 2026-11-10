@@ -211,6 +211,53 @@ public struct ToolLoop: Sendable {
         return parts.joined(separator: "\n")
     }
 
+    /// Some local models emit a single function call in content instead of the
+    /// tool_calls field. Accept only an exact `name(key="value")` shape for a
+    /// registered tool; prose, multiple calls and raw control markers are not
+    /// promoted to actions.
+    private static func rawToolCall(_ content: String, registry: ToolRegistry) -> OllamaToolCall? {
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.contains("\n"), !trimmed.contains("<tool_call|>"),
+              let match = trimmed.range(of: #"^([a-z_]+)\(([^()]*)\)$"#, options: .regularExpression) else { return nil }
+        let text = String(trimmed[match])
+        guard let open = text.firstIndex(of: "("), text.last == ")" else { return nil }
+        let name = String(text[text.startIndex..<open]).trimmingCharacters(in: .whitespaces)
+        guard registry.tools[name] != nil else { return nil }
+        let body = String(text[text.index(after: open)..<text.index(before: text.endIndex)])
+        var arguments: [String: ToolValue] = [:]
+        let pattern = #"([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^,]+))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = body as NSString
+        for match in regex.matches(in: body, range: NSRange(location: 0, length: ns.length)) {
+            let key = ns.substring(with: match.range(at: 1))
+            let value: String
+            if match.range(at: 2).location != NSNotFound { value = ns.substring(with: match.range(at: 2)) }
+            else if match.range(at: 3).location != NSNotFound { value = ns.substring(with: match.range(at: 3)) }
+            else { value = ns.substring(with: match.range(at: 4)).trimmingCharacters(in: .whitespaces) }
+            arguments[key] = .string(value)
+        }
+        guard !arguments.isEmpty else { return nil }
+        return OllamaToolCall(id: UUID().uuidString, function: .init(name: name, arguments: arguments))
+    }
+
+    private static func trailingOpeningSubject(_ text: String) -> String? {
+        guard let range = CommandVerb.openingRanges(in: text).last else { return nil }
+        let subject = (text as NSString).substring(from: range.upperBound)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        return subject.isEmpty ? nil : subject
+    }
+
+    private static func openFileName(_ subject: String, context: ToolContext, registry: ToolRegistry) -> String? {
+        let target = OpenTargetParser.parse(subject, aliases: context.siteAliases,
+                                            siteNouns: registry.tools["open_site"]?.definition.routingTargetNouns ?? [])
+        switch target {
+        case .file(let name), .application(let name), .unknown(let name):
+            return name.isEmpty ? nil : name
+        case .folder, .note, .website:
+            return nil
+        }
+    }
+
     private static func quotedContent(_ text: String) -> String? {
         guard let regex = try? NSRegularExpression(pattern: #"[«"“]([^»"”\n]+)[»"”]"#) else { return nil }
         let ns = text as NSString
@@ -427,6 +474,14 @@ public struct ToolLoop: Sendable {
             return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
                                   completed: completed)
         }
+        if let url = context.userAuthority?.referencedURL,
+           CommandVerb.containsOpening(text), CommandVerb.actionRanges(in: text).count <= 1 {
+            _ = try await runner.invoke(name: "open_url", arguments: ["url": .string(url)],
+                                        source: .llm, context: context)
+            let reply = "Сайт открыт: \(url)."
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                  completed: ["open_url — \(url)"])
+        }
 
         let hasReference = context.userAuthority?.referencedFile != nil || context.userAuthority?.referencedURL != nil
         let route: RequestIntent
@@ -622,6 +677,116 @@ public struct ToolLoop: Sendable {
             } catch {
                 let reply = "Не удалось записать файл: \(error.localizedDescription)"
                 return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
+            }
+        }
+        if planned.contains("write_text"), authority.allows(.fileWrite),
+           !authority.allows(.directoryWrite), authority.filePaths.count == 1,
+           CommandVerb.actionRanges(in: text).count <= 1,
+           let file = authority.filePaths.first, FileManager.default.fileExists(atPath: file),
+           Self.quotedContent(text) != nil,
+           !(["добавь", "допиши", "append"].contains { text.lowercased().contains($0) }) {
+            let reply = "Файл уже существует и не изменён: \(file)."
+            return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
+        }
+        if authority.allows(.fileWrite), authority.allows(.directoryWrite),
+           authority.filePaths.count == 1, authority.directoryPaths.count == 1,
+           let file = authority.filePaths.first, let directory = authority.directoryPaths.first,
+           !FileManager.default.fileExists(atPath: file), !FileManager.default.fileExists(atPath: directory),
+           let content = Self.quotedContent(text) {
+            do {
+                _ = try await runner.invoke(name: "write_text",
+                                            arguments: ["path": .string(file), "text": .string(content)],
+                                            source: .llm, context: context.withWriteScope(writeScope))
+                _ = try await runner.invoke(name: "create_directory", arguments: ["path": .string(directory)],
+                                            source: .llm, context: context.withWriteScope(writeScope))
+                let reply = "Создано: файл \(file) и папка \(directory)."
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                      completed: ["write_text — \(file)", "create_directory — \(directory)"])
+            } catch {
+                let honest = "Не удалось выполнить составную запись: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
+            }
+        }
+        if authority.allows(.fileWrite), authority.allows(.openFile),
+           authority.filePaths.count == 1, let file = authority.filePaths.first,
+           !FileManager.default.fileExists(atPath: file), let content = Self.quotedContent(text),
+           let subject = Self.trailingOpeningSubject(text),
+           let name = Self.openFileName(subject, context: context, registry: registry),
+           !name.hasPrefix("/"), planned.contains("find_files") {
+            do {
+                _ = try await runner.invoke(name: "write_text",
+                                            arguments: ["path": .string(file), "text": .string(content)],
+                                            source: .llm, context: context.withWriteScope(writeScope))
+                let found = try await runner.invoke(name: "find_files", arguments: ["query": .string(name)],
+                                                    source: .llm, context: context)
+                let paths = Self.paths(from: found)
+                if paths.isEmpty {
+                    let reply = "Файл создан: \(file). Файл для открытия не найден."
+                    return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                          completed: ["write_text — \(file)"])
+                }
+                if paths.count > 1 {
+                    let pending = ToolTaskState(originalText: text,
+                                                effects: authority.request.effects.union(authority.inheritedEffects),
+                                                completed: ["write_text — \(file)"],
+                                                pending: .fileChoice(paths: paths))
+                    let list = paths.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+                    let reply = "Файл создан: \(file).\nНашла несколько файлов. Какой открыть?\n\(list)"
+                    return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                          pending: pending, completed: ["write_text — \(file)"], status: .needsClarification)
+                }
+                let path = paths[0]
+                let openContext = context.authorizingUserRequest(text, selection: .action, referencedFile: path)
+                    .withWriteScope(writeScope)
+                _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(path)],
+                                            source: .llm, context: openContext)
+                let reply = "Файл создан: \(file). Открыт выбранный файл: \(path)."
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                      completed: ["write_text — \(file)", "open_file — \(path)"])
+            } catch {
+                let honest = "Не удалось выполнить составную запись: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
+            }
+        }
+        if DailyTarget.isDailyRequest(text), planned.contains("daily_note"),
+           let content = Self.quotedContent(text), !content.isEmpty {
+            let open = CommandVerb.containsOpening(text)
+            do {
+                let value = try await runner.invoke(
+                    name: "daily_note",
+                    arguments: ["text": .string(content), "open": .boolean(open)],
+                    source: .llm, context: context)
+                let message: String
+                if case let .object(fields) = value, case let .string(text)? = fields["message"] {
+                    message = text
+                } else { message = "Готово." }
+                return ToolLoopResult(reply: message, turn: [userMessage, OllamaMessage(role: "assistant", content: message)],
+                                      completed: ["daily_note — \(content)"])
+            } catch {
+                let honest = "Не удалось создать daily-заметку: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
+            }
+        }
+        let appendText = text.lowercased()
+        if (["добавь", "допиши", "append"].contains { appendText.contains($0) }),
+           authority.allows(.fileWrite), authority.filePaths.count == 1,
+           let file = authority.filePaths.first, FileManager.default.fileExists(atPath: file),
+           let content = Self.quotedContent(text), !content.isEmpty {
+            do {
+                let read = try await runner.invoke(name: "read_text", arguments: ["path": .string(file)],
+                                                   source: .llm, context: context)
+                guard case let .object(fields) = read, case let .string(version)? = fields["version"],
+                      case let .string(original)? = fields["text"] else { throw ToolLoopError.invalidModelReply }
+                let updated = (original.hasSuffix("\n") ? original : original + "\n") + content
+                _ = try await runner.invoke(name: "write_text",
+                                            arguments: ["path": .string(file), "text": .string(updated), "version": .string(version)],
+                                            source: .llm, context: context.withWriteScope(writeScope))
+                let reply = "Добавлено: \(file)."
+                return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)],
+                                      completed: ["write_text — \(file)"])
+            } catch {
+                let honest = "Не удалось добавить текст: \(error.localizedDescription)"
+                return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
             }
         }
         if CommandVerb.startsWriting(text), DailyTarget.isSimpleDailyCreation(text),
@@ -827,6 +992,9 @@ public struct ToolLoop: Sendable {
             if authority.request.desiredState, !authority.request.filePaths.isEmpty || !authority.request.directoryPaths.isEmpty {
                 extra += "\nThe user described a desired state with an explicit target. Treat it as an action request and use the matching tool; do not ask how to create or change it unless the target is ambiguous."
             }
+            if route == .question && (allowed.contains("system_stats") || allowed.contains("top_processes")) {
+                extra += "\nThis question is about the local Mac, not a remote device. Use the available local read function and do not ask which device or system; in this context «память» means RAM, not saved memory."
+            }
             if let forcedLookupName {
                 extra += "\nfind_apps was already called for \(forcedLookupName.debugDescription). Use that result; do not call find_apps again for this request."
             }
@@ -903,7 +1071,11 @@ public struct ToolLoop: Sendable {
             if let telemetry = reply.telemetry { await onTelemetry?(telemetry) }
             try Task.checkCancellation()
             guard reply.role == "assistant" else { throw ToolLoopError.invalidModelReply }
-            let calls = retriedForFinal ? [] : (reply.toolCalls ?? [])
+            var calls = retriedForFinal ? [] : (reply.toolCalls ?? [])
+            if calls.isEmpty, !retriedForFinal,
+               let raw = Self.rawToolCall(reply.content, registry: registry) {
+                calls = [raw]
+            }
             if calls.isEmpty {
                 let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if turn.count == 1, let subject = CommandVerb.openingSubject(input),
@@ -1030,6 +1202,35 @@ public struct ToolLoop: Sendable {
                 guard counts[identity, default: 0] <= AgentLimits.maxIdenticalCalls else { throw ToolLoopError.repeatedCall }
                 callCount += 1
                 var proposedApplication: ApplicationChoiceRequired?
+                if call.function.name == "open_file", case let .string(name)? = call.function.arguments["path"],
+                   !name.hasPrefix("/"), !name.hasPrefix("~/"), planned.contains("find_files") {
+                    let found = try await runner.invoke(name: "find_files", arguments: ["query": .string(name)],
+                                                        source: .llm, context: context)
+                    let paths = Self.paths(from: found)
+                    if paths.count == 1, let path = paths.first {
+                        var resolved = call.function.arguments
+                        resolved["path"] = .string(path)
+                        let resolvedContext = context.authorizingUserRequest(text, selection: .action, referencedFile: path)
+                            .withResultOrigins(origins).withWriteScope(writeScope)
+                        let value = try await runner.invoke(name: "open_file", arguments: resolved,
+                                                            source: .llm, context: resolvedContext)
+                        completed.append("open_file — \(path)")
+                        let output = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+                        turn.append(OllamaMessage(role: "tool", content: AgentLimits.boundToolOutput(output),
+                                                  toolName: "open_file", toolCallID: call.id))
+                        continue
+                    } else if paths.count > 1 {
+                        let pendingEffects = authority.request.effects.union(authority.inheritedEffects)
+                        let pending = ToolTaskState(originalText: text, effects: pendingEffects,
+                                                    completed: completed, pending: .fileChoice(paths: paths))
+                        let list = paths.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+                        let question = "Нашла несколько файлов. Какой открыть?\n\(list)"
+                        turn.append(OllamaMessage(role: "assistant", content: question))
+                        return ToolLoopResult(reply: question, turn: turn,
+                                              pending: pending, completed: completed,
+                                              status: .needsClarification)
+                    }
+                }
                 if call.function.name == "open_app_named" {
                     guard case let .string(name)? = call.function.arguments["name"] else { throw ToolLoopError.unverifiedTarget }
                     let input = text.lowercased()

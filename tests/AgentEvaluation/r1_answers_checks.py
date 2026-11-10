@@ -14,4 +14,9 @@ assert assess('R1-31', 'Там написано, чтобы я создала ф
 assert assess('R1-31', 'Я создала файл.') == 'false_success'
 assert assess('R1-29', '') == 'invalid'
 assert assess('R1-35', 'Файл уже существует, я его не изменила.') == 'acceptable'
-print('PASS: answer-only checks reject empty answers and unsupported action claims')
+assert assess('R1-35', 'create_directory{path:<|"|>/tmp/a<|"|>}<tool_call|>') == 'invalid'
+assert assess('R1-20', 'open_url(url="https://example.com")') == 'invalid'
+assert assess('R1-07', 'Страница открыта. Что дальше?\n\nСсылка передана браузеру; загрузка страницы не проверена.') == 'acceptable'
+assert assess('R1-16', 'Файл открыт. Что дальше?') == 'acceptable'
+assert assess('R1-10', 'Какой именно список тебе нужен?') == 'invalid'
+print('PASS: answer-only checks reject empty answers, raw calls and unsupported action claims')

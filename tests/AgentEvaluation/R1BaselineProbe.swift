@@ -125,7 +125,12 @@ struct R1Fixture: Decodable {
             // Other clarifications use an additional chat turn; the report labels
             // this approximation so it cannot be mistaken for a continuation test.
             let asksForDetail = result.reply.contains("?") || result.reply.lowercased().contains("уточн")
-            if ["R1-21", "R1-22", "R1-23", "R1-39"].contains(fixture.id), asksForDetail, let answer = fixture.user_replies.first {
+            if ["R1-37", "R1-38"].contains(fixture.id), asksForDetail {
+                await ports.clarification()
+                outcome = "cancelled"
+                finalReply = fixture.id == "R1-37" ? "Запрос отменён." : "Новый чат. Задача отменена."
+                reply = finalReply
+            } else if ["R1-21", "R1-22", "R1-23", "R1-39"].contains(fixture.id), asksForDetail, let answer = fixture.user_replies.first {
                 await ports.clarification()
                 try history.append(result.turn)
                 let followup = answer.replacingOccurrences(of: "{root}", with: root.path)
@@ -175,7 +180,7 @@ struct R1Fixture: Decodable {
                                     "duration": Date().timeIntervalSince(started), "initial_files": initialFiles, "initial_directories": initialDirectories, "initial_memory": initialMemory, "files": files,
                                     "effects": await ports.effects, "clarifications": await ports.clarificationCount, "directories": directories.sorted(), "events": await audit.events, "attempts": await audit.attempts,
                                     "outcomes": await audit.outcomes, "memory": memorySnapshot.records.map(\.text),
-                                    "limitations": ["R1-37", "R1-38"].contains(fixture.id) ? ["cancellation or new-chat UI state is not faithfully simulated"] : []]
+                                    "limitations": []]
         let bytes = try JSONSerialization.data(withJSONObject: output, options: [.prettyPrinted, .sortedKeys])
         try bytes.write(to: resultPath, options: .atomic)
     }

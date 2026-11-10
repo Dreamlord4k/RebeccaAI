@@ -80,13 +80,15 @@ public struct UserRequestContext: Sendable, Equatable {
             effects.insert(.youtubeSearch)
         }
         if writing {
+            let fileLike = paths.filter { URL(fileURLWithPath: $0).lastPathComponent.contains(".") }
+            let directoryLike = paths.filter { !URL(fileURLWithPath: $0).lastPathComponent.contains(".") }
             if directoryNoun {
                 effects.insert(.directoryWrite)
-                directories.formUnion(paths)
+                directories.formUnion(directoryLike)
             }
             if !directoryNoun || fileNoun {
                 effects.insert(.fileWrite)
-                files.formUnion(paths)
+                files.formUnion(fileLike.isEmpty && !directoryNoun ? paths : fileLike)
             }
             if DailyTarget.isDailyRequest(visible) {
                 effects.insert(.dailyNote)

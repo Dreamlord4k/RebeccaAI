@@ -12,6 +12,7 @@ private actor TaskInvoker: ToolInvoking {
         case "find_files": return .object(["paths": .array(listed.map { .string($0) }), "truncated": .boolean(false)])
         case "open_file", "write_text", "write_txt":
             return .object(["path": arguments["path"] ?? .string(""), "verified": .boolean(true)])
+        case "daily_note": return .object(["message": .string("Создана daily-заметка.")])
         case "open_url": return .object(["urlDispatched": .boolean(true)])
         default: return .null
         }
@@ -26,6 +27,17 @@ private actor TaskModel: OllamaChatting {
         requests.append(messages)
         let call = calls[min(requests.count - 1, calls.count - 1)]
         return OllamaMessage(role: "assistant", content: call == nil ? "Ответ" : "", toolCalls: call.map { [$0] })
+    }
+}
+
+private actor RawCallModel: OllamaChatting {
+    var requests = 0
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        requests += 1
+        if requests == 1 {
+            return OllamaMessage(role: "assistant", content: "open_url(url=\"https://example.com\")")
+        }
+        return OllamaMessage(role: "assistant", content: "Готово.")
     }
 }
 
@@ -169,6 +181,72 @@ func toolTaskChecks() async -> [(String, Bool)] {
     let fastDirectoryCreated = directoryFast?.completed.contains { $0.contains(fastDirectory) } == true
         && directoryCalls.first?.0 == "create_directory"
 
+    let existingFile = fastRoot.appendingPathComponent("existing.txt").path
+    try? "старое".write(toFile: existingFile, atomically: true, encoding: .utf8)
+    let collisionInvoker = TaskInvoker()
+    let collision = try? await ToolLoop(model: TaskModel([nil]), runner: collisionInvoker)
+        .run(text: "Создай файл \(existingFile) с «новое»", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let collisionCalls = await collisionInvoker.calls
+    let collisionSafe = collision?.reply.contains("существует") == true && collisionCalls.isEmpty
+
+    var dailySettings = ObsidianSettings()
+    dailySettings.vaultPath = fastRoot.appendingPathComponent("vault").path
+    dailySettings.vaultName = "Fixture"
+    let dailyInvoker = TaskInvoker()
+    let dailyFast = try? await ToolLoop(model: TaskModel([nil]), runner: dailyInvoker)
+        .run(text: "Создай daily с «план» и открой её", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext(obsidian: dailySettings))
+    let dailyCalls = await dailyInvoker.calls
+    let dailyExact = dailyCalls.first?.0 == "daily_note" && dailyCalls.first?.1["text"] == .string("план")
+        && dailyCalls.first?.1["open"] == .boolean(true)
+
+    let compoundRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        .appendingPathComponent(".build/task-compound-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: compoundRoot) }
+    try? FileManager.default.createDirectory(at: compoundRoot, withIntermediateDirectories: true)
+    let compoundFile = compoundRoot.appendingPathComponent("a.txt").path
+    let compoundDir = compoundRoot.appendingPathComponent("work").path
+    let compoundInvoker = TaskInvoker()
+    let compoundResult = try? await ToolLoop(model: TaskModel([nil]), runner: compoundInvoker)
+        .run(text: "Создай \(compoundFile) с «один» и папку \(compoundDir)",
+             history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let compoundCalls = await compoundInvoker.calls
+    let compoundFast = compoundResult?.completed.count == 2
+        && compoundCalls.map(\.0) == ["write_text", "create_directory"]
+
+    let reportFile = compoundRoot.appendingPathComponent("b.txt").path
+    let reportInvoker = TaskInvoker(listed: ["/tmp/report-a.txt", "/tmp/report-b.txt"])
+    let reportResult = try? await ToolLoop(model: TaskModel([nil]), runner: reportInvoker)
+        .run(text: "Создай \(reportFile) с «два», затем открой отчёт",
+             history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let reportPending = reportResult?.status == .needsClarification
+        && reportResult?.pending != nil && reportResult?.reply.contains("report-a.txt") == true
+        && reportResult?.completed.contains { $0.contains(reportFile) } == true
+
+    let appendRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        .appendingPathComponent(".build/task-append-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: appendRoot) }
+    try? FileManager.default.createDirectory(at: appendRoot, withIntermediateDirectories: true)
+    let appendFile = appendRoot.appendingPathComponent("append.txt")
+    try? "первая".write(to: appendFile, atomically: true, encoding: .utf8)
+    var appendHistory = ConversationHistory()
+    try? appendHistory.append([OllamaMessage(role: "user", content: "Прочитай \(appendFile.path)"),
+                               OllamaMessage(role: "assistant", content: "Прочитано.")])
+    let appendRunner = ToolRunner(registry: .builtins, approver: TaskAllow(), audit: TaskAudit())
+    let appendResult = try? await ToolLoop(model: TaskModel([nil]), runner: appendRunner)
+        .run(text: "Добавь туда строку «вторая»", history: appendHistory,
+             settings: ModelSettings(), context: ToolContext())
+    let appendContent = try? String(contentsOf: appendFile, encoding: .utf8)
+    let appendWorks = appendResult?.status == .answered && appendContent == "первая\nвторая"
+
+    let rawInvoker = TaskInvoker()
+    let rawResult = try? await ToolLoop(model: RawCallModel(), runner: rawInvoker)
+        .run(text: "Открой тот же сайт снова", history: urlHistory, settings: ModelSettings(), context: ToolContext())
+    let rawCalls = await rawInvoker.calls
+    let rawCallRecovered = rawResult?.status == .answered && rawCalls.first?.0 == "open_url"
+        && rawCalls.first?.1["url"] == .string("https://example.com")
+
     let memoryRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         .appendingPathComponent(".build/task-memory-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: memoryRoot) }
@@ -193,10 +271,10 @@ func toolTaskChecks() async -> [(String, Bool)] {
     let compoundBridge = MemoryChatBridge(
         runner: ToolRunner(registry: .builtins, approver: TaskAllow(), audit: TaskAudit()),
         memory: compoundMemory)
-    let compoundResult = try? await compoundBridge.respond(
+    let memoryCompoundResult = try? await compoundBridge.respond(
         text: "Запомни, что я люблю чай, и покажи сохранённое.", hasAttachments: false)
     let compoundText = (try? await compoundMemory.list().records.map(\.text)) ?? []
-    let memoryCompound = compoundText == ["люблю чай"] && compoundResult?.reply.contains("Сохранено") == true
+    let memoryCompound = compoundText == ["люблю чай"] && memoryCompoundResult?.reply.contains("Сохранено") == true
 
     return [
         ("request context separates desired state from quoted data", contextChecks),
@@ -209,9 +287,15 @@ func toolTaskChecks() async -> [(String, Bool)] {
         ("read history resolves an explicit file reference", referenceOpen),
         ("read history resolves a write-through reference", referenceWrite),
         ("previous user URL resolves a site reference", referenceURL),
+        ("raw single function call in content is recovered once", rawCallRecovered),
         ("memory choice selects one record and keeps the other", memoryContinuation),
         ("remember-and-show saves only the requested memory", memoryCompound),
         ("explicit file creation uses the shared write path", fastWrite),
         ("explicit directory creation uses the shared path", fastDirectoryCreated),
+        ("append continues the read file with its version", appendWorks),
+        ("existing file collision is reported without a write", collisionSafe),
+        ("daily quoted content is preserved exactly", dailyExact),
+        ("compound file and directory use one deterministic path", compoundFast),
+        ("compound write and open returns a typed file choice", reportPending),
     ]
 }
