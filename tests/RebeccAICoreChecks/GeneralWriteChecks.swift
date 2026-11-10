@@ -33,14 +33,14 @@ func generalWriteChecks() async -> [(String, Bool)] {
         defer { try? FileManager.default.removeItem(at: dir) }
         let nested = dir.appendingPathComponent("daily")
         let directoryScope = WriteScope(directoryPaths: [nested.path])
-        _ = try await runnerForDirectory().invoke(name: "create_directory", arguments: ["path": .string(nested.path)], source: .llm, context: ToolContext(writeScope: directoryScope))
+        _ = try await runnerForDirectory().invoke(name: "create_directory", arguments: ["path": .string(nested.path)], source: .llm, context: ToolContext(writeScope: directoryScope).authorizingUserRequest("Создай папку \(nested.path)"))
         var duplicateDirectory = false
-        do { _ = try await runnerForDirectory().invoke(name: "create_directory", arguments: ["path": .string(nested.path)], source: .llm, context: ToolContext(writeScope: directoryScope)) } catch { duplicateDirectory = true }
+        do { _ = try await runnerForDirectory().invoke(name: "create_directory", arguments: ["path": .string(nested.path)], source: .llm, context: ToolContext(writeScope: directoryScope).authorizingUserRequest("Создай папку \(nested.path)")) } catch { duplicateDirectory = true }
         let path = nested.appendingPathComponent("тест.md"), runner = ToolRunner(registry: .builtins, approver: GeneralDeny(), audit: GeneralAudit())
         let link = dir.appendingPathComponent("link.md")
         let duplicateText = dir.appendingPathComponent("duplicate.md")
         let scope = WriteScope(filePaths: [path.path, link.path, duplicateText.path])
-        let context = ToolContext(writeScope: scope)
+        let context = ToolContext(writeScope: scope).authorizingUserRequest("Запиши в \(path.path), измени \(link.path), измени \(duplicateText.path)")
         let initial = "Привет мир"
         let create: [String: ToolValue] = ["path": .string(path.path), "text": .string(initial)]
         _ = try await runner.invoke(name: "write_text", arguments: create, source: .llm, context: context)
@@ -86,16 +86,16 @@ func generalWriteChecks() async -> [(String, Bool)] {
         var orderWritten = false, orderBlocked = false, actionBlocked = false
         do {
             _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(orderOut.path), "text": .string("ok")],
-                                        source: .llm, context: ToolContext(writeScope: orderScope))
+                                        source: .llm, context: ToolContext(writeScope: orderScope).authorizingUserRequest("Запиши в \(orderOut.path), затем прочитай \(orderSecret.path)"))
             orderWritten = true
         } catch {}
         do {
             _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(orderSecret.path), "text": .string("no")],
-                                        source: .llm, context: ToolContext(writeScope: orderScope))
+                                        source: .llm, context: ToolContext(writeScope: orderScope).authorizingUserRequest("Запиши в \(orderOut.path), затем прочитай \(orderSecret.path)"))
         } catch ToolRunnerError.unrequestedWrite { orderBlocked = true } catch {}
         do {
             _ = try await runner.invoke(name: "write_text", arguments: ["path": .string(actionSecret.path), "text": .string("no")],
-                                        source: .llm, context: ToolContext(writeScope: actionScope))
+                                        source: .llm, context: ToolContext(writeScope: actionScope).authorizingUserRequest("Запиши привет, затем прочитай \(actionSecret.path)"))
         } catch ToolRunnerError.unrequestedWrite { actionBlocked = true } catch {}
 
         let readOnly = WriteScope.from(userText: "Прочитай /tmp/a")

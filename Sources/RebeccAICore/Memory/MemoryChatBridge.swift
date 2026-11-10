@@ -26,7 +26,7 @@ public struct MemoryChatBridge: Sendable {
         case .clarifyTopic, .clarifyPreference, .editRecord, .forgetRecord, .setEnabled: throw MemoryToolError.unauthorized
         }
         let revision: Int? = if case .clear = intent { try await memory.list().revision } else { nil }
-        let context = ToolContext(memory: memory, memoryIntent: intent, memoryExpectedRevision: revision)
+        let context = ToolContext(memory: memory, memoryIntent: intent, memoryExpectedRevision: revision).authorizingUserRequest(text, selection: .action)
         let result: ToolValue
         do {
             result = try await runner.invoke(name: tool, arguments: [:], source: .llm, context: context)

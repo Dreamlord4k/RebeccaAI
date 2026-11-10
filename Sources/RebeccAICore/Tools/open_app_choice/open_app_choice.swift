@@ -5,7 +5,7 @@ public enum OpenApplicationChoiceTool: Tool {
         ToolField(name: "path", description: "Exact path chosen by the user.", type: .string, minLength: 1, maxLength: 4096),
         ToolField(name: "bundleId", description: "Bundle identifier of the selected application.", type: .string, minLength: 1, maxLength: 200),
         ToolField(name: "candidateId", description: "Identity of the selected application.", type: .string, minLength: 1, maxLength: 4096),
-    ], risk: .write, automaticApprovalSources: [.userSelection])
+    ], risk: .write, automaticApprovalSources: [.userSelection], authorityRule: .selectedApplication)
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(name)? = arguments.values["name"],
               case let .string(path)? = arguments.values["path"],

@@ -1,6 +1,6 @@
 // rebeccai-tool: MemoryToggleTool
 public enum MemoryToggleTool: Tool {
-    public static let definition = ToolDefinition(name: "memory_toggle", description: "Enable or disable using saved memories.", fields: [], risk: .write, automaticApprovalSources: [.userSelection])
+    public static let definition = ToolDefinition(name: "memory_toggle", description: "Enable or disable using saved memories.", fields: [], risk: .write, automaticApprovalSources: [.userSelection], authorityRule: .memory)
     public static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { "Изменить использование памяти" }
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         guard let service = context.memory else { throw MemoryToolError.unavailable }

@@ -40,7 +40,7 @@ func applicationCorpusChecks() async -> [(String, Bool)] {
     let runner = ToolRunner(registry: .builtins, approver: CorpusAppDeny(), audit: CorpusAppAudit())
     let args: [String: ToolValue] = ["name": .string("Telegram")]
     let single = CorpusAppPort([first])
-    let launched = try? await runner.invoke(name: "open_app_named", arguments: args, source: .llm, context: ToolContext(applicationTargets: single))
+    let launched = try? await runner.invoke(name: "open_app_named", arguments: args, source: .llm, context: ToolContext(applicationTargets: single).authorizingUserRequest("Открой Telegram"))
     let singleCalls = await single.launched
     let singleLoopPort = CorpusAppPort([first])
     let singleLoop = try? await ToolLoop(model: CorpusAppModel(), runner: runner).run(text: "Открой Telegram", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(applicationTargets: singleLoopPort))
@@ -59,7 +59,7 @@ func applicationCorpusChecks() async -> [(String, Bool)] {
     let missingCalls = await missingPort.launched
     let multiple = CorpusAppPort([first, second])
     var choice = false
-    do { _ = try await runner.invoke(name: "open_app_named", arguments: args, source: .llm, context: ToolContext(applicationTargets: multiple)) }
+    do { _ = try await runner.invoke(name: "open_app_named", arguments: args, source: .llm, context: ToolContext(applicationTargets: multiple).authorizingUserRequest("Открой Telegram")) }
     catch let required as ApplicationChoiceRequired { choice = required.candidates == [first, second] } catch {}
     let multiCalls = await multiple.launched
     let multiLoopPort = CorpusAppPort([first, second])
@@ -69,7 +69,7 @@ func applicationCorpusChecks() async -> [(String, Bool)] {
     let multiLoopCalls = await multiLoopPort.launched
     let inaccessible = CorpusAppPort([], inaccessible: ["/fixture/restricted"])
     var incomplete = false
-    do { _ = try await runner.invoke(name: "open_app_named", arguments: args, source: .llm, context: ToolContext(applicationTargets: inaccessible)) }
+    do { _ = try await runner.invoke(name: "open_app_named", arguments: args, source: .llm, context: ToolContext(applicationTargets: inaccessible).authorizingUserRequest("Открой Telegram")) }
     catch ApplicationResolutionError.incomplete { incomplete = true } catch {}
     let unavailableCalls = await inaccessible.launched
     var incompleteLoop = false

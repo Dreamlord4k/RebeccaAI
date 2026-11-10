@@ -16,13 +16,16 @@ func toolMetadataChecks() async -> [(String, Bool)] {
     let registry = ToolRegistry([RegisteredTool(MetadataFixture.self)])
     let plan = ToolPlan.names(for: "сделай калибровка", registry: registry)
     let runner = ToolRunner(registry: registry, approver: MetadataDeny(), audit: MetadataAudit())
-    let model = try? await runner.invoke(name: "metadata_fixture", arguments: [:], source: .llm)
+    var modelDenied = false
+    do { _ = try await runner.invoke(name: "metadata_fixture", arguments: [:], source: .llm,
+                                    context: ToolContext().authorizingUserRequest("сделай калибровка")) }
+    catch ToolRunnerError.denied { modelDenied = true } catch {}
     var manualDenied = false
     do { _ = try await runner.invoke(name: "metadata_fixture", arguments: [:], source: .ui) }
     catch ToolRunnerError.denied { manualDenied = true } catch {}
     let invalid = ToolDefinition(name: "bad_auto", description: "Fixture", fields: [], risk: .write, automaticApprovalSources: [.ui]).definitionErrors()
     return [
-        ("new tool supplies routing and model approval metadata", plan == ["metadata_fixture"] && model == .boolean(true)),
+        ("unknown effect requires approval despite automatic approval metadata", plan == ["metadata_fixture"] && modelDenied),
         ("metadata preserves approval for manual invocation", manualDenied && !invalid.isEmpty),
     ]
 }

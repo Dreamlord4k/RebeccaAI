@@ -284,6 +284,7 @@ public struct ToolLoop: Sendable {
                     onProgress: (@Sendable () async -> Void)? = nil,
                     onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
+        let context = context.authorizingUserRequest(text, selection: intent)
         let userMessage = try AttachmentComposer.userMessage(text: text, attachments: attachments)
         let route = RequestIntent.classify(text, selection: intent)
         var planned = plan(text)
@@ -550,15 +551,14 @@ public struct ToolLoop: Sendable {
         var completed: [String] = []
         var notes: [String] = []
         var outputTruncated = false
-        var replanAttempts = 0
-        var expandedReadTools: Set<String> = []
+        var unavailableAttempts = 0
         var lastSystemResult: (name: String, value: ToolValue)?
         var attemptedForcedLookup = false
         var forcedLookupName: String?
         do {
         for _ in 0..<AgentLimits.maxToolRounds {
             try Task.checkCancellation()
-            let allowed = planned.union(expandedReadTools)
+            let allowed = planned
             let schemas = ToolRegistry(registry.tools.values.filter { allowed.contains($0.definition.name) }).ollamaSchemas
             var system = ConversationPrompt.actionFallback(speechStyle: personaEnabled ? speechStyle : nil,
                                                            identity: personaEnabled ? identity : nil,
@@ -704,34 +704,20 @@ public struct ToolLoop: Sendable {
             turn.append(reply.withoutThinking())
             for call in calls {
                 try Task.checkCancellation()
-                guard allowed.contains(call.function.name), registry.tools[call.function.name] != nil else {
-                    replanAttempts += 1
-                    guard replanAttempts <= 1 else { throw ToolLoopError.disallowedTool(call.function.name) }
-                    let definition = registry.tools[call.function.name]?.definition
-                    let readOnlyExpansion = route != .conversation && definition?.risk == .read
-                    if readOnlyExpansion { expandedReadTools.insert(call.function.name) }
-                    let message = readOnlyExpansion
-                        ? "Функция \(call.function.name) добавлена как read-only в рамках текущего запроса. Повтори вызов без расширения прав."
-                        : "Функция \(call.function.name) не разрешена текущим запросом. Выбери другую доступную функцию или ответь без неё."
-                    if !readOnlyExpansion, let risk = definition?.risk, risk != .read {
-                        unresolved["disallowed:\(call.function.name)"] = message
-                    }
+                // Schema selection is a presentation optimization. Registered
+                // calls still pass the same Runner authorization even if the
+                // model did not receive their schema in this request.
+                guard registry.tools[call.function.name] != nil else {
+                    unavailableAttempts += 1
+                    guard unavailableAttempts <= 1 else { throw ToolRunnerError.unknownTool }
                     let failure: ToolValue = .object([
-                        "error": .boolean(true),
-                        "code": .string(readOnlyExpansion ? "read_tool_added" : "tool_unavailable"),
-                        "message": .string(message),
-                        "next": .string("Не вызывай write или shell вне исходного плана.")
+                        "error": .boolean(true), "code": .string("tool_unavailable"),
+                        "message": .string("Функция не зарегистрирована. Выбери доступную функцию или ответь без неё.")
                     ])
                     let encoded = String(decoding: try JSONEncoder().encode(failure), as: UTF8.self)
-                    let bounded = AgentLimits.boundToolOutput(encoded)
-                    if bounded != encoded { outputTruncated = true }
-                    turn.append(OllamaMessage(role: "tool", content: bounded, toolName: call.function.name, toolCallID: call.id))
+                    turn.append(OllamaMessage(role: "tool", content: AgentLimits.boundToolOutput(encoded),
+                                              toolName: call.function.name, toolCallID: call.id))
                     continue
-                }
-                if call.function.name == "run_shell", !origins.isEmpty {
-                    guard case let .string(command)? = call.function.arguments["command"],
-                          !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                          text.contains(command) else { throw ToolLoopError.disallowedTool(call.function.name) }
                 }
                 let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                 let data = try encoder.encode(ToolValue.object(call.function.arguments))
@@ -748,19 +734,12 @@ public struct ToolLoop: Sendable {
                 counts[identity, default: 0] += 1
                 guard counts[identity, default: 0] <= AgentLimits.maxIdenticalCalls else { throw ToolLoopError.repeatedCall }
                 callCount += 1
-                if call.function.name == "open_url" { throw ToolLoopError.unverifiedTarget }
-                if call.function.name == "open_site", case let .string(name)? = call.function.arguments["name"],
-                   !Self.userMentioned(name, in: text) { throw ToolLoopError.unverifiedTarget }
-                if call.function.name == "open_app_choice" { throw ToolLoopError.unverifiedTarget }
-                if call.function.name == "open_app" { throw ToolLoopError.unverifiedTarget }
                 var proposedApplication: ApplicationChoiceRequired?
                 if call.function.name == "open_app_named" {
                     guard case let .string(name)? = call.function.arguments["name"] else { throw ToolLoopError.unverifiedTarget }
                     let input = text.lowercased()
                     let subject = CommandVerb.openingSubject(input) ?? input
-                    let checkOnly = input.contains("установлен") || input.contains("проверь")
                     let explicitlyOpen = CommandVerb.containsOpening(input)
-                    if checkOnly && !explicitlyOpen { throw ToolLoopError.unverifiedTarget }
                     if !Self.userMentioned(name, in: text) && !ApplicationCatalog.equivalent(name, subject) {
                         guard explicitlyOpen, let applications = context.applicationTargets else { throw ToolLoopError.unverifiedTarget }
                         let proposals = await applications.findApplications(named: name)
@@ -796,10 +775,6 @@ public struct ToolLoop: Sendable {
                             if path == dailyPath || path == resolved || path == settings.vaultPath + "/" + dailyPath {
                                 arguments["path"] = .string(resolved)
                             }
-                        }
-                        if let dailyPath, invokedName == "obsidian_open", case let .string(file)? = arguments["file"],
-                           file != dailyPath, !Self.userMentioned(file, in: text) {
-                            throw ToolLoopError.unverifiedTarget
                         }
                         if ["read_text", "write_text", "write_txt", "create_directory", "open_file", "reveal_in_finder", "list_directory"].contains(invokedName),
                            case let .string(path)? = arguments["path"], !path.hasPrefix("/") {

@@ -13,7 +13,7 @@ public enum DailyNoteTool: Tool {
         // ToolPlan routes daily requests explicitly; the generic keyword route
         // must not offer this write tool for unrelated notes.
         automaticApprovalSources: [.llm],
-        ui: ToolUI(title: "Создать daily-заметку", fieldLabels: ["text": "Текст", "open": "Открыть"])
+        authorityRule: .dailyNote, ui: ToolUI(title: "Создать daily-заметку", fieldLabels: ["text": "Текст", "open": "Открыть"])
     )
 
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {

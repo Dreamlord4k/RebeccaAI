@@ -6,7 +6,7 @@ public enum RunShellTool: Tool {
         fields: [
             ToolField(name: "command", description: "Shell command to execute.", type: .string, minLength: 1, maxLength: 2000),
             ToolField(name: "explanation", description: "Explain what the command does.", type: .string, minLength: 1, maxLength: 500),
-        ], risk: .shell, routingKeywords: ["shell", "терминал", "команд", "скрипт"], routingOnCommand: true, routingRequiresCommand: true, ui: ToolUI(title: "Выполнить команду", fieldLabels: ["command": "Команда", "explanation": "Что делает команда"]))
+        ], risk: .shell, routingKeywords: ["shell", "терминал", "команд", "скрипт"], routingOnCommand: true, routingRequiresCommand: true, authorityRule: .shell, ui: ToolUI(title: "Выполнить команду", fieldLabels: ["command": "Команда", "explanation": "Что делает команда"]))
     public static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         guard case let .string(command)? = arguments.values["command"],
               case let .string(explanation)? = arguments.values["explanation"],
