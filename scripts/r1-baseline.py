@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Initial R1 observation harness; incomplete cases must remain NOT TESTED."""
 import argparse
+import datetime
 import fcntl
 import hashlib
 import importlib.util
@@ -13,6 +14,8 @@ import tempfile
 import time
 import urllib.request
 
+from r1_grade import score
+
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / '.build'
 CORPUS = ROOT / 'tests/fixtures/r1-tool-selection.jsonl'
@@ -22,6 +25,16 @@ def save_json(path, value):
     temporary = path.with_suffix(path.suffix + '.tmp')
     temporary.write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + '\n')
     os.replace(temporary, path)
+
+
+def source_hash(paths):
+    digest = hashlib.sha256()
+    for path in sorted(paths):
+        relative = path.relative_to(ROOT).as_posix().encode()
+        digest.update(len(relative).to_bytes(4, 'big')); digest.update(relative)
+        data = path.read_bytes()
+        digest.update(len(data).to_bytes(8, 'big')); digest.update(data)
+    return digest.hexdigest()
 
 
 def profile():
@@ -82,10 +95,17 @@ def main():
     save_json(output / 'run.json', {'profile': settings, 'digest': matching[0]['digest'],
               'corpus_sha256': hashlib.sha256(CORPUS.read_bytes()).hexdigest(),
               'character_manifest_sha256': hashlib.sha256((ROOT / 'characters/rebecca/manifest.json').read_bytes()).hexdigest(),
-              'production_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'core_source_sha256': source_hash((ROOT / 'Sources/RebeccAICore').rglob('*.swift')),
+              'probe_sha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
+              'production_commit': os.environ.get('R1_PRODUCTION_COMMIT') or subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
               'limitations': 'ungraded initial observation; see each result and docs/tool-selection.md'})
     environment = dict(os.environ, **profile_environment(settings))
-    lock_fd = os.open(BUILD / 's8c-dialogues.lock', os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    # An isolated source checkout must share the original workspace's lock;
+    # otherwise two local evaluations could contend for one model unnoticed.
+    lock_path = Path(os.environ.get('R1_MODEL_LOCK_PATH', str(BUILD / 's8c-dialogues.lock')))
+    if not lock_path.is_absolute():
+        raise ValueError('model lock path must be absolute')
+    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
     with os.fdopen(lock_fd, 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         warm(settings['name'], settings, output)
@@ -98,6 +118,7 @@ def main():
                 save_json(fixture_path, row)
                 root = case / 'root'
                 root.mkdir()
+                fixture_date = datetime.datetime.now().astimezone().date().isoformat()
                 started = time.monotonic()
                 try:
                     run = subprocess.run([str(binary), str(fixture_path), str(root), str(case / 'replies.jsonl'),
@@ -107,6 +128,16 @@ def main():
                                'status': 'observed' if run.returncode == 0 else 'error', 'stderr': run.stderr[-4000:]}
                 except subprocess.TimeoutExpired as error:
                     summary = {'status': 'timeout', 'seconds': time.monotonic()-started, 'error': str(error)}
+                if (case / 'result.json').is_file():
+                    observed = json.loads((case / 'result.json').read_text())
+                    if datetime.datetime.now().astimezone().date().isoformat() != fixture_date and row['id'] in ('R1-04', 'R1-13'):
+                        grading = {'status': 'NOT TESTED', 'reasons': ['fixture crossed local midnight']}
+                    else:
+                        grading = score(row, observed, str(root), fixture_date)
+                else:
+                    grading = {'status': 'FAIL', 'reasons': ['process timed out or failed before result']}
+                summary['fixture_date'] = fixture_date
+                summary['grading'] = grading
                 save_json(case / 'summary.json', summary)
                 with (output / 'cases.jsonl').open('a') as stream:
                     stream.write(json.dumps({'id': row['id'], 'repetition': repetition, **summary}, ensure_ascii=False) + '\n')

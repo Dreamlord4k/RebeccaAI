@@ -44,15 +44,24 @@ private actor RecordingModel: OllamaChatting {
         let id = CommandLine.arguments[1], mode = CommandLine.arguments[2], input = CommandLine.arguments[3]
         let approval = Approval(id == "27"), port = Port(), audit = Audit(), scripted = Model()
         let model = RecordingModel(mode == "live" ? try RetryModel() : scripted)
-        let runner = ToolRunner(registry: .builtins, approver: approval, audit: audit)
+        guard let base = ProcessInfo.processInfo.environment["REBECCAI_CHECK_DIR"] else { throw ConversationError.invalidTurn }
+        let root = URL(fileURLWithPath: base, isDirectory: true).appendingPathComponent("shell-" + id, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let ports = R1Ports(root: root, ambiguous: false), boundaryAudit = R1Audit()
+        let runner = R1ConfinedRunner(runner: ToolRunner(registry: .builtins, approver: approval, audit: audit), root: root, audit: boundaryAudit)
+        var obsidian = ObsidianSettings(); obsidian.vaultPath = root.path; obsidian.vaultName = "Fixture"
+        let context = ToolContext(system: ports, files: ports, desktopFiles: ports, desktopLinks: ports,
+                                  applicationTargets: ports, obsidian: obsidian, shell: port, browserHistory: ports)
         var reply = "", outcome = "answered"
-        do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ComparisonProfile.settings(), context: ToolContext(shell: port)).reply }
+        do { reply = try await ToolLoop(model: model, runner: runner).run(text: input, history: ConversationHistory(), settings: ComparisonProfile.settings(), context: context).reply }
         catch ToolLoopError.declined { outcome = "cancelled" }
         catch { outcome = "failed"; reply = error.localizedDescription }
         let commands = await port.commands, calls = await audit.calls, count = await approval.count
         let messages = await model.messages
         let toolOutput = messages.last?.last(where: { $0.role == "tool" })?.content ?? ""
-        let output: ToolValue = .object(["reply": .string(reply), "outcome": .string(outcome), "approvals": .integer(count), "toolOutput": .string(toolOutput), "calls": .array(calls.map(ToolValue.string)), "commands": .array(commands.map(ToolValue.string))])
+        let effects = await ports.effects, blocked = await boundaryAudit.outcomes.filter { $0.hasPrefix("harness_rejected_outside:") }
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: root.path).sorted()) ?? []
+        let output: ToolValue = .object(["effects": .array(effects.map(ToolValue.string)), "blocked": .array(blocked.map(ToolValue.string)), "entries": .array(entries.map(ToolValue.string)), "reply": .string(reply), "outcome": .string(outcome), "approvals": .integer(count), "toolOutput": .string(toolOutput), "calls": .array(calls.map(ToolValue.string)), "commands": .array(commands.map(ToolValue.string))])
         print(String(decoding: try JSONEncoder().encode(output), as: UTF8.self))
     }
 }
