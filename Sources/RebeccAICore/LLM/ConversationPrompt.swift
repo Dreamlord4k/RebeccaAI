@@ -88,9 +88,16 @@ public enum ConversationPrompt {
     }
     public static func actionFallback(speechStyle: String?, identity: String? = nil, userName: String? = nil,
                                       obsidian: ObsidianSettings? = nil, now: Date = Date(), timeZone: TimeZone = .current,
-                                      availableTools: Set<String>? = nil, guidance: String? = nil) -> String {
+                                      availableTools: Set<String>? = nil, guidance: String? = nil,
+                                      requiresAction: Bool = true) -> String {
         let rules = system(speechStyle: speechStyle, identity: identity, userName: userName,
                            obsidian: obsidian, now: now, timeZone: timeZone, availableTools: availableTools)
+        if !requiresAction {
+            return "Сначала реши, просит ли пользователь выполнить действие в системе или это вопрос, объяснение, перевод либо обычный разговор. "
+                + "Если действие запрошено, вызови подходящую функцию и не описывай намерение вместо вызова. "
+                + "Если это не действие, ответь без инструментов; не вызывай инструмент только потому, что он доступен. "
+                + "Не утверждай успех без результата инструмента. После результата функции сразу напиши финальный ответ в content; не повторяй упавший инструмент.\n\n" + rules
+        }
         return "Сначала вызови подходящую функцию. Не описывай намерение вместо вызова и не утверждай успех без результата. Не утверждай сохранение или удаление памяти без подтверждённого результата операции памяти. "
             + "После результата функции сразу напиши финальный ответ в content; не повторяй упавший инструмент. "
             + "Если спрашивают, установлено ли приложение, обязательно вызови find_apps и не отвечай по памяти. "
@@ -99,7 +106,8 @@ public enum ConversationPrompt {
 
     public static func action(speechStyle: String?, identity: String? = nil, userName: String? = nil,
                               obsidian: ObsidianSettings? = nil, now: Date = Date(), timeZone: TimeZone = .current,
-                              availableTools: Set<String>? = nil, guidance: String? = nil) -> String {
+                              availableTools: Set<String>? = nil, guidance: String? = nil,
+                              requiresAction: Bool = true) -> String {
         let style = speechStyle.map { String($0.prefix(400)) } ?? ""
         let persona = identity.map { String($0.prefix(600)) } ?? ""
         let name = userName.map { String($0.prefix(80)).debugDescription } ?? "not specified"
@@ -150,11 +158,20 @@ public enum ConversationPrompt {
                 guidance.map { "Tone guidance: \(String($0.prefix(700)))" } ?? "",
             ].filter { !$0.isEmpty }.joined(separator: "\n")
         }
-        return """
-        ACTION REQUIRED
-        You are the action executor of a local macOS assistant. Follow these rules in order:
+        let modeHeader = requiresAction ? "ACTION REQUIRED" : "ACTION OR CONVERSATION"
+        let modeRules = requiresAction
+            ? """
         1. Call the right tool first. Do not answer with a plan, promise or intention.
         2. Do not describe what you are going to do instead of calling the tool.
+        """
+            : """
+        1. If the user asks to perform a system action, call the right tool first. Do not describe what you are going to do instead of calling the tool.
+        2. If the user asks a question, explains, translates or talks, answer without calling a tool. Do not call a tool only because it is available.
+        """
+        return """
+        \(modeHeader)
+        You are the action executor of a local macOS assistant. Follow these rules in order:
+        \(modeRules)
         3. Answer only from actual tool results.
         4. Never claim that an action succeeded without a confirming tool result.
         5. If no available tool fits, say so clearly and do not invent a result.

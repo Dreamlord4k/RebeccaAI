@@ -7,14 +7,107 @@ public enum ToolAuthorityRule: Sendable, Equatable {
     case selectedApplication, obsidianOpen, youtubeSearch, dailyNote, memory, shell
 }
 
-/// Only the current user message and an explicit mode selection enter this value.
-/// Tool output, attachments, memory, and assistant turns are never consulted.
+/// Only the current user message, an explicit mode selection and a typed
+/// continuation enter this value. Tool output, attachments, memory and
+/// assistant turns are never consulted.
 public struct UserToolAuthority: Sendable {
     public let text: String
     public let intent: RequestIntent
+    public let request: UserRequestContext
+    public let sourceText: String
+    public let inheritedEffects: Set<ToolAuthorityRule>
+    public let filePaths: Set<String>
+    public let directoryPaths: Set<String>
+    public let urls: Set<String>
+    public let referencedFile: String?
+    public let referencedURL: String?
+    public let clarifiedPath: String?
+    public let clarifiedIsDirectory: Bool?
+
     public init(text: String, selection: RequestIntent? = nil) {
         self.text = text
         self.intent = selection ?? (MemoryIntent.parse(text) == nil ? RequestIntent.classify(text) : .action)
+        self.request = UserRequestContext(text: text)
+        self.sourceText = text
+        self.inheritedEffects = []
+        self.filePaths = request.filePaths
+        self.directoryPaths = request.directoryPaths
+        self.urls = request.urls
+        self.referencedFile = nil
+        self.referencedURL = nil
+        self.clarifiedPath = nil
+        self.clarifiedIsDirectory = nil
+    }
+
+    init(text: String, selection: RequestIntent?, referencedFile: String) {
+        self.text = text
+        self.intent = selection ?? .action
+        self.request = UserRequestContext(text: text)
+        self.sourceText = text
+        self.inheritedEffects = []
+        self.filePaths = request.filePaths.union([referencedFile])
+        self.directoryPaths = request.directoryPaths
+        self.urls = request.urls
+        self.referencedFile = referencedFile
+        self.referencedURL = nil
+        self.clarifiedPath = nil
+        self.clarifiedIsDirectory = nil
+    }
+
+    init(text: String, referencedURL: String) {
+        self.text = text
+        self.intent = .action
+        self.request = UserRequestContext(text: text)
+        self.sourceText = text
+        self.inheritedEffects = []
+        self.filePaths = request.filePaths
+        self.directoryPaths = request.directoryPaths
+        self.urls = request.urls.union([referencedURL])
+        self.referencedFile = nil
+        self.referencedURL = referencedURL
+        self.clarifiedPath = nil
+        self.clarifiedIsDirectory = nil
+    }
+
+    init(text: String, task: ToolTaskState, reply: UserRequestContext? = nil) {
+        let original = UserRequestContext(text: task.originalText)
+        self.text = text
+        self.intent = .action
+        self.request = original
+        self.sourceText = task.originalText
+        self.inheritedEffects = task.effects.union(original.effects)
+        self.filePaths = task.filePaths.union(original.filePaths).union(reply?.filePaths ?? [])
+        self.directoryPaths = task.directoryPaths.union(original.directoryPaths).union(reply?.directoryPaths ?? [])
+        self.urls = task.urls.union(original.urls).union(reply?.urls ?? [])
+        self.referencedFile = nil
+        self.referencedURL = nil
+        self.clarifiedPath = reply?.filePaths.first ?? reply?.directoryPaths.first
+        self.clarifiedIsDirectory = reply?.directoryPaths.isEmpty == false
+    }
+
+    init(text: String, task: ToolTaskState, clarifiedPath: String, isDirectory: Bool) {
+        let original = UserRequestContext(text: task.originalText)
+        self.text = text
+        self.intent = .action
+        self.request = original
+        self.sourceText = task.originalText
+        self.inheritedEffects = task.effects.union(original.effects)
+        self.filePaths = task.filePaths.union(original.filePaths).union(isDirectory ? [] : [clarifiedPath])
+        self.directoryPaths = task.directoryPaths.union(original.directoryPaths).union(isDirectory ? [clarifiedPath] : [])
+        self.urls = task.urls.union(original.urls)
+        self.referencedFile = nil
+        self.referencedURL = nil
+        self.clarifiedPath = clarifiedPath
+        self.clarifiedIsDirectory = isDirectory
+    }
+
+    public func allows(_ rule: ToolAuthorityRule) -> Bool {
+        request.allows(rule) || inheritedEffects.contains(rule)
+    }
+
+    /// Current text plus the original request for a typed continuation.
+    var fullText: String {
+        sourceText == text ? text : sourceText + "\n" + text
     }
 }
 
@@ -24,9 +117,10 @@ enum ToolAuthorization {
     static func decide(definition: ToolDefinition, arguments: ToolArguments,
                        source: ToolSource, context: ToolContext) -> ToolAuthorityDecision {
         guard source == .llm, definition.risk != .read else { return .allow }
-        guard let authority = context.userAuthority, authority.intent == .action,
+        guard let authority = context.userAuthority,
+              authority.intent != .conversation, authority.intent != .question,
               !CommandVerb.isHowTo(authority.text), !CommandVerb.startsNegatedAction(authority.text) else { return .deny }
-        let text = authority.text
+        let text = authority.fullText
         func argument(_ key: String) -> String? {
             guard case let .string(value)? = arguments.values[key], !value.isEmpty else { return nil }
             return value
@@ -36,58 +130,113 @@ enum ToolAuthorization {
             return .confirm
         case .fileWrite, .legacyFileWrite, .directoryWrite:
             guard let path = argument("path") else { return .deny }
+            let required: ToolAuthorityRule = definition.authorityRule == .directoryWrite ? .directoryWrite : .fileWrite
+            guard authority.allows(required) else { return fallback(authority, target: path, rule: required) }
             if definition.authorityRule == .legacyFileWrite && arguments.values["overwrite"] == .boolean(true) {
                 guard case .string? = arguments.values["version"] else { return .deny }
             }
             var daily: [String] = []
-            if isDailyWrite(text), let settings = context.obsidian,
+            if authority.allows(.dailyNote), let settings = context.obsidian,
                let relative = try? DailyTarget.relativePath(settings: settings),
-               let path = try? DailyTarget.absolutePath(relative: relative, settings: settings) { daily = [path] }
-            let scope = WriteScope.from(userText: maskQuotes(text), additionalFilePaths: daily)
+               let target = try? DailyTarget.absolutePath(relative: relative, settings: settings) { daily = [target] }
+            let base = WriteScope.from(userText: maskQuotes(authority.fullText), additionalFilePaths: daily)
+            let scope = WriteScope(filePaths: base.filePaths.union(definition.authorityRule == .directoryWrite ? [] : authority.filePaths),
+                                   directoryPaths: base.directoryPaths.union(definition.authorityRule == .directoryWrite ? authority.directoryPaths : []),
+                                   directoryFileRoots: base.directoryFileRoots)
             let allowed = definition.authorityRule == .directoryWrite ? scope.permitsDirectory(path) : scope.permitsFile(path)
             return allowed ? .allow : .deny
         case .openFile, .reveal:
             guard let target = argument("path") else { return .deny }
-            return matchingAction(text, target: target, presentation: definition.authorityRule == .reveal) ? .allow : .deny
+            let rule: ToolAuthorityRule = definition.authorityRule == .reveal ? .reveal : .openFile
+            guard authority.allows(rule) else { return fallback(authority, target: target, rule: rule) }
+            if rule == .openFile && authority.referencedFile == target { return .allow }
+            if rule == .openFile && authority.clarifiedPath == target { return .allow }
+            return matchingAction(text, target: target, presentation: true) ? .allow : fallback(authority, target: target, rule: rule)
         case .openSite:
             guard let target = argument("name") else { return .deny }
-            return matchingAction(text, target: target) ? .allow : .deny
+            guard authority.allows(.openSite) else { return fallback(authority, target: target, rule: .openSite) }
+            if matchingAction(text, target: target) { return .allow }
+            if authority.request.desiredState, containsAuthorizedTarget(target, in: text) { return .allow }
+            return fallback(authority, target: target, rule: .openSite)
         case .openURL:
             guard let target = argument("url"), (try? DesktopLinkAction.validatedURL(target)) != nil else { return .deny }
-            return matchingAction(text, target: target) ? .allow : .deny
+            guard authority.allows(.openURL) else { return fallback(authority, target: target, rule: .openURL) }
+            if authority.referencedURL == target { return .allow }
+            if let canonical = canonicalURL(target), authority.urls.contains(where: { canonicalURL($0) == canonical }) { return .allow }
+            if matchingAction(text, target: target) { return .allow }
+            return fallback(authority, target: target, rule: .openURL)
         case .openApplication:
             guard let target = argument("bundleId") else { return .deny }
-            return matchingAction(text, target: target) ? .allow : .deny
+            guard authority.allows(.openApplication) else { return fallback(authority, target: target, rule: .openApplication) }
+            return matchingAction(text, target: target) ? .allow : fallback(authority, target: target, rule: .openApplication)
         case .openApplicationNamed:
             guard let target = argument("name") else { return .deny }
-            return matchingAction(text, target: target, activation: true) ? .allow : .deny
+            guard authority.allows(.openApplicationNamed) else { return fallback(authority, target: target, rule: .openApplicationNamed) }
+            return matchingAction(text, target: target, activation: true) ? .allow : fallback(authority, target: target, rule: .openApplicationNamed)
         case .selectedApplication:
             return .deny // Only an actual user selection can call this tool.
         case .obsidianOpen:
             guard let target = argument("file") else { return .deny }
+            guard authority.allows(.obsidianOpen) else { return fallback(authority, target: target, rule: .obsidianOpen) }
             if matchingAction(text, target: target) { return .allow }
             if target.hasSuffix(".md"), matchingAction(text, target: String(target.dropLast(3))) { return .allow }
             if let settings = context.obsidian, let daily = try? DailyTarget.relativePath(settings: settings),
                target == daily, isDailyRequest(text), dailyOpening(text) { return .allow }
-            return .deny
+            return fallback(authority, target: target, rule: .obsidianOpen)
         case .youtubeSearch:
-            guard let query = argument("query"), containsYouTube(maskQuotes(text)),
-                  matchingAction(text, target: query, presentation: true, includeSearch: true) else { return .deny }
-            return .allow
+            guard let query = argument("query"), containsYouTube(maskQuotes(text)) else { return .deny }
+            guard authority.allows(.youtubeSearch) else { return fallback(authority, target: query, rule: .youtubeSearch) }
+            return matchingAction(text, target: query, presentation: true, includeSearch: true) ? .allow : fallback(authority, target: query, rule: .youtubeSearch)
         case .dailyNote:
-            guard isDailyWrite(text) else { return .deny }
+            guard authority.allows(.dailyNote), isDailyRequest(text) else { return .deny }
             if arguments.values["open"] == .boolean(true) && !dailyOpening(text) { return .deny }
             return .allow
         case .memory:
-            guard let intent = context.memoryIntent, MemoryIntent.parse(text) == intent else { return .deny }
-            return .allow
+            guard authority.allows(.memory), let intent = context.memoryIntent else { return .deny }
+            switch intent {
+            case .editRecord, .forgetRecord, .setEnabled:
+                return .allow
+            default:
+                return MemoryIntent.parse(authority.text) == intent ? .allow : .deny
+            }
         case .shell:
-            guard let command = argument("command") else { return .deny }
+            guard let command = argument("command"), authority.allows(.shell) else { return .deny }
             return actionSegments(text).contains { segment in
                 CommandVerb.executionSubject(maskQuotes(segment)) != nil &&
                     CommandVerb.explicitShellCommand(segment) == command
             } ? .allow : .deny
         }
+    }
+
+    /// An unrecognised effect with a concrete, user-mentioned target may ask
+    /// for approval instead of silently acting or silently refusing. Explicit
+    /// chat, questions and negated/incorrect effects stay denied.
+    private static func fallback(_ authority: UserToolAuthority, target: String,
+                                 rule: ToolAuthorityRule) -> ToolAuthorityDecision {
+        guard authority.intent == .unclear else { return .deny }
+        guard targetMentioned(target, authority: authority) else { return .deny }
+        return .confirm
+    }
+
+    private static func targetMentioned(_ target: String, authority: UserToolAuthority) -> Bool {
+        if containsAuthorizedTarget(target, in: authority.fullText) { return true }
+        guard let canonical = canonicalURL(target), let url = URL(string: canonical) else { return false }
+        if authority.urls.contains(where: { canonicalURL($0) == canonical }) { return true }
+        let noScheme = url.absoluteString
+            .replacingOccurrences(of: "https://", with: "")
+            .replacingOccurrences(of: "http://", with: "")
+        return containsAuthorizedTarget(noScheme, in: authority.fullText)
+    }
+
+    private static func canonicalURL(_ value: String) -> String? {
+        guard let url = try? DesktopLinkAction.validatedURL(value),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        components.scheme = components.scheme?.lowercased()
+        components.host = components.host?.lowercased()
+        if (components.scheme == "http" && components.port == 80)
+            || (components.scheme == "https" && components.port == 443) { components.port = nil }
+        if components.path.isEmpty { components.path = "/" }
+        return components.string
     }
 
     private static func isDailyRequest(_ text: String) -> Bool {
@@ -161,7 +310,7 @@ enum ToolAuthorization {
         return result
     }
     /// Keep offsets stable while excluding quoted instructions from verb detection.
-    private static func maskQuotes(_ text: String) -> String {
+    static func maskQuotes(_ text: String) -> String {
         var closing: Character?
         var result = ""
         var lineStart = true

@@ -73,6 +73,13 @@ public struct WriteScope: Sendable, Equatable {
         }
     }
 
+    /// Paths explicitly present in the user text. These are targets, not an
+    /// effect permission: the authority layer still decides whether the user
+    /// asked for a write, an opening or something else.
+    public static func mentionedPaths(in text: String) -> [String] {
+        explicitPathMatches(in: text).map(\.value)
+    }
+
     private struct ExplicitPath {
         let value: String
         let range: NSRange

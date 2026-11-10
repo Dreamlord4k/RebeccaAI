@@ -15,8 +15,9 @@ enum ChatToolEvent: Sendable {
     var dispatches: [String] = []
     var settings: Settings?
     var thinkingOverride: ThinkingMode?
-    func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? { nil }
+    func memoryChat(text: String, hasAttachments: Bool, task: ToolTaskState? = nil) async throws -> ToolLoopResult? { nil }
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+              task: ToolTaskState? = nil,
               attachments: [ChatAttachment] = [],
               thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },

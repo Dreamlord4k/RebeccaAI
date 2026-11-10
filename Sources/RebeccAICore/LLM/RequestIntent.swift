@@ -23,6 +23,14 @@ public enum RequestIntent: Sendable, Equatable {
         if CommandVerb.containsAmbiguousAction(input) {
             return .unclear
         }
+        // A concrete target or an explicit desired-state construction is not
+        // ordinary conversation. It enters the semantic route, where the model
+        // may act, answer or ask; it does not receive authority by itself.
+        let request = UserRequestContext(text: text)
+        if !request.filePaths.isEmpty || !request.directoryPaths.isEmpty
+            || !request.urls.isEmpty || request.desiredState {
+            return .unclear
+        }
         return .conversation
     }
 

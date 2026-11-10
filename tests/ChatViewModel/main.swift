@@ -31,7 +31,7 @@ actor AttachmentGate {
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success, pendingTask }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -46,12 +46,13 @@ actor AttachmentGate {
     var receivedThinkingOverrides: [ThinkingMode?] = []
     var simulateMemory = false
     var memoryWarningToSend: String?
-    func memoryChat(text: String, hasAttachments: Bool) async throws -> ToolLoopResult? {
+    func memoryChat(text: String, hasAttachments: Bool, task: ToolTaskState? = nil) async throws -> ToolLoopResult? {
         guard simulateMemory, MemoryIntent.parse(text) != nil, !hasAttachments else { return nil }
         return ToolLoopResult.memoryReply(userText: text, reply: "Запомнила.")
     }
 
     func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+              task: ToolTaskState? = nil,
               attachments: [ChatAttachment] = [],
               thinkingOverride: ThinkingMode? = nil,
               onThinking: @escaping @Sendable (ThinkingDecision) async -> Void = { _ in },
@@ -75,6 +76,13 @@ actor AttachmentGate {
                 OllamaMessage(role: "user", content: text),
                 OllamaMessage(role: "assistant", content: "Ответ"),
             ])
+        }
+        if mode == .pendingTask {
+            let pending = ToolTaskState(originalText: text, effects: [.fileWrite], pending: .path(.file))
+            return ToolLoopResult(reply: "Укажи полный путь для файла.", turn: [
+                OllamaMessage(role: "user", content: text),
+                OllamaMessage(role: "assistant", content: "Укажи полный путь для файла."),
+            ], pending: pending)
         }
         if mode == .oversizedTurn {
             return ToolLoopResult(reply: "Ответ", turn: [
@@ -382,6 +390,21 @@ actor AttachmentGate {
         precondition(isolated.attachmentError == nil,
                      "canceled attachment task changed newer error state")
         precondition(!isolated.attachmentBusy, "canceled attachment task changed newer busy state")
+        services.mode = .pendingTask
+        chat.newChat()
+        chat.input = "Создай файл"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.pendingTask != nil, "path clarification was not kept for the next turn")
+        chat.cancel()
+        precondition(chat.pendingTask == nil, "cancel must clear the pending task")
+        chat.input = "Создай файл"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.pendingTask != nil)
+        chat.newChat()
+        precondition(chat.pendingTask == nil, "new chat must clear the pending task")
+        print("PASS: pending task survives the turn and is cleared by cancel/new chat")
         print("PASS: canceled attachment task cannot mutate a newer operation")
         print("PASS: selection translation preserves the draft and clears on new chat")
         print("PASS: memory request is routed without a model")

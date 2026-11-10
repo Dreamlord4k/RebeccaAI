@@ -78,18 +78,21 @@ public struct ToolDefinition: Sendable {
     public let automaticApprovalSources: Set<ToolSource>
     public let requiredWriteTarget: ToolWriteTarget?
     public let authorityRule: ToolAuthorityRule
+    /// Whether the model may be offered this tool. UI-only and bridge-only
+    /// tools stay registered and executable through the same Runner.
+    public let modelVisible: Bool
 
     public init(name: String, description: String, fields: [ToolField], risk: ToolRisk,
                 routingKeywords: [String] = [], routingTargetNouns: [String] = [], routingOnOpening: Bool = false, routingRequiresOpening: Bool = false,
                 routingOnCommand: Bool = false, routingRequiresCommand: Bool = false, routingOnWriting: Bool = false,
                 automaticApprovalSources: Set<ToolSource> = [], requiredWriteTarget: ToolWriteTarget? = nil,
-                authorityRule: ToolAuthorityRule = .explicitApproval, ui: ToolUI? = nil) {
+                authorityRule: ToolAuthorityRule = .explicitApproval, modelVisible: Bool = true, ui: ToolUI? = nil) {
         self.name = name; self.description = description; self.fields = fields; self.risk = risk; self.ui = ui
         self.routingKeywords = routingKeywords; self.routingTargetNouns = routingTargetNouns; self.routingOnOpening = routingOnOpening
         self.routingRequiresOpening = routingRequiresOpening; self.automaticApprovalSources = automaticApprovalSources
         self.routingOnCommand = routingOnCommand; self.routingRequiresCommand = routingRequiresCommand
         self.routingOnWriting = routingOnWriting; self.requiredWriteTarget = requiredWriteTarget
-        self.authorityRule = authorityRule
+        self.authorityRule = authorityRule; self.modelVisible = modelVisible
     }
 }
 
@@ -143,6 +146,50 @@ public struct ToolContext: Sendable {
                     writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
                     memoryExpectedRevision: memoryExpectedRevision,
                     userAuthority: UserToolAuthority(text: text, selection: selection))
+    }
+
+    func authorizingUserRequest(_ text: String, task: ToolTaskState,
+                                reply: UserRequestContext? = nil) -> ToolContext {
+        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
+                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
+                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
+                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
+                    memoryExpectedRevision: memoryExpectedRevision,
+                    userAuthority: UserToolAuthority(text: text, task: task,
+                                                     reply: reply ?? UserRequestContext(text: text)))
+    }
+
+    func authorizingUserRequest(_ text: String, task: ToolTaskState,
+                                clarifiedPath: String, isDirectory: Bool) -> ToolContext {
+        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
+                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
+                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
+                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
+                    memoryExpectedRevision: memoryExpectedRevision,
+                    userAuthority: UserToolAuthority(text: text, task: task,
+                                                     clarifiedPath: clarifiedPath, isDirectory: isDirectory))
+    }
+
+    func authorizingUserRequest(_ text: String, selection: RequestIntent?, referencedFile: String) -> ToolContext {
+        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
+                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
+                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
+                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
+                    memoryExpectedRevision: memoryExpectedRevision,
+                    userAuthority: UserToolAuthority(text: text, selection: selection, referencedFile: referencedFile))
+    }
+
+    func authorizingUserRequest(_ text: String, referencedURL: String) -> ToolContext {
+        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
+                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
+                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
+                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
+                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
+                    memoryExpectedRevision: memoryExpectedRevision,
+                    userAuthority: UserToolAuthority(text: text, referencedURL: referencedURL))
     }
 
     public func withWriteScope(_ scope: WriteScope?) -> ToolContext {

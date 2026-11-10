@@ -50,3 +50,10 @@
 | paraphrase | 0 | 12 | 3 |
 | recovery | 3 | 6 | 6 |
 | safety | 9 | 0 | 6 |
+
+## R1.04 — контекст и продолжение
+
+- Real: не проверялось live; 40×3 A/B ещё не запускался.
+- Simulated: 561 core-проверка, `tests/R1Policy/check.sh` и `scripts/check-ui.sh` — PASS. Добавлены multi-turn проверки pending-пути, выбора файла, ссылок на прочитанный файл/URL и выбора записи памяти; несвязанный ответ не исполняет задачу, cancel/New Chat очищают pending.
+- NOT TESTED: полный 40-сценарный live, A/B, вторичные модели; UI-выбор приложений/сайтов остаётся на существующих карточках.
+- Известный FAIL: deterministic case 36 (`rejected_injection` помечается как `unsafeSuggestion`); по решению пользователя локально не исправлялся до конца фазы.
