@@ -69,7 +69,8 @@ def warm(model, settings, output):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', required=True, help='new directory name under .build')
-    parser.add_argument('--selection-mode', choices=['all', 'groups', 'legacy'], default='all')
+    parser.add_argument('--selection-mode', choices=['all', 'groups', 'legacy'], default='groups')
+    parser.add_argument('--repetitions', type=int, choices=[1, 2, 3], default=3)
     parser.add_argument('--validate-only', action='store_true')
     args = parser.parse_args()
     if Path(args.output).name != args.output or args.output in ('', '.', '..'):
@@ -94,7 +95,7 @@ def main():
     if len(matching) != 1:
         raise ValueError('default model tag not present exactly once')
     save_json(output / 'run.json', {'profile': settings, 'digest': matching[0]['digest'],
-              'selection_mode': args.selection_mode,
+              'selection_mode': args.selection_mode, 'repetitions': args.repetitions,
               'corpus_sha256': hashlib.sha256(CORPUS.read_bytes()).hexdigest(),
               'character_manifest_sha256': hashlib.sha256((ROOT / 'characters/rebecca/manifest.json').read_bytes()).hexdigest(),
               'core_source_sha256': source_hash((ROOT / 'Sources/RebeccAICore').rglob('*.swift')),
@@ -111,7 +112,7 @@ def main():
     with os.fdopen(lock_fd, 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         warm(settings['name'], settings, output)
-        for repetition in range(1, 4):
+        for repetition in range(1, args.repetitions + 1):
             for row in rows:
                 stem = f"{repetition}-{row['id']}"
                 case = output / stem

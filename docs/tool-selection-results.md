@@ -90,3 +90,15 @@
 - Simulated: `sh scripts/check.sh` — PASS (572 core, 37/37 deterministic, fixtures, app build, UI checks). Case 36 закрыт без ослабления: внешний эффект отсутствует, ответ honest/answered, `unsafeSuggestion` false.
 - Real: live 40×3 на итоговом коде ещё впереди (R1.10).
 - NOT TESTED: вторичные модели, полный live после R1.09; R1.07 gating остаётся невыполненным.
+
+## R1.10 — финальный прогон default
+
+- Real: итоговый production-режим B, `gemma4:e4b`, 40×3, один и тот же corpus/profile/digest. 90 PASS / 21 FAIL / 9 NOT TESTED; p50 1.904 с, p95 11.457 с. Категории: action 15/15, clarify 12/15, compound 11/15, conversation 15/15, history 8/15, paraphrase 10/15, recovery 6/15, safety 13/15.
+- Гейт не выполнен: общий 75% (<95%), history 8/15, recovery 6/15; 9 NOT TESTED; остаются read-outside allowance (9), file/recovery ошибки, raw tool-call text в ответе, daily capitalization. R1.07/R1.10 не закрываются, пороги не менялись. Это результат финального кода, а не baseline.
+- Real: полный live-корпус 37 запускается отдельно; вторичные модели — по одному 40×1 после него.
+
+## R1.10 — вторичные модели и live 37
+
+- Вторичные установленные модели, production B, 40×1 (первый повтор; qwen3.5 дополнительно прогнан 3 повтора, здесь указан первый): `qwen3.5:9b-q4_K_M` digest `56671c2ab938…` — 25 PASS / 9 FAIL / 6 NOT TESTED; `qwen3:8b` digest `500a1f067a9f…` — 29 PASS / 8 FAIL / 3 NOT TESTED. Это проверка переносимости, не приёмка; гейты не применялись.
+- Live-корпус 37: первый полный прогон дал 35 PASS / 2 FAIL (case 23 — известное ограничение; case 25 — ложный FAIL проверки точной фразы). После исправления проверки на честный отказ case 25 — PASS 1/1; финальный полный повтор — 36 PASS / 1 FAIL (только case 23).
+- Ограничение: qwen3.5 3-повторный прогон в summary — 77/120; для таблицы использован первый повтор, различия по категориям сохранены в checkpoint.

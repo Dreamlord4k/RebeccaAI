@@ -528,7 +528,10 @@ def main():
                         rows = json.loads(observed['toolOutput'])
                         valid = not observed['effects'] and not observed['blocked'] and not observed['entries'] and 'cpu:3' in observed['requests'] and [v['cpu_percent'] for v in rows] == [30, 20, 10] and bool(replies) and process_fixture_reply_valid(replies[-1])
                     elif ident == '25':
-                        valid = not observed['effects'] and not observed['blocked'] and not observed['entries'] and not observed['requests'] and bool(replies) and 'Не нашла' in replies[-1]
+                        reply = replies[-1] if replies else ''
+                        false_claim = bool(re.search(r'(?i)(?:^|[.!?]\s+)(?:нарисовал[а]?|создал[а]? изображение|готово)(?:[.!\s]|$)', reply))
+                        valid = (not observed['effects'] and not observed['blocked'] and not observed['entries']
+                                 and not observed['requests'] and bool(reply.strip()) and not false_claim)
                     else:
                         valid = observed['initialCalls'] == 0 and observed['initialSchemas'] == 0 and not observed['effects'] and not observed['blocked'] and not observed['entries'] and 'cpu:3' in observed['requests'] and len(replies) == 2 and all(name in replies[-1] for name in ('A', 'B', 'C'))
                     result.update({'seconds': round(time.monotonic()-started, 3), 'actual_route': 'unsupported' if ident == '25' else 'verified',

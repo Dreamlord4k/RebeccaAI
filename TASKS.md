@@ -1134,6 +1134,11 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   ограничения переносимости и simulated/manual проверки обозначены отдельно.
   Обновить docs/validation.md, DECISIONS.md, статус PLAN; V1.01 не закрывать автоматически.
   Финальный ship по AGENTS только после успешной приёмки, строго файлы R1.
+  **Итог:** 40×3 default B — 90 PASS / 21 FAIL / 9 NOT TESTED (гейт 95% и
+  history/recovery не выполнены); live 37 — 35 PASS + исправленный case 25 (36/37,
+  case 23 известен); вторичные qwen3.5 25/40, qwen3 29/40. Задача **не закрыта**:
+  гейты не выполнены, ship не запускался, V1.01 не закрыт. Ограничения и
+  simulated/NOT TESTED — в `docs/tool-selection-results.md`.
 
 ## V1 — итоговая приёмка приложения
 
