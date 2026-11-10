@@ -44,9 +44,16 @@ func dailyIntegrationChecks() async -> [(String, Bool)] {
     } catch { return [("daily integration fixture: \(error)", false)] }
 }
 
-private actor DailyNoopModel: OllamaChatting {
+private actor DailyCallModel: OllamaChatting {
+    var requests = 0
     func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
-        OllamaMessage(role: "assistant", content: "Готово")
+        requests += 1
+        if requests == 1 {
+            return OllamaMessage(role: "assistant", content: "",
+                                 toolCalls: [.init(function: .init(name: "daily_note",
+                                                                  arguments: ["text": .string(""), "open": .boolean(false)]))])
+        }
+        return OllamaMessage(role: "assistant", content: "Готово")
     }
 }
 
@@ -84,14 +91,14 @@ func dailyBoundaryChecks() async -> [(String, Bool)] {
         var settings = ObsidianSettings(); settings.vaultPath = vault.path; settings.vaultName = "Test"
         settings.dailyFolder = "notes/daily"
         let runner = ToolRunner(registry: .builtins, approver: DailyDeny(), audit: DailyAudit())
-        let first = try? await ToolLoop(model: DailyNoopModel(), runner: runner).run(
+        let first = try? await ToolLoop(model: DailyCallModel(), runner: runner).run(
             text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(),
             context: ToolContext(obsidian: settings))
         let relative = try DailyTarget.relativePath(settings: settings)
         let path = try DailyTarget.absolutePath(relative: relative, settings: settings)
         let folderCreated = FileManager.default.fileExists(atPath: vault.appendingPathComponent("notes/daily").path)
         let firstContents = (try? String(contentsOfFile: path, encoding: .utf8)) ?? "missing"
-        let second = try? await ToolLoop(model: DailyNoopModel(), runner: runner).run(
+        let second = try? await ToolLoop(model: DailyCallModel(), runner: runner).run(
             text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(),
             context: ToolContext(obsidian: settings))
         let existing = second?.reply.contains("уже существует") == true &&

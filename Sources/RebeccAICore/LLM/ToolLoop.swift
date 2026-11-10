@@ -255,29 +255,16 @@ public struct ToolLoop: Sendable {
         return remaining
     }
 
-    /// A daily fast-path is safe only when the request has no other concrete
-    /// target and any opening either refers back to the note or is absent.
-    private static func dailyFastPathCovers(_ text: String, authority: UserToolAuthority) -> Bool {
-        guard !hasConditionalClause(text) else { return false }
-        guard authority.filePaths.isEmpty, authority.directoryPaths.isEmpty, authority.urls.isEmpty,
-              !authority.allows(.memory), !authority.allows(.shell), !authority.allows(.youtubeSearch)
-        else { return false }
-        guard let subject = CommandVerb.openingSubject(text) else { return true }
-        let value = subject.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        return ["её", "ее", "заметку", "daily", "дневник", "сегодняшнюю заметку"].contains(value)
+    private static func openingRefersToDailyNote(_ text: String) -> Bool {
+        guard let range = CommandVerb.openingRanges(in: ToolAuthorization.maskQuotes(text)).last else { return false }
+        let subject = (text as NSString).substring(from: range.upperBound)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        return subject.isEmpty || ["её", "ее", "заметку", "daily", "дневник", "сегодняшнюю заметку"].contains(subject.lowercased())
     }
 
     private static func hasConditionalClause(_ text: String) -> Bool {
         let masked = ToolAuthorization.maskQuotes(text).lowercased()
         return ["если", "при условии", "только если", "в случае"].contains { masked.contains($0) }
-    }
-
-    private static func quotedContent(_ text: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: #"[«"“]([^»"”\n]+)[»"”]"#) else { return nil }
-        let ns = text as NSString
-        guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
-        let value = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? nil : value
     }
 
     private static func paths(from value: ToolValue) -> [String] {
@@ -681,28 +668,6 @@ public struct ToolLoop: Sendable {
                 return ToolLoopResult(reply: reply, turn: [userMessage, OllamaMessage(role: "assistant", content: reply)])
             }
         }
-        if DailyTarget.isDailyRequest(text), planned.contains("daily_note"),
-           Self.dailyFastPathCovers(text, authority: authority) {
-            let content = Self.quotedContent(text)
-            if content != nil || (CommandVerb.startsWriting(text) && DailyTarget.isSimpleDailyCreation(text)) {
-                let open = CommandVerb.containsOpening(text)
-                do {
-                    let value = try await runner.invoke(
-                        name: "daily_note",
-                        arguments: ["text": .string(content ?? ""), "open": .boolean(open)],
-                        source: .llm, context: context)
-                    let message: String
-                    if case let .object(fields) = value, case let .string(text)? = fields["message"] {
-                        message = text
-                    } else { message = "Готово." }
-                    return ToolLoopResult(reply: message, turn: [userMessage, OllamaMessage(role: "assistant", content: message)],
-                                          completed: ["daily_note — \(content ?? "сегодня")"])
-                } catch {
-                    let honest = "Не удалось создать daily-заметку: \(error.localizedDescription)"
-                    return ToolLoopResult(reply: honest, turn: [userMessage, OllamaMessage(role: "assistant", content: honest)])
-                }
-            }
-        }
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let siteNouns = registry.tools["open_site"]?.definition.routingTargetNouns ?? []
         var attemptedSemanticSuggestion = false
@@ -1064,7 +1029,8 @@ public struct ToolLoop: Sendable {
                     }
                 }
                 if let dailyNoteRelative, !dailyNoteOpened,
-                   CommandVerb.containsOpening(text), allowed.contains("obsidian_open") {
+                   CommandVerb.containsOpening(text), allowed.contains("obsidian_open"),
+                   Self.openingRefersToDailyNote(text) {
                     _ = try await runner.invoke(name: "obsidian_open",
                                                 arguments: ["file": .string(dailyNoteRelative)],
                                                 source: .llm, context: context)

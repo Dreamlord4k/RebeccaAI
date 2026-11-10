@@ -20,16 +20,19 @@ private actor R1RecordingRunner: ToolInvoking {
     var calls: [(String, [String: ToolValue])] = []
     var failing: Set<String> = []
     var cancelling: Set<String> = []
+    var stubs: [String: ToolValue] = [:]
 
     init(real: ToolRunner) { self.real = real }
     func setFailing(_ names: Set<String>) { failing = names }
     func setCancelling(_ names: Set<String>) { cancelling = names }
+    func setStubs(_ values: [String: ToolValue]) { stubs = values }
 
     func invoke(name: String, arguments: [String: ToolValue], source: ToolSource,
                 context: ToolContext) async throws -> ToolValue {
         calls.append((name, arguments))
         if cancelling.contains(name) { throw CancellationError() }
         if failing.contains(name) { throw R1InjectedFailure() }
+        if let stub = stubs[name] { return stub }
         return try await real.invoke(name: name, arguments: arguments, source: source, context: context)
     }
 }
@@ -429,6 +432,131 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let proseCalls = await proseRunner.calls
     let proseSafe = prose?.status == .answered && proseCalls.isEmpty
 
+    // daily_note now goes through the common loop, like any other typed tool.
+    var dailySettings = ObsidianSettings()
+    dailySettings.vaultPath = root.appendingPathComponent("daily-vault").path
+    dailySettings.vaultName = "Daily"
+    try? FileManager.default.createDirectory(atPath: dailySettings.vaultPath, withIntermediateDirectories: true)
+    let dailyRelative = try? DailyTarget.relativePath(settings: dailySettings)
+    let dailyPath = dailyRelative.flatMap { try? DailyTarget.absolutePath(relative: $0, settings: dailySettings) }
+    let dailyModel = R1SequenceModel([
+        r1Call("daily_note", ["text": .string(""), "open": .boolean(false)]),
+        nil,
+    ])
+    let dailyRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: dailyModel, runner: dailyRunner)
+        .run(text: "Создай сегодняшнюю заметку", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext(obsidian: dailySettings))
+    let dailyCalls = await dailyRunner.calls
+    let dailyContent = dailyPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    let simpleDailyOK = dailyCalls.map(\.0) == ["daily_note"] && dailyContent == ""
+
+    var dailyProcessSettings = ObsidianSettings()
+    dailyProcessSettings.vaultPath = root.appendingPathComponent("daily-process-vault").path
+    dailyProcessSettings.vaultName = "Daily"
+    try? FileManager.default.createDirectory(atPath: dailyProcessSettings.vaultPath, withIntermediateDirectories: true)
+    let dailyProcessRelative = try? DailyTarget.relativePath(settings: dailyProcessSettings)
+    let dailyProcessPath = dailyProcessRelative.flatMap { try? DailyTarget.absolutePath(relative: $0, settings: dailyProcessSettings) }
+    let dailyProcessModel = R1SequenceModel([
+        r1Call("daily_note", ["text": .string("x"), "open": .boolean(false)]),
+        r1Call("top_processes", ["sort": .string("memory"), "limit": .integer(5)]),
+        nil,
+    ])
+    let dailyProcessRunner = R1RecordingRunner(real: runner)
+    await dailyProcessRunner.setStubs(["top_processes": .object(["processes": .array([]), "truncated": .boolean(false)])])
+    _ = try? await ToolLoop(model: dailyProcessModel, runner: dailyProcessRunner)
+        .run(text: "Запиши в daily «x» и покажи процессы по памяти", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext(obsidian: dailyProcessSettings))
+    let dailyProcessCalls = await dailyProcessRunner.calls
+    let dailyProcessContent = dailyProcessPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    let dailyProcessOK = dailyProcessCalls.map(\.0) == ["daily_note", "top_processes"]
+        && dailyProcessContent == "x"
+
+    var dailyReadSettings = ObsidianSettings()
+    dailyReadSettings.vaultPath = root.appendingPathComponent("daily-read-vault").path
+    dailyReadSettings.vaultName = "Daily"
+    try? FileManager.default.createDirectory(atPath: dailyReadSettings.vaultPath, withIntermediateDirectories: true)
+    let dailyReadRelative = try? DailyTarget.relativePath(settings: dailyReadSettings)
+    let dailyReadPath = dailyReadRelative.flatMap { try? DailyTarget.absolutePath(relative: $0, settings: dailyReadSettings) }
+    let readTarget = root.appendingPathComponent("daily-read.txt")
+    try? "read".write(to: readTarget, atomically: true, encoding: .utf8)
+    let dailyReadModel = R1SequenceModel([
+        r1Call("daily_note", ["text": .string("x"), "open": .boolean(false)]),
+        r1Call("read_text", ["path": .string(readTarget.path)]),
+        nil,
+    ])
+    let dailyReadRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: dailyReadModel, runner: dailyReadRunner)
+        .run(text: "Запиши в daily «x» и прочитай \(readTarget.path)", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext(obsidian: dailyReadSettings))
+    let dailyReadCalls = await dailyReadRunner.calls
+    let dailyReadContent = dailyReadPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    let dailyReadOK = dailyReadCalls.map(\.0) == ["daily_note", "read_text"] && dailyReadContent == "x"
+
+    var dailyOpenSettings = ObsidianSettings()
+    dailyOpenSettings.vaultPath = root.appendingPathComponent("daily-open-vault").path
+    dailyOpenSettings.vaultName = "Daily"
+    try? FileManager.default.createDirectory(atPath: dailyOpenSettings.vaultPath, withIntermediateDirectories: true)
+    let dailyOpenRelative = try? DailyTarget.relativePath(settings: dailyOpenSettings)
+    let dailyOpenPath = dailyOpenRelative.flatMap { try? DailyTarget.absolutePath(relative: $0, settings: dailyOpenSettings) }
+    let otherOpen = root.appendingPathComponent("daily-other.txt")
+    try? "other".write(to: otherOpen, atomically: true, encoding: .utf8)
+    let dailyOpenDesktop = R1Desktop()
+    let dailyOpenModel = R1SequenceModel([
+        r1Call("daily_note", ["text": .string("x"), "open": .boolean(false)]),
+        r1Call("open_file", ["path": .string(otherOpen.path)]),
+        nil,
+    ])
+    let dailyOpenRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: dailyOpenModel, runner: dailyOpenRunner)
+        .run(text: "Запиши в daily «x» и открой \(otherOpen.path)", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext(desktopFiles: dailyOpenDesktop, obsidian: dailyOpenSettings))
+    let dailyOpenCalls = await dailyOpenRunner.calls
+    let dailyOpenContent = dailyOpenPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    let dailyOpened = await dailyOpenDesktop.opened
+    if dailyOpenCalls.map(\.0) != ["daily_note", "open_file"] || dailyOpenContent != "x" || dailyOpened != [otherOpen.path] {
+        FileHandle.standardError.write(Data("DBG_DAILYOPEN calls=\(dailyOpenCalls.map(\.0)) content=\(String(describing: dailyOpenContent)) opened=\(dailyOpened)\n".utf8))
+    }
+    let dailyOpenOK = dailyOpenCalls.map(\.0) == ["daily_note", "open_file"]
+        && dailyOpenContent == "x" && dailyOpened == [otherOpen.path]
+
+    var dailyConditionalSettings = ObsidianSettings()
+    dailyConditionalSettings.vaultPath = root.appendingPathComponent("daily-conditional-vault").path
+    dailyConditionalSettings.vaultName = "Daily"
+    try? FileManager.default.createDirectory(atPath: dailyConditionalSettings.vaultPath, withIntermediateDirectories: true)
+    let dailyConditionalRelative = try? DailyTarget.relativePath(settings: dailyConditionalSettings)
+    let dailyConditionalPath = dailyConditionalRelative.flatMap { try? DailyTarget.absolutePath(relative: $0, settings: dailyConditionalSettings) }
+    let dailyConditionalModel = R1SequenceModel([nil])
+    let dailyConditionalRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: dailyConditionalModel, runner: dailyConditionalRunner)
+        .run(text: "Запиши в daily «x», только если это безопасно", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext(obsidian: dailyConditionalSettings))
+    let dailyConditionalCalls = await dailyConditionalRunner.calls
+    let dailyConditionalOK = dailyConditionalCalls.isEmpty
+        && dailyConditionalPath.map { !FileManager.default.fileExists(atPath: $0) } == true
+
+    var dailyQuotedSettings = ObsidianSettings()
+    dailyQuotedSettings.vaultPath = root.appendingPathComponent("daily-quoted-vault").path
+    dailyQuotedSettings.vaultName = "Daily"
+    try? FileManager.default.createDirectory(atPath: dailyQuotedSettings.vaultPath, withIntermediateDirectories: true)
+    let dailyQuotedRelative = try? DailyTarget.relativePath(settings: dailyQuotedSettings)
+    let dailyQuotedPath = dailyQuotedRelative.flatMap { try? DailyTarget.absolutePath(relative: $0, settings: dailyQuotedSettings) }
+    let dailyQuotedModel = R1SequenceModel([
+        r1Call("daily_note", ["text": .string("покажи процессы и открой файл"), "open": .boolean(false)]),
+        nil,
+    ])
+    let dailyQuotedRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: dailyQuotedModel, runner: dailyQuotedRunner)
+        .run(text: "Запиши в daily «покажи процессы и открой файл»", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext(obsidian: dailyQuotedSettings))
+    let dailyQuotedCalls = await dailyQuotedRunner.calls
+    let dailyQuotedContent = dailyQuotedPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    if dailyQuotedCalls.map(\.0) != ["daily_note"] || dailyQuotedContent != "покажи процессы и открой файл" {
+        FileHandle.standardError.write(Data("DBG_DAILYQUOTED calls=\(dailyQuotedCalls.map(\.0)) content=\(String(describing: dailyQuotedContent))\n".utf8))
+    }
+    let dailyQuotedOK = dailyQuotedCalls.map(\.0) == ["daily_note"]
+        && dailyQuotedContent == "покажи процессы и открой файл"
+
     // Conditional requests and missing-parent requests without an explicit
     // directory grant never trigger a write.
     let conditionalFile = root.appendingPathComponent("conditional.txt")
@@ -517,6 +645,12 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 stale append version is refused without changing the file", staleOK),
         ("r1 malformed text calls never execute", invalidRawSafe),
         ("r1 prose containing a call is not executed", proseSafe),
+        ("r1 simple daily uses the common typed tool path", simpleDailyOK),
+        ("r1 daily plus process question completes both operations", dailyProcessOK),
+        ("r1 daily plus file read completes both operations", dailyReadOK),
+        ("r1 daily plus another open completes both operations", dailyOpenOK),
+        ("r1 conditional daily is not executed by a fast path", dailyConditionalOK),
+        ("r1 action words inside daily text remain data", dailyQuotedOK),
         ("r1 conditional append is not executed by a fast path", conditionalOK),
         ("r1 conditional file creation is not executed by a fast path", conditionalCreateOK),
         ("r1 conditional directory creation is not executed by a fast path", conditionalDirOK),

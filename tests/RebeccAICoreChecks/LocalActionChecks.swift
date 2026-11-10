@@ -9,6 +9,19 @@ private actor OfflineModel: OllamaChatting {
     }
 }
 
+private actor LocalDailyModel: OllamaChatting {
+    var requests = 0
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        requests += 1
+        if requests == 1 {
+            return OllamaMessage(role: "assistant", content: "",
+                                 toolCalls: [.init(function: .init(name: "daily_note",
+                                                                  arguments: ["text": .string(""), "open": .boolean(false)]))])
+        }
+        return OllamaMessage(role: "assistant", content: "Готово")
+    }
+}
+
 private actor LocalRunner: ToolInvoking {
     var names: [String] = []
     var arguments: [[String: ToolValue]] = []
@@ -89,7 +102,7 @@ func localActionChecks() async -> [(String, Bool)] {
         try FileManager.default.createDirectory(at: dailyRoot, withIntermediateDirectories: true)
         var settings = ObsidianSettings(); settings.vaultPath = dailyRoot.path; settings.vaultName = "Test"
         let path = try DailyTarget.absolutePath(relative: try DailyTarget.relativePath(settings: settings), settings: settings)
-        let daily = try? await ToolLoop(model: localOffline, runner: ToolRunner(registry: .builtins, approver: LocalApproval(), audit: LocalAudit())).run(
+        let daily = try? await ToolLoop(model: LocalDailyModel(), runner: ToolRunner(registry: .builtins, approver: LocalApproval(), audit: LocalAudit())).run(
             text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(),
             context: ToolContext(obsidian: settings))
         dailyCreated = daily?.reply.contains("Создана daily-заметка") == true && FileManager.default.fileExists(atPath: path)
@@ -111,7 +124,7 @@ func localActionChecks() async -> [(String, Bool)] {
         ("offline system question falls back to a local read", statsOffline),
         ("offline known alias opens without a model", aliasOffline),
         ("offline known application opens without a model", appOffline),
-        ("offline daily creation works through the runner", dailyCreated),
+        ("daily creation uses the typed tool through the runner", dailyCreated),
         ("offline explicit shell keeps exact backtick command", shellOffline),
         ("local paths do not call the offline model", localCalls == 0),
         ("shell executor exposes Homebrew paths without loading profiles", pathIncludesBrew),

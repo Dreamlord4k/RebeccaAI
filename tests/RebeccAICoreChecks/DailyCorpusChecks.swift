@@ -60,7 +60,7 @@ func dailyCorpusChecks() async -> [(String, Bool)] {
         try FileManager.default.removeItem(at: absolute)
         let freshAudit = CorpusDailyAudit()
         let freshRunner = ToolRunner(registry: .builtins, approver: CorpusDailyDeny(), audit: freshAudit)
-        let fresh = try? await ToolLoop(model: CorpusDailyModel(), runner: freshRunner).run(text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: settings))
+        let fresh = try? await ToolLoop(model: CorpusDailyModel(text: ""), runner: freshRunner).run(text: "Создай сегодняшнюю заметку", history: ConversationHistory(), settings: ModelSettings(), context: ToolContext(obsidian: settings))
         let freshContents = try? String(contentsOf: absolute, encoding: .utf8)
         let freshCalls = await freshAudit.names
         let freshCreated = freshContents == "" && freshCalls == ["daily_note"] && fresh?.reply.contains("Создана daily-заметка") == true

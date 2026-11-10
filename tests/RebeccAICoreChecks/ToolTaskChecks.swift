@@ -175,13 +175,17 @@ func toolTaskChecks() async -> [(String, Bool)] {
     var dailySettings = ObsidianSettings()
     dailySettings.vaultPath = fastRoot.appendingPathComponent("vault").path
     dailySettings.vaultName = "Fixture"
-    let dailyInvoker = TaskInvoker()
-    _ = try? await ToolLoop(model: TaskModel([nil]), runner: dailyInvoker)
-        .run(text: "Создай daily с «план» и открой её", history: ConversationHistory(),
+    try? FileManager.default.createDirectory(atPath: dailySettings.vaultPath, withIntermediateDirectories: true)
+    let dailyRelative = try? DailyTarget.relativePath(settings: dailySettings)
+    let dailyFile = dailyRelative.flatMap { try? DailyTarget.absolutePath(relative: $0, settings: dailySettings) }
+    let dailyRunner = ToolRunner(registry: .builtins, approver: TaskAllow(), audit: TaskAudit())
+    _ = try? await ToolLoop(model: TaskModel([
+        toolCall("daily_note", ["text": .string("план"), "open": .boolean(false)]), nil,
+    ]), runner: dailyRunner)
+        .run(text: "Создай daily с «план»", history: ConversationHistory(),
              settings: ModelSettings(), context: ToolContext(obsidian: dailySettings))
-    let dailyCalls = await dailyInvoker.calls
-    let dailyExact = dailyCalls.first?.0 == "daily_note" && dailyCalls.first?.1["text"] == .string("план")
-        && dailyCalls.first?.1["open"] == .boolean(true)
+    let dailyContent = dailyFile.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    let dailyExact = dailyContent == "план"
 
     let rawInvoker = TaskInvoker()
     let rawResult = try? await ToolLoop(model: RawCallModel(), runner: rawInvoker)
