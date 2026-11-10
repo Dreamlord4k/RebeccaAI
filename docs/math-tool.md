@@ -1,10 +1,8 @@
 # MATH1.04–MATH1.05 — math tool, presentation and live acceptance
 
-Статус: staging/design. `MathTool.swift` реализован и проверен через явный
-`ToolRegistry`, но **намеренно не зарегистрирован** в `GeneratedToolRegistry`:
-файл называется `Tools/math/MathTool.swift` (генератор сканирует только
-`Tools/<folder>/<folder>.swift`) и не содержит marker `rebeccai-tool`. Это
-сохраняет R1-baseline и не трогает U9. MATH1.04/MATH1.05 не приняты.
+Статус: MATH1.04 реализован: `Tools/math/math.swift` зарегистрирован через
+`rebeccai-tool: MathTool`, риск `read`, есть группа `math` в R1 selector.
+MATH1.05 (live 30/Gallery/offline launch) ещё не принят.
 
 ## Tool contract
 
@@ -25,17 +23,17 @@
 вычисленный ответ отдельно от объяснения модели; объяснение не называется
 доказательством. Отдельной кнопки LaTeX нет; обычное копирование — по U9.
 
-## Staging implementation
+## Implementation
 
-- `Sources/RebeccAICore/Tools/math/MathTool.swift` — tool definition/handler,
-  без marker и без регистрации.
+- `Sources/RebeccAICore/Tools/math/math.swift` — tool definition/handler,
+  автоматически обнаружен генератором.
 - `MathToolEngine` — shared actor, лениво создаёт `MathWorker`; при ошибке
   сбрасывает worker, следующий запрос запускает новый процесс.
-- `MathToolChecks` — явный `ToolRegistry([RegisteredTool(MathTool.self)])`:
-  definition/read-only, exact+approx, `1/0`, singular inverse, unresolved
-  integral, routing metadata, order bound, отсутствие approval.
-- Проверка 2026-11-10: `PASS: 550 core checks` с реальным runtime; тест
-  `math tool is not in builtins until R1/U9` подтверждает, что registry не изменён.
+- `MathToolChecks` — explicit registry и builtins: definition/read-only,
+  exact+approx, `1/0`, singular inverse, unresolved integral, routing metadata,
+  order bound, отсутствие approval.
+- `MathFixtureChecks` — auto-registration и изоляция группы `math` от file actions.
+- Проверка 2026-11-11: `PASS: 613 core checks` с реальным runtime.
 
 ## Packaging check
 
@@ -43,8 +41,9 @@
 `Contents/Resources/math-runtime/python/bin/python3 -I` импортирует SymPy 1.14.0
 и mpmath 1.4.1; `Contents/Resources/math/math_worker.py` из bundle вернул
 `exact: sqrt(2)`, `approx: 1.414...` для тестового запроса. Размер `.app` — 167 MB.
-GeneratedToolRegistry содержит 27 прежних tools и **не содержит** `MathTool`,
-поэтому R1 tool set не изменён. Сам app не запускался (UI/Gallery — MATH1.05).
+GeneratedToolRegistry после регистрации содержит 28 tools, включая `MathTool`.
+Release app после регистрации будет пересобран отдельно; сам app пока не
+запускался (UI/Gallery — MATH1.05).
 
 ## Live-routing corpus
 
@@ -58,12 +57,12 @@ MATH1.05 должен прогнать его через live routing и про�
 
 | Критерий | Проверка | Артефакт | Статус |
 |---|---|---|---|
-| Tool definition валиден, risk read | `MathToolChecks` | `MathTool.swift` | PASS (staging) |
-| Вызов через Runner без approval | `MathToolChecks` | explicit registry | PASS (staging) |
-| exact/approx/conditions/unresolved | `MathToolChecks` + worker corpus | `MathWorkerChecks` | PASS (staging) |
-| Нет shell-обхода | tool risk read, fields only, parser rejects Python | parser/hostile corpus | PASS (staging) |
-| Автоматическая регистрация | нужен marker + R1 owner | — | BLOCKED R1 |
-| U9 обычное копирование/без LaTeX-кнопки | U9 acceptance | — | BLOCKED U9 |
+| Tool definition валиден, risk read | `MathToolChecks` | `Tools/math/math.swift` | PASS |
+| Вызов через Runner без approval | `MathToolChecks` | builtin registry | PASS |
+| exact/approx/conditions/unresolved | `MathToolChecks` + worker corpus | `MathWorkerChecks` | PASS |
+| Нет shell-обхода | tool risk read, fields only, parser rejects Python | parser/hostile corpus | PASS |
+| Автоматическая регистрация | 28 builtins + `MathFixtureChecks` | `GeneratedToolRegistry` | PASS |
+| U9 обычное копирование/без LaTeX-кнопки | `tests/ChatCopy/check.sh` | `ChatCopy` | PASS |
 | 30 routing phrases fixed before model | `MathFixtureChecks` | `math-routing.jsonl` | PASS |
 | 30 live routing | live model + real Runner | `math-routing.jsonl` | BLOCKED R1/U9 |
 | Gallery русский текст/матрицы/пределы | app Gallery | — | BLOCKED U9 |
@@ -72,7 +71,8 @@ MATH1.05 должен прогнать его через live routing и про�
 
 ## Risks
 
-- Без marker tool не появится в UI; это осознанно до R1/U9.
-- Регистрация изменит R1 tool set; нужен владелец registry и повторный baseline.
+- Регистрация изменила R1 tool set (28 tools) и добавила группу `math`; R1 baseline
+  нужно перепроверить на итоговом коде, а не считать старый прогон приёмкой MATH1.
 - `MathToolEngine` кэширует worker; при зависании/ошибке сбрасывает его.
 - Memory cap отсутствует (см. `docs/math-engine.md`); защита — deadline/output/AST.
+- Live routing и Gallery требуют последовательного запуска без второго Ollama/app.

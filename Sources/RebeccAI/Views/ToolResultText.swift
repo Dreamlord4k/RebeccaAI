@@ -3,6 +3,10 @@ import RebeccAICore
 
 enum ToolResultText {
     static func render(name: String, value: ToolValue) -> String {
+        if name == "math", case let .object(fields) = value,
+           case let .string(message)? = fields["message"] {
+            return message
+        }
         if ["open_app_named", "open_app_choice"].contains(name), case let .object(fields) = value,
            case let .string(appName)? = fields["name"], case let .string(status)? = fields["status"] {
             return status == "active" ? "Приложение \(appName) запущено и активно." : "Приложение \(appName) запущено; активность не подтверждена."

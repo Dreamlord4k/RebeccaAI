@@ -36,8 +36,8 @@ func mathToolChecks() async -> [(String, Bool)] {
     var results: [(String, Bool)] = [
         ("math tool definition is valid and read-only",
          registry.diagnostics.isEmpty && registry.tools["math"] != nil && MathTool.definition.risk == .read),
-        ("math tool is not in builtins until R1/U9",
-         ToolRegistry.builtins.tools["math"] == nil),
+        ("math tool is auto-registered",
+         ToolRegistry.builtins.tools["math"] != nil),
     ]
 
     do {
