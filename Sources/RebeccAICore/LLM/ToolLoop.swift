@@ -230,6 +230,25 @@ public struct ToolLoop: Sendable {
                 "файл", "документ", "заметку", "созданный файл"].contains(value)
     }
 
+    private static func outcomeStatus(route: RequestIntent, completed: [String], remaining: [String],
+                                      unresolved: [String: String], diagnostics: [String: String]) -> ToolTaskStatus {
+        if !remaining.isEmpty || (!completed.isEmpty && !unresolved.isEmpty) {
+            if !completed.isEmpty { return .partial }
+            return route == .unclear || route == .question ? .needsClarification : .failed
+        }
+        if !completed.isEmpty { return .answered }
+        if !unresolved.isEmpty || !diagnostics.isEmpty { return .failed }
+        switch route {
+        case .conversation, .question: return .answered
+        case .unclear: return .needsClarification
+        case .action: return .failed
+        }
+    }
+
+    private static func openedAfterWrite(_ file: String, completed: [String]) -> Bool {
+        completed.contains { $0.hasPrefix("write_text — \(file)") || $0.hasPrefix("write_txt — \(file)") }
+    }
+
     private static func remainingTargets(_ authority: UserToolAuthority, completed: [String]) -> [String] {
         func done(_ prefix: String, _ target: String) -> Bool {
             completed.contains { $0 == "\(prefix) — \(target)" }
@@ -238,14 +257,17 @@ public struct ToolLoop: Sendable {
         for directory in authority.directoryPaths.sorted() where authority.allows(.directoryWrite) {
             if !done("create_directory", directory) { remaining.append("create_directory — \(directory)") }
         }
+        let masked = ToolAuthorization.maskQuotes(authority.fullText).lowercased()
         for file in authority.filePaths.sorted() {
             if authority.allows(.fileWrite), !done("write_text", file), !done("write_txt", file) {
                 remaining.append("write_text — \(file)")
             }
-            if authority.allows(.openFile), !done("open_file", file) {
+            let openedByRequest = masked.contains(file.lowercased()) || openedAfterWrite(file, completed: completed)
+            if authority.allows(.openFile), openedByRequest, !done("open_file", file) {
                 remaining.append("open_file — \(file)")
             }
-            if authority.allows(.reveal), !done("reveal_in_finder", file) {
+            if authority.allows(.reveal), CommandVerb.containsPresentation(masked),
+               !CommandVerb.containsOpening(masked), !done("reveal_in_finder", file) {
                 remaining.append("reveal_in_finder — \(file)")
             }
         }
@@ -949,10 +971,13 @@ public struct ToolLoop: Sendable {
                         ? ""
                         : "Уже выполнено: " + completed.joined(separator: "; ") + ". "
                     let answer = prefix + "Модель вернула вызов инструмента в текстовом виде; он не исполнен. Повтори вызов через tool_calls или ответь без действия."
+                    let remaining = Self.remainingTargets(authority, completed: completed)
                     turn.append(OllamaMessage(role: "assistant", content: answer))
                     return ToolLoopResult(reply: answer, turn: turn, completed: completed,
-                                          remaining: Self.remainingTargets(authority, completed: completed),
-                                          status: completed.isEmpty ? .failed : .partial)
+                                          remaining: remaining,
+                                          status: Self.outcomeStatus(route: route, completed: completed,
+                                                                     remaining: remaining,
+                                                                     unresolved: unresolved, diagnostics: diagnostics))
                 case .none:
                     break
                 }
@@ -1045,10 +1070,13 @@ public struct ToolLoop: Sendable {
                                        unresolved: unresolved, diagnostics: diagnostics,
                                        outputTruncated: outputTruncated,
                                        actionRoute: route == .action)
+                let remaining = Self.remainingTargets(authority, completed: completed)
+                let status = Self.outcomeStatus(route: route, completed: completed, remaining: remaining,
+                                                unresolved: unresolved, diagnostics: diagnostics)
                 turn.append(OllamaMessage(role: "assistant", content: honest))
                 return ToolLoopResult(reply: honest, turn: turn,
                                       recoveries: retriedForFinal ? 1 : 0,
-                                      completed: completed)
+                                      completed: completed, remaining: remaining, status: status)
             }
             guard callCount + calls.count <= AgentLimits.maxToolCalls else { throw ToolLoopError.tooManyCalls }
             turn.append(reply.withoutThinking())

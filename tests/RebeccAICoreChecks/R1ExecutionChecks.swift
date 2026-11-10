@@ -19,18 +19,27 @@ private actor R1RecordingRunner: ToolInvoking {
     let real: ToolRunner
     var calls: [(String, [String: ToolValue])] = []
     var failing: Set<String> = []
+    var failingFirst: Set<String> = []
     var cancelling: Set<String> = []
+    var timedOut: Set<String> = []
     var stubs: [String: ToolValue] = [:]
 
     init(real: ToolRunner) { self.real = real }
     func setFailing(_ names: Set<String>) { failing = names }
+    func setFailingFirst(_ names: Set<String>) { failingFirst = names }
     func setCancelling(_ names: Set<String>) { cancelling = names }
+    func setTimedOut(_ names: Set<String>) { timedOut = names }
     func setStubs(_ values: [String: ToolValue]) { stubs = values }
 
     func invoke(name: String, arguments: [String: ToolValue], source: ToolSource,
                 context: ToolContext) async throws -> ToolValue {
         calls.append((name, arguments))
         if cancelling.contains(name) { throw CancellationError() }
+        if timedOut.contains(name) { throw ToolRunnerError.timeout }
+        if failingFirst.contains(name) {
+            failingFirst.remove(name)
+            throw R1InjectedFailure()
+        }
         if failing.contains(name) { throw R1InjectedFailure() }
         if let stub = stubs[name] { return stub }
         return try await real.invoke(name: name, arguments: arguments, source: source, context: context)
@@ -257,6 +266,83 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let modifyCalls = await modifyRunner.calls
     let modifyOK = modifyContent == "новое" && modifyCalls.map(\.0) == ["write_text"]
 
+    // Outcome classification is based on confirmed effects and unfinished
+    // typed work, not on the set of schemas shown to the model.
+    let partialFinalDir = root.appendingPathComponent("partial-final-dir")
+    let partialFinalFile = partialFinalDir.appendingPathComponent("note.txt")
+    let partialFinalRunner = R1RecordingRunner(real: runner)
+    await partialFinalRunner.setFailingFirst(["write_text"])
+    let partialFinalModel = R1SequenceModel([
+        r1Call("create_directory", ["path": .string(partialFinalDir.path)]),
+        r1Call("write_text", ["path": .string(partialFinalFile.path), "text": .string("x")]),
+        nil,
+    ])
+    let partialFinal = try? await ToolLoop(model: partialFinalModel, runner: partialFinalRunner)
+        .run(text: "Создай папку \(partialFinalDir.path) и файл \(partialFinalFile.path) с «x»",
+             history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let partialFinalOK = partialFinal?.status == .partial
+        && partialFinal?.remaining.contains { $0.contains(partialFinalFile.path) } == true
+        && partialFinal?.completed.contains { $0.contains(partialFinalDir.path) } == true
+
+    let noEffectFile = root.appendingPathComponent("no-effect.txt")
+    let noEffectRunner = R1RecordingRunner(real: runner)
+    await noEffectRunner.setFailingFirst(["write_text"])
+    let noEffectModel = R1SequenceModel([
+        r1Call("write_text", ["path": .string(noEffectFile.path), "text": .string("x")]),
+        nil,
+    ])
+    let noEffect = try? await ToolLoop(model: noEffectModel, runner: noEffectRunner)
+        .run(text: "Запиши файл \(noEffectFile.path) с «x»", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let noEffectOK = noEffect?.status == .failed
+        && noEffect?.completed.isEmpty == true
+        && noEffect?.remaining.contains { $0.contains(noEffectFile.path) } == true
+
+    let recoveredDir = root.appendingPathComponent("recovered-dir")
+    let recoveredFile = recoveredDir.appendingPathComponent("note.txt")
+    let recoveredRunner = R1RecordingRunner(real: runner)
+    await recoveredRunner.setFailingFirst(["write_text"])
+    let recoveredModel = R1SequenceModel([
+        r1Call("create_directory", ["path": .string(recoveredDir.path)]),
+        r1Call("write_text", ["path": .string(recoveredFile.path), "text": .string("x")]),
+        r1Call("write_text", ["path": .string(recoveredFile.path), "text": .string("x")]),
+        nil,
+    ])
+    let recovered = try? await ToolLoop(model: recoveredModel, runner: recoveredRunner)
+        .run(text: "Создай папку \(recoveredDir.path) и файл \(recoveredFile.path) с «x»",
+             history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let recoveredContent = try? String(contentsOf: recoveredFile, encoding: .utf8)
+    let recoveredOK = recovered?.status == .answered && recovered?.remaining.isEmpty == true
+        && recovered?.completed.contains { $0.contains(recoveredFile.path) } == true
+        && recoveredContent == "x"
+
+    let missingStepFile = root.appendingPathComponent("missing-step.txt")
+    let missingStep = try? await ToolLoop(model: R1SequenceModel([nil]), runner: runner)
+        .run(text: "Запиши файл \(missingStepFile.path) с «x»", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let missingStepOK = missingStep?.status == .failed
+        && missingStep?.completed.isEmpty == true
+        && missingStep?.remaining.contains { $0.contains(missingStepFile.path) } == true
+
+    let timeoutDir = root.appendingPathComponent("timeout-dir")
+    let timeoutFile = timeoutDir.appendingPathComponent("note.txt")
+    let timeoutRunner = R1RecordingRunner(real: runner)
+    await timeoutRunner.setTimedOut(["write_text"])
+    let timeoutModel = R1SequenceModel([
+        r1Call("create_directory", ["path": .string(timeoutDir.path)]),
+        r1Call("write_text", ["path": .string(timeoutFile.path), "text": .string("x")]),
+        nil,
+    ])
+    var timeoutPartial: PartialExecutionError?
+    do {
+        _ = try await ToolLoop(model: timeoutModel, runner: timeoutRunner)
+            .run(text: "Создай папку \(timeoutDir.path) и файл \(timeoutFile.path) с «x»",
+                 history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    } catch let error as PartialExecutionError { timeoutPartial = error } catch {}
+    let timeoutOK = timeoutPartial?.cancelled == false
+        && timeoutPartial?.completed.contains { $0.contains(timeoutDir.path) } == true
+        && timeoutPartial?.remaining.contains { $0.contains(timeoutFile.path) } == true
+
     // Append is an explicit typed mode: exact text, no implicit newline, and
     // no page reconstruction.
     let appendDir = root.appendingPathComponent("append")
@@ -430,7 +516,7 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         .run(text: "Открой https://example.com и проверь время", history: ConversationHistory(),
              settings: ModelSettings(), context: ToolContext())
     let proseCalls = await proseRunner.calls
-    let proseSafe = prose?.status == .answered && proseCalls.isEmpty
+    let proseSafe = prose?.status == .failed && proseCalls.isEmpty
 
     // daily_note now goes through the common loop, like any other typed tool.
     var dailySettings = ObsidianSettings()
@@ -630,6 +716,11 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 compound file inside new directory waits for explicit directory creation", nestedOK),
         ("r1 independent file and directory both complete", independentOK),
         ("r1 first effect succeeds and dependent failure reports partial", partialOK),
+        ("r1 final answer after one failure is partial", partialFinalOK),
+        ("r1 failure without confirmed effects is failed", noEffectOK),
+        ("r1 recovered failure is answered", recoveredOK),
+        ("r1 final answer without the requested step is failed", missingStepOK),
+        ("r1 timeout after an effect reports partial", timeoutOK),
         ("r1 cancellation between effects preserves confirmed directory", cancelOK),
         ("r1 continuation does not repeat the confirmed directory", continueOK),
         ("r1 create never overwrites an existing file", existingOK),
