@@ -122,3 +122,10 @@
 - `qwen3.5:9b-q4_K_M` digest `56671c2ab938…`, 40×1, B: **36 PASS / 3 FAIL / 1 NOT TESTED**.
 - `qwen3:8b` digest `500a1f067a9f…`, 40×1, B: **36 PASS / 2 FAIL / 2 NOT TESTED**.
 - Это проверка переносимости; гейты default не менялись. Обе модели лучше прежних 25/40 и 29/40 после исправлений.
+
+## R1.11 — follow-up после ревью (2026-11-11)
+
+- Deterministic: 24 новые регрессии в `tests/RebeccAICoreChecks/R1ExecutionChecks.swift` — PASS; core 600.
+- `tests/R1Policy/check.sh` — PASS; deterministic 37/37 — PASS.
+- Новые проверки: compound inside/independent, partial/cancel/continuation, collision create/modify, append exact/twice/replay/open/second/conditional/long/oversize/stale, raw valid/invalid/prose/denied target.
+- A/B, live 37 и вторичные модели на этом коде — выполняются; они не заменяют старые 117/120, которые сохранены как история.

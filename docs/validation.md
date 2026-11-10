@@ -1298,4 +1298,5 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - Live-корпус 37: **35/37**; FAIL только case 22/23 (`FileSafetyProbe`, pre-existing ограничение V1.1), не регрессия R1-селектора.
 - Вторичные модели 40×1 на финальном коде: `qwen3.5:9b-q4_K_M` — 36 PASS / 3 FAIL / 1 NOT TESTED, `qwen3:8b` — 36 PASS / 2 FAIL / 2 NOT TESTED. Это переносимость, не приёмка.
 - NOT TESTED/ограничения: live-эффекты вне безопасных портов, полный UI cancel/new-chat, физические приложения/URL/shell как реальные эффекты.
-- R1.07 и R1.10 закрываются по своим гейтам; **V1.01 не закрыт**, финальный ship не запускался. Остаток B — R1-10 ×3 (модель не вызывает read tool), не app/evaluator дефект.
+- **R1.11 follow-up (2026-11-11): R1.07/R1.10 переоткрыты.** Добавлен typed `write_text.append`; удалены multi-step write fast-path (file+dir, write+open, append, collision, одиночное создание файла); добавлен parent-guard без автосоздания; raw-call разбирается строго. Новые 24 регрессии — PASS, core 600, `tests/R1Policy/check.sh` PASS, deterministic 37/37 PASS. Старые 117/120 сохранены как история и не являются приёмкой нового кода; повторные A/B/live выполняются.
+- V1.01 не закрыт, финальный ship не запускался.

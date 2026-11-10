@@ -87,3 +87,14 @@ B проходит общий 95% и все категории: единстве
 | B final5 | 72/120 | 81 | 0.149 | 0.107 | 4.121 |
 
 Скачок 0.230→1.904 был вызван тем, что доля fast-path опустилась ниже 50% (51/120), и nearest-rank p50 попал в модельные запуски; после возврата fast-path выше 50% p50 снова 0.147. Это не замедление selector: model-call p50 4.121, fast-path p50 0.107; p95 9.809 ниже baseline+15% (10.831).
+
+## Follow-up review 2026-11-11
+
+| Дефект | Причина | Исправление | Регрессии |
+|---|---|---|---|
+| compound file+dir | специальная ветка писала файл до создания папки и теряла completed при ошибке | multi-step fast-path удалён; guard сообщает missing parent, `create_directory` вызывает модель; partial/cancel через общий путь | `R1ExecutionChecks`: inside/independent/partial/cancel/continuation |
+| append поглощал вторую операцию | ранний `return` после записи; первая страница `read_text` использовалась как весь файл | append fast-path удалён; typed `write_text.append` с version, exact text, byte limit, operation id | append only/twice/open/second/conditional/long/stale/oversize |
+| collision | существование файла трактовалось как отказ, даже если просили изменить | ветка удалена; `write_text`/version решает общий путь | create-existing/modify-existing |
+| raw tool call | regex извлекал фрагменты, игнорировал хвост и дубликаты | строгий парсер + `JSONDecoder`, schema validation, общий Runner | valid/invalid/duplicate/trailing/multiple/prose/denied target |
+
+Новые тесты зафиксированы до повторного live/A/B. Старые 117/120 сохранены как история и не являются приёмкой после этих изменений.
