@@ -3,6 +3,7 @@ import SwiftUI
 struct ControlView: View {
     @ObservedObject var model: SettingsViewModel
     @ObservedObject var tools: ToolServices
+    var chat: ChatViewModel?
     @StateObject private var navigation = ControlNavigation()
     @ObservedObject private var accessibility = InterfaceAccessibility.shared
 
@@ -30,6 +31,8 @@ struct ControlView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if navigation.selection == .memory {
                         MemoryManagementView(tools: tools)
+                    } else if navigation.selection == .chats, let chat {
+                        ConversationListView(chat: chat, theme: theme)
                     } else {
                     SettingsForm(model: model, tools: tools, selection: navigation.selection)
                     Divider()

@@ -99,21 +99,21 @@ Ollama). A build or source regex is not a PASS.
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| C2.01-A | Budget resolves for small/normal/large context; safety 10%, summary cap and 80% trigger match the table. | `ContextBudgetChecks` values 2048/8192/32768. | simulated | NOT TESTED |
-| C2.01-B | Incompatible output/safety reserve is an explicit refusal, not overflow or silent clamp. | `ContextBudgetChecks.incompatibleReserve`. | simulated | NOT TESTED |
-| C2.01-C | Store schema, attachment ownership, summary/recent/exact-state roles and revision/fallback are fixed before code. | This document + `docs/context-lifecycle.md`. | design | NOT TESTED |
-| C2.01-D | No automatic new chat or time-based cleanup exists. | Store/UI source review + C2.02 lifecycle tests; deletion only explicit. | simulated | NOT TESTED |
+| C2.01-A | Budget resolves for small/normal/large context; safety 10%, summary cap and 80% trigger match the table. | `ContextBudgetChecks` values 2048/8192/32768. | simulated | PASS |
+| C2.01-B | Incompatible output/safety reserve is an explicit refusal, not overflow or silent clamp. | `ContextBudgetChecks.incompatibleReserve`. | simulated | PASS |
+| C2.01-C | Store schema, attachment ownership, summary/recent/exact-state roles and revision/fallback are fixed before code. | This document + `docs/context-lifecycle.md`. | design | PASS |
+| C2.01-D | No automatic new chat or time-based cleanup exists. | Store/UI source review + C2.02 lifecycle tests; deletion only explicit. | simulated | PASS |
 
 ### C2.02 — conversation archive
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| C2.02-A | Current session survives application restart with all available user/assistant messages. | Temp-directory store: create, append complete turn, new store instance, load, compare. | simulated | NOT TESTED |
-| C2.02-B | Explicit new/open/delete works; new chat preserves the old session; delete removes only the selected session. | Store + ChatViewModel tests. | simulated | NOT TESTED |
-| C2.02-C | Attachment blob lifetime follows the chat; deleting a chat does not delete an external user file. | Temp external file + attached copy + delete. | simulated | NOT TESTED |
-| C2.02-D | Corrupt store does not erase data: backup is created and readable sessions remain. | Invalid index/session JSON in temp root. | simulated | NOT TESTED |
-| C2.02-E | Partial turn and oversized attachment are handled without losing the existing archive. | Incomplete turn + `AttachmentPolicy` limit. | simulated | NOT TESTED |
-| C2.02-F | Concurrent append with a stale revision is rejected. | Two expected revisions, one wins, one conflict. | simulated | NOT TESTED |
+| C2.02-A | Current session survives application restart with all available user/assistant messages. | Temp-directory store: create, append complete turn, new store instance, load, compare. | simulated | PASS |
+| C2.02-B | Explicit new/open/delete works; new chat preserves the old session; delete removes only the selected session. | Store + ChatViewModel tests. | simulated | PASS |
+| C2.02-C | Attachment blob lifetime follows the chat; deleting a chat does not delete an external user file. | Temp external file + attached copy + delete. | simulated | PASS |
+| C2.02-D | Corrupt store does not erase data: backup is created and readable sessions remain. | Invalid index/session JSON in temp root. | simulated | PASS |
+| C2.02-E | Partial turn and oversized attachment are handled without losing the existing archive. | Incomplete turn + `AttachmentPolicy` limit. | simulated | PASS |
+| C2.02-F | Concurrent append with a stale revision is rejected. | Two expected revisions, one wins, one conflict. | simulated | PASS |
 
 ### C2.03 — one ContextBuilder
 

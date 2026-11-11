@@ -34,6 +34,10 @@ public struct ConversationHistory: Sendable {
 
     public mutating func clear() { turns.removeAll() }
 
+    /// Load trusted archive turns without applying the request-window policy.
+    /// The archive is allowed to contain more than the prompt budget.
+    public mutating func replace(turns: [[OllamaMessage]]) { self.turns = turns }
+
     public func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int,
                                 conversationOnly: Bool = false, numPredict: Int = 512) throws -> [OllamaMessage] {
         guard current.first?.role == "user" else { throw ConversationError.invalidTurn }

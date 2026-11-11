@@ -561,6 +561,24 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let dailyContent = dailyPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
     let simpleDailyOK = dailyCalls.map(\.0) == ["daily_note"] && dailyContent == ""
 
+    var dailyExactSettings = ObsidianSettings()
+    dailyExactSettings.vaultPath = root.appendingPathComponent("daily-exact-vault").path
+    dailyExactSettings.vaultName = "Daily"
+    try? FileManager.default.createDirectory(atPath: dailyExactSettings.vaultPath, withIntermediateDirectories: true)
+    let dailyExactRelative = try? DailyTarget.relativePath(settings: dailyExactSettings)
+    let dailyExactPath = dailyExactRelative.flatMap { try? DailyTarget.absolutePath(relative: $0, settings: dailyExactSettings) }
+    let dailyExactModel = R1SequenceModel([
+        r1Call("daily_note", ["text": .string("план"), "open": .boolean(false)]),
+        nil,
+    ])
+    let dailyExactRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: dailyExactModel, runner: dailyExactRunner)
+        .run(text: "Создай сегодняшнюю daily с текстом «план»", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext(obsidian: dailyExactSettings))
+    let dailyExactCalls = await dailyExactRunner.calls
+    let dailyExactContent = dailyExactPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+    let dailyExactOK = dailyExactCalls.map(\.0) == ["daily_note"] && dailyExactContent == "план"
+
     var dailyProcessSettings = ObsidianSettings()
     dailyProcessSettings.vaultPath = root.appendingPathComponent("daily-process-vault").path
     dailyProcessSettings.vaultName = "Daily"
@@ -762,6 +780,7 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 malformed text calls never execute", invalidRawSafe),
         ("r1 prose containing a call is not executed", proseSafe),
         ("r1 simple daily uses the common typed tool path", simpleDailyOK),
+        ("r1 daily with explicit text is authorized and exact", dailyExactOK),
         ("r1 daily plus process question completes both operations", dailyProcessOK),
         ("r1 daily plus file read completes both operations", dailyReadOK),
         ("r1 daily plus another open completes both operations", dailyOpenOK),

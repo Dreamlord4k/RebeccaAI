@@ -4,7 +4,7 @@ import SwiftUI
 
 @MainActor
 enum WindowFactory {
-    static func control(model: SettingsViewModel, tools: ToolServices) -> NSWindow {
+    static func control(model: SettingsViewModel, tools: ToolServices, chat: ChatViewModel) -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 660, height: 480),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -22,7 +22,7 @@ enum WindowFactory {
         effect.blendingMode = .behindWindow
         effect.state = .active
         effect.autoresizingMask = [.width, .height]
-        let hosting = NSHostingView(rootView: ControlView(model: model, tools: tools))
+        let hosting = NSHostingView(rootView: ControlView(model: model, tools: tools, chat: chat))
         hosting.frame = effect.bounds
         hosting.autoresizingMask = [.width, .height]
         effect.addSubview(hosting)

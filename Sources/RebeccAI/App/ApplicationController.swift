@@ -22,12 +22,15 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private let hotkeys = GlobalHotkeyController()
     private let selectionCapture = SelectionCaptureService()
     private var selectionTranslation: SelectionTranslationSession?
-    private lazy var chat = ChatViewModel(services: tools)
+    private lazy var chat = ChatViewModel(
+        services: tools,
+        conversationStore: ConversationStore(root: AppStoragePaths.file("conversations"))
+    )
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let control = WindowFactory.control(model: settings, tools: tools)
+        let control = WindowFactory.control(model: settings, tools: tools, chat: chat)
         control.delegate = self
         self.control = control
         let resources = ResourceSampler(modelSample: { [weak self] in
@@ -77,6 +80,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             guard let self else { throw SettingsStoreError.loadRequired }
             try await self.settings.saveSiteAlias(name: name, url: url)
         }
+        Task { await chat.restoreArchive() }
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, resources: resources,
                                           openCenter: { [weak self] in self?.openControl() })
         mascotMenu?.onChatOpened = { [weak self] in self?.consumeSelectionTranslation() }

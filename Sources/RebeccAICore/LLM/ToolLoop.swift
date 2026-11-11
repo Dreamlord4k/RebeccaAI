@@ -927,7 +927,10 @@ public struct ToolLoop: Sendable {
                 extra += "\nfind_apps was already called for \(forcedLookupName.debugDescription). Use that result; do not call find_apps again for this request."
             }
             if allowed.contains("daily_note") {
-                extra += "\nFor today's Obsidian daily note use daily_note. It resolves the local calendar date, vault and daily folder. Do not compute the path and do not read the note before creating it. Set open=true to open it after creation."
+                extra += "\nFor today's Obsidian daily note use daily_note. It resolves the local calendar date, vault and daily folder. Do not compute the path and do not read the note before creating it. Set open=true only when the user explicitly asks to open it. Preserve quoted note content exactly, including letter case."
+            }
+            if allowed.contains("write_text") {
+                extra += "\nFor an append request, include the desired newline in text; write_text appends exactly and does not add one. Preserve quoted content exactly."
             }
             if let dailyPath, allowed.contains("obsidian_open") {
                 extra += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."

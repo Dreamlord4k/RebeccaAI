@@ -278,6 +278,7 @@ def main():
         cancel_compile = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-I', str(products),
                                          str(ROOT / 'tests/AgentEvaluation/CancelChoiceProbe.swift'),
                                          str(ROOT / 'Sources/RebeccAI/Views/ChatViewModel.swift'),
+                                         str(ROOT / 'Sources/RebeccAI/Views/ChatViewModel+Conversations.swift'),
                                          str(ROOT / 'Sources/RebeccAI/Views/ToolResultText.swift'),
                                          str(ROOT / 'Sources/RebeccAI/App/ToolPresentation.swift'),
                                          str(products / 'RebeccAICore.o'), '-o', str(cancel_binary)],
