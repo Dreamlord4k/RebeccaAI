@@ -151,7 +151,9 @@ enum ToolAuthorization {
             guard authority.allows(rule) else { return fallback(authority, target: target, rule: rule) }
             if rule == .openFile && authority.referencedFile == target { return .allow }
             if rule == .openFile && authority.clarifiedPath == target { return .allow }
-            return matchingAction(text, target: target, presentation: true) ? .allow : fallback(authority, target: target, rule: rule)
+            // A path mentioned in an earlier write clause is not an opening
+            // target. The ambiguous-intent fallback must not approve it.
+            return matchingAction(text, target: target, presentation: true) ? .allow : .deny
         case .openSite:
             guard let target = argument("name") else { return .deny }
             guard authority.allows(.openSite) else { return fallback(authority, target: target, rule: .openSite) }

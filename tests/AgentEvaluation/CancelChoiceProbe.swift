@@ -16,7 +16,7 @@ enum ChatToolEvent: Sendable {
     var settings: Settings?
     var thinkingOverride: ThinkingMode?
     func memoryChat(text: String, hasAttachments: Bool, task: ToolTaskState? = nil) async throws -> ToolLoopResult? { nil }
-    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+    func chat(text: String, history: ConversationHistory, summary: ContextSummary? = nil, intent: RequestIntent? = nil,
               task: ToolTaskState? = nil,
               attachments: [ChatAttachment] = [],
               thinkingOverride: ThinkingMode? = nil,
@@ -25,11 +25,24 @@ enum ChatToolEvent: Sendable {
               onMemoryUnavailable: @escaping @Sendable (String) async -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
+              targetLedger: ConversationTargetLedger = .init(),
+              onTargetConfirmed: @escaping @Sendable (String, [String: ToolValue], ToolValue) async -> Void = { _, _, _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
+              onContextPlan: @escaping @Sendable (ContextEstimate) async -> Void = { _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
               onProgress: @escaping @Sendable () async -> Void = {},
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult { throw ConversationError.invalidTurn }
     func recordDiagnostic(_ error: any Error) async {}
+    func summarizeConversation(oldSummary: ConversationSummaryRecord?,
+                               turns: [ConversationTurnRecord],
+                               alreadyCoveredTurnIDs: [UUID],
+                               budget: ContextBudget,
+                               settings: ModelSettings,
+                               deadline: Date) async throws -> ConversationSummaryRecord {
+        ConversationSummaryRecord(text: "Тестовая сводка",
+                                  coveredTurnIDs: alreadyCoveredTurnIDs + turns.map(\.id),
+                                  estimatedTokens: 5)
+    }
     func cancel() {}
     func startSelectedWebsite(address: String, fromHistory: Bool) { dispatches.append(address) }
     func startSelectedApplication(arguments: [String: ToolValue]) {}

@@ -105,16 +105,80 @@ public indirect enum MathAST: Equatable, Sendable {
         }
     }
 
-    /// log10 of the absolute numeric value, including powers whose Double value
-    /// overflows. Used to reject a small AST that would produce a huge result.
+    /// log10 of the absolute numeric value, including literals and powers whose
+    /// Double value overflows. Used to reject a small AST that would produce a
+    /// huge result before the worker starts.
     public var constantLog10: Double? {
-        if case .power(let base, let exponent) = self,
-           let baseLog = base.constantLog10,
-           let exponentValue = exponent.constantDouble, exponentValue.isFinite {
-            return baseLog * exponentValue
+        switch self {
+        case .number(let literal):
+            return Self.numberLog10(literal)
+        case .symbol:
+            return nil
+        case .constant(.pi):
+            return log10(Double.pi)
+        case .constant(.e):
+            return log10(M_E)
+        case .constant(.oo):
+            return .infinity
+        case .negate(let value):
+            return value.constantLog10
+        case .add(let values):
+            let logs = values.compactMap(\.constantLog10)
+            guard logs.count == values.count, let maximum = logs.max() else { return finiteLog10 }
+            return maximum + log10(Double(logs.count))
+        case .subtract(let lhs, let rhs):
+            guard let left = lhs.constantLog10, let right = rhs.constantLog10 else { return finiteLog10 }
+            return max(left, right) + log10(2)
+        case .multiply(let values):
+            let logs = values.compactMap(\.constantLog10)
+            guard logs.count == values.count else { return finiteLog10 }
+            return logs.reduce(0, +)
+        case .divide(let lhs, let rhs):
+            guard let left = lhs.constantLog10, let right = rhs.constantLog10 else { return finiteLog10 }
+            return left - right
+        case .power(let base, let exponent):
+            guard let baseLog = base.constantLog10 else { return finiteLog10 }
+            if let exponentValue = exponent.constantDouble, exponentValue.isFinite {
+                return baseLog * exponentValue
+            }
+            if let exponentLog = exponent.constantLog10 {
+                // The exponent itself is a constant. 10^exponentLog above 10^6
+                // makes even a modest base astronomically large.
+                if exponentLog > 6, baseLog != 0 { return .infinity }
+                return baseLog * pow(10, exponentLog)
+            }
+            return nil
+        case .function(.abs, let args):
+            return args.first?.constantLog10
+        case .function(.sqrt, let args):
+            return args.first?.constantLog10.map { $0 / 2 }
+        case .function(.exp, let args):
+            guard let log = args.first?.constantLog10 else { return finiteLog10 }
+            if log > 6 { return .infinity }
+            return pow(10, log) * log10(M_E)
+        case .function(.factorial, let args):
+            guard let value = args.first?.constantDouble, value.isFinite,
+                  value >= 0, value <= 1000 else { return .infinity }
+            var result = 0.0
+            var factor = 2.0
+            while factor <= value { result += log10(factor); factor += 1 }
+            return result
+        case .function, .matrix:
+            return finiteLog10
         }
+    }
+
+    private var finiteLog10: Double? {
         guard let value = constantDouble, value.isFinite, value != 0 else { return nil }
         return log10(abs(value))
+    }
+
+    private static func numberLog10(_ literal: String) -> Double? {
+        let lower = literal.lowercased()
+        let parts = lower.split(separator: "e", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let mantissa = Double(parts[0]), mantissa != 0 else { return nil }
+        let exponent = parts.count == 2 ? Double(parts[1]) ?? 0 : 0
+        return log10(abs(mantissa)) + exponent
     }
 }
 

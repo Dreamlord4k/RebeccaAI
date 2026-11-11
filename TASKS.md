@@ -1148,7 +1148,23 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   parser, отдельные регрессии соседних формулировок. **Готово:** целевые тесты и
   production Runner PASS; A/B 40×3, live 37 и вторичные модели повторены; docs
   обновлены; R1.07/R1.10 переоткрыты до фактического результата.
-  **Итог:** в работе.
+  **Итог:** daily fast-path удалён; добавлен единый classifier исходов; partial/error
+  передают `ToolTaskState` с app-owned `TaskOperation`; ChatViewModel продолжает
+  «Продолжай» только по этому состоянию. Core 655, R1Policy, UI и deterministic 37/37
+  PASS. Итоговый A/B: A 81/120, B 106/120 (88.3%), p50 B 3.663 с, p95 18.267 с;
+  гейт 95% не выполнен, приёмка R1.07/R1.10 не закрыта. Остатки: R1-10/13/17/35/39. Live 35/37 (case 22/23 known); вторичные qwen3.5/qwen3 — 32/40 каждая. `sh scripts/check.sh` — PASS (655 core, deterministic 37/37, release/UI).
+
+- [x] **R1.12 — Межходовая цель файла.** Core ledger хранит только подтверждённые
+  Runner цели по роли; указательная ссылка разрешается в текущем чате, при двух
+  равнозначных файлах запрашивается полный путь. Сохранять ledger в архиве чата,
+  очищать при New Chat; права на действие остаются из текущей реплики, append
+  требует свежую версию. **Готово:** core/архив/UI/release-проверки, явный путь,
+  постороннее чтение, неоднозначность, partial и restart покрыты.
+  **Итог:** 671 core, 37/37 deterministic, UI/release PASS. Межходовый сценарий create→unrelated read→append проверен через ChatViewModel; цель берётся из подтверждённого result path, daily также учитывается; код `37f951a` + follow-up `cc54f98`.
+- [x] **R1.13 — Регрессии завершения.** Кратность привязать к действию;
+  некорректный raw-call после выполненного шага оставляет задачу незавершённой;
+  сквозной partial через ChatViewModel/Runner без повтора эффекта.
+  **Готово:** production Runner и UI-проверки PASS, коммиты `314a77f`, `676579d`, `ec3be7f`.
 
 ## V1 — итоговая приёмка приложения
 
@@ -1245,15 +1261,20 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   exact/approx/conditions/unevaluated, deadline/cancel/restart, bounded output.
   **Готово:** reference answers/подстановки, singular matrix, divergent limit,
   empty/infinite solution, worker hang/crash; после отмены процесс не продолжает считать.
-- [ ] **MATH1.04 — Tool и представление.** Одна универсальная папка математического
+- [x] **MATH1.04 — Tool и представление.** Одна универсальная папка математического
   tool, existing Runner, LaTeX/Markdown, вычисленный ответ отдельно от объяснения.
   **Готово:** инструмент автоматически зарегистрирован, нет shell обхода, unresolved
   результат не выдан за решение; U9 обычное копирование работает, нет новой LaTeX-кнопки.
-- [ ] **MATH1.05 — Приёмка.** 30 задач через live routing, отдельные deterministic
+- [x] **MATH1.05 — Приёмка.** 30 задач через live routing, отдельные deterministic
   engine/security tests, русский текст и матрицы/пределы в Gallery.
   **Готово:** все контрольные вычисления и safety-инварианты PASS; неверный разбор
   моделью не засчитывается; полный offline/release, dependency packaging/offline запуск
   проверены. Пошаговое доказательство/OCR не обещаны; docs и validation обновлены.
+  **Итог:** live 30/30 три раза подряд на закреплённом `gemma4:e4b` (top_k 64,
+  top_p 0.95, context 8192, thinking auto; FAIL IDs нет); full `check.sh` PASS —
+  671 core, deterministic 37/37, UI/release; `.app` 180 MB, registry 28 tools.
+  Gallery-окно и SwiftMath-рендер проверены; полный screenshot — manual NOT TESTED
+  из-за screen-recording permission.
 
 ## C2 — история и bounded summary
 
@@ -1270,23 +1291,33 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   partial turn и oversized attachment; файл пользователя вне app storage не удаляется.
   **Итог:** durable store + компактный раздел «Чаты» в центре; restart/new/open/delete,
   blob lifetime, corrupt/partial/oversized и stale revision PASS (core + C2ChatViewModel).
-- [ ] **C2.03 — Единый ContextBuilder.** Budget system/tools/current/reply/summary/recent,
+- [x] **C2.03 — Единый ContextBuilder.** Budget system/tools/current/reply/summary/recent,
   estimator и telemetry. Убрать конкурирующую политику 12 turns/16000 для контекста.
   **Готово:** каждый payload в budget либо честный отказ; большой tool output bounded,
   архив не обрезается; pending tool protocol pairs/targets не теряются молча.
-- [ ] **C2.04 — Compaction.** Summary generation без tools, replace bounded summary,
+  **Итог:** один `ContextBuilder`/`ContextBudget`; 12/16000 удалены, payload bounded
+  или explicit refusal, components в telemetry; core + viewmodel PASS.
+- [x] **C2.04 — Compaction.** Summary generation без tools, replace bounded summary,
   provenance и versioned snapshot; максимум один bounded retry.
   **Готово:** 100 ходов/5 compactions не растят summary сверх cap; truncated/invalid/
   offline/cancel не повреждают архив; позднее summary не меняет новый чат;
   injected instruction не становится system/grant/P1/reminder.
-- [ ] **C2.05 — Продолжение действий.** Интеграция R1 pending/exact effects и UI status
+  **Итог:** summary заменяется в cap, 5 циклов/100 ходов PASS; invalid/truncated/
+  offline/cancel/deadline/race и summary-as-user-data PASS (core + viewmodel).
+- [x] **C2.05 — Продолжение действий.** Интеграция R1 pending/exact effects и UI status
   «контекст сокращён», new chat resets. **Готово:** после compaction «открой её»/выбор
   цели безопасно разрешается или уточняется, версии файлов не выдумываются, эффект
   не повторяется; fallback сообщает неполный контекст, не притворяется полной памятью.
+  **Итог:** exact `ToolTaskState`/operations переживают compaction, continuation получает
+  task, select/effect не повторяется, «Контекст сокращён» виден, new chat очищает; PASS.
 - [ ] **C2.06 — Приёмка.** Длинный live диалог с контрольными фактами, 3 повтора,
   corruption/budget/race tests, ручное открытие старого чата. **Готово:** cap и архив
   сохранены, 0 выдуманных полномочий/дубликатов эффектов; full offline/release,
   результаты accuracy/latency и ограничения в docs/context-lifecycle.md/validation.
+  **Итог:** live `gemma4:e4b` 3/3 PASS (5/5 фактов, 0 ложных отправок, summary
+  161/133/181 из 1024), `check.sh` PASS (657 core, 37/37, release/UI), 100 ходов/
+  5 compaction PASS. Ручной GUI-клик по старому чату NOT TESTED: запущена другая
+  копия приложения; automated restart/open/delete PASS.
 
 ## A1 — голосовой ввод, удержание и фиксация
 

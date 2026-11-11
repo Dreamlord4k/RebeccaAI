@@ -130,6 +130,9 @@ extension ChatViewModel {
             sessionID = id
             conversationRevision = bundle.session.revision
             currentTurnID = nil
+            currentSummary = bundle.session.summary?.contextSummary
+            targetLedger = bundle.session.targetLedger ?? ConversationTargetLedger()
+            contextEstimate = nil
             contextNotice = bundle.session.contextNotice
 
             var restoredTurns: [[OllamaMessage]] = []
@@ -153,7 +156,9 @@ extension ChatViewModel {
             history.replace(turns: restoredTurns)
             lines = restoredLines
             if let warning = bundle.attachmentWarnings.first {
-                message = warning
+                message = composedMessage(warning)
+            } else if let notice = bundle.session.contextNotice {
+                message = notice
             } else if !restoring {
                 message = ""
             }
@@ -172,6 +177,80 @@ extension ChatViewModel {
             message = "Чат удалён."
         } catch {
             conversationError = "Не удалось удалить чат: \(error.localizedDescription)"
+        }
+    }
+}
+
+@MainActor
+extension ChatViewModel {
+    /// Compact only when the last full-window estimate crossed the trigger (or
+    /// the prompt had to omit turns). One summary attempt and one retry live in
+    /// `ContextSummarizer`; a failure keeps the old summary and warns.
+    @discardableResult
+    func compactIfNeeded(generation: UUID, newTurnTokens: Int = 0) async -> Bool {
+        guard let store = conversationStore, generation == sessionID,
+              let estimate = contextEstimate else { return false }
+        let crossed = estimate.needsCompaction || estimate.omittedTurns > 0
+            || estimate.fullPromptTokens + newTurnTokens > estimate.compactionTrigger
+        guard crossed else { return false }
+        guard let bundle = try? await store.loadBundle(generation),
+              let budget = try? ContextBudget(contextTokens: estimate.contextTokens,
+                                              outputReserve: estimate.outputReserve) else {
+            return false
+        }
+        let complete = bundle.session.turns.filter(\.complete)
+        let already = min(max(0, bundle.session.summarizedTurnCount), complete.count)
+        let alreadyIDs = Array(complete.prefix(already).map(\.id))
+        let fixed = estimate.systemTokens + estimate.toolsTokens + estimate.currentTokens
+        let plan = ContextCompactor.plan(session: bundle.session, budget: budget, fixedTokens: fixed)
+        guard plan.needsCompaction, !plan.turnsToSummarize.isEmpty else { return false }
+
+        var settings = services.settings?.model ?? ModelSettings()
+        settings.contextTokens = min(settings.contextTokens, estimate.contextTokens)
+        let deadline = Date().addingTimeInterval(TimeInterval(settings.requestTimeoutSeconds))
+        do {
+            message = "Сокращаю контекст…"
+            let summary = try await services.summarizeConversation(
+                oldSummary: bundle.session.summary,
+                turns: plan.turnsToSummarize,
+                alreadyCoveredTurnIDs: alreadyIDs,
+                budget: budget,
+                settings: settings,
+                deadline: deadline
+            )
+            guard generation == sessionID else { return false }
+            let covered = Set(summary.coveredTurnIDs)
+            let coveredCount = complete.prefix { covered.contains($0.id) }.count
+            let newCount = min(plan.summarizedTurnCount, coveredCount)
+            guard newCount > already else {
+                message = contextNotice ?? ""
+                return false
+            }
+            let notice = "Контекст сокращён: часть старой истории передана кратким содержанием."
+            let saved = try await store.updateSummary(
+                sessionID: generation, summary: summary, summarizedTurnCount: newCount,
+                contextNotice: notice, expectedRevision: bundle.session.revision
+            )
+            guard generation == sessionID else { return false }
+            currentSummary = saved.summary?.contextSummary
+            conversationRevision = saved.revision
+            contextNotice = notice
+            message = notice
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            guard generation == sessionID else { return false }
+            let notice = "Краткое содержание недоступно; используются последние сообщения."
+            contextNotice = notice
+            message = notice
+            if let saved = try? await store.updateContextNotice(
+                sessionID: generation, notice: notice,
+                expectedRevision: bundle.session.revision
+            ) {
+                conversationRevision = saved.revision
+            }
+            return false
         }
     }
 }

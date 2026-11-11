@@ -76,6 +76,20 @@ private actor R1ContentModel: OllamaChatting {
     }
 }
 
+private actor R1ReadThenInvalidModel: OllamaChatting {
+    let path: String
+    private var calls = 0
+    init(path: String) { self.path = path }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        calls += 1
+        if calls == 1 {
+            return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                r1Call("read_text", ["path": .string(path)])])
+        }
+        return OllamaMessage(role: "assistant", content: "system_stats(bogus=true)")
+    }
+}
+
 private actor R1ReplayModel: OllamaChatting {
     let call: OllamaToolCall
     var step = 0
@@ -144,6 +158,67 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     catch { return [("r1 execution fixture", false)] }
     defer { try? FileManager.default.removeItem(at: root) }
     let runner = ToolRunner(registry: .builtins, approver: R1Allow(), audit: R1Audit())
+    let desiredReadRunner = R1RecordingRunner(real: runner)
+    await desiredReadRunner.setStubs(["top_processes": .array([
+        .object(["name": .string("Example"), "pid": .integer(7),
+                 "cpu_percent": .number(2), "memory_bytes": .integer(1024)])])])
+    let desiredReadModel = R1SequenceModel([nil])
+    let desiredRead = try? await ToolLoop(model: desiredReadModel, runner: desiredReadRunner)
+        .run(text: "Как насчёт списка процессов по памяти?", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let desiredReadCalls = await desiredReadRunner.calls
+    let desiredReadRequests = await desiredReadModel.requests
+    let desiredReadOK = desiredReadCalls.map(\.0) == ["top_processes"]
+        && desiredReadRequests.isEmpty && desiredRead?.reply.contains("Example") == true
+
+    let targetFile = root.appendingPathComponent("target.txt")
+    let unrelatedFile = root.appendingPathComponent("unrelated.txt")
+    try? "base".write(to: targetFile, atomically: true, encoding: .utf8)
+    try? "other".write(to: unrelatedFile, atomically: true, encoding: .utf8)
+    var targetLedger = ConversationTargetLedger()
+    let targetTurn = UUID()
+    targetLedger.record(tool: "write_text", arguments: ["path": .string(targetFile.path), "text": .string("base")],
+                        result: .object(["path": .string(targetFile.path)]), turnID: targetTurn)
+    targetLedger.record(tool: "read_text", arguments: ["path": .string(unrelatedFile.path)],
+                        result: .object(["path": .string(unrelatedFile.path)]), turnID: UUID())
+    let targetResolutionOK = targetLedger.resolve("Допиши «X» в тот файл") == .path(targetFile.path)
+        && targetLedger.resolve("Допиши «X» в \(unrelatedFile.path)") == .none
+    var resultPathLedger = ConversationTargetLedger()
+    resultPathLedger.record(tool: "read_text", arguments: ["path": .string("relative.txt")],
+                            result: .object(["path": .string(unrelatedFile.path)]), turnID: UUID())
+    let resultPathOK = resultPathLedger.resolve("Прочитай тот файл") == .path(unrelatedFile.path)
+    var dailyLedger = ConversationTargetLedger()
+    dailyLedger.record(tool: "daily_note", arguments: ["text": .string("x")],
+                       result: .object(["path": .string(targetFile.path), "created": .boolean(true)]), turnID: UUID())
+    let dailyLedgerOK = dailyLedger.resolve("Допиши в тот файл") == .path(targetFile.path)
+    var ambiguousLedger = targetLedger
+    ambiguousLedger.record(tool: "write_text", arguments: ["path": .string(unrelatedFile.path), "text": .string("other")],
+                           result: .object(["path": .string(unrelatedFile.path)]), turnID: UUID())
+    let ambiguityOK: Bool
+    if case .ambiguous = ambiguousLedger.resolve("Допиши в тот файл") { ambiguityOK = true }
+    else { ambiguityOK = false }
+    let targetModel = R1SequenceModel([
+        r1Call("write_text", ["path": .string(targetFile.path), "text": .string("X"),
+                              "version": .string(r1Hash(targetFile.path) ?? ""), "append": .boolean(true)]), nil,
+    ])
+    let targetResult = try? await ToolLoop(model: targetModel, runner: runner)
+        .run(text: "Допиши «X» в тот файл", history: ConversationHistory(), settings: ModelSettings(),
+             context: ToolContext(), targetLedger: targetLedger)
+    let targetAppendOK = targetResult?.status == .answered
+        && (try? String(contentsOf: targetFile, encoding: .utf8)) == "baseX"
+        && (try? String(contentsOf: unrelatedFile, encoding: .utf8)) == "other"
+    let wrongOpenContext = ToolContext(desktopFiles: R1Desktop()).authorizingUserRequest(
+        "Создай \(targetFile.path) с «один», затем открой отчёт", selection: .unclear)
+    var wrongOpenDenied = false
+    do {
+        _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(targetFile.path)],
+                                    source: .llm, context: wrongOpenContext)
+    } catch ToolRunnerError.unrequestedEffect { wrongOpenDenied = true }
+    catch {}
+    let explicitOpenContext = ToolContext(desktopFiles: R1Desktop()).authorizingUserRequest(
+        "Открой \(targetFile.path)", selection: .action)
+    let explicitOpenAllowed = (try? await runner.invoke(name: "open_file",
+        arguments: ["path": .string(targetFile.path)], source: .llm, context: explicitOpenContext)) != nil
 
     // A file inside a requested but missing directory must not be written
     // before the directory exists. The guard reports the dependency; the model
@@ -389,6 +464,30 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let twiceCalls = await twiceRunner.calls
     let twiceOK = twiceResult?.status == .answered && twiceContent == "baseXX"
         && twiceCalls.map(\.0) == ["write_text", "write_text"]
+
+    let oneOfTwoFile = appendDir.appendingPathComponent("one-of-two.txt")
+    try? "base".write(to: oneOfTwoFile, atomically: true, encoding: .utf8)
+    let oneOfTwoModel = R1SequenceModel([
+        r1Call("write_text", ["path": .string(oneOfTwoFile.path), "text": .string("X"),
+                              "version": .string(r1Hash(oneOfTwoFile.path) ?? ""), "append": .boolean(true)]),
+        nil,
+    ])
+    let oneOfTwo = try? await ToolLoop(model: oneOfTwoModel, runner: runner)
+        .run(text: "Допиши «X» дважды в \(oneOfTwoFile.path)", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let oneOfTwoOK = oneOfTwo?.status == .partial && oneOfTwo?.pending != nil
+        && oneOfTwo?.remaining.contains { $0.contains(oneOfTwoFile.path) } == true
+
+    let wrongMultiplierFile = appendDir.appendingPathComponent("wrong-multiplier.txt")
+    try? "base".write(to: wrongMultiplierFile, atomically: true, encoding: .utf8)
+    let wrongMultiplierRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: R1AppendTwiceModel(path: wrongMultiplierFile.path, text: "X"),
+                            runner: wrongMultiplierRunner)
+        .run(text: "Допиши «X» в \(wrongMultiplierFile.path) и прочитай его дважды",
+             history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let wrongMultiplierCalls = await wrongMultiplierRunner.calls
+    let wrongMultiplierOK = (try? String(contentsOf: wrongMultiplierFile, encoding: .utf8)) == "baseX"
+        && wrongMultiplierCalls.filter { $0.0 == "write_text" }.count == 1
 
     let newIDReplayFile = appendDir.appendingPathComponent("new-id-replay.txt")
     try? "base".write(to: newIDReplayFile, atomically: true, encoding: .utf8)
@@ -642,9 +741,6 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let dailyOpenCalls = await dailyOpenRunner.calls
     let dailyOpenContent = dailyOpenPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
     let dailyOpened = await dailyOpenDesktop.opened
-    if dailyOpenCalls.map(\.0) != ["daily_note", "open_file"] || dailyOpenContent != "x" || dailyOpened != [otherOpen.path] {
-        FileHandle.standardError.write(Data("DBG_DAILYOPEN calls=\(dailyOpenCalls.map(\.0)) content=\(String(describing: dailyOpenContent)) opened=\(dailyOpened)\n".utf8))
-    }
     let dailyOpenOK = dailyOpenCalls.map(\.0) == ["daily_note", "open_file"]
         && dailyOpenContent == "x" && dailyOpened == [otherOpen.path]
 
@@ -679,9 +775,6 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
              settings: ModelSettings(), context: ToolContext(obsidian: dailyQuotedSettings))
     let dailyQuotedCalls = await dailyQuotedRunner.calls
     let dailyQuotedContent = dailyQuotedPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
-    if dailyQuotedCalls.map(\.0) != ["daily_note"] || dailyQuotedContent != "покажи процессы и открой файл" {
-        FileHandle.standardError.write(Data("DBG_DAILYQUOTED calls=\(dailyQuotedCalls.map(\.0)) content=\(String(describing: dailyQuotedContent))\n".utf8))
-    }
     let dailyQuotedOK = dailyQuotedCalls.map(\.0) == ["daily_note"]
         && dailyQuotedContent == "покажи процессы и открой файл"
 
@@ -736,6 +829,11 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
 
     let rawFile = root.appendingPathComponent("raw.txt")
     try? "raw".write(to: rawFile, atomically: true, encoding: .utf8)
+    let invalidAfterRead = try? await ToolLoop(model: R1ReadThenInvalidModel(path: rawFile.path), runner: runner)
+        .run(text: "Прочитай \(rawFile.path) и покажи загрузку системы", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let invalidAfterReadOK = invalidAfterRead?.status == .partial
+        && invalidAfterRead?.pending != nil && invalidAfterRead?.remaining.isEmpty == false
     let rawValidRunner = R1RecordingRunner(real: runner)
     let rawValidModel = R1ContentModel([#"read_text(path="\#(rawFile.path)")"#, "Готово."])
     let rawValid = try? await ToolLoop(model: rawValidModel, runner: rawValidRunner)
@@ -769,6 +867,15 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 explicit modification is not treated as a collision", modifyOK),
         ("r1 append is exact and adds no newline", appendOK),
         ("r1 identical append text and path are two operations", twiceOK),
+        ("r1 one of two requested appends remains partial", oneOfTwoOK),
+        ("r1 target ledger keeps written file after unrelated read", targetResolutionOK),
+        ("r1 target ledger uses the confirmed result path", resultPathOK),
+        ("r1 target ledger records daily note results", dailyLedgerOK),
+        ("r1 desired local read uses the typed tool", desiredReadOK),
+        ("r1 ambiguous file reference asks rather than guesses", ambiguityOK),
+        ("r1 referenced append uses the confirmed file", targetAppendOK),
+        ("r1 prior write path cannot become another opening target", wrongOpenDenied && explicitOpenAllowed),
+        ("r1 read multiplier cannot authorize a second append", wrongMultiplierOK),
         ("r1 replayed append operation id is blocked", replayOK),
         ("r1 replay with a new model call id is still blocked", newIDReplayOK),
         ("r1 append plus open completes both operations", appendOpenOK),
@@ -778,6 +885,7 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 oversized append is refused without changing the file", hugeOK),
         ("r1 stale append version is refused without changing the file", staleOK),
         ("r1 malformed text calls never execute", invalidRawSafe),
+        ("r1 invalid call after a read keeps unfinished work", invalidAfterReadOK),
         ("r1 prose containing a call is not executed", proseSafe),
         ("r1 simple daily uses the common typed tool path", simpleDailyOK),
         ("r1 daily with explicit text is authorized and exact", dailyExactOK),

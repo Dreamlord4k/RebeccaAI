@@ -6,7 +6,7 @@ func conversationChecks() -> [(String, Bool)] {
     for i in 0..<14 {
         try? history.append([OllamaMessage(role: "user", content: "question \(i)"), OllamaMessage(role: "assistant", content: "answer \(i)")])
     }
-    let capped = history.turns.count == 12 && history.turns.first?.first?.content == "question 2" && history.turns.count == 12 && history.turns.first?.first?.content == "question 2"
+    let archived = history.turns.count == 14 && history.turns.first?.first?.content == "question 0"
     let invalid = (try? ConversationHistory.validateUserText("  ")) == nil &&
         (try? ConversationHistory.validateUserText(String(repeating: "x", count: 4001))) == nil
     let system = ConversationPrompt.system(speechStyle: "Сухая ирония")
@@ -127,11 +127,15 @@ func conversationChecks() -> [(String, Bool)] {
     let rotated = firstProfile.contains("technique-0") && firstProfile.contains("technique-1") && !firstProfile.contains("technique-2") && !secondProfile.contains("technique-0") && secondProfile.contains("technique-2") && !firstProfile.contains("answer-0") && secondProfile.contains("перефразируй, не копируй")
     var invalidTurn = false
     do { try history.append([OllamaMessage(role: "assistant", content: "wrong")]) } catch ConversationError.invalidTurn { invalidTurn = true } catch {}
-    var historyLimit = false, requestBudget = false
-    do { try history.append([OllamaMessage(role: "user", content: "test"), OllamaMessage(role: "assistant", content: String(repeating: "x", count: 16001))]) } catch ConversationError.historyLimit { historyLimit = true } catch {}
-    do { _ = try history.requestMessages(system: "test", current: current, tools: [], contextTokens: 1) } catch ConversationError.requestBudget { requestBudget = true } catch {}
+    var largeTurnStored = false, requestBudget = false
+    do {
+        try history.append([OllamaMessage(role: "user", content: "test"),
+                            OllamaMessage(role: "assistant", content: String(repeating: "x", count: 16001))])
+        largeTurnStored = true
+    } catch {}
+    do { _ = try history.requestMessages(system: "test", current: current, tools: [], contextTokens: 1) } catch ConversationError.requestBudget { requestBudget = true } catch ConversationError.reserveConflict { requestBudget = true } catch {}
     return [
-        ("conversation keeps twelve whole recent turns", capped && invalidTurn),
+        ("conversation archive keeps all turns", archived && largeTurnStored && invalidTurn && requestBudget),
         ("conversation validates user input", invalid),
         ("conversation prompt is Russian and treats tool results as data", prompt),
         ("prompt includes current time zone, vault and tool limits", env),
@@ -150,6 +154,6 @@ func conversationChecks() -> [(String, Bool)] {
         ("chat prompt contains local clock and no private vault", chatFacts),
         ("chat and action prompts distinguish unit conversion from text translation", unitRule),
         ("pack identity is included only when persona is enabled", identityOnlyInPersona),
-        ("history limit differs from request budget", historyLimit && requestBudget),
+        ("history storage limit differs from request budget", largeTurnStored && requestBudget),
     ]
 }

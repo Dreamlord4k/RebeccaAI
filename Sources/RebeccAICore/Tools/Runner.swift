@@ -123,8 +123,9 @@ public struct ToolRunner: Sendable {
         let timeout = context.toolTimeoutSeconds.map { UInt64($0) * 1_000_000_000 } ?? timeoutNanoseconds
         let deadline = DispatchTime.now().uptimeNanoseconds + timeout
         guard let tool = registry.tools[name] else { throw ToolRunnerError.unknownTool }
+        let normalized = tool.normalize(arguments)
         let validated: ToolArguments
-        do { validated = try tool.definition.validate(arguments) }
+        do { validated = try tool.definition.validate(normalized) }
         catch let error as ToolValidationError { throw ToolRunnerError.invalidArguments(error.field) }
         if let target = tool.definition.requiredWriteTarget, source == .llm {
             guard let scope = context.writeScope, case let .string(path)? = validated.values["path"] else {

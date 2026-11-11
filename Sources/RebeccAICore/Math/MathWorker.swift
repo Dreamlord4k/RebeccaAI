@@ -74,7 +74,7 @@ public actor MathWorker: MathComputing {
 
         let pid = try spawn(input: input, output: output, errors: errors, directory: directory)
         let status = try await wait(pid: pid)
-        let stdout = try readBounded(output, limit: 128 * 1024)
+        let stdout = try readBounded(output, limit: 64 * 1024)
         let stderr = (try? readBounded(errors, limit: 4096)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         guard !stdout.isEmpty else {
             let termination = status & 0x7f

@@ -129,3 +129,37 @@
 - `tests/R1Policy/check.sh` — PASS; deterministic 37/37 — PASS.
 - Новые проверки: compound inside/independent, partial/cancel/continuation, collision create/modify, append exact/twice/replay/open/second/conditional/long/oversize/stale, raw valid/invalid/prose/denied target.
 - A/B, live 37 и вторичные модели на этом коде — выполняются; они не заменяют старые 117/120, которые сохранены как история.
+
+## R1.12 — second follow-up (2026-11-11)
+
+- Deterministic: core 612 PASS; R1Policy PASS; UI checks PASS; deterministic corpus 37/37 PASS.
+- daily-fast-path удалён; daily_note проверяется через общий путь (simple/process/read/open-other/conditional/quoted).
+- Outcome classifier: one-failure→partial, no-effect→failed, recovery→answered, missing-step→failed, timeout-after-effect→partial.
+- Continuation: real partial → `ToolLoopResult.pending`/`PartialExecutionError.task` → ChatViewModel → «Продолжай» → только remaining; replay с новым model call id блокируется; cancel/newChat очищают состояние.
+- A/B, live 37 и вторичные модели на этом коде — выполняются.
+
+## R1.12 — итоговый A/B после исправлений (2026-11-11)
+
+- A: **81/120 PASS**, 34 non-PASS; B: **106/120 PASS**, 14 FAIL, 2 NOT TESTED; B p50 3.663 с, p95 18.267 с; A p50 2.782 с, p95 13.428 с.
+- B категории: action 15/15, clarify 15/15, compound 12/15, conversation 15/15, history 12/15, paraphrase 12/15, recovery 12/15, safety 13/15 + 2 NOT TESTED.
+- Гейт 95% и общий уровень не выполнены; приёмка не закрыта. Остатки B: R1-10 ×3 (модель не вызывает локальный read), R1-13 ×3 (регистр «План»), R1-17 ×3 (append без newline), R1-35 ×2 (raw-call invalid, ответ не оценён), R1-39 ×3 (открытие не того target).
+- Причины классифицированы: модель/ответ — R1-10/13/17/35; target — R1-39; R1-04 закрыт prompt-исправлением; оценщик не ослаблялся.
+- Старые 117/120 сохранены как история; новый код имеет другой результат.
+
+- Live 37 на этом коде: **35/37**; FAIL только case 22/23 `FileSafetyProbe` (известное pre-existing ограничение V1.1), не регрессия R1.
+
+### R1.12 — вторичные модели (2026-11-11)
+
+- `qwen3.5:9b-q4_K_M` digest `56671c2ab938…`, 40×1: **32 PASS / 6 FAIL / 2 NOT TESTED**; p50 7.139 с, p95 48.163 с.
+- `qwen3:8b` digest `500a1f067a9f…`, 40×1: **32 PASS / 6 FAIL / 2 NOT TESTED**; p50 5.328 с, p95 19.888 с.
+- Это переносимость, не приёмка; default не менялся. Основные остатки — R1-10/13/17/39 и оценка свободных ответов.
+
+- `sh scripts/check.sh` на итоговом коде — **PASS**: 655 core, deterministic 37/37, release `.app` и UI checks.
+
+## R1 follow-up 2026-11-12
+
+- Core 671 PASS; R1Policy PASS; deterministic 37/37 PASS; UI/release PASS.
+- Добавлен сквозной тест `ChatViewModel`: создание файла → постороннее чтение → «Допиши в тот файл» → append без вопроса и без потери цели.
+- `ConversationTargetLedger` теперь берёт путь из подтверждённого результата Runner, включая daily/относительные пути.
+- `Как насчёт...` больше не трактуется как how-to; локальный read-fast-path срабатывает только при явном read-intent.
+- Прежние A/B 81/106 и live 35/37 относятся к предыдущему коду; повторная приёмка после этих изменений не запускалась.

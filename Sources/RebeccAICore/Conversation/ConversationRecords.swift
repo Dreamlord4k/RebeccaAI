@@ -90,6 +90,12 @@ public struct ConversationSummaryRecord: Codable, Equatable, Sendable {
     }
 }
 
+extension ConversationSummaryRecord {
+    public var contextSummary: ContextSummary {
+        ContextSummary(text: text, coveredTurnIDs: coveredTurnIDs, estimatedTokens: estimatedTokens)
+    }
+}
+
 public struct ConversationSessionRecord: Codable, Equatable, Sendable, Identifiable {
     public static let currentVersion = 1
 
@@ -103,6 +109,7 @@ public struct ConversationSessionRecord: Codable, Equatable, Sendable, Identifia
     public var summary: ConversationSummaryRecord?
     public var summarizedTurnCount: Int
     public var contextNotice: String?
+    public var targetLedger: ConversationTargetLedger?
 
     public init(id: UUID = UUID(), title: String = "Новый чат", createdAt: Date = Date(),
                 updatedAt: Date = Date(), revision: Int = 0,
@@ -118,6 +125,7 @@ public struct ConversationSessionRecord: Codable, Equatable, Sendable, Identifia
         self.summary = summary
         self.summarizedTurnCount = summarizedTurnCount
         self.contextNotice = contextNotice
+        self.targetLedger = nil
     }
 
     public var messageCount: Int {

@@ -1,13 +1,14 @@
 import Foundation
 
 public enum ConversationError: Error, LocalizedError, Sendable {
-    case invalidTurn, inputTooLong, historyLimit, requestBudget
+    case invalidTurn, inputTooLong, historyLimit, requestBudget, reserveConflict
     public var errorDescription: String? {
         switch self {
         case .invalidTurn: "Не удалось сохранить диалог."
         case .inputTooLong: "Сообщение должно содержать от 1 до 4000 символов."
-        case .historyLimit: "Ответ получен, но этот ход слишком велик для сохранения в истории."
+        case .historyLimit: "Этот ход слишком велик для локального архива."
         case .requestBudget: "Запрос не помещается в контекст модели. Сократите запрос или увеличьте контекст."
+        case .reserveConflict: "Резерв ответа и обязательный контекст не помещаются в выбранный contextLimit. Увеличьте контекст или уменьшите резерв."
         }
     }
 }
@@ -15,6 +16,9 @@ public enum ConversationError: Error, LocalizedError, Sendable {
 public struct ConversationHistory: Sendable {
     public private(set) var turns: [[OllamaMessage]] = []
     public init() {}
+
+    /// Explicit storage limit; it is not a model-window rule.
+    public static let maxStoredTurnCharacters = 500_000
 
     public static func validateUserText(_ text: String) throws {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 4000 else {
@@ -27,9 +31,8 @@ public struct ConversationHistory: Sendable {
               messages.last?.toolCalls?.isEmpty != false else { throw ConversationError.invalidTurn }
         if messages[0].hasAttachments == false { try Self.validateUserText(messages[0].content) }
         let size = Self.characters(messages)
-        guard size <= 16000 else { throw ConversationError.historyLimit }
+        guard size <= Self.maxStoredTurnCharacters else { throw ConversationError.historyLimit }
         turns.append(messages)
-        while turns.count > 12 || turns.reduce(0, { $0 + Self.characters($1) }) > 16000 { turns.removeFirst() }
     }
 
     public mutating func clear() { turns.removeAll() }
@@ -39,39 +42,23 @@ public struct ConversationHistory: Sendable {
     public mutating func replace(turns: [[OllamaMessage]]) { self.turns = turns }
 
     public func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int,
-                                conversationOnly: Bool = false, numPredict: Int = 512) throws -> [OllamaMessage] {
+                                conversationOnly: Bool = false, numPredict: Int = 512,
+                                summary: ContextSummary? = nil) throws -> [OllamaMessage] {
+        try requestPlan(system: system, current: current, tools: tools, contextTokens: contextTokens,
+                        conversationOnly: conversationOnly, numPredict: numPredict, summary: summary).messages
+    }
+
+    /// One builder for the whole prompt. The archive (`turns`) is read-only here;
+    /// only whole turns are selected and tool output may be bounded.
+    public func requestPlan(system: String, current: [OllamaMessage], tools: [ToolValue], contextTokens: Int,
+                            conversationOnly: Bool = false, numPredict: Int = 512,
+                            summary: ContextSummary? = nil) throws -> ContextPlan {
         guard current.first?.role == "user" else { throw ConversationError.invalidTurn }
         if current[0].hasAttachments == false { try Self.validateUserText(current[0].content) }
-        let reserve = max(0, min(numPredict, contextTokens))
-        let limit = contextTokens - reserve
-        guard limit > 0 else { throw ConversationError.requestBudget }
-        let systemMessage = OllamaMessage(role: "system", content: system)
-        var older = conversationOnly ? turns.compactMap(Self.conversationOnlyTurn) : turns
-        var active = current.map(Self.boundedToolMessage)
-        func combined() -> [OllamaMessage] { [systemMessage] + older.flatMap { $0 } + active }
-        func cost() throws -> Int {
-            try Self.estimateRequestTokens(messages: combined(), tools: tools)
-        }
-        while !older.isEmpty {
-            if try cost() <= limit { break }
-            older.removeFirst()
-        }
-        if try cost() > limit {
-            for index in active.indices where active[index].role == "tool" {
-                let message = active[index]
-                let original = message.content
-                var low = 0, high = original.count
-                while low < high {
-                    let mid = (low + high + 1) / 2
-                    active[index] = Self.replacingContent(message, String(original.prefix(mid)) + AgentLimits.truncatedSuffix)
-                    if try cost() <= limit { low = mid } else { high = mid - 1 }
-                }
-                active[index] = Self.replacingContent(message, String(original.prefix(low)) + AgentLimits.truncatedSuffix)
-                if try cost() <= limit { break }
-            }
-        }
-        guard try cost() <= limit else { throw ConversationError.requestBudget }
-        return combined()
+        return try ContextBuilder.build(
+            system: system, current: current, tools: tools, turns: turns, summary: summary,
+            contextTokens: contextTokens, outputReserve: numPredict, conversationOnly: conversationOnly
+        )
     }
 
     public static func estimateRequestTokens(messages: [OllamaMessage], tools: [ToolValue]) throws -> Int {
@@ -107,15 +94,10 @@ public struct ConversationHistory: Sendable {
             return sum + message.content.count + calls + attachmentCost
         }
     }
-    private static func boundedToolMessage(_ message: OllamaMessage) -> OllamaMessage {
-        guard message.role == "tool", message.content.count > AgentLimits.maxToolOutputCharacters else { return message }
-        return replacingContent(message, AgentLimits.boundToolOutput(message.content))
-    }
-
     /// Conversational requests must not receive tool output or tool-call
     /// arguments. A completed action turn still contributes its final answer,
     /// because the next chat request may refer to that result.
-    private static func conversationOnlyTurn(_ turn: [OllamaMessage]) -> [OllamaMessage]? {
+    public static func conversationOnlyMessages(_ turn: [OllamaMessage]) -> [OllamaMessage]? {
         guard let input = turn.first, input.role == "user" else { return nil }
         let technical = turn.contains { $0.role == "tool" || $0.toolCalls?.isEmpty == false }
         let action = RequestIntent.classify(input.content) == .action
@@ -124,10 +106,5 @@ public struct ConversationHistory: Sendable {
               final.toolCalls?.isEmpty != false,
               !final.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return [input.withoutThinking(), final.withoutThinking()]
-    }
-    private static func replacingContent(_ message: OllamaMessage, _ content: String) -> OllamaMessage {
-        OllamaMessage(role: message.role, content: content, toolCalls: message.toolCalls, toolName: message.toolName,
-                      toolCallID: message.toolCallID, images: message.images, hasAttachments: message.hasAttachments,
-                      attachmentTokenCost: message.attachmentTokenCost)
     }
 }

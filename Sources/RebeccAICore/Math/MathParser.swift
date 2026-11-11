@@ -9,7 +9,7 @@ public struct MathParserLimits: Sendable {
     public var maxExponent = 1000
     public var maxFactorial = 1000
     public var maxMatrixDimension = 10
-    public var maxResultLog10 = 2000.0
+    public var maxResultLog10 = 1000.0
     public var maxParserRecursion = 64
     public var maxVariables = 8
     public var maxEquations = 8
@@ -103,6 +103,15 @@ public enum MathParser {
     }
 
     private static func validateConstants(_ ast: MathAST, limits: MathParserLimits) throws {
+        let deferredSizeCheck: Bool
+        switch ast {
+        case .power, .function(.factorial, _): deferredSizeCheck = true
+        default: deferredSizeCheck = false
+        }
+        if !deferredSizeCheck, let log = ast.constantLog10,
+           log == .infinity || log > limits.maxResultLog10 {
+            throw MathError.numberTooLarge
+        }
         switch ast {
         case .number, .symbol, .constant:
             return
@@ -121,6 +130,9 @@ public enum MathParser {
                exponentValue.isFinite, baseLog * exponentValue > limits.maxResultLog10 {
                 throw MathError.numberTooLarge
             }
+            if let log = ast.constantLog10, log == .infinity || log > limits.maxResultLog10 {
+                throw MathError.numberTooLarge
+            }
             try validateConstants(base, limits: limits)
             try validateConstants(exponent, limits: limits)
         case .function(let function, let args):
@@ -128,6 +140,9 @@ public enum MathParser {
                 guard args.count == 1, let value = args[0].constantDouble,
                       value.isFinite, value >= 0, value.rounded() == value,
                       value <= Double(limits.maxFactorial) else { throw MathError.factorialLimit }
+                if let log = ast.constantLog10, log == .infinity || log > limits.maxResultLog10 {
+                    throw MathError.numberTooLarge
+                }
             }
             for arg in args { try validateConstants(arg, limits: limits) }
         case .matrix(let rows):

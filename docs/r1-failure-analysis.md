@@ -98,3 +98,19 @@ B проходит общий 95% и все категории: единстве
 | raw tool call | regex извлекал фрагменты, игнорировал хвост и дубликаты | строгий парсер + `JSONDecoder`, schema validation, общий Runner | valid/invalid/duplicate/trailing/multiple/prose/denied target |
 
 Новые тесты зафиксированы до повторного live/A/B. Старые 117/120 сохранены как история и не являются приёмкой после этих изменений.
+
+## Second follow-up review 2026-11-11
+
+| Дефект | Причина | Исправление | Регрессии |
+|---|---|---|---|
+| daily fast-path | при отсутствии `openingSubject` считался полным; `planned` не доказывает понимание | daily fast-path удалён; `daily_note` через общий typed loop; автооткрытие только для самой заметки и вне quoted-текста | simple/process/read/open-other/conditional/quoted daily |
+| final partial | финальный return всегда `.answered`, `remaining` пуст | единый classifier по подтверждённым эффектам и целям; `.partial/.failed/.needsClarification/.answered` | one-failure/no-effect/recovery/missing-step/timeout |
+| continuation state | ChatViewModel не сохранял partial task; тест создавал состояние вручную | `ToolTaskState` с operations/remaining; общий контракт для result/error; ChatViewModel pendingTask; app-owned operation identity | real partial → ChatViewModel → «Продолжай»; replay with new call id; cancel/newChat |
+
+`TaskOperation` отделяет логическую операцию (app UUID), попытки и confirmed completion; `tool_call.id` больше не даёт права повторить завершённое действие. Явная кратность учитывается, неоднозначный повтор требует уточнения.
+
+## Итог R1.12 (2026-11-11)
+
+- A 81/120, B 106/120 (88.3%); B p50 3.663 с, p95 18.267 с. Гейт 95% не выполнен.
+- B non-PASS: R1-10 ×3 (модель не вызывает локальный read), R1-13 ×3 (регистр «План»), R1-17 ×3 (append без newline), R1-35 ×2 (raw-call invalid, ответ не оценён), R1-39 ×3 (неверный target открытия).
+- Это остатки после исправлений, а не повод менять корпус/оценщик/порог. R1.07/R1.10 остаются открытыми.

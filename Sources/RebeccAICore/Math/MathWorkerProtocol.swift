@@ -1,7 +1,7 @@
 import Foundation
 
 public enum MathStatus: String, Codable, Equatable, Sendable {
-    case exact, approx, conditions, noSolution = "no-solution"
+    case exact, conditions, noSolution = "no-solution"
     case infiniteFamily = "infinite-family", unevaluated, error, timeout, cancelled
 }
 

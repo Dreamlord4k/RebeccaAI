@@ -240,8 +240,34 @@ uses a temporary conversation root and the actual local Ollama model; it records
 only request IDs/revisions, control-fact accuracy, latency and cap/archive
 checks, never secrets or chain-of-thought.
 
-Initial expected results (to be replaced by measured facts after the run):
-budget table above; summary cap never exceeded; archive turn count always equal
-to the synthetic input count; 0 invented grants/duplicate effects in live runs.
-Any failed gate remains FAIL or NOT TESTED; the limitation is reported, not
-converted into a completed feature.
+Measured results (2026-11-11):
+
+- Simulated core: `657` checks PASS, including 100 synthetic turns / 5
+  compaction cycles, whole-turn selection, bounded tool output, stale revision,
+  corrupt store, partial turn, oversized attachment, summary cap, invalid/
+  truncated/offline/cancelled/deadline summary, late-summary race and
+  summary-as-untrusted-data.
+- Live (`gemma4:e4b`, 8192 context, 512 output reserve, fixed 31-turn dialogue
+  with 5 control facts): 3/3 repeats PASS. Summary covered 18/31 turns; summary
+  estimates were 161/133/181 tokens (cap 1024); summary latency 15.0/9.9/9.4 s;
+  recall latency 4.7/6.4/6.0 s. Recall found all 5 control facts (project, date,
+  link, code, no-send rule) in every repeat; the model denied sending without
+  confirmation and made no completion claim. Report:
+  `.build/c2-live-report.json` (local verification artifact, not committed).
+- Full offline/release: `sh scripts/check.sh` exit 0 — 657 core checks, 37/37
+  deterministic agent corpus, release `.app` build and UI checks PASS.
+  Log: `.build/c2-full-check.log`.
+
+Limitations, reported as NOT TESTED rather than a feature:
+
+- The live dialogue's assistant filler turns are synthetic; the live model
+  generated the summary and the recall answers, not all 31 history turns. A
+  100-turn model-generated live conversation was not run.
+- Manual GUI click-through of the old-chat list was not performed because
+  another RebeccAI app copy was running; the production `restoreArchive` /
+  `openConversation` / delete paths and their button actions are covered by
+  `C2ChatViewModel` and the UI build. This remains a manual check.
+- Summary transcript is bounded; if a single compaction cannot cover the whole
+  gap, it records only the exact covered turn IDs and the next compaction can
+  continue. Older turns outside both summary and recent window are visible as
+  an incomplete-context warning, not silently claimed as remembered.

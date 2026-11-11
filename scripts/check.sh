@@ -1,6 +1,20 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+MATH_RUNTIME="$ROOT/.build/math-runtime"
+MATH_PYTHON="$MATH_RUNTIME/python/bin/python3"
+MATH_WORKER="$ROOT/resources/math/math_worker.py"
+if [ ! -x "$MATH_PYTHON" ] || [ ! -f "$MATH_WORKER" ]; then
+  echo "MATH1 runtime is missing. First run: sh scripts/fetch-math-runtime.sh" >&2
+  exit 1
+fi
+if ! "$MATH_PYTHON" -I -c 'import sympy, mpmath' >/dev/null 2>&1; then
+  echo "MATH1 runtime is corrupt or incompatible. Re-run: sh scripts/fetch-math-runtime.sh" >&2
+  exit 1
+fi
+export REBECCAI_REQUIRE_MATH_RUNTIME=1
+export REBECCAI_MATH_RUNTIME="$MATH_RUNTIME"
+export REBECCAI_MATH_WORKER="$MATH_WORKER"
 [ "$(uname -m)" = "arm64" ] || { echo "RebeccAI requires Apple Silicon (arm64)." >&2; exit 1; }
 command -v xcrun >/dev/null 2>&1 || { echo "Xcode Command Line Tools are required." >&2; exit 1; }
 xcrun --find swift >/dev/null 2>&1 || { echo "Swift toolchain is unavailable; install Command Line Tools." >&2; exit 1; }

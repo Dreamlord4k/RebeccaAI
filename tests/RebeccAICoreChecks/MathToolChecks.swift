@@ -204,6 +204,55 @@ func mathToolChecks() async -> [(String, Bool)] {
     } catch {
         results.append(("math tool accepts limit point alias", false))
     }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("transpose"), "matrixA": .string("[[1, 2, 3], [4, 5, 6]]"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        let matrix = fields?["matrix"].flatMap { value -> [[String]]? in
+            guard case let .array(rows) = value else { return nil }
+            return rows.compactMap { row in
+                guard case let .array(values) = row else { return nil }
+                return values.compactMap { item -> String? in
+                    if case let .string(text) = item { return text }; return nil
+                }
+            }
+        }
+        results.append(("math tool accepts matrixA for transpose",
+                        matrix == [["1", "4"], ["2", "5"], ["3", "6"]]))
+    } catch {
+        results.append(("math tool accepts matrixA for transpose", false))
+    }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("solve"), "expression": .string("x + y = 1"),
+            "variables": .array([.string("x")]),
+        ], source: .llm)
+        let fields = objectFields(value)
+        results.append(("math tool normalizes variables array before validation",
+                        fields?["status"] == .string("infinite-family")))
+    } catch {
+        results.append(("math tool normalizes variables array before validation", false))
+    }
+    do {
+        let secondRunner = ToolRunner(registry: registry, approver: MathApprover(counter: counter), audit: MathAudit())
+        async let first = runner.invoke(name: "math", arguments: [
+            "operation": .string("simplify"), "expression": .string("sin(x)^2 + cos(x)^2"),
+            "variables": .string("x"),
+        ], source: .llm)
+        async let second = secondRunner.invoke(name: "math", arguments: [
+            "operation": .string("evaluate"), "expression": .string("sqrt(2)"),
+        ], source: .llm)
+        let (one, two) = try await (first, second)
+        let statuses = [one, two].compactMap { value -> String? in
+            guard case let .object(fields) = value, case let .string(status)? = fields["status"] else { return nil }
+            return status
+        }
+        results.append(("math tool queues concurrent requests",
+                        statuses.count == 2 && statuses.allSatisfy { $0 == "exact" }))
+    } catch {
+        results.append(("math tool queues concurrent requests", false))
+    }
     results.append(("math routing metadata selects the tool",
                     ToolPlan.names(for: "посчитай интеграл x^2", registry: registry) == ["math"]))
     results.append(("math tool rejects out-of-range order", {

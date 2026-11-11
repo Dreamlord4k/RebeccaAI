@@ -245,9 +245,19 @@ struct MathLiveProbe {
             FileHandle.standardError.write(Data("\(route.id) \(passed ? "PASS" : "FAIL")\n".utf8))
         }
 
+        let profile: [String: Any] = [
+            "model": settings.name,
+            "contextTokens": settings.contextTokens,
+            "topK": settings.topK ?? -1,
+            "topP": settings.topP ?? -1,
+            "thinking": settings.thinkingMode.rawValue,
+            "temperature": settings.temperature,
+            "numPredictAction": settings.numPredictAction,
+        ]
         let report: [String: Any] = [
             "model": settings.name,
             "contextTokens": settings.contextTokens,
+            "profile": profile,
             "pass": checkpoints.count - failed.count,
             "total": checkpoints.count,
             "failed": failed,

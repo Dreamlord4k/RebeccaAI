@@ -78,6 +78,19 @@ public actor ConversationStore {
         return ConversationBundle(session: session, attachments: loaded, attachmentWarnings: warnings)
     }
 
+    /// Persist a confirmed target before the next model step. Keep the turn
+    /// revision unchanged so its in-flight finishTurn remains valid.
+    public func recordTarget(sessionID: UUID, turnID: UUID, tool: String,
+                             arguments: [String: ToolValue], result: ToolValue) throws -> ConversationTargetLedger {
+        var session = try readSession(sessionID)
+        guard session.turns.contains(where: { $0.id == turnID }) else { throw ConversationStoreError.notFound(turnID) }
+        var ledger = session.targetLedger ?? ConversationTargetLedger()
+        ledger.record(tool: tool, arguments: arguments, result: result, turnID: turnID)
+        session.targetLedger = ledger
+        try write(session)
+        return ledger
+    }
+
     @discardableResult
     public func beginTurn(sessionID: UUID, userText: String, attachments: [ChatAttachment],
                           expectedRevision: Int?, now: Date = Date()) throws -> ConversationSessionRecord {
@@ -136,6 +149,38 @@ public actor ConversationStore {
         try write(updated)
         try upsertIndex(entry: ConversationIndexEntry(session: updated))
         return updated
+    }
+
+    @discardableResult
+    public func updateSummary(sessionID: UUID, summary: ConversationSummaryRecord,
+                              summarizedTurnCount: Int, contextNotice: String?,
+                              expectedRevision: Int, now: Date = Date()) throws -> ConversationSessionRecord {
+        var session = try readSession(sessionID)
+        try checkRevision(session, expected: expectedRevision)
+        guard summarizedTurnCount >= 0, summarizedTurnCount <= session.turns.count else {
+            throw ConversationStoreError.io("некорректное покрытие сводки")
+        }
+        session.summary = summary
+        session.summarizedTurnCount = summarizedTurnCount
+        session.contextNotice = contextNotice
+        session.updatedAt = now
+        session.revision += 1
+        try write(session)
+        try upsertIndex(entry: ConversationIndexEntry(session: session))
+        return session
+    }
+
+    @discardableResult
+    public func updateContextNotice(sessionID: UUID, notice: String?, expectedRevision: Int,
+                                    now: Date = Date()) throws -> ConversationSessionRecord {
+        var session = try readSession(sessionID)
+        try checkRevision(session, expected: expectedRevision)
+        session.contextNotice = notice
+        session.updatedAt = now
+        session.revision += 1
+        try write(session)
+        try upsertIndex(entry: ConversationIndexEntry(session: session))
+        return session
     }
 
     public func delete(_ id: UUID) throws {

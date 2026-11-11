@@ -241,13 +241,28 @@ public struct ToolLoop: Sendable {
         return name + ":" + String(decoding: data, as: UTF8.self)
     }
 
-    private static func explicitOccurrences(_ text: String) -> Int {
+    private static func explicitOccurrences(_ text: String, tool: String, target: String) -> Int {
+        // A multiplier belongs to its action clause, not to every effect in
+        // the request ("append once and read twice" must not append twice).
         let masked = ToolAuthorization.maskQuotes(text).lowercased()
-        if let range = masked.range(of: #"(\d+)\s*(?:раз|раза)"#, options: .regularExpression) {
-            let digits = masked[range].prefix(while: \.isNumber)
+        let ranges = CommandVerb.actionRanges(in: masked)
+        let ns = masked as NSString
+        let clauses = ranges.enumerated().map { index, range in
+            ns.substring(with: NSRange(location: range.location,
+                length: (index + 1 < ranges.count ? ranges[index + 1].location : ns.length) - range.location))
+        }
+        let candidates = clauses.filter { clause in
+            if tool == "write_text" || tool == "write_txt" { return CommandVerb.containsWriting(clause) }
+            if tool == "create_directory" { return CommandVerb.containsWriting(clause) && clause.contains("папк") }
+            return false
+        }
+        guard let clause = candidates.first(where: { $0.contains(target.lowercased()) })
+            ?? (candidates.count == 1 ? candidates.first : nil) else { return 1 }
+        if let range = clause.range(of: #"(\d+)\s*(?:раз|раза)"#, options: .regularExpression) {
+            let digits = clause[range].prefix(while: \.isNumber)
             if let value = Int(digits), value > 0 { return value }
         }
-        for (word, value) in [("дважды", 2), ("трижды", 3), ("четырежды", 4)] where masked.contains(word) {
+        for (word, value) in [("дважды", 2), ("трижды", 3), ("четырежды", 4)] where clause.contains(word) {
             return value
         }
         return 1
@@ -285,7 +300,8 @@ public struct ToolLoop: Sendable {
 
     private static func remainingTargets(_ authority: UserToolAuthority, completed: [String]) -> [String] {
         func done(_ prefix: String, _ target: String) -> Bool {
-            completed.contains { $0 == "\(prefix) — \(target)" }
+            let count = completed.filter { $0 == "\(prefix) — \(target)" }.count
+            return count >= explicitOccurrences(authority.fullText, tool: prefix, target: target)
         }
         var remaining: [String] = []
         for directory in authority.directoryPaths.sorted() where authority.allows(.directoryWrite) {
@@ -439,8 +455,10 @@ public struct ToolLoop: Sendable {
         return nil
     }
 
-    public func run(text: String, history: ConversationHistory, settings: ModelSettings,
-                    context: ToolContext, speechStyle: String? = nil, identity: String? = nil, userName: String? = nil,
+    public func run(text: String, history: ConversationHistory, summary: ContextSummary? = nil,
+                    settings: ModelSettings,
+                    context: ToolContext, targetLedger: ConversationTargetLedger = .init(),
+                    speechStyle: String? = nil, identity: String? = nil, userName: String? = nil,
                     intent: RequestIntent? = nil, task: ToolTaskState? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
                     attachments: [ChatAttachment] = [],
@@ -448,10 +466,21 @@ public struct ToolLoop: Sendable {
                     onThinking: (@Sendable (ThinkingDecision) async -> Void)? = nil,
                     onDelta: (@Sendable (String) async -> Void)? = nil,
                     onEstimate: (@Sendable (Int) async -> Void)? = nil,
+                    onContextPlan: (@Sendable (ContextEstimate) async -> Void)? = nil,
                     onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil,
                     onProgress: (@Sendable () async -> Void)? = nil,
                     onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
+        func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue],
+                             contextTokens: Int, conversationOnly: Bool = false,
+                             numPredict: Int = 512) async throws -> [OllamaMessage] {
+            let plan = try history.requestPlan(system: system, current: current, tools: tools,
+                                               contextTokens: contextTokens,
+                                               conversationOnly: conversationOnly,
+                                               numPredict: numPredict, summary: summary)
+            await onContextPlan?(plan.estimate)
+            return plan.messages
+        }
         let userMessage = try AttachmentComposer.userMessage(text: text, attachments: attachments)
         let replyContext = UserRequestContext(text: text)
         let modelToolNames = Set(registry.tools.values.filter { $0.definition.modelVisible }.map(\.definition.name))
@@ -501,6 +530,20 @@ public struct ToolLoop: Sendable {
                 requestContext = context.authorizingUserRequest(text, task: effectiveTask, reply: replyContext)
             }
         } else if selectedPath == nil {
+            switch targetLedger.resolve(text) {
+            case .path(let path):
+                requestContext = context.authorizingUserRequest(text, selection: intent, referencedFile: path)
+            case .ambiguous(let paths):
+                let answer = "Какой файл имеется в виду? Укажи полный путь: " + paths.joined(separator: "; ")
+                let authority = UserToolAuthority(text: text, selection: intent)
+                let pending = ToolTaskState(originalText: text, effects: authority.request.effects,
+                                            remaining: ["Уточнить файл"], pending: .path(.file))
+                return ToolLoopResult(reply: answer, turn: [userMessage, OllamaMessage(role: "assistant", content: answer)],
+                                      pending: pending, remaining: pending.remaining, status: .needsClarification)
+            case .none: break
+            }
+        }
+        if requestContext.userAuthority?.referencedFile == nil, selectedPath == nil, effectiveTask == nil {
             let lower = text.lowercased()
             let referenceToFile = ["её", "ее", "его", "это", "этот файл", "эту заметку"].contains { lower.contains($0) }
             if CommandVerb.containsOpening(text), referenceToFile,
@@ -558,6 +601,10 @@ public struct ToolLoop: Sendable {
             // tool in the registry. The full set is for a normal action turn.
             planned = ToolSelector.taskNames(registry: registry, context: context,
                                              effects: effectiveTask.effects.union(authority.inheritedEffects))
+            if planned.isEmpty && !effectiveTask.remaining.isEmpty {
+                planned = ToolSelector.names(mode: selectionMode, registry: registry, context: context,
+                                             route: .action, text: selectionText, legacyPlan: legacyPlan)
+            }
         } else if hasReference {
             planned = ToolSelector.taskNames(registry: registry, context: context,
                                              effects: authority.request.effects.union(authority.inheritedEffects))
@@ -588,6 +635,20 @@ public struct ToolLoop: Sendable {
         profileSettings.think = thinking.enabled
         if let onThinking { await onThinking(thinking) }
         if route == .unclear && CommandVerb.containsAmbiguousAction(text) { throw IntentChoiceRequired() }
+        if (route == .question || route == .unclear), authority.request.desiredState, attachments.isEmpty,
+           CommandVerb.actionRanges(in: ToolAuthorization.maskQuotes(text)).isEmpty,
+           let action = localSystemAction(text),
+           registry.tools[action.0]?.definition.modelVisible == true,
+           registry.tools[action.0]?.definition.risk == .read {
+            let value = try await runner.invoke(name: action.0, arguments: action.1, source: .llm, context: context)
+            let answer = formatLocalSystem(name: action.0, value: value)
+            let call = OllamaToolCall(function: .init(name: action.0, arguments: action.1))
+            let encoded = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+            return ToolLoopResult(reply: answer, turn: [userMessage,
+                OllamaMessage(role: "assistant", content: "", toolCalls: [call]),
+                OllamaMessage(role: "tool", content: encoded, toolName: action.0, toolCallID: call.id),
+                OllamaMessage(role: "assistant", content: answer)])
+        }
         if chatRoute {
             let current = [userMessage]
             let personaForRequest = personaEnabled && attachments.isEmpty
@@ -601,7 +662,7 @@ public struct ToolLoop: Sendable {
                                                  guidance: personaForRequest ? conversationGuidance : nil,
                                                  examples: examples, exampleOffset: offset)
             system += Self.attachmentNotice(attachments)
-            let messages = try history.requestMessages(system: system, current: current, tools: [],
+            let messages = try await requestMessages(system: system, current: current, tools: [],
                                                        contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                        numPredict: profileSettings.numPredict)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: []) { await onEstimate?(estimate) }
@@ -621,7 +682,7 @@ public struct ToolLoop: Sendable {
                 recoveryUsed = true
                 let retryBudget = min(budget.maxCompletionTokens, max(4096, profileSettings.numPredict))
                 let retrySystem = system + Self.finalAnswerDirective
-                let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
+                let retryMessages = try await requestMessages(system: retrySystem, current: current, tools: [],
                                                                 contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                                 numPredict: retryBudget)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
@@ -639,7 +700,7 @@ public struct ToolLoop: Sendable {
                 try Task.checkCancellation()
                 recoveryUsed = true
                 let retrySystem = system + "\nПредыдущий вариант слишком похож на образец. Сформулируй новый ответ своими словами."
-                let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
+                let retryMessages = try await requestMessages(system: retrySystem, current: current, tools: [],
                                                                 contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                                 numPredict: profileSettings.numPredict)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) { await onEstimate?(estimate) }
@@ -920,7 +981,9 @@ public struct ToolLoop: Sendable {
                !FileManager.default.fileExists(atPath: target) {
                 extra += "\nThe target file does not exist yet. Create it with write_text without a version; do not ask to read a missing file first."
             }
-            if route == .question && (allowed.contains("system_stats") || allowed.contains("top_processes")) {
+            if (route == .question || (route == .unclear && authority.request.desiredState))
+                && RequestIntent.requiresLocalRead(text)
+                && (allowed.contains("system_stats") || allowed.contains("top_processes")) {
                 extra += "\nThis question is about the local Mac, not a remote device. Use the available local read function and do not ask which device or system; in this context «память» means RAM, not saved memory."
             }
             if let forcedLookupName {
@@ -944,7 +1007,7 @@ public struct ToolLoop: Sendable {
                                                            requiresAction: route != .unclear) + extra
             let messages: [OllamaMessage]
             do {
-                messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                messages = try await requestMessages(system: system, current: turn, tools: schemas,
                                                        contextTokens: profileSettings.contextTokens,
                                                        numPredict: profileSettings.numPredict)
             } catch ConversationError.requestBudget {
@@ -952,7 +1015,7 @@ public struct ToolLoop: Sendable {
                 // descriptions when the full schemas alone do not fit.
                 schemas = selectedRegistry.ollamaSchemas(compact: true)
                 do {
-                    messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                    messages = try await requestMessages(system: system, current: turn, tools: schemas,
                                                            contextTokens: profileSettings.contextTokens,
                                                            numPredict: profileSettings.numPredict)
                 } catch ConversationError.requestBudget {
@@ -966,7 +1029,7 @@ public struct ToolLoop: Sendable {
                         obsidian: usesVault ? context.obsidian : nil,
                         availableTools: allowed,
                         requiresAction: route != .unclear) + extra
-                    messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                    messages = try await requestMessages(system: system, current: turn, tools: schemas,
                                                            contextTokens: profileSettings.contextTokens,
                                                            numPredict: profileSettings.numPredict)
                 }
@@ -987,7 +1050,7 @@ public struct ToolLoop: Sendable {
                 try Task.checkCancellation()
                 let retryBudget = min(budget.maxCompletionTokens, max(4096, profileSettings.numPredict))
                 let retrySystem = system + Self.actionFinalAnswerDirective
-                let retryMessages = try history.requestMessages(system: retrySystem, current: turn, tools: [],
+                let retryMessages = try await requestMessages(system: retrySystem, current: turn, tools: [],
                                                                 contextTokens: profileSettings.contextTokens,
                                                                 numPredict: retryBudget)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
@@ -1012,10 +1075,9 @@ public struct ToolLoop: Sendable {
                         ? ""
                         : "Уже выполнено: " + completed.joined(separator: "; ") + ". "
                     let answer = prefix + "Модель вернула вызов инструмента в текстовом виде; он не исполнен. Повтори вызов через tool_calls или ответь без действия."
-                    let remaining = Self.remainingTargets(authority, completed: completed)
-                    let status = Self.outcomeStatus(route: route, completed: completed,
-                                                    remaining: remaining,
-                                                    unresolved: unresolved, diagnostics: diagnostics)
+                    var remaining = Self.remainingTargets(authority, completed: completed)
+                    remaining.append("Некорректный вызов инструмента — действие не выполнено")
+                    let status: ToolTaskStatus = completed.isEmpty ? .failed : .partial
                     let pending = (status == .partial || !remaining.isEmpty)
                         ? Self.continuationTask(text: text, effectiveTask: effectiveTask, authority: authority,
                                                 completed: completed, remaining: remaining, operations: operations)
@@ -1161,7 +1223,7 @@ public struct ToolLoop: Sendable {
                 let signature = Self.operationSignature(call.function.name, call.function.arguments)
                 var operationIndex: Int?
                 if isEffect {
-                    let requested = Self.explicitOccurrences(authority.fullText)
+                    let requested = Self.explicitOccurrences(authority.fullText, tool: call.function.name, target: target)
                     let confirmed = operations.filter { $0.signature == signature && $0.state == .confirmed }.count
                     if confirmed >= requested {
                         let message = "Это действие уже выполнено; повтор заблокирован. Если нужно повторить его ещё раз, уточните."

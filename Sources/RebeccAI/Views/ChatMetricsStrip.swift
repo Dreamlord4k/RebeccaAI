@@ -16,6 +16,20 @@ struct ChatMetricsStrip: View {
                 Text("КОНТЕКСТ").font(label)
                 Text(chat.estimatedContext.map { "≈\($0) / \(requested)" } ?? "≈ — / \(requested)")
                     .font(value).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                if let plan = chat.contextEstimate {
+                    Text("system \(plan.systemTokens) · tools \(plan.toolsTokens)")
+                        .font(value).fixedSize(horizontal: false, vertical: true)
+                    Text("current \(plan.currentTokens) · recent \(plan.recentTokens)")
+                        .font(value).fixedSize(horizontal: false, vertical: true)
+                    if plan.summaryUsed {
+                        Text("summary \(plan.summaryTokens)").font(value)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if plan.omittedTurns > 0 {
+                        Text("сокращено ходов: \(plan.omittedTurns)").font(value)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 GeometryReader { geometry in
                     ZStack(alignment: .bottom) {
                         Rectangle().fill(theme.telemetry.opacity(0.15))

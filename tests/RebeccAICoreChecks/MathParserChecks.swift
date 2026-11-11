@@ -88,7 +88,7 @@ func mathParserChecks() async -> [(String, Bool)] {
                 else { results.append(("hostile \(item.id) rejects as \(item.expectedError ?? "?")", false)) }
             }
         }
-        results.append(("15 hostile cases handled", hostile.count == 15 && rejected == hostile.count))
+        results.append(("19 hostile cases handled", hostile.count == 19 && rejected == hostile.count))
     } catch {
         results.append(("math fixtures load", false))
     }
