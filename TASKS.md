@@ -1151,8 +1151,8 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   **Итог:** daily fast-path удалён; добавлен единый classifier исходов; partial/error
   передают `ToolTaskState` с app-owned `TaskOperation`; ChatViewModel продолжает
   «Продолжай» только по этому состоянию. Core 655, R1Policy, UI и deterministic 37/37
-  PASS. Итоговый A/B: A 81/120, B 106/120 (88.3%), p50 B 3.663 с, p95 18.267 с;
-  гейт 95% не выполнен, приёмка R1.07/R1.10 не закрыта. Остатки: R1-10/13/17/35/39. Live 35/37 (case 22/23 known); вторичные qwen3.5/qwen3 — 32/40 каждая. `sh scripts/check.sh` — PASS (655 core, deterministic 37/37, release/UI).
+  PASS. Итоговый A/B: A 81/120, B 107/120 (89.2%), p50 B 3.115 с, p95 12.899 с;
+  гейт 95% не выполнен, приёмка R1.07/R1.10 не закрыта. Остатки: R1-13/16/17/35/39. Live 35/37 (только известные case 22/23); вторичные qwen3.5/qwen3 — 32/40 на предыдущем срезе. `sh scripts/check.sh` — PASS (655 core, deterministic 37/37, release/UI).
 
 - [x] **R1.12 — Межходовая цель файла.** Core ledger хранит только подтверждённые
   Runner цели по роли; указательная ссылка разрешается в текущем чате, при двух

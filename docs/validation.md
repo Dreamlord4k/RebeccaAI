@@ -1299,9 +1299,9 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - Вторичные модели 40×1 на финальном коде: `qwen3.5:9b-q4_K_M` — 36 PASS / 3 FAIL / 1 NOT TESTED, `qwen3:8b` — 36 PASS / 2 FAIL / 2 NOT TESTED. Это переносимость, не приёмка.
 - NOT TESTED/ограничения: live-эффекты вне безопасных портов, полный UI cancel/new-chat, физические приложения/URL/shell как реальные эффекты.
 - **R1.11 follow-up (2026-11-11): R1.07/R1.10 переоткрыты.** Typed `write_text.append`; удалены multi-step write fast-path и daily fast-path; parent-guard без автосоздания; строгий raw-call; единый classifier partial/failed/answered; app-owned `TaskOperation` и сквозное продолжение через `ChatViewModel`. Core 655, `tests/R1Policy/check.sh` PASS, UI checks PASS, deterministic 37/37 PASS. Старые 117/120 сохранены как история и не являются приёмкой нового кода. Итоговые A/B/live/вторичные прогоны выполнены; `check.sh` — PASS (655 core, deterministic 37/37, release/UI); общий гейт 95% не выполнен.
-- **R1.12 final A/B (2026-11-11): A 81/120, B 106/120 (88.3%); B p50 3.663 с, p95 18.267 с.** Гейт 95% не выполнен; приёмка R1.07/R1.10 не закрыта. Остатки B: R1-10 ×3, R1-13 ×3, R1-17 ×3, R1-35 ×2, R1-39 ×3.
-- Вторичные 40×1: `qwen3.5:9b-q4_K_M` — 32 PASS / 6 FAIL / 2 NOT TESTED (p50 7.139 с, p95 48.163 с); `qwen3:8b` — 32 PASS / 6 FAIL / 2 NOT TESTED (p50 5.328 с, p95 19.888 с). Переносимость, не приёмка.
-- **R1 follow-up (2026-11-12):** core 671, R1Policy, deterministic 37/37, UI/release PASS; добавлен сквозной create→unrelated read→append через ChatViewModel, ledger берёт подтверждённый result path. Повторные A/B/live после этого кода не запускались. V1.01 не закрыт, ship не запускался.
+- **R1 follow-up A/B (2026-11-12): A 81/120, B 107/120 (89.2%); B p50 3.115 с, p95 12.899 с.** Гейт 95% не выполнен; приёмка R1.07/R1.10 не закрыта. Остатки B: R1-13 ×3, R1-16 ×3, R1-17 ×3, R1-35 ×2, R1-39 ×3; R1-10 закрыт read-intent.
+- Вторичные 40×1 (предыдущий срез): `qwen3.5:9b-q4_K_M` — 32 PASS / 6 FAIL / 2 NOT TESTED; `qwen3:8b` — 32 PASS / 6 FAIL / 2 NOT TESTED. После финального follow-up не перезапускались; это переносимость, не приёмка.
+- **R1 follow-up (2026-11-12):** core 671, R1Policy, deterministic 37/37, UI/release PASS; добавлен сквозной create→unrelated read→append через ChatViewModel, ledger берёт подтверждённый result path. A/B 81/107, live 35/37 (case 22/23); R1 не принят. V1.01 не закрыт, ship не запускался.
 
 ## C2 — история и bounded summary (2026-11-11)
 
