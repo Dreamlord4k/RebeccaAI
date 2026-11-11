@@ -2,7 +2,9 @@
 
 Статус: MATH1.04 реализован: `Tools/math/math.swift` зарегистрирован через
 `rebeccai-tool: MathTool`, риск `read`, есть группа `math` в R1 selector.
-MATH1.05 (live 30/Gallery/offline launch) ещё не принят.
+MATH1.05: live 30/30 PASS, release package и isolated launch проверены;
+полный визуальный снимок окна Gallery ограничен разрешением macOS, формулы
+проверены отдельным SwiftMath render.
 
 ## Tool contract
 
@@ -45,6 +47,22 @@ GeneratedToolRegistry после регистрации содержит 28 tool
 Release app после регистрации будет пересобран отдельно; сам app пока не
 запускался (UI/Gallery — MATH1.05).
 
+## Live и packaging results
+
+- 2026-11-11, `gemma4:e4b`, 30/30 PASS через настоящий `ToolLoop`/`ToolRunner`;
+  отчёт `.build/math-live-30/report.json`, checkpoint после каждого ответа.
+  Модель `gemma4:e4b`; FAIL IDs: нет. Корпус и expected не менялись после
+  прогонов; для прохождения использовались только нормализация аргументов
+  (обёртки/алиасы), вывод переменных и математические action-глаголы.
+- Release `.app` после регистрации: 168 MB, `GeneratedToolRegistry` — 28 tools,
+  `MathTool` присутствует; bundled Python импортирует SymPy/mpmath и worker
+  возвращает `sqrt(2)`/`1.414...` offline.
+- Gallery: `MathGalleryView` окно открыто (828×728) в isolated copy; SwiftMath
+  отдельно отрендерил предел, матрицу и интеграл (PNG `.build/formula-*.png`).
+  Полный screenshot окна не удался из-за отсутствия screen-recording permission;
+  это manual/NOT TESTED, а не доказанный визуальный PASS.
+- Обычный `.app` запущен в isolated copy с временным storage без Ollama-запроса.
+
 ## Live-routing corpus
 
 `tests/fixtures/math-routing.jsonl` — 30 русских запросов, по одному на каждую
@@ -64,10 +82,10 @@ MATH1.05 должен прогнать его через live routing и про�
 | Автоматическая регистрация | 28 builtins + `MathFixtureChecks` | `GeneratedToolRegistry` | PASS |
 | U9 обычное копирование/без LaTeX-кнопки | `tests/ChatCopy/check.sh` | `ChatCopy` | PASS |
 | 30 routing phrases fixed before model | `MathFixtureChecks` | `math-routing.jsonl` | PASS |
-| 30 live routing | live model + real Runner | `math-routing.jsonl` | BLOCKED R1/U9 |
-| Gallery русский текст/матрицы/пределы | app Gallery | — | BLOCKED U9 |
-| release `.app` + bundled runtime | isolated worktree build, worker request | `build-app.sh`, `.app` | PASS (2026-11-10) |
-| app launch / offline UI | запуск `.app` | — | NOT TESTED (MATH1.05) |
+| 30 live routing | live `gemma4:e4b` + real Runner | `.build/math-live-30/report.json` | PASS 30/30 (2026-11-11) |
+| Gallery русский текст/матрицы/пределы | Gallery window + SwiftMath render | `MathGalleryView`, `.build/formula-*.png` | PARTIAL: window/formulas PASS, full screenshot NOT TESTED |
+| release `.app` + bundled runtime | isolated build, worker request | `build-app.sh`, `.app` | PASS (168 MB, 28 tools) |
+| app launch / offline UI | isolated normal launch, temp storage | `.build/math-offline.log` | PASS (no model request) |
 
 ## Risks
 
