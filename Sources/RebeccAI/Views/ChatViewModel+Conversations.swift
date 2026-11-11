@@ -12,6 +12,18 @@ extension ChatViewModel {
         guard let store = conversationStore, !didRestoreArchive else { return }
         didRestoreArchive = true
         do {
+            let retention = services.settings?.historyRetention ?? .forever
+            if retention != .forever {
+                do {
+                    let cleanup = try await store.cleanup(history: retention,
+                                                          excluding: [sessionID], now: Date())
+                    if cleanup.deletedCount > 0 {
+                        NSLog("C2 retention: deleted \(cleanup.deletedCount) old chats, freed \(cleanup.freedBytes) bytes")
+                    }
+                } catch {
+                    conversationError = "Автоочистка старых чатов не выполнена: \(error.localizedDescription)"
+                }
+            }
             let entries = try await store.list()
             conversations = entries
             guard !busy, history.turns.isEmpty, lines.isEmpty, let newest = entries.first else { return }
@@ -128,7 +140,8 @@ extension ChatViewModel {
             // attachment and per-message override is cleared atomically.
             newChat()
             sessionID = id
-            conversationRevision = bundle.session.revision
+            let marked = try? await store.markOpened(id)
+            conversationRevision = marked?.revision ?? bundle.session.revision
             currentTurnID = nil
             currentSummary = bundle.session.summary?.contextSummary
             targetLedger = bundle.session.targetLedger ?? ConversationTargetLedger()
@@ -177,6 +190,23 @@ extension ChatViewModel {
             message = "Чат удалён."
         } catch {
             conversationError = "Не удалось удалить чат: \(error.localizedDescription)"
+        }
+    }
+
+    func retentionPreview(_ history: RetentionPeriod) async -> RetentionCleanupPreview? {
+        guard let store = conversationStore else { return nil }
+        return try? await store.cleanupPreview(history: history, excluding: [sessionID], now: Date())
+    }
+
+    func cleanupOldConversations(_ history: RetentionPeriod) async -> RetentionCleanupResult? {
+        guard let store = conversationStore else { return nil }
+        do {
+            let result = try await store.cleanup(history: history, excluding: [sessionID], now: Date())
+            await refreshConversationList()
+            return result
+        } catch {
+            conversationError = "Не удалось очистить старые чаты: \(error.localizedDescription)"
+            return nil
         }
     }
 }

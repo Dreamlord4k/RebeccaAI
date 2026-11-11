@@ -1010,7 +1010,7 @@ public struct ToolLoop: Sendable {
                 messages = try await requestMessages(system: system, current: turn, tools: schemas,
                                                        contextTokens: profileSettings.contextTokens,
                                                        numPredict: profileSettings.numPredict)
-            } catch ConversationError.requestBudget {
+            } catch ConversationError.requestBudget, ConversationError.recentReserve {
                 // Keep every tool and parameter, but drop long field
                 // descriptions when the full schemas alone do not fit.
                 schemas = selectedRegistry.ollamaSchemas(compact: true)
@@ -1018,7 +1018,7 @@ public struct ToolLoop: Sendable {
                     messages = try await requestMessages(system: system, current: turn, tools: schemas,
                                                            contextTokens: profileSettings.contextTokens,
                                                            numPredict: profileSettings.numPredict)
-                } catch ConversationError.requestBudget {
+                } catch ConversationError.requestBudget, ConversationError.recentReserve {
                     // The full prose rules plus schemas still do not fit. Keep
                     // the persona and safety contract, but rely on the schemas
                     // for per-tool instructions.

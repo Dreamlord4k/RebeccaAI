@@ -12,6 +12,7 @@ struct SettingsViewModelChecks {
         let file = root.appendingPathComponent("settings.json")
         var settings = Settings()
         settings.model.chatTemperature = 0.55
+        settings.historyRetention = .ninetyDays
         settings.userNames = ["Сэм", "Солнышко"]
         settings.siteAliases = [SiteAlias(name: "a=b", url: "https://example.com")]
         try JSONEncoder().encode(settings).write(to: file)
@@ -25,6 +26,7 @@ struct SettingsViewModelChecks {
             try await Task.sleep(nanoseconds: 1_000_000)
         }
         precondition(applied.count == 1 && applied[0].model.chatTemperature == 0.55)
+        precondition(model.historyRetention == .ninetyDays)
         precondition(model.aliasEntries.contains { $0.name == "a=b" })
         let migrated = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
         precondition(migrated.userNames == nil && !model.addressMigrationPending)
@@ -95,6 +97,30 @@ struct SettingsViewModelChecks {
         hotkeySaved = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: hotkeyFile))
         precondition(!hotkeySaved.hotkeys.enabled && hotkeySaved.hotkeys.clipboard.isEmpty)
         print("PASS: hotkey save canonicalizes and rejects invalid/conflicting combinations")
+
+        // C2.07 retention: save forever as nil, and preview/confirm through the UI model.
+        model.historyRetention = .sevenDays
+        await model.save()
+        let sevenDays = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
+        precondition(sevenDays.historyRetention == .sevenDays)
+        model.historyRetention = .forever
+        await model.save()
+        let forever = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
+        precondition(forever.historyRetention == nil)
+        model.historyRetention = .sevenDays
+        model.retentionPreviewHandler = { _ in
+            RetentionCleanupPreview(count: 2, bytes: 1024, sessionIDs: [])
+        }
+        model.retentionCleanupHandler = { _ in
+            RetentionCleanupResult(deletedSessionIDs: [UUID(), UUID()],
+                                   skippedCorruptSessionIDs: [], failedSessionIDs: [],
+                                   freedBytes: 1024, remainingSessionCount: 1)
+        }
+        await model.requestRetentionCleanup()
+        precondition(model.retentionConfirmation && model.retentionPreview?.count == 2)
+        await model.confirmRetentionCleanup()
+        precondition(model.retentionMessage.contains("Удалено чатов: 2"))
+        print("PASS: retention setting and cleanup preview/confirmation")
         print("PASS: settings apply after load and aliases with equals survive editing")
     }
 }

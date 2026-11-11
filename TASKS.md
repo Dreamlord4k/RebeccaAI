@@ -1326,6 +1326,14 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   5 compaction PASS. Ручной GUI-клик по старому чату NOT TESTED: запущена другая
   копия приложения; automated restart/open/delete PASS.
 
+- [x] **C2.07 — Retention истории и residual-фиксы.** Opt-in `RetentionPeriod`
+  (forever default, 365/90/30/7 дней), optional `historyRetention` без миграции,
+  UI «Система», `lastOpenedAt`/`markOpened`, cleanup при старте и по кнопке с preview.
+  **Готово:** границы 6/7/8, 29/30/31, 89/90/91, 364/365/366; lastOpenedAt,
+  current/excluded/pinned/corrupt, external original, idempotency; recent reserve,
+  archive tool bounding, orphan blobs. **Итог:** core 696 PASS, Settings/C2ChatViewModel
+  PASS, `check.sh` PASS (37/37, release/UI); ручной GUI C2.06-C не закрыт.
+
 ## A1 — голосовой ввод, удержание и фиксация
 
 - [ ] **A1.01 — ASR spike и контракт.** `docs/voice-input.md`, русский корпус 20 клипов,

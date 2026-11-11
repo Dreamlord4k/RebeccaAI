@@ -16,12 +16,19 @@ final class SettingsViewModel: ObservableObject {
     /// Set by the app layer; returns a user-facing reason when Carbon cannot
     /// register the combination. Validation must not change the active hotkey.
     var validateHotkey: ((HotkeySettings) -> String?)?
+    var onFinishedLoading: (() -> Void)?
+    var retentionPreviewHandler: ((RetentionPeriod) async -> RetentionCleanupPreview?)?
+    var retentionCleanupHandler: ((RetentionPeriod) async -> RetentionCleanupResult?)?
     @Published var draft = Settings()
     @Published var aliasEntries: [AliasEntry] = []
     @Published var chatTemperature = "0.7"
     @Published var actionTemperature = "0.1"
     @Published var conversationPersonaEnabled = true
     @Published var browserHistoryEnabled = false
+    @Published var historyRetention: RetentionPeriod = .forever
+    @Published var retentionPreview: RetentionCleanupPreview?
+    @Published var retentionConfirmation = false
+    @Published var retentionMessage = ""
     @Published var contextTokens = "8192"
     @Published var idleSeconds = "300"
     @Published var requestTimeoutSeconds = "120"
@@ -48,6 +55,7 @@ final class SettingsViewModel: ObservableObject {
     private let memory: MemoryService
     private var saved = Settings()
     private var started = false
+    private var didNotifyFinishedLoading = false
     private let autoLoad: Bool
 
     init(storeFile: URL? = nil, autoLoad: Bool = true) {
@@ -69,7 +77,13 @@ final class SettingsViewModel: ObservableObject {
 
     func load() async {
         busy = true
-        defer { busy = false }
+        defer {
+            busy = false
+            if !didNotifyFinishedLoading {
+                didNotifyFinishedLoading = true
+                onFinishedLoading?()
+            }
+        }
         do {
             switch try await store.load() {
             case .ready(let settings):
@@ -121,6 +135,10 @@ final class SettingsViewModel: ObservableObject {
         actionTemperature = String(saved.model.actionTemperature)
         conversationPersonaEnabled = saved.conversationPersonaEnabled ?? true
         browserHistoryEnabled = saved.browserHistoryEnabled ?? false
+        historyRetention = saved.historyRetention ?? .forever
+        retentionPreview = nil
+        retentionConfirmation = false
+        retentionMessage = ""
         contextTokens = String(saved.model.contextTokens)
         idleSeconds = String(saved.model.idleSeconds)
         requestTimeoutSeconds = String(saved.model.requestTimeoutSeconds)
@@ -135,6 +153,51 @@ final class SettingsViewModel: ObservableObject {
         userNames = (saved.userNames ?? []).joined(separator: "\n")
         aliasEntries = saved.effectiveSiteAliases.map { AliasEntry(name: $0.name, url: $0.url) }
         errors = []
+    }
+
+    func requestRetentionCleanup() async {
+        retentionMessage = ""
+        guard historyRetention != .forever else {
+            retentionMessage = "При «Всегда» автоочистка не выполняется."
+            return
+        }
+        guard let handler = retentionPreviewHandler else {
+            retentionMessage = "Хранилище чатов недоступно."
+            return
+        }
+        guard let preview = await handler(historyRetention) else {
+            retentionMessage = "Не удалось проверить старые чаты."
+            return
+        }
+        retentionPreview = preview
+        guard preview.count > 0 else {
+            retentionMessage = "Нет чатов старше выбранного срока."
+            return
+        }
+        retentionConfirmation = true
+    }
+
+    func confirmRetentionCleanup() async {
+        retentionConfirmation = false
+        guard let handler = retentionCleanupHandler else {
+            retentionMessage = "Хранилище чатов недоступно."
+            return
+        }
+        let policy = historyRetention
+        guard let result = await handler(policy) else {
+            retentionMessage = "Не удалось очистить старые чаты."
+            return
+        }
+        var text = "Удалено чатов: \(result.deletedCount). Освобождено: \(Self.byteText(result.freedBytes))."
+        if !result.failedSessionIDs.isEmpty {
+            text += " Не удалось удалить: \(result.failedSessionIDs.count)."
+        }
+        retentionMessage = text
+        retentionPreview = nil
+    }
+
+    static func byteText(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
     func saveSiteAlias(name: String, url: String) async throws {
@@ -157,6 +220,7 @@ final class SettingsViewModel: ObservableObject {
         var candidate = draft
         candidate.conversationPersonaEnabled = conversationPersonaEnabled
         candidate.browserHistoryEnabled = browserHistoryEnabled
+        candidate.historyRetention = historyRetention == .forever ? nil : historyRetention
         errors = []
         if let value = Double(chatTemperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.chatTemperature = value }
         else { errors.append("model.chatTemperature") }

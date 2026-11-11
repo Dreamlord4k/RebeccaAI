@@ -110,11 +110,14 @@ public struct ConversationSessionRecord: Codable, Equatable, Sendable, Identifia
     public var summarizedTurnCount: Int
     public var contextNotice: String?
     public var targetLedger: ConversationTargetLedger?
+    public var lastOpenedAt: Date?
+    public var pinned: Bool?
 
     public init(id: UUID = UUID(), title: String = "Новый чат", createdAt: Date = Date(),
                 updatedAt: Date = Date(), revision: Int = 0,
                 turns: [ConversationTurnRecord] = [], summary: ConversationSummaryRecord? = nil,
-                summarizedTurnCount: Int = 0, contextNotice: String? = nil) {
+                summarizedTurnCount: Int = 0, contextNotice: String? = nil,
+                lastOpenedAt: Date? = nil, pinned: Bool? = nil) {
         self.schemaVersion = Self.currentVersion
         self.id = id
         self.title = title
@@ -126,7 +129,12 @@ public struct ConversationSessionRecord: Codable, Equatable, Sendable, Identifia
         self.summarizedTurnCount = summarizedTurnCount
         self.contextNotice = contextNotice
         self.targetLedger = nil
+        self.lastOpenedAt = lastOpenedAt
+        self.pinned = pinned
     }
+
+    /// Age source: the newest of the stored update and the last explicit open.
+    public var activityDate: Date { max(updatedAt, lastOpenedAt ?? updatedAt) }
 
     public var messageCount: Int {
         turns.reduce(0) { $0 + 1 + $1.messages.count }
@@ -140,6 +148,8 @@ public struct ConversationIndexEntry: Codable, Equatable, Sendable, Identifiable
     public let updatedAt: Date
     public let revision: Int
     public let messageCount: Int
+    public let lastOpenedAt: Date?
+    public let pinned: Bool?
 
     public init(session: ConversationSessionRecord) {
         self.id = session.id
@@ -148,7 +158,11 @@ public struct ConversationIndexEntry: Codable, Equatable, Sendable, Identifiable
         self.updatedAt = session.updatedAt
         self.revision = session.revision
         self.messageCount = session.messageCount
+        self.lastOpenedAt = session.lastOpenedAt
+        self.pinned = session.pinned
     }
+
+    public var activityDate: Date { max(updatedAt, lastOpenedAt ?? updatedAt) }
 }
 
 public struct ConversationBundle: Sendable {

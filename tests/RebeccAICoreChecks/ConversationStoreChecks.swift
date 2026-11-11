@@ -143,6 +143,35 @@ func conversationStoreChecks() async -> [(String, Bool)] {
         results.append(("conversation oversized attachment rejected without archive loss", false))
     }
 
+    // A failed session write after attachment staging must not leave orphan blobs.
+    do {
+        let root = URL(fileURLWithPath: checkRoot)
+            .appendingPathComponent("conversation-write-failure-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ConversationStore(root: root)
+        let session = try await store.create(title: "Сбой записи")
+        let sessions = root.appendingPathComponent("sessions")
+        let attachment = ChatAttachment(kind: .text, displayName: "orphan.txt", mimeType: "text/plain",
+                                        byteCount: 6, text: "orphan")
+        let original = try FileManager.default.attributesOfItem(atPath: sessions.path)[.posixPermissions]
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: sessions.path)
+        var failed = false
+        do {
+            _ = try await store.beginTurn(sessionID: session.id, userText: "вложение",
+                                          attachments: [attachment], expectedRevision: 0)
+        } catch {
+            failed = true
+        }
+        try FileManager.default.setAttributes([.posixPermissions: original], ofItemAtPath: sessions.path)
+        let directory = root.appendingPathComponent("attachments/\(session.id.uuidString)")
+        let contents = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        let bundle = try await store.loadBundle(session.id)
+        results.append(("conversation failed session write removes orphan blobs",
+                        failed && contents.isEmpty && bundle.session.turns.isEmpty))
+    } catch {
+        results.append(("conversation failed session write removes orphan blobs", false))
+    }
+
     // Stale revision and stale finish are conflicts, not overwrites.
     do {
         let store = ConversationStore(root: root)

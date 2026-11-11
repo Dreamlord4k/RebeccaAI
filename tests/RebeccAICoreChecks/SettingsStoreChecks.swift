@@ -20,6 +20,28 @@ func settingsStoreChecks() async -> [(String, Bool)] {
         let restarted = try await SettingsStore(file: file).load()
         let serialized = restarted == .ready(a) || restarted == .ready(b)
 
+        // Old files without historyRetention remain readable and mean forever.
+        let legacyFile = dir.appendingPathComponent("legacy.json")
+        var legacyObject = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(Settings())
+        ) as! [String: Any]
+        legacyObject.removeValue(forKey: "historyRetention")
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyObject)
+        try legacyData.write(to: legacyFile, options: .atomic)
+        let legacyResult = try await SettingsStore(file: legacyFile).load()
+        var legacyOK = false
+        if case let .ready(settings) = legacyResult { legacyOK = settings.historyRetention == nil }
+
+        // A new retention value survives save/load.
+        let retentionFile = dir.appendingPathComponent("retention.json")
+        let retentionStore = SettingsStore(file: retentionFile)
+        _ = try await retentionStore.load()
+        var withRetention = Settings()
+        withRetention.historyRetention = .thirtyDays
+        try await retentionStore.save(withRetention)
+        let retentionReload = try await SettingsStore(file: retentionFile).load()
+        let retentionOK = retentionReload == .ready(withRetention.normalized())
+
         var invalid = Settings(); invalid.liveliness = 5; invalid.model.name = "custom-model"
         let invalidData = try JSONEncoder().encode(invalid)
         try invalidData.write(to: file, options: .atomic)
@@ -97,6 +119,8 @@ func settingsStoreChecks() async -> [(String, Bool)] {
         do { try await failedStore.save(Settings()) } catch { writeFailed = true }
         return [
             ("missing settings use defaults", first == .ready(Settings())),
+            ("old settings without retention mean forever", legacyOK),
+            ("retention setting survives save and reload", retentionOK),
             ("concurrent saves persist valid settings across restart", serialized),
             ("invalid field preserves other settings and can be fixed", invalidPreserved),
             ("wrong field type preserves valid settings and original", wrongTypePreserved),

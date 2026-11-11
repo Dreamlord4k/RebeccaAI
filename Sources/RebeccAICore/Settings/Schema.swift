@@ -16,6 +16,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var allowReadOnlyShellWithoutConfirmation = false
     public var conversationPersonaEnabled: Bool? = nil
     public var browserHistoryEnabled: Bool? = nil
+    /// nil means "forever"; old settings files without this key stay readable.
+    public var historyRetention: RetentionPeriod? = nil
     public var characterId: String? = nil
     public var userNames: [String]? = nil
     public var siteAliases: [SiteAlias]? = nil

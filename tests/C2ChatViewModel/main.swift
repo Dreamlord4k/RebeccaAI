@@ -292,5 +292,53 @@ enum ChatToolEvent: Sendable {
         precondition(exactChat.pendingTask == nil)
         precondition(exactChat.contextNotice == nil)
         print("PASS: new chat resets exact context state")
+
+        // Retention: cleanup never removes the current chat; opening marks
+        // lastOpenedAt so an old chat is protected on the next run.
+        let retentionRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RebeccAI/C2ChatRetention-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: retentionRoot) }
+        let retentionStore = ConversationStore(root: retentionRoot)
+        let oldDate = Date().addingTimeInterval(-8 * 24 * 60 * 60)
+        let oldSession = try await retentionStore.create(title: "Старый", now: oldDate)
+        let retentionServices = ToolServices()
+        let retentionChat = ChatViewModel(services: retentionServices, conversationStore: retentionStore)
+        retentionChat.input = "Текущий"
+        retentionChat.send()
+        try await waitUntil { !retentionChat.busy }
+        let currentID = retentionChat.sessionID
+        let preview = await retentionChat.retentionPreview(.sevenDays)
+        let cleanup = await retentionChat.cleanupOldConversations(.sevenDays)
+        let remaining = try await retentionStore.list()
+        precondition(preview?.count == 1)
+        precondition(cleanup?.deletedCount == 1)
+        precondition(remaining.count == 1 && remaining[0].id == currentID)
+        let opened = try await retentionStore.create(title: "Открытый", now: oldDate)
+        await retentionChat.openConversation(opened.id)
+        let marked = try await retentionStore.load(opened.id)
+        precondition(marked.lastOpenedAt != nil)
+        precondition(abs(marked.updatedAt.timeIntervalSince1970 - oldDate.timeIntervalSince1970) < 1)
+        print("PASS: retention keeps the current chat and marks opened chats")
+
+        // Startup cleanup happens before the newest chat is opened.
+        let startupRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RebeccAI/C2ChatRetentionStart-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: startupRoot) }
+        let startupStore = ConversationStore(root: startupRoot)
+        let expired = try await startupStore.create(
+            title: "Просрочен", now: Date().addingTimeInterval(-8 * 24 * 60 * 60))
+        let recent = try await startupStore.create(title: "Свежий", now: Date())
+        let startupServices = ToolServices()
+        var startupSettings = Settings()
+        startupSettings.historyRetention = .sevenDays
+        startupServices.settings = startupSettings
+        let startupChat = ChatViewModel(services: startupServices, conversationStore: startupStore)
+        await startupChat.restoreArchive()
+        let startupList = try await startupStore.list()
+        let expiredGone = (try? await startupStore.load(expired.id)) == nil
+        precondition(expiredGone)
+        precondition(startupList.contains { $0.id == recent.id })
+        precondition(startupChat.conversationError == nil)
+        print("PASS: startup retention cleanup runs before opening the newest chat")
     }
 }

@@ -84,6 +84,50 @@ func contextBuilderChecks() -> [(String, Bool)] {
     let chatOnlyOK = conversationOnly?.messages.contains(where: { $0.role == "tool" }) == false
         && conversationOnly?.messages.contains(where: { $0.content == "готово" }) == true
 
+    // Rmin is a real reservation: a large fixed prompt cannot erase all recent
+    // turns and still send.
+    let largeCurrent = [OllamaMessage(role: "user", content: String(repeating: "q", count: 3_000))]
+    var recentReserveRefused = false
+    do {
+        _ = try ContextBuilder.build(
+            system: "system", current: largeCurrent, tools: [], turns: [pair], summary: nil,
+            contextTokens: 2048, outputReserve: 512
+        )
+    } catch ConversationError.recentReserve {
+        recentReserveRefused = true
+    } catch {}
+    let reserveBudget = try? ContextBudget(contextTokens: 2048, outputReserve: 512)
+    let reservePlan = try? ContextBuilder.build(
+        system: "system", current: [OllamaMessage(role: "user", content: String(repeating: "c", count: 1_800))],
+        tools: [], turns: manyTurns, summary: nil, contextTokens: 2048, outputReserve: 512
+    )
+    let recentKept = reservePlan != nil
+        && (reservePlan?.estimate.includedTurns ?? 0) > 0
+        && (reservePlan?.estimate.recentTokens ?? 0) >= (reserveBudget?.minimumRecentReserve ?? 0)
+    let reserveApplied = recentReserveRefused && recentKept
+
+    // Archive tool output is bounded too, so one huge historical result does
+    // not erase the whole turn.
+    let archivePair = [
+        OllamaMessage(role: "user", content: "прочитай"),
+        OllamaMessage(role: "assistant", content: "",
+                      toolCalls: [OllamaToolCall(id: "call-archive", function: .init(name: "read_text",
+                                                                                    arguments: ["path": .string("/tmp/x")]))]),
+        OllamaMessage(role: "tool", content: String(repeating: "z", count: 100_000),
+                      toolName: "read_text", toolCallID: "call-archive"),
+        OllamaMessage(role: "assistant", content: "готово"),
+    ]
+    let archiveBounded = try? ContextBuilder.build(
+        system: "system", current: current, tools: [], turns: [archivePair], summary: nil,
+        contextTokens: 8192, outputReserve: 512
+    )
+    let archiveTool = archiveBounded?.messages.first { $0.role == "tool" && $0.toolCallID == "call-archive" }
+    let archiveBoundedOK = archiveBounded?.estimate.includedTurns == 1
+        && archiveBounded?.estimate.omittedTurns == 0
+        && archiveTool?.content.count ?? 100_000 <= AgentLimits.maxToolOutputCharacters + 20
+        && archiveBounded?.messages.contains(where: { $0.toolCalls?.isEmpty == false }) == true
+        && archiveBounded?.messages.contains(where: { $0.role == "tool" && $0.toolCallID == "call-archive" }) == true
+
     let reserveRefused = (try? ContextBuilder.build(
         system: "system", current: current, tools: [], turns: [], summary: nil,
         contextTokens: 2048, outputReserve: 1900
@@ -112,5 +156,7 @@ func contextBuilderChecks() -> [(String, Bool)] {
         ("context builder refuses incompatible reserves", reserveRefused),
         ("context builder trigger is based on the full recent window", compactionExpected == true && smallNoCompaction == false),
         ("context builder exposes component estimates", estimatesPresent),
+        ("context builder keeps the recent reserve or refuses", reserveApplied),
+        ("context builder bounds tool output in archive turns", archiveBoundedOK),
     ]
 }

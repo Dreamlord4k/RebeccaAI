@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ConversationError: Error, LocalizedError, Sendable {
-    case invalidTurn, inputTooLong, historyLimit, requestBudget, reserveConflict
+    case invalidTurn, inputTooLong, historyLimit, requestBudget, reserveConflict, recentReserve
     public var errorDescription: String? {
         switch self {
         case .invalidTurn: "Не удалось сохранить диалог."
@@ -9,6 +9,7 @@ public enum ConversationError: Error, LocalizedError, Sendable {
         case .historyLimit: "Этот ход слишком велик для локального архива."
         case .requestBudget: "Запрос не помещается в контекст модели. Сократите запрос или увеличьте контекст."
         case .reserveConflict: "Резерв ответа и обязательный контекст не помещаются в выбранный contextLimit. Увеличьте контекст или уменьшите резерв."
+        case .recentReserve: "Недостаточно места для последних сообщений: фиксированная часть, резерв summary и последние ходы не помещаются в contextLimit. Увеличьте контекст или сократите запрос."
         }
     }
 }

@@ -1,5 +1,43 @@
 import Foundation
 
+public struct RetentionCleanupPreview: Equatable, Sendable {
+    public let count: Int
+    public let bytes: Int64
+    public let sessionIDs: [UUID]
+
+    public init(count: Int, bytes: Int64, sessionIDs: [UUID]) {
+        self.count = count
+        self.bytes = bytes
+        self.sessionIDs = sessionIDs
+    }
+
+    public static let empty = RetentionCleanupPreview(count: 0, bytes: 0, sessionIDs: [])
+}
+
+public struct RetentionCleanupResult: Equatable, Sendable {
+    public let deletedSessionIDs: [UUID]
+    public let skippedCorruptSessionIDs: [UUID]
+    public let failedSessionIDs: [UUID]
+    public let freedBytes: Int64
+    public let remainingSessionCount: Int
+
+    public init(deletedSessionIDs: [UUID], skippedCorruptSessionIDs: [UUID],
+                failedSessionIDs: [UUID], freedBytes: Int64, remainingSessionCount: Int) {
+        self.deletedSessionIDs = deletedSessionIDs
+        self.skippedCorruptSessionIDs = skippedCorruptSessionIDs
+        self.failedSessionIDs = failedSessionIDs
+        self.freedBytes = freedBytes
+        self.remainingSessionCount = remainingSessionCount
+    }
+
+    public var deletedCount: Int { deletedSessionIDs.count }
+
+    public static let empty = RetentionCleanupResult(
+        deletedSessionIDs: [], skippedCorruptSessionIDs: [], failedSessionIDs: [],
+        freedBytes: 0, remainingSessionCount: 0
+    )
+}
+
 /// Durable local conversation archive. The store keeps the user's full turns;
 /// it is deliberately separate from the model prompt window.
 public actor ConversationStore {
@@ -96,7 +134,8 @@ public actor ConversationStore {
                           expectedRevision: Int?, now: Date = Date()) throws -> ConversationSessionRecord {
         var session = try readSession(sessionID)
         try checkRevision(session, expected: expectedRevision)
-        let records = try storeAttachments(attachments, sessionID: sessionID)
+        let batch = try storeAttachments(attachments, sessionID: sessionID)
+        let records = batch.records
         let user = ConversationMessageRecord(role: "user", content: userText, attachments: records,
                                              hasAttachments: !attachments.isEmpty,
                                              attachmentTokenCost: AttachmentPolicy.estimatedTokens(attachments))
@@ -106,7 +145,12 @@ public actor ConversationStore {
         session.turns.append(ConversationTurnRecord(createdAt: now, user: user, complete: false))
         session.updatedAt = now
         session.revision += 1
-        try write(session)
+        do {
+            try write(session)
+        } catch {
+            removeCreatedAttachments(batch, sessionID: sessionID)
+            throw error
+        }
         try upsertIndex(entry: ConversationIndexEntry(session: session))
         return session
     }
@@ -183,6 +227,74 @@ public actor ConversationStore {
         return session
     }
 
+    @discardableResult
+    public func markOpened(_ id: UUID, now: Date = Date()) throws -> ConversationSessionRecord {
+        var session = try readSession(id)
+        session.lastOpenedAt = now
+        session.revision += 1
+        try write(session)
+        try upsertIndex(entry: ConversationIndexEntry(session: session))
+        return session
+    }
+
+    public func cleanupPreview(history: RetentionPeriod, excluding: Set<UUID>,
+                               now: Date = Date()) throws -> RetentionCleanupPreview {
+        let entries = try currentEntries()
+        let candidates = try retentionCandidates(entries: entries, history: history,
+                                                 excluding: excluding, now: now).candidates
+        return RetentionCleanupPreview(
+            count: candidates.count,
+            bytes: candidates.reduce(Int64(0)) { $0 + $1.bytes },
+            sessionIDs: candidates.map(\.entry.id)
+        )
+    }
+
+    /// Deletes only expired, non-pinned, non-excluded sessions and their
+    /// app-owned attachment directories. Corrupt sessions are preserved.
+    /// A second call with the same clock is idempotent.
+    public func cleanup(history: RetentionPeriod, excluding: Set<UUID>,
+                        now: Date = Date()) throws -> RetentionCleanupResult {
+        let entries = try currentEntries()
+        guard history != .forever else {
+            return RetentionCleanupResult(
+                deletedSessionIDs: [], skippedCorruptSessionIDs: [], failedSessionIDs: [],
+                freedBytes: 0, remainingSessionCount: entries.count
+            )
+        }
+        let scan = try retentionCandidates(entries: entries, history: history,
+                                           excluding: excluding, now: now)
+        var remaining = entries
+        remaining.removeAll { scan.stale.contains($0.id) }
+        var deleted: [UUID] = []
+        var failed: [UUID] = []
+        var freed: Int64 = 0
+        for candidate in scan.candidates {
+            let id = candidate.entry.id
+            let directory = attachmentDirectory(id)
+            do {
+                if FileManager.default.fileExists(atPath: directory.path) {
+                    try FileManager.default.removeItem(at: directory)
+                }
+                try FileManager.default.removeItem(at: sessionURL(id))
+                remaining.removeAll { $0.id == id }
+                deleted.append(id)
+                freed += candidate.bytes
+            } catch {
+                failed.append(id)
+            }
+        }
+        if !deleted.isEmpty || !scan.stale.isEmpty {
+            try writeIndex(remaining)
+        }
+        return RetentionCleanupResult(
+            deletedSessionIDs: deleted,
+            skippedCorruptSessionIDs: scan.corrupt,
+            failedSessionIDs: failed,
+            freedBytes: freed,
+            remainingSessionCount: remaining.count
+        )
+    }
+
     public func delete(_ id: UUID) throws {
         let file = sessionURL(id)
         guard FileManager.default.fileExists(atPath: file.path) else {
@@ -195,6 +307,68 @@ public actor ConversationStore {
         }
         let entries = try currentEntries().filter { $0.id != id }
         try writeIndex(entries)
+    }
+
+    private struct RetentionCandidate {
+        let entry: ConversationIndexEntry
+        let bytes: Int64
+    }
+
+    private struct RetentionScan {
+        let candidates: [RetentionCandidate]
+        let corrupt: [UUID]
+        let stale: [UUID]
+    }
+
+    private func retentionCandidates(entries: [ConversationIndexEntry],
+                                     history: RetentionPeriod,
+                                     excluding: Set<UUID>,
+                                     now: Date) throws -> RetentionScan {
+        guard history != .forever else { return RetentionScan(candidates: [], corrupt: [], stale: []) }
+        var candidates: [RetentionCandidate] = []
+        var corrupt: [UUID] = []
+        var stale: [UUID] = []
+        for entry in entries {
+            if excluding.contains(entry.id) { continue }
+            let session: ConversationSessionRecord
+            do {
+                session = try readSession(entry.id)
+            } catch ConversationStoreError.notFound {
+                stale.append(entry.id)
+                continue
+            } catch {
+                corrupt.append(entry.id)
+                continue
+            }
+            if session.pinned == true { continue }
+            guard history.isExpired(lastActivity: session.activityDate, now: now) else { continue }
+            let bytes = byteSize(of: sessionURL(entry.id))
+                + byteSize(of: attachmentDirectory(entry.id))
+            candidates.append(RetentionCandidate(entry: entry, bytes: bytes))
+        }
+        return RetentionScan(candidates: candidates.sorted { $0.entry.activityDate < $1.entry.activityDate },
+                             corrupt: corrupt, stale: stale)
+    }
+
+    private func byteSize(of url: URL) -> Int64 {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return 0 }
+        if !isDirectory.boolValue {
+            return (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?
+                .int64Value ?? 0
+        }
+        var total: Int64 = 0
+        guard let enumerator = FileManager.default.enumerator(
+            at: url, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else { return 0 }
+        for case let file as URL in enumerator {
+            let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            if values?.isRegularFile == true {
+                total += Int64(values?.fileSize ?? 0)
+            }
+        }
+        return total
     }
 
     // MARK: - Files
@@ -254,9 +428,14 @@ public actor ConversationStore {
         }
     }
 
+    private struct StoredAttachmentBatch {
+        let records: [ConversationAttachmentRecord]
+        let created: [URL]
+    }
+
     private func storeAttachments(_ attachments: [ChatAttachment],
-                                  sessionID: UUID) throws -> [ConversationAttachmentRecord] {
-        guard !attachments.isEmpty else { return [] }
+                                  sessionID: UUID) throws -> StoredAttachmentBatch {
+        guard !attachments.isEmpty else { return StoredAttachmentBatch(records: [], created: []) }
         do {
             try AttachmentPolicy.validateTotal(attachments)
         } catch {
@@ -297,11 +476,20 @@ public actor ConversationStore {
                     dataFileName: dataFile, textFileName: textFile
                 ))
             }
-            return records
+            return StoredAttachmentBatch(records: records, created: created)
         } catch {
             for url in created { try? FileManager.default.removeItem(at: url) }
             if let storeError = error as? ConversationStoreError { throw storeError }
             throw ConversationStoreError.io(error.localizedDescription)
+        }
+    }
+
+    private func removeCreatedAttachments(_ batch: StoredAttachmentBatch, sessionID: UUID) {
+        for url in batch.created { try? FileManager.default.removeItem(at: url) }
+        let directory = attachmentDirectory(sessionID)
+        if let contents = try? FileManager.default.contentsOfDirectory(atPath: directory.path),
+           contents.isEmpty {
+            try? FileManager.default.removeItem(at: directory)
         }
     }
 

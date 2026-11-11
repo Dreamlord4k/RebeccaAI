@@ -78,7 +78,16 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             guard let self else { throw SettingsStoreError.loadRequired }
             try await self.settings.saveSiteAlias(name: name, url: url)
         }
-        Task { await chat.restoreArchive() }
+        settings.onFinishedLoading = { [weak self] in
+            guard let self else { return }
+            Task { await self.chat.restoreArchive() }
+        }
+        settings.retentionPreviewHandler = { [weak self] history in
+            await self?.chat.retentionPreview(history)
+        }
+        settings.retentionCleanupHandler = { [weak self] history in
+            await self?.chat.cleanupOldConversations(history)
+        }
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, resources: resources,
                                           openCenter: { [weak self] in self?.openControl() })
         mascotMenu?.onChatOpened = { [weak self] in self?.consumeSelectionTranslation() }

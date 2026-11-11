@@ -216,9 +216,44 @@ metadata written by the app after a successful replacement.
   сообщения.” and keep the old summary/archive.
 - R1 pending choice/approval UI is unchanged. Compaction never hides a shell/write
   confirmation.
-- No automatic chat switching, cleanup by age, or deletion on new chat.
+- No automatic chat switching or deletion on new chat. Age cleanup is described
+  below and is opt-in.
 
-## 7. Limits and failure policy
+## 7. Retention (opt-in)
+
+`Settings.historyRetention` is optional; `nil` and `.forever` are the default and
+perform no cleanup. The other periods are `year` (365 days), `ninetyDays`,
+`thirtyDays`, and `sevenDays`. Old `settings.json` files without the key decode
+with `nil`, so no migration is required.
+
+Chat age is `max(updatedAt, lastOpenedAt)`. `lastOpenedAt` is optional in both
+the session record and index; old records without it use `updatedAt`.
+`ConversationStore.markOpened(sessionID:)` is called by `openConversation` and
+does not change `updatedAt` (list ordering stays stable).
+
+Cleanup runs in two places only:
+
+1. `restoreArchive` after settings load, before the newest chat is opened;
+2. the explicit «Очистить старые данные сейчас» button in «Система», with a
+   count/size preview and confirmation.
+
+Changing the setting alone does not delete anything. The first applicable run is
+the next launch or the explicit button. Deletion is irreversible and has no
+trash. `ConversationStore.cleanup(history:excluding:now:)` deletes expired
+sessions and `attachments/<sessionID>/` directories, updates the index
+atomically, and is idempotent. It skips:
+
+- the current/excluded session ID;
+- sessions with `pinned == true` (the optional field is supported; no pin UI is
+  added in this task);
+- corrupt sessions (the corrupt file is preserved; a backup is made);
+- sessions that are not expired.
+
+The boundary is inclusive: a chat exactly 7/30/90/365 days old is expired, while
+6/29/89/364 days old is kept. The app deletes only its own attachment copies;
+the user's original file is never touched.
+
+## 8. Limits and failure policy
 
 | Item | Limit / policy |
 |---|---|
@@ -227,12 +262,13 @@ metadata written by the app after a successful replacement.
 | Attachments | existing `AttachmentLimits` (4 files, 20 MiB total, 100k text chars) |
 | Summary | `min(1024, 12.5% C)` estimated tokens |
 | Compaction | trigger 80% of `A`; at most one summary request + one retry |
-| Store | atomic files, backup corrupt JSON, no silent deletion |
+| Store | atomic files, backup corrupt JSON; deletion only explicit or opt-in retention |
 | Late result | sessionID + revision guard; old result dropped |
 | Offline summary | old state kept; recent-only prompt with warning |
-| Tiny context | explicit refusal if fixed costs + minimum recent do not fit |
+| Tiny context | explicit refusal if fixed costs + summary cap + minimum recent do not fit |
+| Retention | forever default; 7/30/90/365 days; exactly at the interval is expired; current/excluded/pinned/corrupt are kept |
 
-## 8. Acceptance and measurements
+## 9. Acceptance and measurements
 
 The executable matrix is `docs/c2-acceptance.md`. Tests use a temporary store,
 fake clock/model, synthetic messages and no real user data. The live C2.06 run

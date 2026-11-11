@@ -81,6 +81,8 @@ public enum ContextBuilder {
 
         let filtered = turns.compactMap { turn in
             conversationOnly ? ConversationHistory.conversationOnlyMessages(turn) : turn
+        }.map { turn in
+            turn.map(Self.boundToolMessage)
         }
         let systemMessage = OllamaMessage(role: "system", content: system)
         var activeSummary = summaryBlock(summary, budget: budget)
@@ -99,17 +101,49 @@ public enum ContextBuilder {
         func total() throws -> Int {
             try ConversationHistory.estimateRequestTokens(messages: combined(), tools: tools)
         }
+        func recentTokens(_ turns: [[OllamaMessage]]) -> Int {
+            (try? ConversationHistory.estimateRequestTokens(
+                messages: turns.flatMap { $0 }, tools: []
+            )) ?? 0
+        }
 
         let fullPromptTokens = (try? ConversationHistory.estimateRequestTokens(
             messages: [systemMessage] + (activeSummary.map { [$0] } ?? [])
                 + selected.flatMap { $0 } + current,
             tools: tools
         )) ?? budget.availableInput
+        let fixedTokens = (try? ConversationHistory.estimateRequestTokens(
+            messages: [systemMessage] + (activeSummary.map { [$0] } ?? []) + current,
+            tools: tools
+        )) ?? budget.availableInput
+        if !filtered.isEmpty,
+           fixedTokens + budget.summaryCap + budget.minimumRecentReserve > budget.availableInput {
+            throw ConversationError.recentReserve
+        }
         var estimated = try total()
         while estimated > budget.availableInput && !selected.isEmpty {
             selected.removeFirst()
             omitted += 1
             estimated = try total()
+        }
+        // Do not silently send an empty recent window when whole turns had to
+        // be omitted: keep at least the configured recent reserve, or refuse.
+        if omitted > 0, recentTokens(selected) < budget.minimumRecentReserve {
+            while omitted > 0,
+                  recentTokens(selected) < budget.minimumRecentReserve {
+                omitted -= 1
+                selected = Array(filtered[omitted...])
+                let candidate = try total()
+                if candidate > budget.availableInput {
+                    omitted += 1
+                    selected = Array(filtered[omitted...])
+                    break
+                }
+                estimated = candidate
+            }
+            if omitted > 0, recentTokens(selected) < budget.minimumRecentReserve {
+                throw ConversationError.recentReserve
+            }
         }
         if estimated > budget.availableInput, activeSummary != nil {
             activeSummary = nil

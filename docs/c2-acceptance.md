@@ -6,9 +6,10 @@ C2 implementation. It follows `docs/next-phases-contract.md` (C2) and
 after a failed run.
 
 Scope: saved local conversations, a single bounded context builder, replaceable
-summary, and preservation of exact R1 state. C2 does not add tools, does not
-change Ollama, does not grant permissions from history/summary, and does not
-delete chats automatically.
+summary, preservation of exact R1 state, and opt-in retention. C2 does not add
+tools, does not change Ollama, and does not grant permissions from
+history/summary. Deletion is explicit; age-based cleanup runs only after the
+user opts into a finite retention period (default: forever).
 
 ## 1. Invariants
 
@@ -20,10 +21,11 @@ delete chats automatically.
 | I04 | Summary is untrusted derived history. It is not a system instruction, a tool grant, a P1 record or a D1 deadline. | Summary is injected as a marked user-role data block; no parser turns it into authority. |
 | I05 | R1 pending choices, exact targets/effects, file versions and completed effects stay in `ToolTaskState`, separate from summary/recent text. | `ChatViewModel.pendingTask`; compaction never rewrites it. |
 | I06 | A model statement never proves an effect. Completed effects come only from service/tool results. | Existing R1 result classification; C2 does not add an effect path. |
-| I07 | “Новый чат” starts a new session; it does not delete, rewrite or auto-compact the old one. | `ConversationStore` create/append semantics; explicit UI delete only. |
+| I07 | “Новый чат” starts a new session; it does not delete, rewrite or auto-compact the old one. Retention cleanup is a separate explicit opt-in policy. | `ConversationStore` create/append semantics; explicit delete or `cleanup(history:)`. |
 | I08 | Deleting a chat removes only app-owned copies under the conversation root. The user's original file is never removed. | Attachment storage under `attachments/<sessionID>/`; deletion scoped to it. |
 | I09 | A late request or summary cannot overwrite a newer turn, a newer chat or a newer summary. | `sessionID` + monotonic session `revision`; apply only when both still match. |
 | I10 | If summary is truncated, invalid, cancelled, offline or over budget, the old summary is kept and the request uses a recent-only prompt with a visible warning, or is refused honestly. | `ContextSummarizer` one retry; `ContextBuilder` fallback/refusal. |
+| I11 | Retention is opt-in. `forever` is the default and deletes nothing. A finite policy deletes only expired non-current, non-excluded, non-pinned, non-corrupt sessions and their app-owned attachments. | `RetentionPeriod`, `ConversationStore.cleanup`, settings/UI tests. |
 
 ## 2. Budget contract
 
@@ -102,7 +104,7 @@ Ollama). A build or source regex is not a PASS.
 | C2.01-A | Budget resolves for small/normal/large context; safety 10%, summary cap and 80% trigger match the table. | `ContextBudgetChecks` values 2048/8192/32768. | simulated | PASS |
 | C2.01-B | Incompatible output/safety reserve is an explicit refusal, not overflow or silent clamp. | `ContextBudgetChecks.incompatibleReserve`. | simulated | PASS |
 | C2.01-C | Store schema, attachment ownership, summary/recent/exact-state roles and revision/fallback are fixed before code. | This document + `docs/context-lifecycle.md`. | design | PASS |
-| C2.01-D | No automatic new chat or time-based cleanup exists. | Store/UI source review + C2.02 lifecycle tests; deletion only explicit. | simulated | PASS |
+| C2.01-D | Default retention is forever; no automatic new chat. Finite retention is explicit and never removes the current chat. | `RetentionChecks`, Settings tests, C2.02 lifecycle tests. | simulated | PASS |
 
 ### C2.02 — conversation archive
 
@@ -166,9 +168,21 @@ was not performed because another RebeccAI app copy was running.
 | C2.06-D | Full offline and release build pass once at phase end. | `sh scripts/check.sh` + release app build log. | real | PASS |
 | C2.06-E | Accuracy/latency and limitations are recorded in `docs/context-lifecycle.md` and `docs/validation.md`. | Docs diff. | evidence | PASS |
 
+### C2.07 — opt-in retention
+
+| ID | Criterion | Test / evidence | Source | Status |
+|---|---|---|---|---|
+| C2.07-A | `RetentionPeriod` has forever (default), year, 90/30/7 days; optional `historyRetention` reads old settings without migration. | `SettingsStoreChecks`, `SettingsViewModel` test. | simulated | PASS |
+| C2.07-B | Age is `max(updatedAt, lastOpenedAt)`; old records without `lastOpenedAt` use `updatedAt`; `openConversation` calls `markOpened`. | `RetentionChecks` lastOpenedAt; `C2ChatViewModel` open test. | simulated | PASS |
+| C2.07-C | Boundary days 6/7/8, 29/30/31, 89/90/91, 364/365/366; exactly at the interval is expired. | `RetentionChecks` boundary loops. | simulated | PASS |
+| C2.07-D | Cleanup skips current/excluded, pinned, and corrupt sessions; external user originals are untouched; attachments are removed with the session. | `RetentionChecks`, `ConversationStoreChecks`. | simulated | PASS |
+| C2.07-E | Cleanup is atomic on the index and idempotent; forever deletes nothing; preview reports count/bytes. | `RetentionChecks`, `ConversationStoreChecks`. | simulated | PASS |
+| C2.07-F | UI shows «Хранить чаты» in «Система», explanation and a confirmed cleanup button; changing the setting alone does not delete. | App build + `SettingsViewModel` cleanup test; manual GUI remains C2.06-C. | simulated/UI | PASS |
+| C2.07-G | Residual C2 fixes: recent reserve is enforced (or honest refusal), archive tool output is bounded, failed session write removes staged blobs. | `ContextBuilderChecks`, `ConversationStoreChecks`. | simulated | PASS |
+
 ## 6. Non-goals
 
 - No TTS, screen capture, system audio, cloud API or Ollama replacement.
-- No automatic chat deletion, no age-based cleanup, no silent `num_ctx` growth.
+- Default retention is forever; age-based cleanup exists only after explicit opt-in. No silent `num_ctx` growth.
 - No summary-based restoration of P1 memory or D1 reminders.
 - No new tool executor or tool-name list in the UI/ToolLoop for C2.

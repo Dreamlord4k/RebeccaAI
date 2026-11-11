@@ -170,6 +170,33 @@ struct SettingsForm: View {
                 Toggle("Разрешать команды чтения без подтверждения", isOn: $model.draft.allowReadOnlyShellWithoutConfirmation)
                 Text("Только строго ограниченные команды ls, ps, df и mdfind; остальные требуют подтверждения.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                Divider()
+                Picker("Хранить чаты", selection: $model.historyRetention) {
+                    ForEach(RetentionPeriod.allCases, id: \.self) { period in
+                        Text(period.title).tag(period)
+                    }
+                }
+                Text("Удаляются только локальные чаты RebeccAI и копии приложений. Оригиналы файлов пользователя не затрагиваются. Текущий открытый чат не удаляется; удаление необратимо, корзины нет.")
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Смена настройки применяется при следующем запуске или по кнопке ниже; сама по себе она ничего не удаляет.")
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Очистить старые данные сейчас") {
+                        Task { await model.requestRetentionCleanup() }
+                    }
+                    .disabled(model.historyRetention == .forever)
+                    if let preview = model.retentionPreview, preview.count > 0 {
+                        Text("\(preview.count) чатов · \(SettingsViewModel.byteText(preview.bytes))")
+                            .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                    }
+                }
+                if !model.retentionMessage.isEmpty {
+                    Text(model.retentionMessage)
+                        .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             }
             if selection == .journal { Section(header: Text("Журнал функций").font(typography.header(16)).foregroundStyle(theme.primary)) {
@@ -209,6 +236,15 @@ struct SettingsForm: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .disabled(selection != .journal && (model.busy || model.readOnly))
+        .alert("Удалить старые чаты?", isPresented: $model.retentionConfirmation) {
+            Button("Удалить", role: .destructive) {
+                Task { await model.confirmRetentionCleanup() }
+            }
+            Button("Отмена", role: .cancel) { model.retentionPreview = nil }
+        } message: {
+            let preview = model.retentionPreview
+            Text("Будет удалено \(preview?.count ?? 0) чатов (\(SettingsViewModel.byteText(preview?.bytes ?? 0))). Это необратимо, корзины нет. Текущий открытый чат не удаляется.")
+        }
     }
 
     private func statusText(_ status: HUDOllamaStatus) -> String {

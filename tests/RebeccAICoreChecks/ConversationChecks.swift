@@ -17,7 +17,7 @@ func conversationChecks() -> [(String, Bool)] {
     let shifted = ConversationPrompt.system(speechStyle: nil, now: clock, timeZone: TimeZone(secondsFromGMT: -3600)!)
     let env = utc.contains("1970-01-01 00:00:00") && utc.contains("/tmp/vault") && shifted.contains("1969-12-31 23:00:00") && shifted.contains("не настроено") && utc.contains("write_text") && utc.contains(".md")
     let current = [OllamaMessage(role: "user", content: "new question")]
-    let messages = try? history.requestMessages(system: "system", current: current, tools: [], contextTokens: 800)
+    let messages = try? history.requestMessages(system: "system", current: current, tools: [], contextTokens: 1024)
     let completeGroups = messages?.first?.role == "system" && messages?.last?.content == "new question" && (messages?.count ?? 0) % 2 == 0
     let toolMessages = [OllamaMessage(role: "user", content: "check"), OllamaMessage(role: "assistant", content: "", toolCalls: [OllamaToolCall(function: .init(name: "test", arguments: [:]))]), OllamaMessage(role: "tool", content: String(repeating: "z", count: 9000), toolName: "test")]
     let trimmed = try? ConversationHistory().requestMessages(system: "system", current: toolMessages, tools: [], contextTokens: 2000)
