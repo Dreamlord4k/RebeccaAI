@@ -89,6 +89,7 @@ private final class GalleryState: ObservableObject {
     init() {
         galleryRoot = AppStoragePaths.native
         showTypography = CommandLine.arguments.contains("--ui-gallery-typography")
+        showMath = CommandLine.arguments.contains("--ui-gallery-math")
         services = ToolServices(logFile: galleryRoot?.appendingPathComponent("tool-log.json"))
         services.settings = Settings()
         services.approvals.inlineEnabled = true
