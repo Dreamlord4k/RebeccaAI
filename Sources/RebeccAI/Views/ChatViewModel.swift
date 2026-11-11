@@ -37,9 +37,13 @@ struct ChatLine: Identifiable {
     let role: String
     let text: String
     let attachments: [ChatAttachment]
+    let links: [PresentationResult.Link]
+    let outcome: PresentationResult.Outcome?
 
-    init(id: UUID = UUID(), role: String, text: String, attachments: [ChatAttachment] = []) {
+    init(id: UUID = UUID(), role: String, text: String, attachments: [ChatAttachment] = [],
+         links: [PresentationResult.Link] = [], outcome: PresentationResult.Outcome? = nil) {
         self.id = id; self.role = role; self.text = text; self.attachments = attachments
+        self.links = links; self.outcome = outcome
     }
 }
 
@@ -149,7 +153,7 @@ final class ChatViewModel: ObservableObject {
         do { try ConversationHistory.validateUserText(text) }
         catch { message = error.localizedDescription; return }
         if !services.busy && !services.status.isEmpty {
-            lines.append(ChatLine(role: "Инструмент", text: services.status))
+            lines.append(ChatLine(role: "Действие", text: services.status))
             services.status = ""
         }
         let modelName = services.settings?.model.name ?? ModelSettings().name
@@ -278,6 +282,7 @@ final class ChatViewModel: ObservableObject {
                 } else {
                     withAnimation(.easeOut(duration: 0.16)) { lines.append(answer) }
                 }
+                if let status = outcomeLine(for: response) { lines.append(status) }
                 if let currentTelemetry {
                     lastTelemetry = currentTelemetry
                     if let speed = currentTelemetry.tokensPerSecond {
@@ -315,7 +320,7 @@ final class ChatViewModel: ObservableObject {
                 guard generation == self.sessionID else { return }
                 activity = .idle
                 pendingChoiceCompleted = partialChoice.completed
-                let prefix = partialChoice.completed.isEmpty ? "" : "Уже выполнено: \(partialChoice.completed.joined(separator: "; ")). "
+                let prefix = partialChoice.completed.isEmpty ? "" : "Часть действий уже выполнена. "
                 switch partialChoice.choice {
                 case .website(let choice):
                     websiteChoice = choice
@@ -349,7 +354,7 @@ final class ChatViewModel: ObservableObject {
                 preservePartialStream()
                 canRetry = false
                 pendingTask = partial.cancelled ? nil : partial.task
-                message = composedMessage(partial.errorDescription ?? "Запрос остановлен. Проверьте журнал.")
+                message = composedMessage(errorMessage(partial))
                 services.onPoseChange?(partial.cancelled ? .idle : .error)
             } catch is CancellationError {
                 guard generation == self.sessionID else { return }
@@ -365,7 +370,7 @@ final class ChatViewModel: ObservableObject {
                 if generation == self.sessionID { currentTelemetry = nil }
                 preservePartialStream()
                 canRetry = !requestHasTools
-                message = composedMessage(error.localizedDescription, services.logError)
+                message = composedMessage(errorMessage(error), services.logError)
                 services.onPoseChange?(.error)
             }
         }
@@ -459,6 +464,32 @@ final class ChatViewModel: ObservableObject {
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
     }
+
+    private func outcomeLine(for response: ToolLoopResult) -> ChatLine? {
+        switch response.status {
+        case .partial:
+            let text = response.completed.isEmpty
+                ? "Выполнено частично; проверьте журнал."
+                : "Выполнено частично: \(response.completed.count) действий; проверьте журнал."
+            return ChatLine(role: "Действие", text: text, outcome: .partial)
+        case .failed:
+            return ChatLine(role: "Действие", text: "Задача не выполнена; проверьте журнал.", outcome: .failed)
+        case .answered, .needsClarification:
+            return nil
+        }
+    }
+
+    private func errorMessage(_ error: Error) -> String {
+        if error is ToolRunnerError || error is ToolLoopError
+            || error is PartialExecutionError || error is PartialChoiceError {
+            let presented = ToolPresentation.failure(name: "", arguments: [:], error: error)
+            return [presented.summary, presented.detail]
+                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+        }
+        return error.localizedDescription
+    }
     private func recordEstimate(_ estimate: Int, limit: Int, name: String) {
         if let previous = telemetryModelName, previous != name {
             lastTelemetry = nil
@@ -475,13 +506,14 @@ final class ChatViewModel: ObservableObject {
     }
     private func recordToolEvent(_ event: ChatToolEvent) {
         switch event {
-        case let .started(id, name):
+        case let .started(id, _):
             requestHasTools = true
             activity = .waiting
-            lines.append(ChatLine(id: id, role: "Инструмент", text: "\(name): выполняется…"))
-        case let .finished(id, name, result):
+            lines.append(ChatLine(id: id, role: "Действие", text: "Выполняю действие…"))
+        case let .finished(id, presentation):
             activity = .generating
-            let line = ChatLine(id: id, role: "Инструмент", text: "\(name): \(result)")
+            let line = ChatLine(id: id, role: "Действие", text: presentation.summary,
+                                links: presentation.links, outcome: presentation.outcome)
             if let index = lines.firstIndex(where: { $0.id == id }) { lines[index] = line }
             else { lines.append(line) }
         }
@@ -708,7 +740,7 @@ final class ChatViewModel: ObservableObject {
         return try await withCheckedThrowingContinuation { continuation in
             pendingChoiceContinuation = continuation
             pendingChoiceCompleted = completed
-            let prefix = completed.isEmpty ? "" : "Уже выполнено: \(completed.joined(separator: "; ")). "
+            let prefix = completed.isEmpty ? "" : "Часть действий уже выполнена. "
             switch choice {
             case .website(let website):
                 websiteChoice = website

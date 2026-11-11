@@ -1188,29 +1188,29 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   таблица показателей/единиц/атрибуции, PresentationResult/ResourceSnapshot, сценарии
   Gallery. Разделить владельцев chat/telemetry. **Готово:** численные примеры CPU/RAM,
   состояния unavailable и полный список сохранённых safety-confirmations зафиксированы.
-- [ ] **U9.02 — Позиция и прокрутка.** ChatTimeline/window state. Открытие на последнем
+- [x] **U9.02 — Позиция и прокрутка.** ChatTimeline/window state. Открытие на последнем
   сообщении, следование за потоком только у нижней границы, индикатор новых ответов.
   **Готово:** reopen, drag/detach, resize, длинный код/формулы, ручная прокрутка во время
   ответа проверены в Gallery; нет возврата в середину и принудительного скачка вниз.
-- [ ] **U9.03 — Чистая лента.** PresentationResult/ChatMessageView и место формирования
+- [x] **U9.03 — Чистая лента.** PresentationResult/ChatMessageView и место формирования
   tool outcome. Техническую трассу оставить в audit, краткий итог — в чате.
   **Готово:** открытие app без paths/JSON/tool names; файл со ссылкой, partial/error
   различимы; shell/write approval сохраняет точные аргументы и происхождение.
-- [ ] **U9.04 — Копирование и режимы.** ChatMarkup/Input. Обычное копирование Markdown/
+- [x] **U9.04 — Копирование и режимы.** ChatMarkup/Input. Обычное копирование Markdown/
   формулы без кнопки LaTeX; компактные режимы с точным смыслом наследования settings.
   **Готово:** mixed selection/code/math, Unicode, Cmd+C и clipboard без автозаписи;
   per-message override сбрасывается после хода, race старого запроса не меняет новый.
-- [ ] **U9.05 — Источники CPU/RAM/GPU/°C.** ModelProcessSampler/System adapters.
+- [x] **U9.05 — Источники CPU/RAM/GPU/°C.** ModelProcessSampler/System adapters.
   Прототип измерения и attribution до изменения HUD; fake PID/start + реальные процессы.
   **Готово:** UI и workers учтены без подмены общим Ollama, documented memory metric,
   источники GPU/температуры проверены. Если process-GPU или °C недоступны — конкретное
   ограничение на согласование; не закрывать как полное измерение без решения пользователя.
-- [ ] **U9.06 — Единый sampler и напряжение системы.** StressMonitor/Stress/HUDHistory.
+- [x] **U9.06 — Единый sampler и напряжение системы.** StressMonitor/Stress/HUDHistory.
   Ввести snapshot states, polling/energy policy, убрать 30 GiB normalization; сначала
   зафиксировать пороги нового индекса. **Готово:** PID reuse/disappearance, stale,
   8/16/32/64 GiB, pressure/swap/thermal и hysteresis покрыты; одна подписка измерений,
   нет сборщика на каждое окно и скрытой анимации.
-- [ ] **U9.07 — HUD и приёмка.** Основные показатели всей Ребекки, отдельно системное
+- [x] **U9.07 — HUD и приёмка.** Основные показатели всей Ребекки, отдельно системное
   состояние; единицы/причина недоступности доступны. **Готово:** idle/generate/unload/
   restart/shared-backend сравнение, Gallery и ручные сценарии, полный offline/release;
   docs/u9-acceptance.md + validation с аппаратными ограничениями. Общее потребление

@@ -56,6 +56,33 @@ struct SystemAdapter: SystemPort {
         return overflow ? nil : Int64(exactly: bytes)
     }
 
+    /// Free + inactive + speculative pages. This is an available-memory estimate,
+    /// not a guarantee: the kernel can reclaim or compress pages at any time.
+    func memoryAvailable() -> Int64? {
+        var info = vm_statistics64_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
+        let status = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
+            }
+        }
+        var pageSize: vm_size_t = 0
+        guard status == KERN_SUCCESS, host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS else { return nil }
+        let pages = UInt64(info.free_count) + UInt64(info.inactive_count) + UInt64(info.speculative_count)
+        let (bytes, overflow) = pages.multipliedReportingOverflow(by: UInt64(pageSize))
+        return overflow ? nil : Int64(exactly: bytes)
+    }
+
+    /// Best-effort public XNU pressure level. The dispatch-source fallback is not
+    /// duplicated here; a missing sysctl stays unknown.
+    func memoryPressure() -> Double? {
+        var level: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0,
+              size == MemoryLayout<Int32>.size else { return nil }
+        return MemoryPressureReading.normalized(kernelLevel: level)
+    }
+
     func batteryInfo() -> (percent: Double?, onBattery: Bool?) {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return (nil, nil) }

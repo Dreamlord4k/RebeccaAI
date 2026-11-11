@@ -36,7 +36,7 @@ func staleCorpusChecks() async -> [(String, Bool)] {
         try history.append([OllamaMessage(role: "user", content: "Прочитай файл"), OllamaMessage(role: "assistant", content: "", toolCalls: [previousCall]), OllamaMessage(role: "tool", content: content, toolName: "read_text"), OllamaMessage(role: "assistant", content: "Прочитано.")])
         try "внешнее изменение".write(to: file, atomically: true, encoding: .utf8)
         let model = CorpusStaleModel(path: file.path, version: version)
-        let result = try await ToolLoop(model: model, runner: runner).run(text: "Исправь слово", history: history, settings: ModelSettings(), context: ToolContext())
+        let result = try await ToolLoop(model: model, runner: runner).run(text: "Исправь слово в файле \(file.path)", history: history, settings: ModelSettings(), context: ToolContext())
         let preserved = try String(contentsOf: file, encoding: .utf8) == "внешнее изменение"
         let messages = await model.messages, calls = await audit.names
         return [("corpus 22 stale version preserves external edit", preserved && result.reply.contains("Не удалось") && calls == ["read_text", "write_text"] && messages.first?.contains(where: { $0.content.contains(version) }) == true)]

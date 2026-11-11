@@ -49,7 +49,8 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
                             in: RoundedRectangle(cornerRadius: 16))
         )
         self.anchor = anchor
-        let controller = MascotMenuController(mascot: anchor, services: state.services, chat: state.chat, openCenter: {})
+        let controller = MascotMenuController(mascot: anchor, services: state.services, chat: state.chat,
+                                              resources: state.resources, openCenter: {})
         panelController = controller
         phrasePanel.obstacles = { [weak controller] in controller?.visibleFrames ?? [] }
         controller.onPanelsChanged = { [weak self] in self?.phrasePanel.reposition() }
@@ -81,7 +82,8 @@ private final class GalleryState: ObservableObject {
     @Published var approvalResult = ""
     @Published var selectionStatus = ""
     let services: ToolServices
-    let metrics = MenuMetricsModel()
+    let resources = ResourceSampler()
+    lazy var metrics = MenuMetricsModel(sampler: resources)
     let galleryRoot: URL?
     lazy var settingsModel: SettingsViewModel? = galleryRoot.map { SettingsViewModel(storeFile: $0.appendingPathComponent("settings.json")) }
     lazy var chat = ChatViewModel(services: services)
@@ -94,21 +96,37 @@ private final class GalleryState: ObservableObject {
         services.settings = Settings()
         services.approvals.inlineEnabled = true
         chat.lines = [ChatLine(role: "Вы", text: "Покажи результат"),
-                      ChatLine(role: "Инструмент", text: "read_text: данные получены")]
+                      ChatLine(role: "Действие", text: "Файл прочитан: пример.txt.",
+                               links: [PresentationResult.Link(kind: .file, title: "пример.txt", address: "/tmp/пример.txt")],
+                               outcome: .success)]
         chat.estimatedContext = 1350
         chat.lastTelemetry = OllamaTelemetry(promptTokens: 1210, generatedTokens: 96, generationNanoseconds: 3_000_000_000)
         chat.speedHistory = [26, 28, 25, 32]
-        services.stressLabel = "Нагрузка: 4/4"
+        services.stressLabel = "Напряжение системы: 4/4"
         services.stressLevel = 4
+        services.stressDetails = "CPU Mac: 34% · память: повышенное · swap: 0.0 МиБ/с · тепловое состояние: норма"
+        metrics.appCPU = "1.2%"; metrics.appCPURatio = 0.012
+        metrics.appMemory = "84 МБ"; metrics.appMemoryRatio = 0.005
+        metrics.appCPUDetail = "3 проц.; PID + start, дельта CPU / время / активные CPU"
+        metrics.appMemoryDetail = "Сумма phys_footprint процессов; общие страницы могут учитываться повторно"
         metrics.cpu = "34%"; metrics.cpuRatio = 0.34
         metrics.memory = "8 из 16 ГБ"; metrics.memoryRatio = 0.5
         metrics.disk = "180 из 500 ГБ"; metrics.diskRatio = 0.36
+        metrics.memoryPressure = "Повышенное"
+        metrics.swap = "0.0 МиБ/с"
         metrics.thermal = "Нормальное"
+        metrics.thermalDetail = "Тепловое состояние ProcessInfo; проверенного источника °C нет"
         metrics.gpu = "9%"
+        metrics.gpuDetail = "Общая загрузка GPU (IORegistry); не доля Ребекки"
+        metrics.modelCPU = "12.4%"
+        metrics.modelRAM = "4.1 ГБ"
+        metrics.modelProcessDetail = "Ollama: один runner, связь с выбранной моделью неоднозначна"
         metrics.ollama = .offline
         for i in 0...20 {
             metrics.history.append(HUDSample(time: Double(i) * 3, cpu: Double(i % 7) / 10,
-                                             memory: 0.5, disk: 0.36))
+                                             memory: 0.5, disk: 0.36,
+                                             appCPU: 0.01 + Double(i % 5) / 100,
+                                             appMemory: 0.005))
         }
     }
 
@@ -165,6 +183,21 @@ private final class GalleryState: ObservableObject {
         chat.busy = false; chat.streamedText = ""; chat.activity = .idle
         chat.lines = [ChatLine(role: "Ответ", text: String(repeating: "Длинный ответ: **данные** и `код`.\n\n", count: 180))]
     }
+
+    func longTimeline() {
+        chat.busy = false; chat.streamedText = ""; chat.activity = .idle
+        chat.lines = (0..<40).map { index in
+            ChatLine(role: index.isMultiple(of: 2) ? "Вы" : "Ответ",
+                     text: "Сообщение \(index + 1): проверка прокрутки, **Markdown**, `код` и кириллица.")
+        }
+    }
+
+    func longStreamingExample() {
+        longTimeline()
+        chat.streamedText = "Новый потоковый ответ: проверка индикатора и отсутствия прыжка вниз."
+        chat.busy = true
+        chat.activity = .generating
+    }
 }
 
 private struct InterfaceGallery: View {
@@ -218,6 +251,8 @@ private struct InterfaceGallery: View {
                         Button("Незавершённый поток") { state.formattedExample(streaming: true) }
                         Button("Ошибочная формула") { state.malformedExample() }
                         Button("Длинный ответ") { state.longExample() }
+                        Button("Длинная лента") { state.longTimeline() }
+                        Button("Поток в длинной ленте") { state.longStreamingExample() }
                         Button("Тест результата выбора") { state.selectionStatus = "Сайт открыт: https://example.com" }
                         Text("Отправок: \(state.submissions)")
                         Text(state.approvalResult)
@@ -233,6 +268,35 @@ private struct InterfaceGallery: View {
                         Button("Модель загружена") { state.metrics.ollama = .loaded }
                         Button("Модель выгружена") { state.metrics.ollama = .unloaded }
                         Button("Проверить Ollama") { Task { state.metrics.ollama = await state.services.modelStatus() } }
+                        Divider()
+                        Button("Idle: приложение") {
+                            state.metrics.appCPU = "1.2%"; state.metrics.appCPURatio = 0.012
+                            state.metrics.appMemory = "84 МБ"; state.metrics.appMemoryRatio = 0.005
+                            state.metrics.modelCPU = "Не запущено"; state.metrics.modelRAM = "Не запущено"
+                            state.metrics.modelProcessDetail = "Ollama не держит выбранную модель в памяти."
+                            state.services.stressLabel = "Напряжение системы: 0/4"
+                            state.services.stressLevel = 0
+                        }
+                        Button("Генерация: модель") {
+                            state.metrics.appCPU = "18.0%"; state.metrics.appCPURatio = 0.18
+                            state.metrics.modelCPU = "42.0%"; state.metrics.modelRAM = "4.1 ГБ"
+                            state.metrics.modelProcessDetail = "Ollama: один runner; общий backend, не сумма Ребекки"
+                            state.services.stressLabel = "Напряжение системы: 2/4"
+                            state.services.stressLevel = 2
+                        }
+                        Button("GPU недоступен") {
+                            state.metrics.gpu = "Недоступно"
+                            state.metrics.gpuDetail = "AGXAccelerator не найден; GPU Ребекки недоступен"
+                        }
+                        Button("GPU 43% (общий)") {
+                            state.metrics.gpu = "43%"
+                            state.metrics.gpuDetail = "Общая загрузка GPU (IORegistry); не доля Ребекки"
+                        }
+                        Button("Напряжение 4") {
+                            state.services.stressLabel = "Напряжение системы: 4/4"
+                            state.services.stressLevel = 4
+                            state.services.stressDetails = "CPU Mac: 34% · память: критическое · swap: 2.0 МиБ/с · тепловое состояние: высокое"
+                        }
                         Button("К палитрам") { state.showHUD = false }
                     }
                 }

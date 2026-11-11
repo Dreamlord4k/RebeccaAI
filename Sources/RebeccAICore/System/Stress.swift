@@ -1,17 +1,25 @@
 import Foundation
 
-public enum ThermalLevel: Sendable { case nominal, fair, serious, critical, unknown }
+public enum ThermalLevel: Equatable, Sendable { case nominal, fair, serious, critical, unknown }
 
 public struct StressInput: Sendable {
     public let cpuPercent: Double?
     public let memoryPressure: Double?
-    public let memoryUsedBytes: Int64?
+    public let memoryAvailableBytes: Int64?
+    public let memoryTotalBytes: Int64?
     public let swapBytesPerSecond: Double?
     public let thermal: ThermalLevel
     public let sampledAt: TimeInterval
-    public init(cpuPercent: Double?, memoryPressure: Double?, swapBytesPerSecond: Double?, thermal: ThermalLevel, sampledAt: TimeInterval, memoryUsedBytes: Int64? = nil) {
-        self.cpuPercent = cpuPercent; self.memoryPressure = memoryPressure; self.swapBytesPerSecond = swapBytesPerSecond; self.memoryUsedBytes = memoryUsedBytes
-        self.thermal = thermal; self.sampledAt = sampledAt
+    public init(cpuPercent: Double?, memoryPressure: Double?, memoryAvailableBytes: Int64? = nil,
+                memoryTotalBytes: Int64? = nil, swapBytesPerSecond: Double?,
+                thermal: ThermalLevel, sampledAt: TimeInterval) {
+        self.cpuPercent = cpuPercent
+        self.memoryPressure = memoryPressure
+        self.memoryAvailableBytes = memoryAvailableBytes
+        self.memoryTotalBytes = memoryTotalBytes
+        self.swapBytesPerSecond = swapBytesPerSecond
+        self.thermal = thermal
+        self.sampledAt = sampledAt
     }
 }
 
@@ -19,6 +27,11 @@ public struct StressState: Equatable, Sendable {
     public let level: Int
     public let score: Double?
     public let stale: Bool
+    public init(level: Int, score: Double?, stale: Bool) {
+        self.level = level
+        self.score = score
+        self.stale = stale
+    }
 }
 
 public struct StressTracker: Sendable {
@@ -47,9 +60,11 @@ public struct StressTracker: Sendable {
         } else { average = current }
         lastTime = now
         let smoothed = average ?? current
-        let cpuCritical = input.cpuPercent.map { $0.isFinite && $0 >= 90 && $0 <= 100 } ?? false
-        let memoryCritical = input.memoryUsedBytes.map { $0 > 30 * 1024 * 1024 * 1024 } ?? false
-        if cpuCritical || memoryCritical {
+        // Memory pressure and critical thermal state are the only direct level-4
+        // conditions. High CPU alone never proves a resource shortage.
+        let pressureCritical = input.memoryPressure.map { $0.isFinite && $0 >= 0.6 } ?? false
+        let thermalCritical = input.thermal == .critical
+        if pressureCritical || thermalCritical {
             if highSince == nil { highSince = now }
             if let since = highSince, now - since >= 10 {
                 level = 4; candidate = nil; candidateSince = nil
@@ -69,9 +84,14 @@ public struct StressTracker: Sendable {
 
     public static func score(_ input: StressInput) -> Double? {
         func normalized(_ number: Double?, divisor: Double) -> Double? {
-            guard let number, number.isFinite, number >= 0 else { return nil }
+            guard let number, number.isFinite, number >= 0, divisor > 0 else { return nil }
             return min(1, number / divisor)
         }
+        let available: Double? = {
+            guard let free = input.memoryAvailableBytes, let total = input.memoryTotalBytes,
+                  free >= 0, total > 0, free <= total else { return nil }
+            return min(1, max(0, 1 - Double(free) / Double(total)))
+        }()
         let thermal: Double?
         switch input.thermal {
         case .nominal: thermal = 0
@@ -80,11 +100,11 @@ public struct StressTracker: Sendable {
         case .critical: thermal = 1
         case .unknown: thermal = nil
         }
-        let values: [(Double?, Double)] = [(normalized(input.cpuPercent, divisor: 100), 0.35),
-                                          (normalized(input.memoryPressure, divisor: 0.6), 0.35),
-                                          (normalized(input.memoryUsedBytes.map(Double.init), divisor: 30 * 1024 * 1024 * 1024), 0.25),
+        let values: [(Double?, Double)] = [(normalized(input.memoryPressure, divisor: 0.6), 0.40),
+                                          (available, 0.25),
                                           (normalized(input.swapBytesPerSecond, divisor: 16 * 1024 * 1024), 0.15),
-                                          (thermal, 0.15)]
+                                          (thermal, 0.15),
+                                          (normalized(input.cpuPercent, divisor: 100), 0.05)]
         var total = 0.0, weight = 0.0
         for (value, importance) in values { if let value { total += value * importance; weight += importance } }
         guard weight > 0 else { return nil }
@@ -93,12 +113,9 @@ public struct StressTracker: Sendable {
             if pressure >= 0.6 { score = max(score, 0.64) }
             else if pressure >= 0.35 { score = max(score, 0.44) }
         }
-        if let cpu = input.cpuPercent, cpu.isFinite, cpu >= 0, cpu <= 100 {
-            if cpu >= 80 { score = max(score, 0.64) }
-            else if cpu >= 70 { score = max(score, 0.44) }
-        }
         if input.thermal == .critical { score = max(score, 0.64) }
-        return score
+        else if input.thermal == .serious { score = max(score, 0.44) }
+        return min(1, max(0, score))
     }
 }
 

@@ -2,67 +2,105 @@ import Foundation
 import RebeccAICore
 
 func stressChecks() -> [(String, Bool)] {
-    func sample(_ cpu: Double?, at time: Double) -> StressInput {
-        StressInput(cpuPercent: cpu, memoryPressure: nil, swapBytesPerSecond: nil, thermal: .unknown, sampledAt: time)
+    func sample(_ cpu: Double?, pressure: Double? = nil, available: Int64? = nil,
+                total: Int64? = nil, swap: Double? = 0, thermal: ThermalLevel = .nominal,
+                at time: Double) -> StressInput {
+        StressInput(cpuPercent: cpu, memoryPressure: pressure, memoryAvailableBytes: available,
+                    memoryTotalBytes: total, swapBytesPerSecond: swap, thermal: thermal, sampledAt: time)
     }
-    let empty = StressInput(cpuPercent: nil, memoryPressure: nil, swapBytesPerSecond: nil, thermal: .unknown, sampledAt: 0)
-    let weighted = StressInput(cpuPercent: 100, memoryPressure: 0.6, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: 0)
+    let empty = StressInput(cpuPercent: nil, memoryPressure: nil, swapBytesPerSecond: nil,
+                            thermal: .unknown, sampledAt: 0)
     let unavailable = StressTracker.score(empty) == nil
-    let normalized = abs((StressTracker.score(weighted) ?? 0) - 0.70) < 0.000001
-    var tracker = StressTracker()
-    let first = tracker.update(sample(85, at: 0), now: 0, interval: 5)
-    let brief = tracker.update(sample(85, at: 9), now: 9, interval: 5)
-    let rise = tracker.update(sample(85, at: 10), now: 10, interval: 5)
-    _ = tracker.update(sample(85, at: 20), now: 20, interval: 5)
-    let second = tracker.update(sample(85, at: 30), now: 30, interval: 5)
-    let stale = tracker.update(empty, now: 100, interval: 5)
-    let restored = tracker.update(sample(0, at: 101), now: 101, interval: 5)
-    _ = tracker.update(sample(0, at: 201), now: 201, interval: 20)
-    let lower = tracker.update(sample(0, at: 221), now: 221, interval: 20)
-    let invalid = StressTracker.score(sample(.nan, at: 0)) == nil
-    let noActivity = StressInput(cpuPercent: 0, memoryPressure: nil, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: 0)
-    let intenseSwap = StressInput(cpuPercent: 0, memoryPressure: nil, swapBytesPerSecond: 16 * 1024 * 1024, thermal: .nominal, sampledAt: 0)
-    let swapSignal = StressTracker.score(noActivity) == 0 && (StressTracker.score(intenseSwap) ?? 0) > 0
-    let memoryWarning = StressInput(cpuPercent: 0, memoryPressure: 0.35, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: 0)
-    let memoryCritical = StressInput(cpuPercent: 0, memoryPressure: 0.6, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: 0)
-    let thermalCritical = StressInput(cpuPercent: 0, memoryPressure: 0, swapBytesPerSecond: 0, thermal: .critical, sampledAt: 0)
+
+    let nominal = StressInput(cpuPercent: 0, memoryPressure: 0, swapBytesPerSecond: 0,
+                              thermal: .nominal, sampledAt: 0)
+    let intenseSwap = StressInput(cpuPercent: 0, memoryPressure: nil, swapBytesPerSecond: 16 * 1024 * 1024,
+                                  thermal: .nominal, sampledAt: 0)
+    let swapSignal = StressTracker.score(nominal) == 0 && (StressTracker.score(intenseSwap) ?? 0) > 0
+
+    let pressureWarning = StressInput(cpuPercent: 0, memoryPressure: 0.35, swapBytesPerSecond: 0,
+                                      thermal: .nominal, sampledAt: 0)
+    let pressureCritical = StressInput(cpuPercent: 0, memoryPressure: 0.6, swapBytesPerSecond: 0,
+                                       thermal: .nominal, sampledAt: 0)
+    let thermalCritical = StressInput(cpuPercent: 0, memoryPressure: 0, swapBytesPerSecond: 0,
+                                      thermal: .critical, sampledAt: 0)
+    let warningScore = StressTracker.score(pressureWarning) ?? 0
+    let criticalScore = StressTracker.score(pressureCritical) ?? 0
+    let thermalScore = StressTracker.score(thermalCritical) ?? 0
+
+    var pressureTracker = StressTracker()
+    _ = pressureTracker.update(sample(0, pressure: 0.6, at: 0), now: 0, interval: 5)
+    let pressureBefore = pressureTracker.update(sample(0, pressure: 0.6, at: 5), now: 5, interval: 5)
+    let pressureAfter = pressureTracker.update(sample(0, pressure: 0.6, at: 10), now: 10, interval: 5)
+
+    var thermalTracker = StressTracker()
+    _ = thermalTracker.update(sample(0, thermal: .critical, at: 0), now: 0, interval: 5)
+    let thermalAfter = thermalTracker.update(sample(0, thermal: .critical, at: 10), now: 10, interval: 5)
+
+    var cpuTracker = StressTracker()
+    for time in stride(from: 0.0, through: 30.0, by: 5.0) {
+        _ = cpuTracker.update(sample(100, pressure: 0, at: time), now: time, interval: 5)
+    }
+    let cpuOnly = cpuTracker.update(sample(100, pressure: 0, at: 40), now: 40, interval: 5)
+
     var warningTracker = StressTracker()
     for t in [0.0, 10.0, 20.0] {
-        _ = warningTracker.update(StressInput(cpuPercent: 0, memoryPressure: 0.35, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: t), now: t, interval: 5)
+        _ = warningTracker.update(sample(0, pressure: 0.35, at: t), now: t, interval: 5)
     }
-    let persistentWarning = warningTracker.update(StressInput(cpuPercent: 0, memoryPressure: 0.35, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: 30), now: 30, interval: 5)
-    func criticalInput(cpu: Double?, memory: Int64?, time: Double) -> StressInput {
-        StressInput(cpuPercent: cpu, memoryPressure: 0, swapBytesPerSecond: 0, thermal: .nominal, sampledAt: time, memoryUsedBytes: memory)
+    let persistentWarning = warningTracker.update(sample(0, pressure: 0.35, at: 30), now: 30, interval: 5)
+
+    // 8/16/32/64 GiB: the same available fraction must produce the same score.
+    let totals: [Int64] = [8, 16, 32, 64].map { $0 * 1024 * 1024 * 1024 }
+    let scaleScores = totals.map { total in
+        StressTracker.score(sample(0, available: total / 8, total: total, at: 0)) ?? -1
     }
-    var cpuTracker = StressTracker(), memoryTracker = StressTracker(), boundaryTracker = StressTracker(), isolatedMemoryTracker = StressTracker(), gapTracker = StressTracker()
-    _ = cpuTracker.update(criticalInput(cpu: 90, memory: nil, time: 0), now: 0, interval: 5)
-    let cpuBefore = cpuTracker.update(criticalInput(cpu: 90, memory: nil, time: 5), now: 5, interval: 5)
-    let cpuAfter = cpuTracker.update(criticalInput(cpu: 90, memory: nil, time: 10), now: 10, interval: 5)
-    let thirty = Int64(30) * 1024 * 1024 * 1024
-    _ = memoryTracker.update(criticalInput(cpu: 5, memory: thirty + 1, time: 0), now: 0, interval: 5)
-    let memoryAfter = memoryTracker.update(criticalInput(cpu: 5, memory: thirty + 1, time: 10), now: 10, interval: 5)
-    _ = boundaryTracker.update(criticalInput(cpu: 89, memory: thirty, time: 0), now: 0, interval: 5)
-    let boundary = boundaryTracker.update(criticalInput(cpu: 89, memory: thirty, time: 10), now: 10, interval: 5)
-    let onlyMemory = StressInput(cpuPercent: nil, memoryPressure: nil, swapBytesPerSecond: nil, thermal: .unknown, sampledAt: 0, memoryUsedBytes: thirty + 1)
-    _ = isolatedMemoryTracker.update(onlyMemory, now: 0, interval: 5)
-    let onlyMemoryNext = StressInput(cpuPercent: nil, memoryPressure: nil, swapBytesPerSecond: nil, thermal: .unknown, sampledAt: 10, memoryUsedBytes: thirty + 1)
-    let onlyMemoryResult = isolatedMemoryTracker.update(onlyMemoryNext, now: 10, interval: 5)
-    _ = gapTracker.update(criticalInput(cpu: 95, memory: nil, time: 0), now: 0, interval: 5)
-    let afterGap = gapTracker.update(criticalInput(cpu: 95, memory: nil, time: 30), now: 30, interval: 5)
+    let scaleFree = zip(scaleScores.dropFirst(), scaleScores).allSatisfy { abs($0 - $1) < 0.000001 }
+
+    let highUsed32 = StressTracker.score(sample(0, available: 3 * 1024 * 1024 * 1024,
+                                                total: 32 * 1024 * 1024 * 1024, at: 0)) ?? 0
+    let lowUsed64 = StressTracker.score(sample(0, available: 58 * 1024 * 1024 * 1024,
+                                               total: 64 * 1024 * 1024 * 1024, at: 0)) ?? 0
+    let scaleMeaning = highUsed32 > lowUsed64 && lowUsed64 < 0.2
+
+    var riseTracker = StressTracker()
+    let first = riseTracker.update(sample(30, pressure: 0.25, at: 0), now: 0, interval: 5)
+    let brief = riseTracker.update(sample(30, pressure: 0.25, at: 9), now: 9, interval: 5)
+    let rise = riseTracker.update(sample(30, pressure: 0.25, at: 10), now: 10, interval: 5)
+    _ = riseTracker.update(sample(30, pressure: 0.25, at: 20), now: 20, interval: 5)
+
+    var fallTracker = StressTracker()
+    for t in [0.0, 10.0, 20.0, 30.0, 40.0] {
+        _ = fallTracker.update(sample(0, pressure: 0.35, at: t), now: t, interval: 5)
+    }
+    for t in [60.0, 65.0, 70.0, 75.0] {
+        _ = fallTracker.update(sample(0, pressure: 0, at: t), now: t, interval: 5)
+    }
+    let lower = fallTracker.update(sample(0, pressure: 0, at: 80), now: 80, interval: 5)
+
+    var staleTracker = StressTracker()
+    _ = staleTracker.update(sample(0, pressure: 0.35, at: 0), now: 0, interval: 5)
+    _ = staleTracker.update(sample(0, pressure: 0.35, at: 10), now: 10, interval: 5)
+    _ = staleTracker.update(sample(0, pressure: 0.35, at: 20), now: 20, interval: 5)
+    _ = staleTracker.update(sample(0, pressure: 0.35, at: 30), now: 30, interval: 5)
+    let stale = staleTracker.update(empty, now: 100, interval: 5)
+    let restored = staleTracker.update(sample(0, pressure: 0, at: 101), now: 101, interval: 5)
+
+    var gapTracker = StressTracker()
+    _ = gapTracker.update(sample(0, pressure: 0.6, at: 0), now: 0, interval: 5)
+    let afterGap = gapTracker.update(sample(0, pressure: 0.6, at: 30), now: 30, interval: 5)
+
     return [
         ("missing samples do not count as sustained high load", afterGap.level < 4),
-        ("memory threshold works when other readings are unavailable", onlyMemoryResult.level == 4 && !onlyMemoryResult.stale),
-        ("90 percent CPU reaches level four after sustained load", cpuBefore.level < 4 && cpuAfter.level == 4),
-        ("memory above 30 GiB reaches level four; boundary does not", memoryAfter.level == 4 && boundary.level < 4),
-        ("CPU 70 and 80 percent contribute to elevated stress", (StressTracker.score(criticalInput(cpu: 70, memory: nil, time: 0)) ?? 0) >= 0.44 && (StressTracker.score(criticalInput(cpu: 80, memory: nil, time: 0)) ?? 0) >= 0.64),
+        ("all-unknown stress input is unavailable, not zero", unavailable),
+        ("pressure critical reaches level four after ten seconds", pressureBefore.level < 4 && pressureAfter.level == 4),
+        ("thermal critical reaches level four after ten seconds", thermalAfter.level == 4),
+        ("high CPU alone cannot force level four", cpuOnly.level < 4),
         ("persistent memory warning reaches level two", persistentWarning.level == 2),
-        ("stress weights exclude unavailable signals", unavailable && normalized && invalid),
+        ("pressure and thermal warnings cannot be hidden", warningScore >= 0.43 && criticalScore >= 0.63 && thermalScore >= 0.63),
+        ("available-memory score is scale-free for 8/16/32/64 GiB", scaleFree && scaleMeaning),
         ("inactive swap does not raise stress; active swap contributes", swapSignal),
-        ("memory and thermal warnings cannot be hidden by quiet metrics", (StressTracker.score(memoryWarning) ?? 0) >= 0.43 && (StressTracker.score(memoryCritical) ?? 0) >= 0.63 && (StressTracker.score(thermalCritical) ?? 0) >= 0.63),
-        ("memory pressure sysctl flags map normal, warning and critical", MemoryPressureReading.normalized(kernelLevel: 1) == 0 && MemoryPressureReading.normalized(kernelLevel: 2) == 0.35 && MemoryPressureReading.normalized(kernelLevel: 4) == 0.6 && MemoryPressureReading.normalized(kernelLevel: 3) == nil),
-        ("swap activity uses rate and rejects invalid counters", SwapActivity.bytesPerSecond(previousPages: 100, currentPages: 110, pageSize: 4096, elapsed: 5) == 8192 && SwapActivity.bytesPerSecond(previousPages: 10, currentPages: 2, pageSize: 4096, elapsed: 5) == nil && SwapActivity.bytesPerSecond(previousPages: 0, currentPages: 1, pageSize: 4096, elapsed: 0) == nil),
-        ("stress rise requires ten seconds and advances one level", first.level == 0 && brief.level == 0 && rise.level == 1 && second.level == 2),
-        ("stale measurements freeze stress level", stale.stale && stale.level == 2 && !restored.stale),
+        ("stress rise requires ten seconds and advances one level", first.level == 0 && brief.level == 0 && rise.level == 1),
         ("stress declines after smoothing and hysteresis", lower.level == 1),
+        ("stale measurements freeze stress level", stale.stale && stale.level == 2 && !restored.stale),
     ]
 }

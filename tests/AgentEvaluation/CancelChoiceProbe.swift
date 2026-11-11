@@ -4,7 +4,7 @@ import RebeccAICore
 
 enum ChatToolEvent: Sendable {
     case started(UUID, String)
-    case finished(UUID, String, String)
+    case finished(UUID, PresentationResult)
 }
 
 @MainActor final class ToolServices {

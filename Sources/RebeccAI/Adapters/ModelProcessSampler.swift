@@ -11,10 +11,13 @@ struct ModelProcessSample: Equatable, Sendable {
     let detail: String
     let loadedSizeBytes: UInt64?
     let loadedVRAMBytes: UInt64?
+    let cpuStatus: ResourceStatus
+    let memoryStatus: ResourceStatus
     static let unknown = ModelProcessSample(cpuPercent: nil, corePercent: nil, residentBytes: nil,
                                             footprintBytes: nil, label: "Нет данных",
                                             detail: "Процесс выбранной модели не определён",
-                                            loadedSizeBytes: nil, loadedVRAMBytes: nil)
+                                            loadedSizeBytes: nil, loadedVRAMBytes: nil,
+                                            cpuStatus: .unavailable, memoryStatus: .unavailable)
 }
 
 struct ModelProcessReading: Equatable, Sendable {
@@ -24,7 +27,7 @@ struct ModelProcessReading: Equatable, Sendable {
 }
 
 /// Read-only libproc sampler. It only attributes a process when the Ollama
-/// server has one loaded model and one llama-server runner; otherwise it shows
+/// server has one loaded model and one Ollama runner; otherwise it shows
 /// an explicitly labelled sum of Ollama runners instead of guessing.
 final class ModelProcessSampler: @unchecked Sendable {
     private struct Identity: Equatable {
@@ -48,7 +51,16 @@ final class ModelProcessSampler: @unchecked Sendable {
         let runners = runnerProcesses()
         guard !runners.isEmpty else {
             previous.removeAll()
-            return .unknown
+            let status: ResourceStatus = models.isEmpty ? .notRunning : .unavailable
+            return ModelProcessSample(
+                cpuPercent: nil, corePercent: nil, residentBytes: nil, footprintBytes: nil,
+                label: models.isEmpty ? "Модель не загружена" : "Нет данных",
+                detail: models.isEmpty
+                    ? "Ollama не держит выбранную модель в памяти."
+                    : "Модель указана загруженной, но процесс Ollama runner не найден.",
+                loadedSizeBytes: nil, loadedVRAMBytes: nil,
+                cpuStatus: status, memoryStatus: status
+            )
         }
         var cpuDelta: UInt64 = 0
         var cpuKnown = true
@@ -94,6 +106,9 @@ final class ModelProcessSampler: @unchecked Sendable {
         let cpu = cpuKnown ? ModelProcessMath.cpuPercent(deltaCPU: cpuDelta, deltaWall: deltaWall,
                                                           activeCPUs: ProcessInfo.processInfo.activeProcessorCount) : nil
         let core = cpuKnown ? ModelProcessMath.corePercent(deltaCPU: cpuDelta, deltaWall: deltaWall) : nil
+        let cpuStatus: ResourceStatus = usageMissing ? .unavailable
+            : (!cpuKnown ? .measuring : (cpu == nil ? .unavailable : .fresh))
+        let memoryStatus: ResourceStatus = memory.resident == nil ? .unavailable : .fresh
         let detail: String
         if singleModel, let selected, usageMissing {
             detail = "\(selected.name), PID \(runners[0].identity.pid); метрики процесса недоступны (процесс завершился или rusage недоступен)."
@@ -101,12 +116,13 @@ final class ModelProcessSampler: @unchecked Sendable {
             detail = "\(selected.name), PID \(runners[0].identity.pid), start \(runners[0].identity.startSec). RSS и footprint — libproc."
         } else {
             let suffix = usageMissing ? " Часть метрик недоступна." : ""
-            detail = "Сумма \(runners.count) процессов llama-server; связь с выбранной моделью неоднозначна.\(suffix)"
+            detail = "Сумма \(runners.count) процессов Ollama runner; связь с выбранной моделью неоднозначна.\(suffix)"
         }
         return ModelProcessSample(cpuPercent: cpu, corePercent: core, residentBytes: memory.resident,
                                   footprintBytes: memory.footprint, label: label, detail: detail,
                                   loadedSizeBytes: singleModel ? selected?.sizeBytes : nil,
-                                  loadedVRAMBytes: singleModel ? selected?.sizeVRAMBytes : nil)
+                                  loadedVRAMBytes: singleModel ? selected?.sizeVRAMBytes : nil,
+                                  cpuStatus: cpuStatus, memoryStatus: memoryStatus)
     }
 
     static func summedMemory(_ readings: [ModelProcessReading?]) -> (resident: UInt64?, footprint: UInt64?) {
@@ -126,9 +142,15 @@ final class ModelProcessSampler: @unchecked Sendable {
         guard actual > 0 else { return [] }
         var result: [Runner] = []
         for pid in pids.prefix(Int(actual)) where pid > 0 {
-            guard let path = executablePath(pid), path.hasSuffix("/llama-server") else { continue }
-            guard let parent = parentProcess(pid), let parentPath = executablePath(parent),
-                  parentPath.lowercased().contains("ollama") else { continue }
+            guard let path = executablePath(pid) else { continue }
+            guard let parent = parentProcess(pid), let parentPath = executablePath(parent) else { continue }
+            // Ollama uses llama-server in older versions and an `ollama runner`
+            // child (MLX/llama.cpp backends) in current versions. The runner is a
+            // child of the Ollama server; the server itself is not a runner.
+            let isLlamaServer = path.hasSuffix("/llama-server")
+                && parentPath.lowercased().contains("ollama")
+            let isOllamaRunner = path.hasSuffix("/ollama") && parentPath.hasSuffix("/ollama")
+            guard isLlamaServer || isOllamaRunner else { continue }
             guard let info = bsdInfo(pid) else { continue }
             let identity = Identity(pid: pid, startSec: Int64(info.pbi_start_tvsec),
                                     startUsec: Int32(info.pbi_start_tvusec))

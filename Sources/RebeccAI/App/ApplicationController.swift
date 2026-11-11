@@ -7,7 +7,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var mascot: NSPanel?
     private var mascotInteraction: MascotInteraction?
     private var mascotMotion: MascotMotionController?
-    private let stressMonitor = StressMonitor()
+    private var resources: ResourceSampler?
     private let phrasePanel = PhrasePanel()
     private var characterPack: CharacterPack?
     private var initiative = InitiativePolicy()
@@ -33,6 +33,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         let control = WindowFactory.control(model: settings, tools: tools, chat: chat)
         control.delegate = self
         self.control = control
+        let resources = ResourceSampler(modelSample: { [weak self] in
+            self?.tools.modelProcessSample() ?? .unknown
+        })
+        self.resources = resources
 
         let primary = NSScreen.screens.first
         let saved = positionStore.load(primaryTopY: Double(primary?.frame.maxY ?? 0), windowHeight: 200)
@@ -77,7 +81,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             try await self.settings.saveSiteAlias(name: name, url: url)
         }
         Task { await chat.restoreArchive() }
-        mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, openCenter: { [weak self] in self?.openControl() })
+        mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, resources: resources,
+                                          openCenter: { [weak self] in self?.openControl() })
         mascotMenu?.onChatOpened = { [weak self] in self?.consumeSelectionTranslation() }
         phrasePanel.obstacles = { [weak self] in self?.mascotMenu?.visibleFrames ?? [] }
         mascotMenu?.onPanelsChanged = { [weak self] in self?.phrasePanel.reposition() }
@@ -104,9 +109,9 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 self.phrasePanel.dismiss()
             }
             mascotMotion?.onQuietStatusChange = { [weak self] status in self?.tools.quietStatus = status }
-            stressMonitor.onUpdate = { [weak self, weak view] state, input, onBattery in
+            resources.onStressUpdate = { [weak self, weak view] state, input, onBattery in
                 guard let self, let view else { return }
-                self.tools.stressLabel = state.stale ? "Нагрузка: нет данных" : "Нагрузка: \(state.level)/4"
+                self.tools.stressLabel = state.stale ? "Напряжение системы: нет данных" : "Напряжение системы: \(state.level)/4"
                 self.tools.stressLevel = state.stale ? nil : state.level
                 let cpu = input.cpuPercent.map { String(format: "%.0f%%", $0) } ?? "нет данных"
                 let swap = input.swapBytesPerSecond.map { String(format: "%.1f МиБ/с", $0 / 1_048_576) } ?? "нет данных"
@@ -122,13 +127,13 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 case .critical: thermal = "критическое"
                 case .unknown: thermal = "нет данных"
                 }
-                self.tools.stressDetails = "CPU: \(cpu) · память: \(memory) · swap: \(swap) · тепловое состояние: \(thermal)"
+                self.tools.stressDetails = "CPU Mac: \(cpu) · память: \(memory) · swap: \(swap) · тепловое состояние: \(thermal)"
                 view.setStress(state.level)
                 self.mascotMotion?.setStress(state.level)
                 self.mascotMotion?.setPower(onBattery)
                 self.considerPhrase(cpu: input.cpuPercent)
             }
-            stressMonitor.start()
+            resources.start()
             tools.onPoseChange = { [weak self, weak view] pose in
                 guard let self, let view else { return }
                 self.poseReset?.cancel()
@@ -195,7 +200,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         hotkeys.stop()
         mascotInteraction?.stop()
         mascotMotion?.stop()
-        stressMonitor.stop()
+        resources?.stop()
         phrasePanel.dismiss()
         poseReset?.cancel()
     }
@@ -284,7 +289,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 view.setPack(nil)
             }
         }
-        stressMonitor.energySaving = settings.energy.enabled
+        resources?.setEnergySaving(settings.energy.enabled)
         mascotMotion?.apply(settings)
         mascotMenu?.dismiss()
         mascot.collectionBehavior = settings.showOverFullscreen
