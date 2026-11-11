@@ -87,6 +87,7 @@ private struct Checkpoint: Codable {
     let expected: String?
     let error: String?
     let calls: [String]
+    let arguments: String
     let reply: String
     let duration: Double
     let requestID: String
@@ -179,10 +180,14 @@ struct MathLiveProbe {
         try FileManager.default.createDirectory(at: checkpointDirectory, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: reportURL.deletingLastPathComponent(), withIntermediateDirectories: true)
 
-        let routes: [LiveRoute] = try loadJSONL(root.appendingPathComponent("tests/fixtures/math-routing.jsonl"))
+        var routes: [LiveRoute] = try loadJSONL(root.appendingPathComponent("tests/fixtures/math-routing.jsonl"))
         let tasks: [LiveTask] = try loadJSONL(root.appendingPathComponent("tests/fixtures/math-tasks.jsonl"))
         let tasksByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
-        guard routes.count == 30, tasksByID.count == 30 else {
+        if let filter = ProcessInfo.processInfo.environment["REBECCAI_MATH_LIVE_IDS"], !filter.isEmpty {
+            let ids = Set(filter.split(separator: ",").map(String.init))
+            routes = routes.filter { ids.contains($0.id) }
+        }
+        guard !routes.isEmpty, routes.count <= 30, tasksByID.count == 30 else {
             throw NSError(domain: "MathLiveProbe", code: 2,
                           userInfo: [NSLocalizedDescriptionKey: "invalid math routing/task corpus"] )
         }
@@ -228,6 +233,8 @@ struct MathLiveProbe {
                 operation: operation, mathStatus: field(fields, "status"),
                 exact: field(fields, "exact"), expected: task.expectedExact,
                 error: errorText ?? mathCalls.last?.error, calls: calls.map(\.name),
+                arguments: mathCalls.last.flatMap { try? JSONEncoder().encode($0.arguments) }
+                    .map { String(decoding: $0, as: UTF8.self) } ?? "",
                 reply: reply, duration: Date().timeIntervalSince(started),
                 requestID: UUID().uuidString
             )
@@ -249,6 +256,7 @@ struct MathLiveProbe {
                  "operation": checkpoint.operation ?? "", "mathStatus": checkpoint.mathStatus ?? "",
                  "exact": checkpoint.exact ?? "", "expected": checkpoint.expected ?? "",
                  "error": checkpoint.error ?? "", "calls": checkpoint.calls,
+                 "arguments": checkpoint.arguments,
                  "duration": checkpoint.duration, "requestID": checkpoint.requestID]
             },
         ]

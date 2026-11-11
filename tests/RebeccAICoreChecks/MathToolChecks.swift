@@ -107,6 +107,103 @@ func mathToolChecks() async -> [(String, Bool)] {
         results.append(("unresolved math is not presented as a solution", false))
     }
 
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("simplify"), "expression": .string("(x^2 - 1)/(x - 1)"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        results.append(("math tool infers single-letter variables",
+                        fields?["exact"] == .string("x + 1")))
+    } catch {
+        results.append(("math tool infers single-letter variables", false))
+    }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("solve"), "expression": .string("x^2 - 5*x + 6 = 0"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        let solutions = fields?["solutions"].flatMap { value -> [[String: ToolValue]]? in
+            guard case let .array(items) = value else { return nil }
+            return items.compactMap { item in
+                guard case let .object(fields) = item else { return nil }
+                return fields
+            }
+        }
+        results.append(("math tool infers solve variables",
+                        solutions?.count == 2 && solutions?.contains { $0["x"] == .string("2") } == true))
+    } catch {
+        results.append(("math tool infers solve variables", false))
+    }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("integral"), "expression": .string("integral x^2 from 0 to 3"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        results.append(("math tool accepts definite-integral phrase",
+                        fields?["exact"] == .string("9")))
+    } catch {
+        results.append(("math tool accepts definite-integral phrase", false))
+    }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("integral"), "expression": .string("integrate sin(x)"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        results.append(("math tool strips operation wrapper",
+                        fields?["exact"] == .string("-cos(x)")))
+    } catch {
+        results.append(("math tool strips operation wrapper", false))
+    }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("determinant"), "expression": .string("determinant([[1,2],[2,4]])"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        results.append(("math tool strips determinant wrapper",
+                        fields?["exact"] == .string("0")))
+    } catch {
+        results.append(("math tool strips determinant wrapper", false))
+    }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("multiply"), "expression": .string("[[1,2],[3,4]] * [[5,6],[7,8]]"),
+            "matrixA": .string("[[1,2],[3,4]]"), "matrixB": .string("[[5,6],[7,8]]"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        let matrix = fields?["matrix"].flatMap { value -> [[String]]? in
+            guard case let .array(rows) = value else { return nil }
+            return rows.compactMap { row in
+                guard case let .array(values) = row else { return nil }
+                return values.compactMap { item -> String? in
+                    if case let .string(text) = item { return text }; return nil
+                }
+            }
+        }
+        results.append(("math tool accepts matrixA alias",
+                        matrix == [["19", "22"], ["43", "50"]]))
+    } catch {
+        results.append(("math tool accepts matrixA alias", false))
+    }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("integral"), "expression": .string("0"),
+            "integral": .string("x^2 0 3"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        results.append(("math tool accepts integral spec alias", fields?["exact"] == .string("9")))
+    } catch {
+        results.append(("math tool accepts integral spec alias", false))
+    }
+    do {
+        let value = try await runner.invoke(name: "math", arguments: [
+            "operation": .string("limit"), "expression": .string("sin(x)/x"),
+            "variables": .string("x"), "limit": .string("0"),
+        ], source: .llm)
+        let fields = objectFields(value)
+        results.append(("math tool accepts limit point alias", fields?["exact"] == .string("1")))
+    } catch {
+        results.append(("math tool accepts limit point alias", false))
+    }
     results.append(("math routing metadata selects the tool",
                     ToolPlan.names(for: "посчитай интеграл x^2", registry: registry) == ["math"]))
     results.append(("math tool rejects out-of-range order", {
