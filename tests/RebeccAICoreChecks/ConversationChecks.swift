@@ -18,7 +18,10 @@ func conversationChecks() -> [(String, Bool)] {
     let env = utc.contains("1970-01-01 00:00:00") && utc.contains("/tmp/vault") && shifted.contains("1969-12-31 23:00:00") && shifted.contains("не настроено") && utc.contains("write_text") && utc.contains(".md")
     let current = [OllamaMessage(role: "user", content: "new question")]
     let messages = try? history.requestMessages(system: "system", current: current, tools: [], contextTokens: 1024)
-    let completeGroups = messages?.first?.role == "system" && messages?.last?.content == "new question" && (messages?.count ?? 0) % 2 == 0
+    let completeGroups = messages?.first?.role == "system" && messages?.last?.content == "new question"
+        && (messages?.count ?? 0) % 2 == 0
+        && (messages?.count ?? 0) > 2
+        && (messages?.count ?? 99) < 14 * 2 + 2
     let toolMessages = [OllamaMessage(role: "user", content: "check"), OllamaMessage(role: "assistant", content: "", toolCalls: [OllamaToolCall(function: .init(name: "test", arguments: [:]))]), OllamaMessage(role: "tool", content: String(repeating: "z", count: 9000), toolName: "test")]
     let trimmed = try? ConversationHistory().requestMessages(system: "system", current: toolMessages, tools: [], contextTokens: 2000)
     let shortened = trimmed?.last?.content.contains("[сокращено]") == true && (trimmed?.last?.content.count ?? 9000) < 4500
@@ -127,12 +130,16 @@ func conversationChecks() -> [(String, Bool)] {
     let rotated = firstProfile.contains("technique-0") && firstProfile.contains("technique-1") && !firstProfile.contains("technique-2") && !secondProfile.contains("technique-0") && secondProfile.contains("technique-2") && !firstProfile.contains("answer-0") && secondProfile.contains("перефразируй, не копируй")
     var invalidTurn = false
     do { try history.append([OllamaMessage(role: "assistant", content: "wrong")]) } catch ConversationError.invalidTurn { invalidTurn = true } catch {}
-    var largeTurnStored = false, requestBudget = false
+    var largeTurnStored = false, storageLimit = false, requestBudget = false
     do {
         try history.append([OllamaMessage(role: "user", content: "test"),
                             OllamaMessage(role: "assistant", content: String(repeating: "x", count: 16001))])
         largeTurnStored = true
     } catch {}
+    do {
+        try history.append([OllamaMessage(role: "user", content: "test"),
+                            OllamaMessage(role: "assistant", content: String(repeating: "x", count: 500_001))])
+    } catch ConversationError.historyLimit { storageLimit = true } catch {}
     do { _ = try history.requestMessages(system: "test", current: current, tools: [], contextTokens: 1) } catch ConversationError.requestBudget { requestBudget = true } catch ConversationError.reserveConflict { requestBudget = true } catch {}
     return [
         ("conversation archive keeps all turns", archived && largeTurnStored && invalidTurn && requestBudget),
@@ -154,6 +161,6 @@ func conversationChecks() -> [(String, Bool)] {
         ("chat prompt contains local clock and no private vault", chatFacts),
         ("chat and action prompts distinguish unit conversion from text translation", unitRule),
         ("pack identity is included only when persona is enabled", identityOnlyInPersona),
-        ("history storage limit differs from request budget", largeTurnStored && requestBudget),
+        ("history storage limit differs from request budget", largeTurnStored && storageLimit && requestBudget),
     ]
 }
