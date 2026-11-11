@@ -1,0 +1,274 @@
+{
+  "version": 1,
+  "corpus": "tests/fixtures/voice/corpus.json",
+  "generator": "scripts/voice-corpus.py",
+  "locale": "ru-RU",
+  "voice": "Milena",
+  "clips": [
+    {
+      "id": "a1-01",
+      "tags": [
+        "numbers",
+        "clean"
+      ],
+      "text": "Встреча с командой в девять тридцать, код один два три четыре.",
+      "expected_normalized": "встреча с командой в девять тридцать код один два три четыре",
+      "wav": "a1-01.wav",
+      "sha256": "4e778e36565f8d649e0f29597b71db7464e09248d86f5809be8f9f21ccccbc1e",
+      "sample_rate": 16000,
+      "duration_seconds": 4.452
+    },
+    {
+      "id": "a1-02",
+      "tags": [
+        "numbers",
+        "time",
+        "clean"
+      ],
+      "text": "Перезвони в 9:30 и подтверди встречу.",
+      "expected_normalized": "перезвони в девять тридцать и подтверди встречу",
+      "wav": "a1-02.wav",
+      "sha256": "59da8efd966e3ca0b3e79e530d61957024fafaab7e4f5c3e20efa3ffbfe49af7",
+      "sample_rate": 16000,
+      "duration_seconds": 4.316
+    },
+    {
+      "id": "a1-03",
+      "tags": [
+        "terms",
+        "clean"
+      ],
+      "text": "Открой файл конфигурации и проверь переменную окружения.",
+      "expected_normalized": "открой файл конфигурации и проверь переменную окружения",
+      "wav": "a1-03.wav",
+      "sha256": "44cb7c43c04b285df094348a786655f60976136bdf0247ae6497766075f4edfe",
+      "sample_rate": 16000,
+      "duration_seconds": 4.05
+    },
+    {
+      "id": "a1-04",
+      "tags": [
+        "terms",
+        "latin",
+        "clean"
+      ],
+      "text": "Обнови эндпоинт API и проверь JSON.",
+      "expected_normalized": "обнови эндпоинт api и проверь json",
+      "wav": "a1-04.wav",
+      "sha256": "1c5ddb09d18466fab3fefd291505f53aa464902f377dc22d47f95f5a4739a99b",
+      "sample_rate": 16000,
+      "duration_seconds": 3.365
+    },
+    {
+      "id": "a1-05",
+      "tags": [
+        "silence"
+      ],
+      "text": "",
+      "expected_normalized": "",
+      "wav": "a1-05.wav",
+      "sha256": "47b589098cc9e4b92774cd5b6a57ccca0713c02396bf755b2318f7e81cdc534e",
+      "sample_rate": 16000,
+      "duration_seconds": 6.0
+    },
+    {
+      "id": "a1-06",
+      "tags": [
+        "noise",
+        "clean_text"
+      ],
+      "text": "Купи молоко и хлеб по дороге домой.",
+      "expected_normalized": "купи молоко и хлеб по дороге домой",
+      "wav": "a1-06.wav",
+      "sha256": "9b838c3ec82d1a4ae7646142777a7c7f4cf702fbbcdf892414b0b4f3dd6518a7",
+      "sample_rate": 16000,
+      "duration_seconds": 2.633
+    },
+    {
+      "id": "a1-07",
+      "tags": [
+        "date",
+        "clean"
+      ],
+      "text": "Напомни двенадцатого ноября про собрание.",
+      "expected_normalized": "напомни двенадцатого ноября про собрание",
+      "wav": "a1-07.wav",
+      "sha256": "bf264b752190a7a4dd1666c7e2eba5f2ebe4f7453135ba48d6086aadfc658327",
+      "sample_rate": 16000,
+      "duration_seconds": 3.144
+    },
+    {
+      "id": "a1-08",
+      "tags": [
+        "numbers",
+        "currency",
+        "clean"
+      ],
+      "text": "Потратил две тысячи рублей на обед.",
+      "expected_normalized": "потратил две тысячи рублей на обед",
+      "wav": "a1-08.wav",
+      "sha256": "187b50aeaf27fabf0ebcb2e6c4687727b33addd0ab7d8eb7f0360828e57cc72b",
+      "sample_rate": 16000,
+      "duration_seconds": 2.67
+    },
+    {
+      "id": "a1-09",
+      "tags": [
+        "long",
+        "clean"
+      ],
+      "text": "Сначала проверь журнал, потом перезапусти сервис и только после этого отправь отчёт.",
+      "expected_normalized": "сначала проверь журнал потом перезапусти сервис и только после этого отправь отчет",
+      "wav": "a1-09.wav",
+      "sha256": "fe13ab91a51982adc5e56736159267f5db81a08ef16f01ebe7b39855ed022a2e",
+      "sample_rate": 16000,
+      "duration_seconds": 5.998
+    },
+    {
+      "id": "a1-10",
+      "tags": [
+        "numbers",
+        "clean"
+      ],
+      "text": "Код доступа семь четыре ноль два.",
+      "expected_normalized": "код доступа семь четыре ноль два",
+      "wav": "a1-10.wav",
+      "sha256": "760d49a326943239d603d6b799d95a323685356424664fc408b0119a63239db6",
+      "sample_rate": 16000,
+      "duration_seconds": 2.641
+    },
+    {
+      "id": "a1-11",
+      "tags": [
+        "names",
+        "clean"
+      ],
+      "text": "Передай привет Анне и Михаилу.",
+      "expected_normalized": "передай привет анне и михаилу",
+      "wav": "a1-11.wav",
+      "sha256": "987f4826cde79e72aa03bfd2ce9d0745f3b3b88a419adc748cf6893643f3412b",
+      "sample_rate": 16000,
+      "duration_seconds": 2.366
+    },
+    {
+      "id": "a1-12",
+      "tags": [
+        "question",
+        "terms",
+        "clean"
+      ],
+      "text": "Какая загрузка процессора и памяти сейчас?",
+      "expected_normalized": "какая загрузка процессора и памяти сейчас",
+      "wav": "a1-12.wav",
+      "sha256": "19317920e3ebed431008df7f42562686fb1bbd588e2c367e01dbaab06edcda7e",
+      "sample_rate": 16000,
+      "duration_seconds": 3.385
+    },
+    {
+      "id": "a1-13",
+      "tags": [
+        "command",
+        "clean"
+      ],
+      "text": "Удали временные файлы в папке загрузок.",
+      "expected_normalized": "удали временные файлы в папке загрузок",
+      "wav": "a1-13.wav",
+      "sha256": "4f67d97896e38726bb7c0c1c4334cbb62b168ac10b29b1e3752f3fde49026d22",
+      "sample_rate": 16000,
+      "duration_seconds": 2.924
+    },
+    {
+      "id": "a1-14",
+      "tags": [
+        "command",
+        "clean"
+      ],
+      "text": "Создай заметку с заголовком План на неделю.",
+      "expected_normalized": "создай заметку с заголовком план на неделю",
+      "wav": "a1-14.wav",
+      "sha256": "f2251d946f40b0da47508154f3d20c8831f6d0174d55d0c95d6915bbfaf34a96",
+      "sample_rate": 16000,
+      "duration_seconds": 3.352
+    },
+    {
+      "id": "a1-15",
+      "tags": [
+        "punctuation",
+        "clean"
+      ],
+      "text": "Во-первых, проверь бэкап; во-вторых, обнови схему.",
+      "expected_normalized": "во первых проверь бэкап во вторых обнови схему",
+      "wav": "a1-15.wav",
+      "sha256": "05423f5ae812554ecb72428ea7d75d61d1224aaa9bb2564d20c2d867f523ad79",
+      "sample_rate": 16000,
+      "duration_seconds": 4.479
+    },
+    {
+      "id": "a1-16",
+      "tags": [
+        "latin",
+        "terms",
+        "clean"
+      ],
+      "text": "Открой документацию по Swift Package Manager.",
+      "expected_normalized": "открой документацию по swift package manager",
+      "wav": "a1-16.wav",
+      "sha256": "6773c72ac03e553db378818f8a68bff939b44c132e5ba3413845e02afed83e1b",
+      "sample_rate": 16000,
+      "duration_seconds": 3.527
+    },
+    {
+      "id": "a1-17",
+      "tags": [
+        "numbers",
+        "clean"
+      ],
+      "text": "В комнате двадцать три стула и четыре стола.",
+      "expected_normalized": "в комнате двадцать три стула и четыре стола",
+      "wav": "a1-17.wav",
+      "sha256": "658c307c78e029ac42cddde88ca80af5cc0382ed40c488fb0c310e46a4d45cba",
+      "sample_rate": 16000,
+      "duration_seconds": 3.229
+    },
+    {
+      "id": "a1-18",
+      "tags": [
+        "command",
+        "clean"
+      ],
+      "text": "Отправь письмо на почту и открой сайт примера.",
+      "expected_normalized": "отправь письмо на почту и открой сайт примера",
+      "wav": "a1-18.wav",
+      "sha256": "4ff80e512907d4904b74ef140d14d1b737fdc5c789afa639e6a7c2e68ce8da35",
+      "sample_rate": 16000,
+      "duration_seconds": 3.411
+    },
+    {
+      "id": "a1-19",
+      "tags": [
+        "noise",
+        "date",
+        "clean_text"
+      ],
+      "text": "Запиши, что завтра в десять утра созвон.",
+      "expected_normalized": "запиши что завтра в десять утра созвон",
+      "wav": "a1-19.wav",
+      "sha256": "06f2749fa9b9975a7ba4f88a7fa7e022e3507715c39611cc6bca7a46542a10ff",
+      "sample_rate": 16000,
+      "duration_seconds": 3.565
+    },
+    {
+      "id": "a1-20",
+      "tags": [
+        "silence",
+        "noise"
+      ],
+      "text": "",
+      "expected_normalized": "",
+      "wav": "a1-20.wav",
+      "sha256": "befdffb9b05559d4375d83fe33a86c64068c7e29534fb74481c5650d4989c06c",
+      "sample_rate": 16000,
+      "duration_seconds": 5.0
+    }
+  ]
+}

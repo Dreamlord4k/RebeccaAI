@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "locale": "ru-RU",
+  "sample_rate": 16000,
+  "description": "Fixed A1 Russian dictation corpus. Synthetic TTS is a regression fixture, not a substitute for the manual real-microphone checks.",
+  "clips": [
+    {
+      "id": "a1-01",
+      "text": "Встреча с командой в девять тридцать, код один два три четыре.",
+      "tags": ["numbers", "clean"]
+    },
+    {
+      "id": "a1-02",
+      "text": "Перезвони в 9:30 и подтверди встречу.",
+      "tags": ["numbers", "time", "clean"]
+    },
+    {
+      "id": "a1-03",
+      "text": "Открой файл конфигурации и проверь переменную окружения.",
+      "tags": ["terms", "clean"]
+    },
+    {
+      "id": "a1-04",
+      "text": "Обнови эндпоинт API и проверь JSON.",
+      "tags": ["terms", "latin", "clean"]
+    },
+    {
+      "id": "a1-05",
+      "text": "",
+      "tags": ["silence"],
+      "silence_seconds": 6.0
+    },
+    {
+      "id": "a1-06",
+      "text": "Купи молоко и хлеб по дороге домой.",
+      "tags": ["noise", "clean_text"],
+      "noise_snr_db": 10.0,
+      "noise_seed": 106
+    },
+    {
+      "id": "a1-07",
+      "text": "Напомни двенадцатого ноября про собрание.",
+      "tags": ["date", "clean"]
+    },
+    {
+      "id": "a1-08",
+      "text": "Потратил две тысячи рублей на обед.",
+      "tags": ["numbers", "currency", "clean"]
+    },
+    {
+      "id": "a1-09",
+      "text": "Сначала проверь журнал, потом перезапусти сервис и только после этого отправь отчёт.",
+      "tags": ["long", "clean"]
+    },
+    {
+      "id": "a1-10",
+      "text": "Код доступа семь четыре ноль два.",
+      "tags": ["numbers", "clean"]
+    },
+    {
+      "id": "a1-11",
+      "text": "Передай привет Анне и Михаилу.",
+      "tags": ["names", "clean"]
+    },
+    {
+      "id": "a1-12",
+      "text": "Какая загрузка процессора и памяти сейчас?",
+      "tags": ["question", "terms", "clean"]
+    },
+    {
+      "id": "a1-13",
+      "text": "Удали временные файлы в папке загрузок.",
+      "tags": ["command", "clean"]
+    },
+    {
+      "id": "a1-14",
+      "text": "Создай заметку с заголовком План на неделю.",
+      "tags": ["command", "clean"]
+    },
+    {
+      "id": "a1-15",
+      "text": "Во-первых, проверь бэкап; во-вторых, обнови схему.",
+      "tags": ["punctuation", "clean"]
+    },
+    {
+      "id": "a1-16",
+      "text": "Открой документацию по Swift Package Manager.",
+      "tags": ["latin", "terms", "clean"]
+    },
+    {
+      "id": "a1-17",
+      "text": "В комнате двадцать три стула и четыре стола.",
+      "tags": ["numbers", "clean"]
+    },
+    {
+      "id": "a1-18",
+      "text": "Отправь письмо на почту и открой сайт примера.",
+      "tags": ["command", "clean"]
+    },
+    {
+      "id": "a1-19",
+      "text": "Запиши, что завтра в десять утра созвон.",
+      "tags": ["noise", "date", "clean_text"],
+      "noise_snr_db": 15.0,
+      "noise_seed": 119
+    },
+    {
+      "id": "a1-20",
+      "text": "",
+      "tags": ["silence", "noise"],
+      "silence_seconds": 5.0,
+      "noise_snr_db": 12.0,
+      "noise_seed": 120
+    }
+  ]
+}
