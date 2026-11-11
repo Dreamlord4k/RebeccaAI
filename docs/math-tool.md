@@ -2,9 +2,9 @@
 
 Статус: MATH1.04 реализован: `Tools/math/math.swift` зарегистрирован через
 `rebeccai-tool: MathTool`, риск `read`, есть группа `math` в R1 selector.
-MATH1.05: live 30/30 PASS, release package и isolated launch проверены;
-полный визуальный снимок окна Gallery ограничен разрешением macOS, формулы
-проверены отдельным SwiftMath render.
+MATH1.05: live 30/30 три раза подряд на закреплённом профиле, release package
+и isolated launch проверены. Полный `check.sh` пока PARTIAL из-за несвязанного
+R1-теста `desired local read`; после его исправления нужен финальный повтор.
 
 ## Tool contract
 
@@ -42,18 +42,20 @@ MATH1.05: live 30/30 PASS, release package и isolated launch проверены
 2026-11-10 в отдельном worktree собран release `.app` (`scripts/build-app.sh`).
 `Contents/Resources/math-runtime/python/bin/python3 -I` импортирует SymPy 1.14.0
 и mpmath 1.4.1; `Contents/Resources/math/math_worker.py` из bundle вернул
-`exact: sqrt(2)`, `approx: 1.414...` для тестового запроса. Размер `.app` — 167 MB.
+`exact: sqrt(2)`, `approx: 1.414...` для тестового запроса. Размер `.app` — 180 MB.
 GeneratedToolRegistry после регистрации содержит 28 tools, включая `MathTool`.
 Release app после регистрации будет пересобран отдельно; сам app пока не
 запускался (UI/Gallery — MATH1.05).
 
 ## Live и packaging results
 
-- 2026-11-11, `gemma4:e4b`, 30/30 PASS через настоящий `ToolLoop`/`ToolRunner`;
-  отчёт `.build/math-live-30/report.json`, checkpoint после каждого ответа.
-  Модель `gemma4:e4b`; FAIL IDs: нет. Корпус и expected не менялись после
-  прогонов; для прохождения использовались только нормализация аргументов
-  (обёртки/алиасы), вывод переменных и математические action-глаголы.
+- 2026-11-12, закреплённый профиль `gemma4:e4b`, `top_k=64`, `top_p=0.95`,
+  context 8192, thinking `auto`: **30/30 три раза подряд**, FAIL IDs нет.
+  Отчёты: `.build/math-live-final-1.json`, `-2.json`, `-3.json`; профиль и
+  requestID записаны в каждом отчёте. Чекпоинт после каждого ответа.
+  Корпус и expected после прогонов не менялись. Для прохождения использованы
+  нормализация аргументов **до** validation, `matrixA` для всех матричных
+  операций, вывод переменных и математические action-глаголы.
 - Release `.app` после регистрации: 180 MB, `GeneratedToolRegistry` — 28 tools,
   `MathTool` присутствует; bundled Python импортирует SymPy/mpmath и worker
   возвращает `sqrt(2)`/`1.414...` offline.
@@ -82,17 +84,19 @@ MATH1.05 должен прогнать его через live routing и про�
 | Автоматическая регистрация | 28 builtins + `MathFixtureChecks` | `GeneratedToolRegistry` | PASS |
 | U9 обычное копирование/без LaTeX-кнопки | `tests/ChatCopy/check.sh` | `ChatCopy` | PASS |
 | 30 routing phrases fixed before model | `MathFixtureChecks` | `math-routing.jsonl` | PASS |
-| 30 live routing | live `gemma4:e4b` + real Runner | `.build/math-live-30/report.json` | PASS 30/30 (2026-11-11) |
+| 30 live routing | live `gemma4:e4b` + real Runner | `.build/math-live-final-{1,2,3}.json` | PASS 30/30 ×3 (2026-11-12) |
 | Gallery русский текст/матрицы/пределы | Gallery window + SwiftMath render | `MathGalleryView`, `.build/formula-*.png` | PARTIAL: window/formulas PASS, full screenshot NOT TESTED |
 | release `.app` + bundled runtime | full `check.sh` build, worker request | `build-app.sh`, `.app` | PASS (180 MB, 28 tools) |
+| full `check.sh` | MATH1 + unrelated R1 test | — | PARTIAL: blocked by R1 `desired local read` |
 | app launch / offline UI | isolated normal launch, temp storage | `.build/math-offline.log` | PASS (no model request) |
 
 ## Integration note (2026-11-11)
 
-`sh scripts/check.sh` на итоговом main — PASS: 656 core checks, deterministic
-37/37, UI/release checks; `.build/RebeccAI.app` содержит bundled runtime и
-`math_worker.py`, registry — 28 tools. Полный прогон выполнен после завершения
-параллельных C2/U9-изменений; ошибки соседних фаз не приписываются MATH1.
+`sh scripts/check.sh` на main: MATH1-inclusive core 665 PASS, deterministic
+37/37; release/UI доходят до сборки. Полный прогон блокируется одним
+несвязанным R1-тестом `r1 desired local read uses the typed tool`; MATH1-тесты
+при этом PASS. После исправления R1 нужно повторить `check.sh` на итоговом main.
+`.build/RebeccAI.app` содержит bundled runtime, `math_worker.py`; registry — 28 tools.
 
 ## Risks
 

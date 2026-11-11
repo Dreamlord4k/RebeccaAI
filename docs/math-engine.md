@@ -1,9 +1,9 @@
 # MATH1 — проверяемая математика
 
-Статус: MATH1.01–MATH1.05 реализованы 2026-11-11; live 30/30 PASS, release и
-offline worker проверены. Полный screenshot Gallery ограничен разрешением macOS;
-это отмечено как manual/NOT TESTED в `docs/math-tool.md`. Документ фиксирует
-контракт; он не означает приёмку соседних фаз.
+Статус: MATH1.01–MATH1.04 реализованы; MATH1.05 live 30/30 ×3 PASS, release и
+offline worker проверены. Полный `check.sh` пока PARTIAL из-за несвязанного R1
+теста `desired local read`; после его исправления нужен финальный повтор.
+Полный screenshot Gallery ограничен разрешением macOS — manual/NOT TESTED.
 
 ## Границы
 
@@ -80,6 +80,7 @@ Assumptions: только `var>0`, `var>=0`, `var<0`, `var<=0`, `var!=0`, `var r
 | Узлов AST | 512 | после парсинга |
 | Цифр в целом литерале | 200 | лексер |
 | Модуль целой степени | 1000 | константное свёртывание до worker |
+| log10 результата | 1000 | AST-валидация до worker |
 | Аргумент factorial | 1000 | AST-валидация |
 | Матрица | 10×10 | размеры до worker |
 | Уравнений в системе | 8 | разбор `;` |
@@ -147,7 +148,7 @@ stderr ограничен 4 KiB и не попадает в пользовате
   Ожидания заданы независимыми известными значениями/подстановками, не ответами
   модели. Поля: operation, expression, variables, assumptions, domain, границы,
   order, matrixB, expectedStatus/Exact/Solutions/Family/Matrix, reference.
-- `tests/fixtures/math-hostile.jsonl` — 15 hostile/oversized случаев: длина,
+- `tests/fixtures/math-hostile.jsonl` — 19 hostile/oversized случаев: длина,
   глубина, узлы, цифры, степень, factorial, размер/прямоугольность матрицы,
   неизвестная функция/символ, Python-синтаксис, атрибут, assumptions,
   деление на ноль, вложенная степень.
@@ -215,8 +216,8 @@ matrixB и выдаёт типизированные коды ошибок.
 решение. `MathWorker` не использует shell-команды модели; shell-обёртка —
 фиксированный доверенный код.
 
-Проверки на этом Mac (2026-11-09): `PASS: 538 core checks` с
-`REBECCAI_REQUIRE_MATH_RUNTIME=1`; входят 30 corpus-задач, 15 hostile случаев,
+Проверки на этом Mac (2026-11-12): `PASS: 665 core checks` с
+`REBECCAI_REQUIRE_MATH_RUNTIME=1`; входят 30 corpus-задач, 19 hostile случаев,
 singular inverse, `1/0`, односторонний предел, unresolved integral, а также
 fake-worker timeout/cancel/restart/crash/invalid JSON/oversized output/busy, exact/approx. Реальный
 engine-прогон помечен отдельно; без runtime тест печатает NOT TESTED (если не
@@ -227,14 +228,15 @@ engine-прогон помечен отдельно; без runtime тест п�
 | Критерий MATH1.01 | Проверка | Артефакт | Источник | Статус |
 |---|---|---|---|---|
 | 30 задач по всем категориям зафиксированы | JSONL parse/count | `tests/fixtures/math-tasks.jsonl` | real | PASS |
-| 15 hostile/oversized зафиксированы | JSONL parse/count | `tests/fixtures/math-hostile.jsonl` | real | PASS |
+| 19 hostile/oversized зафиксированы | JSONL parse/count | `tests/fixtures/math-hostile.jsonl` | real | PASS |
 | Версия/лицензия/поставка engine | pinned SHA + фактическая установка | `docs/math-engine.md`, `scripts/fetch-math-runtime.sh` | real | PASS |
 | Остановка worker на macOS доказана | spike: CPU limit, group kill | `spikes/math-worker/` | real | PASS |
 | Memory cap | spike: rlimit/ulimit | этот документ | real | NOT TESTED / недоступно; limitation |
 | MATH1.02 parser | `MathParserChecks` + 30/15 corpus | `Sources/RebeccAICore/Math/`, `tests/RebeccAICoreChecks/MathParserChecks.swift` | real | PASS |
 | MATH1.03 worker | `mathWorkerChecks` (real + fake) | `Sources/RebeccAICore/Math/MathWorker*.swift`, `resources/math/math_worker.py` | real + simulated | PASS |
 | MATH1.04 tool/Runner | `MathToolChecks`, builtin registry, U9 copy | `Tools/math/math.swift` | real | PASS |
-| MATH1.05 live 30 | live `gemma4:e4b` 30/30 + full check | `.build/math-live-30/report.json` | real | PASS |
+| MATH1.05 live 30 | live `gemma4:e4b` 30/30 ×3 | `.build/math-live-final-{1,2,3}.json` | real | PASS |
+| MATH1.05 full check | `check.sh` | — | real | PARTIAL: blocked by unrelated R1 test `desired local read` |
 | Gallery/package | Gallery window, SwiftMath render, release `.app` | `docs/math-tool.md` | real + manual limitation | PASS с manual NOT TESTED для screenshot |
 
 MATH1.01 не означает приёмку вычислений, parser или tool. Соседние фазы не
