@@ -241,13 +241,28 @@ public struct ToolLoop: Sendable {
         return name + ":" + String(decoding: data, as: UTF8.self)
     }
 
-    private static func explicitOccurrences(_ text: String) -> Int {
+    private static func explicitOccurrences(_ text: String, tool: String, target: String) -> Int {
+        // A multiplier belongs to its action clause, not to every effect in
+        // the request ("append once and read twice" must not append twice).
         let masked = ToolAuthorization.maskQuotes(text).lowercased()
-        if let range = masked.range(of: #"(\d+)\s*(?:раз|раза)"#, options: .regularExpression) {
-            let digits = masked[range].prefix(while: \.isNumber)
+        let ranges = CommandVerb.actionRanges(in: masked)
+        let ns = masked as NSString
+        let clauses = ranges.enumerated().map { index, range in
+            ns.substring(with: NSRange(location: range.location,
+                length: (index + 1 < ranges.count ? ranges[index + 1].location : ns.length) - range.location))
+        }
+        let candidates = clauses.filter { clause in
+            if tool == "write_text" || tool == "write_txt" { return CommandVerb.containsWriting(clause) }
+            if tool == "create_directory" { return CommandVerb.containsWriting(clause) && clause.contains("папк") }
+            return false
+        }
+        guard let clause = candidates.first(where: { $0.contains(target.lowercased()) })
+            ?? (candidates.count == 1 ? candidates.first : nil) else { return 1 }
+        if let range = clause.range(of: #"(\d+)\s*(?:раз|раза)"#, options: .regularExpression) {
+            let digits = clause[range].prefix(while: \.isNumber)
             if let value = Int(digits), value > 0 { return value }
         }
-        for (word, value) in [("дважды", 2), ("трижды", 3), ("четырежды", 4)] where masked.contains(word) {
+        for (word, value) in [("дважды", 2), ("трижды", 3), ("четырежды", 4)] where clause.contains(word) {
             return value
         }
         return 1
@@ -285,7 +300,8 @@ public struct ToolLoop: Sendable {
 
     private static func remainingTargets(_ authority: UserToolAuthority, completed: [String]) -> [String] {
         func done(_ prefix: String, _ target: String) -> Bool {
-            completed.contains { $0 == "\(prefix) — \(target)" }
+            let count = completed.filter { $0 == "\(prefix) — \(target)" }.count
+            return count >= explicitOccurrences(authority.fullText, tool: prefix, target: target)
         }
         var remaining: [String] = []
         for directory in authority.directoryPaths.sorted() where authority.allows(.directoryWrite) {
@@ -1173,7 +1189,7 @@ public struct ToolLoop: Sendable {
                 let signature = Self.operationSignature(call.function.name, call.function.arguments)
                 var operationIndex: Int?
                 if isEffect {
-                    let requested = Self.explicitOccurrences(authority.fullText)
+                    let requested = Self.explicitOccurrences(authority.fullText, tool: call.function.name, target: target)
                     let confirmed = operations.filter { $0.signature == signature && $0.state == .confirmed }.count
                     if confirmed >= requested {
                         let message = "Это действие уже выполнено; повтор заблокирован. Если нужно повторить его ещё раз, уточните."

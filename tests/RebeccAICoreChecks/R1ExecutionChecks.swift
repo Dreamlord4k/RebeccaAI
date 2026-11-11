@@ -390,6 +390,30 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let twiceOK = twiceResult?.status == .answered && twiceContent == "baseXX"
         && twiceCalls.map(\.0) == ["write_text", "write_text"]
 
+    let oneOfTwoFile = appendDir.appendingPathComponent("one-of-two.txt")
+    try? "base".write(to: oneOfTwoFile, atomically: true, encoding: .utf8)
+    let oneOfTwoModel = R1SequenceModel([
+        r1Call("write_text", ["path": .string(oneOfTwoFile.path), "text": .string("X"),
+                              "version": .string(r1Hash(oneOfTwoFile.path) ?? ""), "append": .boolean(true)]),
+        nil,
+    ])
+    let oneOfTwo = try? await ToolLoop(model: oneOfTwoModel, runner: runner)
+        .run(text: "Допиши «X» дважды в \(oneOfTwoFile.path)", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let oneOfTwoOK = oneOfTwo?.status == .partial && oneOfTwo?.pending != nil
+        && oneOfTwo?.remaining.contains { $0.contains(oneOfTwoFile.path) } == true
+
+    let wrongMultiplierFile = appendDir.appendingPathComponent("wrong-multiplier.txt")
+    try? "base".write(to: wrongMultiplierFile, atomically: true, encoding: .utf8)
+    let wrongMultiplierRunner = R1RecordingRunner(real: runner)
+    _ = try? await ToolLoop(model: R1AppendTwiceModel(path: wrongMultiplierFile.path, text: "X"),
+                            runner: wrongMultiplierRunner)
+        .run(text: "Допиши «X» в \(wrongMultiplierFile.path) и прочитай его дважды",
+             history: ConversationHistory(), settings: ModelSettings(), context: ToolContext())
+    let wrongMultiplierCalls = await wrongMultiplierRunner.calls
+    let wrongMultiplierOK = (try? String(contentsOf: wrongMultiplierFile, encoding: .utf8)) == "baseX"
+        && wrongMultiplierCalls.filter { $0.0 == "write_text" }.count == 1
+
     let newIDReplayFile = appendDir.appendingPathComponent("new-id-replay.txt")
     try? "base".write(to: newIDReplayFile, atomically: true, encoding: .utf8)
     let newIDReplayRunner = R1RecordingRunner(real: runner)
@@ -769,6 +793,8 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 explicit modification is not treated as a collision", modifyOK),
         ("r1 append is exact and adds no newline", appendOK),
         ("r1 identical append text and path are two operations", twiceOK),
+        ("r1 one of two requested appends remains partial", oneOfTwoOK),
+        ("r1 read multiplier cannot authorize a second append", wrongMultiplierOK),
         ("r1 replayed append operation id is blocked", replayOK),
         ("r1 replay with a new model call id is still blocked", newIDReplayOK),
         ("r1 append plus open completes both operations", appendOpenOK),
