@@ -187,6 +187,18 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let targetAppendOK = targetResult?.status == .answered
         && (try? String(contentsOf: targetFile, encoding: .utf8)) == "baseX"
         && (try? String(contentsOf: unrelatedFile, encoding: .utf8)) == "other"
+    let wrongOpenContext = ToolContext(desktopFiles: R1Desktop()).authorizingUserRequest(
+        "Создай \(targetFile.path) с «один», затем открой отчёт", selection: .unclear)
+    var wrongOpenDenied = false
+    do {
+        _ = try await runner.invoke(name: "open_file", arguments: ["path": .string(targetFile.path)],
+                                    source: .llm, context: wrongOpenContext)
+    } catch ToolRunnerError.unrequestedEffect { wrongOpenDenied = true }
+    catch {}
+    let explicitOpenContext = ToolContext(desktopFiles: R1Desktop()).authorizingUserRequest(
+        "Открой \(targetFile.path)", selection: .action)
+    let explicitOpenAllowed = (try? await runner.invoke(name: "open_file",
+        arguments: ["path": .string(targetFile.path)], source: .llm, context: explicitOpenContext)) != nil
 
     // A file inside a requested but missing directory must not be written
     // before the directory exists. The guard reports the dependency; the model
@@ -845,6 +857,7 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 target ledger keeps written file after unrelated read", targetResolutionOK),
         ("r1 ambiguous file reference asks rather than guesses", ambiguityOK),
         ("r1 referenced append uses the confirmed file", targetAppendOK),
+        ("r1 prior write path cannot become another opening target", wrongOpenDenied && explicitOpenAllowed),
         ("r1 read multiplier cannot authorize a second append", wrongMultiplierOK),
         ("r1 replayed append operation id is blocked", replayOK),
         ("r1 replay with a new model call id is still blocked", newIDReplayOK),
