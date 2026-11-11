@@ -155,7 +155,8 @@ final class ToolServices: ObservableObject {
                            browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil)
     }
 
-    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+    func chat(text: String, history: ConversationHistory, summary: ContextSummary? = nil,
+              intent: RequestIntent? = nil,
               task: ToolTaskState? = nil,
               attachments: [ChatAttachment] = [],
               thinkingOverride: ThinkingMode? = nil,
@@ -165,6 +166,7 @@ final class ToolServices: ObservableObject {
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
+              onContextPlan: @escaping @Sendable (ContextEstimate) async -> Void = { _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
               onProgress: @escaping @Sendable () async -> Void = {},
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
@@ -194,9 +196,9 @@ final class ToolServices: ObservableObject {
             let userName = try await memory.resolvedAddress(legacyNames: settings?.userNames ?? [],
                                                             onUnavailable: warningHandler)
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, task: task, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, thinkingOverride: thinkingOverride, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
+                try await loop.run(text: text, history: history, summary: summary, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, task: task, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, thinkingOverride: thinkingOverride, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
-                }, onTelemetry: onTelemetry, onProgress: onProgress, onChoice: onChoice)
+                }, onContextPlan: onContextPlan, onTelemetry: onTelemetry, onProgress: onProgress, onChoice: onChoice)
             }
             await collectAuditWarning()
             return result
@@ -205,6 +207,29 @@ final class ToolServices: ObservableObject {
             await collectAuditWarning()
             throw error
         }
+    }
+
+    /// Tool-free summary call used by C2 compaction. The summary text is
+    /// derived data; permissions and effects never come from this result.
+    func summarizeConversation(oldSummary: ConversationSummaryRecord?,
+                               turns: [ConversationTurnRecord],
+                               alreadyCoveredTurnIDs: [UUID],
+                               budget: ContextBudget,
+                               settings: ModelSettings,
+                               deadline: Date) async throws -> ConversationSummaryRecord {
+        let model = self.model
+        let coordinator = self.coordinator
+        return try await ContextSummarizer.summarize(
+            oldSummary: oldSummary, turns: turns,
+            alreadyCoveredTurnIDs: alreadyCoveredTurnIDs,
+            budget: budget, settings: settings, deadline: deadline,
+            maxTranscriptCharacters: max(3_000, settings.contextTokens * 3 / 2),
+            generate: { messages, summarySettings in
+                try await coordinator.run(settings: summarySettings) {
+                    try await model.chat(messages: messages, tools: [], settings: summarySettings)
+                }
+            }
+        )
     }
 
     /// Neutral, single-turn translation. No persona, memory, chat history or

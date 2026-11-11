@@ -78,6 +78,8 @@ final class ChatViewModel: ObservableObject {
     @Published var conversations: [ConversationIndexEntry] = []
     @Published var conversationError: String?
     @Published var contextNotice: String?
+    @Published var contextEstimate: ContextEstimate?
+    var currentSummary: ContextSummary?
     private var pendingChoiceCompleted: [String] = []
     private var pendingChoiceContinuation: CheckedContinuation<ToolValue, any Error>?
     private var pendingIntentText: String?
@@ -88,7 +90,7 @@ final class ChatViewModel: ObservableObject {
     private var requestHasTools = false
     private var telemetryModelName: String?
     private var memoryWarning: String?
-    private let services: ToolServices
+    let services: ToolServices
     var history = ConversationHistory()
     private var task: Task<Void, Never>?
     private var choiceTask: Task<Void, Never>?
@@ -173,6 +175,7 @@ final class ChatViewModel: ObservableObject {
         currentTelemetry = nil
         memoryWarning = nil
         conversationError = nil
+        contextEstimate = nil
         message = ""
         activity = .waiting
         busy = true
@@ -203,7 +206,8 @@ final class ChatViewModel: ObservableObject {
                 } else {
                     try Task.checkCancellation()
                     guard generation == self.sessionID else { return }
-                    response = try await services.chat(text: text, history: history, intent: intent,
+                    response = try await services.chat(text: text, history: history, summary: currentSummary,
+                                                       intent: intent,
                                                        task: requestTask,
                                                        attachments: activeAttachments,
                                                        thinkingOverride: thinkingOverride,
@@ -225,6 +229,12 @@ final class ChatViewModel: ObservableObject {
                         await MainActor.run { if generation == self.sessionID { self.recordToolEvent(event) } }
                     }, onEstimate: { estimate, limit, name in
                         await MainActor.run { if generation == self.sessionID { self.recordEstimate(estimate, limit: limit, name: name) } }
+                    }, onContextPlan: { estimate in
+                        await MainActor.run {
+                            guard generation == self.sessionID else { return }
+                            self.contextEstimate = estimate
+                            if let warning = estimate.warning { self.contextNotice = warning }
+                        }
                     }, onTelemetry: { telemetry in
                         await MainActor.run { if generation == self.sessionID { self.recordTelemetry(telemetry) } }
                     }, onProgress: {
@@ -267,6 +277,11 @@ final class ChatViewModel: ObservableObject {
                     message = composedMessage("Ответ получен, но этот ход не сохранён в истории: \(error.localizedDescription)")
                     await services.recordDiagnostic(error)
                 }
+                let newTurnTokens = (try? ConversationHistory.estimateRequestTokens(
+                    messages: response.turn, tools: []
+                )) ?? 0
+                await compactIfNeeded(generation: generation, newTurnTokens: newTurnTokens)
+                guard generation == sessionID else { return }
                 services.onPoseChange?(.speaking)
             } catch is IntentChoiceRequired {
                 guard generation == self.sessionID else { return }
@@ -373,6 +388,8 @@ final class ChatViewModel: ObservableObject {
         didRestoreArchive = true
         contextNotice = nil
         conversationError = nil
+        currentSummary = nil
+        contextEstimate = nil
         task = nil
         choiceTask = nil
         busy = false
@@ -414,8 +431,8 @@ final class ChatViewModel: ObservableObject {
         services.onPoseChange?(.idle)
     }
     private func appendDelta(_ delta: String) { streamedText += delta }
-    private func composedMessage(_ parts: String...) -> String {
-        ([memoryWarning, conversationError] + parts)
+    func composedMessage(_ parts: String...) -> String {
+        ([memoryWarning, conversationError, contextNotice] + parts)
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: "\n")

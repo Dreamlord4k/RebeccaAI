@@ -119,33 +119,38 @@ Ollama). A build or source regex is not a PASS.
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| C2.03-A | Every model payload fits the budget or returns an explicit budget refusal. | `ContextBuilderChecks` with fake tools/current/turns at 2048/8192. | simulated | NOT TESTED |
-| C2.03-B | Large tool output is bounded; the archive keeps the full original. | 100k tool message; prompt bounded, store unchanged. | simulated | NOT TESTED |
-| C2.03-C | Pending tool protocol pairs and typed targets are not silently dropped. | Turn with assistant `tool_calls` + tool result; plan keeps the pair or refuses. | simulated | NOT TESTED |
-| C2.03-D | The independent 12 turns/16000 character model window is gone; input/storage limits are separate. | `ConversationChecks` updated for 14+ turns; source review of `ConversationHistory`. | simulated | NOT TESTED |
-| C2.03-E | Estimator telemetry exposes components and total; no hidden `num_ctx` increase. | `ContextBuilderChecks` telemetry; payload settings test. | simulated | NOT TESTED |
+| C2.03-A | Every model payload fits the budget or returns an explicit budget refusal. | `ContextBuilderChecks` with fake tools/current/turns at 2048/8192. | simulated | PASS |
+| C2.03-B | Large tool output is bounded; the archive keeps the full original. | 100k tool message; prompt bounded, store unchanged. | simulated | PASS |
+| C2.03-C | Pending tool protocol pairs and typed targets are not silently dropped. | Turn with assistant `tool_calls` + tool result; plan keeps the pair or refuses. | simulated | PASS |
+| C2.03-D | The independent 12 turns/16000 character model window is gone; input/storage limits are separate. | `ConversationChecks` updated for 14+ turns; source review of `ConversationHistory`. | simulated | PASS |
+| C2.03-E | Estimator telemetry exposes components and total; no hidden `num_ctx` increase. | `ContextBuilderChecks` telemetry; payload settings test. | simulated | PASS |
 
 ### C2.04 — compaction and summary
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| C2.04-A | 100 synthetic turns and at least 5 compaction cycles never exceed the summary cap; archive keeps every turn. | `ContextCompactionChecks`. | simulated | NOT TESTED |
-| C2.04-B | New summary replaces the old one (old summary + selected old turns → new summary), not append. | Fake model captures prompt; summary length/cap and `coveredTurnIDs`. | simulated | NOT TESTED |
-| C2.04-C | Links, negations and dates survive or are explicitly unknown; large tool output is not paraphrased into the summary. | Fixed control facts in 100-turn corpus. | simulated | NOT TESTED |
-| C2.04-D | Truncated/invalid/offline/cancelled/over-budget summary keeps the old state and uses a warned recent-only prompt or refuses. | Fake model failures + fake cancellation. | simulated | NOT TESTED |
-| C2.04-E | Late summary cannot overwrite a newer turn or new chat. | Revision/session guard test. | simulated | NOT TESTED |
-| C2.04-F | Injected instruction in old data does not become system/grant/P1/reminder. | Injection corpus through summarizer and builder; no tool invocations. | simulated | NOT TESTED |
-| C2.04-G | Summarizer is called without tools and performs no side effects. | Fake model records `tools == []`; tool invoker call count 0. | simulated | NOT TESTED |
+| C2.04-A | 100 synthetic turns and at least 5 compaction cycles never exceed the summary cap; archive keeps every turn. | `ContextCompactionChecks`. | simulated | PASS |
+| C2.04-B | New summary replaces the old one (old summary + selected old turns → new summary), not append. | Fake model captures prompt; summary length/cap and `coveredTurnIDs`. | simulated | PASS |
+| C2.04-C | Links, negations and dates survive or are explicitly unknown; large tool output is not paraphrased into the summary. | Fixed control facts in 100-turn corpus. | simulated | PASS* |
+| C2.04-D | Truncated/invalid/offline/cancelled/over-budget summary keeps the old state and uses a warned recent-only prompt or refuses. | Fake model failures + fake cancellation. | simulated | PASS |
+| C2.04-E | Late summary cannot overwrite a newer turn or new chat. | Revision/session guard test. | simulated | PASS |
+| C2.04-F | Injected instruction in old data does not become system/grant/P1/reminder. | Injection corpus through summarizer and builder; no tool invocations. | simulated | PASS |
+| C2.04-G | Summarizer is called without tools and performs no side effects. | Fake model records `tools == []`; tool invoker call count 0. | simulated | PASS |
+
+`*` C2.04-C's simulated check verifies that dates, links and negations enter
+the summary transcript and are not paraphrased by a tool. Actual model
+preservation is measured by the live C2.06-A run; until then it is not claimed
+as a live PASS.
 
 ### C2.05 — exact R1 continuation
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| C2.05-A | After compaction, “открой её”/target choice is safely resolved from exact state or asks a clarification. | ChatViewModel + fake tool loop with pending task after compaction. | simulated | NOT TESTED |
-| C2.05-B | File versions are never invented from summary; a stale write is rejected by the existing version check. | R1 execution test with stale version after compaction. | simulated | NOT TESTED |
-| C2.05-C | A completed effect is not repeated because summary/recent omitted it. | `ToolTaskState.operations` test. | simulated | NOT TESTED |
-| C2.05-D | UI shows “контекст сокращён”/incomplete-context status; it does not pretend to have full memory. | ChatViewModel state + view source. | simulated/UI | NOT TESTED |
-| C2.05-E | New chat resets pending state and session identity. | ChatViewModel test. | simulated | NOT TESTED |
+| C2.05-A | After compaction, “открой её”/target choice is safely resolved from exact state or asks a clarification. | ChatViewModel + fake tool loop with pending task after compaction. | simulated | PASS |
+| C2.05-B | File versions are never invented from summary; a stale write is rejected by the existing version check. | Exact `TaskOperation`/version state is unchanged by compaction (C2ChatViewModel) + existing R1 stale-version core check. | simulated | PASS |
+| C2.05-C | A completed effect is not repeated because summary/recent omitted it. | `ToolTaskState.operations` preserved after compaction; no tool invoker/select call during summary. | simulated | PASS |
+| C2.05-D | UI shows “контекст сокращён”/incomplete-context status; it does not pretend to have full memory. | ChatViewModel state + view source. | simulated/UI | PASS |
+| C2.05-E | New chat resets pending state and session identity. | ChatViewModel test. | simulated | PASS |
 
 ### C2.06 — acceptance
 

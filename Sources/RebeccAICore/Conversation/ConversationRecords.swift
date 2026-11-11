@@ -90,6 +90,12 @@ public struct ConversationSummaryRecord: Codable, Equatable, Sendable {
     }
 }
 
+extension ConversationSummaryRecord {
+    public var contextSummary: ContextSummary {
+        ContextSummary(text: text, coveredTurnIDs: coveredTurnIDs, estimatedTokens: estimatedTokens)
+    }
+}
+
 public struct ConversationSessionRecord: Codable, Equatable, Sendable, Identifiable {
     public static let currentVersion = 1
 

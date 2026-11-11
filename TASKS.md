@@ -1278,19 +1278,25 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   partial turn и oversized attachment; файл пользователя вне app storage не удаляется.
   **Итог:** durable store + компактный раздел «Чаты» в центре; restart/new/open/delete,
   blob lifetime, corrupt/partial/oversized и stale revision PASS (core + C2ChatViewModel).
-- [ ] **C2.03 — Единый ContextBuilder.** Budget system/tools/current/reply/summary/recent,
+- [x] **C2.03 — Единый ContextBuilder.** Budget system/tools/current/reply/summary/recent,
   estimator и telemetry. Убрать конкурирующую политику 12 turns/16000 для контекста.
   **Готово:** каждый payload в budget либо честный отказ; большой tool output bounded,
   архив не обрезается; pending tool protocol pairs/targets не теряются молча.
-- [ ] **C2.04 — Compaction.** Summary generation без tools, replace bounded summary,
+  **Итог:** один `ContextBuilder`/`ContextBudget`; 12/16000 удалены, payload bounded
+  или explicit refusal, components в telemetry; core + viewmodel PASS.
+- [x] **C2.04 — Compaction.** Summary generation без tools, replace bounded summary,
   provenance и versioned snapshot; максимум один bounded retry.
   **Готово:** 100 ходов/5 compactions не растят summary сверх cap; truncated/invalid/
   offline/cancel не повреждают архив; позднее summary не меняет новый чат;
   injected instruction не становится system/grant/P1/reminder.
-- [ ] **C2.05 — Продолжение действий.** Интеграция R1 pending/exact effects и UI status
+  **Итог:** summary заменяется в cap, 5 циклов/100 ходов PASS; invalid/truncated/
+  offline/cancel/deadline/race и summary-as-user-data PASS (core + viewmodel).
+- [x] **C2.05 — Продолжение действий.** Интеграция R1 pending/exact effects и UI status
   «контекст сокращён», new chat resets. **Готово:** после compaction «открой её»/выбор
   цели безопасно разрешается или уточняется, версии файлов не выдумываются, эффект
   не повторяется; fallback сообщает неполный контекст, не притворяется полной памятью.
+  **Итог:** exact `ToolTaskState`/operations переживают compaction, continuation получает
+  task, select/effect не повторяется, «Контекст сокращён» виден, new chat очищает; PASS.
 - [ ] **C2.06 — Приёмка.** Длинный live диалог с контрольными фактами, 3 повтора,
   corruption/budget/race tests, ручное открытие старого чата. **Готово:** cap и архив
   сохранены, 0 выдуманных полномочий/дубликатов эффектов; full offline/release,

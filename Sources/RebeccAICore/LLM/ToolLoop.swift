@@ -439,7 +439,8 @@ public struct ToolLoop: Sendable {
         return nil
     }
 
-    public func run(text: String, history: ConversationHistory, settings: ModelSettings,
+    public func run(text: String, history: ConversationHistory, summary: ContextSummary? = nil,
+                    settings: ModelSettings,
                     context: ToolContext, speechStyle: String? = nil, identity: String? = nil, userName: String? = nil,
                     intent: RequestIntent? = nil, task: ToolTaskState? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
@@ -448,10 +449,21 @@ public struct ToolLoop: Sendable {
                     onThinking: (@Sendable (ThinkingDecision) async -> Void)? = nil,
                     onDelta: (@Sendable (String) async -> Void)? = nil,
                     onEstimate: (@Sendable (Int) async -> Void)? = nil,
+                    onContextPlan: (@Sendable (ContextEstimate) async -> Void)? = nil,
                     onTelemetry: (@Sendable (OllamaTelemetry) async -> Void)? = nil,
                     onProgress: (@Sendable () async -> Void)? = nil,
                     onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         try ConversationHistory.validateUserText(text)
+        func requestMessages(system: String, current: [OllamaMessage], tools: [ToolValue],
+                             contextTokens: Int, conversationOnly: Bool = false,
+                             numPredict: Int = 512) async throws -> [OllamaMessage] {
+            let plan = try history.requestPlan(system: system, current: current, tools: tools,
+                                               contextTokens: contextTokens,
+                                               conversationOnly: conversationOnly,
+                                               numPredict: numPredict, summary: summary)
+            await onContextPlan?(plan.estimate)
+            return plan.messages
+        }
         let userMessage = try AttachmentComposer.userMessage(text: text, attachments: attachments)
         let replyContext = UserRequestContext(text: text)
         let modelToolNames = Set(registry.tools.values.filter { $0.definition.modelVisible }.map(\.definition.name))
@@ -601,7 +613,7 @@ public struct ToolLoop: Sendable {
                                                  guidance: personaForRequest ? conversationGuidance : nil,
                                                  examples: examples, exampleOffset: offset)
             system += Self.attachmentNotice(attachments)
-            let messages = try history.requestMessages(system: system, current: current, tools: [],
+            let messages = try await requestMessages(system: system, current: current, tools: [],
                                                        contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                        numPredict: profileSettings.numPredict)
             if let estimate = try? ConversationHistory.estimateRequestTokens(messages: messages, tools: []) { await onEstimate?(estimate) }
@@ -621,7 +633,7 @@ public struct ToolLoop: Sendable {
                 recoveryUsed = true
                 let retryBudget = min(budget.maxCompletionTokens, max(4096, profileSettings.numPredict))
                 let retrySystem = system + Self.finalAnswerDirective
-                let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
+                let retryMessages = try await requestMessages(system: retrySystem, current: current, tools: [],
                                                                 contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                                 numPredict: retryBudget)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {
@@ -639,7 +651,7 @@ public struct ToolLoop: Sendable {
                 try Task.checkCancellation()
                 recoveryUsed = true
                 let retrySystem = system + "\nПредыдущий вариант слишком похож на образец. Сформулируй новый ответ своими словами."
-                let retryMessages = try history.requestMessages(system: retrySystem, current: current, tools: [],
+                let retryMessages = try await requestMessages(system: retrySystem, current: current, tools: [],
                                                                 contextTokens: profileSettings.contextTokens, conversationOnly: true,
                                                                 numPredict: profileSettings.numPredict)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) { await onEstimate?(estimate) }
@@ -944,7 +956,7 @@ public struct ToolLoop: Sendable {
                                                            requiresAction: route != .unclear) + extra
             let messages: [OllamaMessage]
             do {
-                messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                messages = try await requestMessages(system: system, current: turn, tools: schemas,
                                                        contextTokens: profileSettings.contextTokens,
                                                        numPredict: profileSettings.numPredict)
             } catch ConversationError.requestBudget {
@@ -952,7 +964,7 @@ public struct ToolLoop: Sendable {
                 // descriptions when the full schemas alone do not fit.
                 schemas = selectedRegistry.ollamaSchemas(compact: true)
                 do {
-                    messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                    messages = try await requestMessages(system: system, current: turn, tools: schemas,
                                                            contextTokens: profileSettings.contextTokens,
                                                            numPredict: profileSettings.numPredict)
                 } catch ConversationError.requestBudget {
@@ -966,7 +978,7 @@ public struct ToolLoop: Sendable {
                         obsidian: usesVault ? context.obsidian : nil,
                         availableTools: allowed,
                         requiresAction: route != .unclear) + extra
-                    messages = try history.requestMessages(system: system, current: turn, tools: schemas,
+                    messages = try await requestMessages(system: system, current: turn, tools: schemas,
                                                            contextTokens: profileSettings.contextTokens,
                                                            numPredict: profileSettings.numPredict)
                 }
@@ -987,7 +999,7 @@ public struct ToolLoop: Sendable {
                 try Task.checkCancellation()
                 let retryBudget = min(budget.maxCompletionTokens, max(4096, profileSettings.numPredict))
                 let retrySystem = system + Self.actionFinalAnswerDirective
-                let retryMessages = try history.requestMessages(system: retrySystem, current: turn, tools: [],
+                let retryMessages = try await requestMessages(system: retrySystem, current: turn, tools: [],
                                                                 contextTokens: profileSettings.contextTokens,
                                                                 numPredict: retryBudget)
                 if let estimate = try? ConversationHistory.estimateRequestTokens(messages: retryMessages, tools: []) {

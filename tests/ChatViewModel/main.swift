@@ -52,7 +52,8 @@ actor AttachmentGate {
         return ToolLoopResult.memoryReply(userText: text, reply: "Запомнила.")
     }
 
-    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+    func chat(text: String, history: ConversationHistory, summary: ContextSummary? = nil,
+              intent: RequestIntent? = nil,
               task: ToolTaskState? = nil,
               attachments: [ChatAttachment] = [],
               thinkingOverride: ThinkingMode? = nil,
@@ -62,6 +63,7 @@ actor AttachmentGate {
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
+              onContextPlan: @escaping @Sendable (ContextEstimate) async -> Void = { _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
               onProgress: @escaping @Sendable () async -> Void = {},
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
@@ -145,6 +147,16 @@ actor AttachmentGate {
             _ = try await onChoice(.application(ApplicationChoiceRequired(name: "Test", candidates: [Self.appCandidate])), ["read_text — /tmp/x"])
         }
         throw OllamaError.timeout
+    }
+
+    func summarizeConversation(oldSummary: ConversationSummaryRecord?,
+                               turns: [ConversationTurnRecord],
+                               alreadyCoveredTurnIDs: [UUID],
+                               budget: ContextBudget,
+                               settings: ModelSettings,
+                               deadline: Date) async throws -> ConversationSummaryRecord {
+        ConversationSummaryRecord(text: "Тестовая сводка", coveredTurnIDs: alreadyCoveredTurnIDs + turns.map(\.id),
+                                  estimatedTokens: 5)
     }
     func recordDiagnostic(_ error: any Error) async {}
     func cancel() {}
@@ -370,15 +382,16 @@ actor AttachmentGate {
         chat.input = "Смотри вложение"
         chat.send()
         try await waitUntil { !chat.busy }
-        precondition(chat.attachments.isEmpty, "failed history append kept attachments for resend")
-        precondition(chat.message.contains("не сохранён"))
+        precondition(chat.attachments.isEmpty, "stored large turn kept attachments for resend")
+        precondition(!chat.message.contains("не сохранён"))
+        precondition(chat.history.turns.count == 1, "large turn must stay in the archive-backed history")
         services.mode = .partialFailure
         chat.input = "Ещё"
         chat.send()
         try await waitUntil { !chat.busy }
         precondition(services.receivedAttachments.isEmpty,
-                     "failed history append leaked attachments into the next request")
-        print("PASS: failed history append clears attachments")
+                     "stored turn leaked attachments into the next request")
+        print("PASS: large turn is stored and attachments are cleared")
         let gate = AttachmentGate()
         let oldURL = URL(fileURLWithPath: "/tmp/v1r-old.txt")
         let newURL = URL(fileURLWithPath: "/tmp/v1r-new.txt")

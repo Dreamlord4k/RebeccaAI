@@ -7,7 +7,7 @@ enum ChatToolEvent: Sendable {
 }
 
 @MainActor final class ToolServices {
-    enum Mode { case success, timeout, lateSuccess }
+    enum Mode { case success, timeout, lateSuccess, pendingTask }
     var mode = Mode.success
     var settings: Settings?
     var status = ""
@@ -15,12 +15,18 @@ enum ChatToolEvent: Sendable {
     var logError = ""
     var onPoseChange: ((CharacterPose) -> Void)?
     var invocations = 0
+    var emitCompaction = false
+    var summarizeDelay = 0
+    var summarizeCalls = 0
+    var selectCalls = 0
+    var receivedTask: ToolTaskState?
 
     func memoryChat(text: String, hasAttachments: Bool, task: ToolTaskState? = nil) async throws -> ToolLoopResult? {
         nil
     }
 
-    func chat(text: String, history: ConversationHistory, intent: RequestIntent? = nil,
+    func chat(text: String, history: ConversationHistory, summary: ContextSummary? = nil,
+              intent: RequestIntent? = nil,
               task: ToolTaskState? = nil,
               attachments: [ChatAttachment] = [],
               thinkingOverride: ThinkingMode? = nil,
@@ -30,13 +36,37 @@ enum ChatToolEvent: Sendable {
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
+              onContextPlan: @escaping @Sendable (ContextEstimate) async -> Void = { _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
               onProgress: @escaping @Sendable () async -> Void = {},
               onChoice: (@Sendable (PendingChoice, [String]) async throws -> ToolValue)? = nil) async throws -> ToolLoopResult {
         invocations += 1
+        receivedTask = task
         if mode == .timeout { throw OllamaError.timeout }
         if mode == .lateSuccess {
             try? await Task.sleep(for: .milliseconds(300))
+        }
+        if emitCompaction {
+            await onContextPlan(ContextEstimate(
+                contextTokens: 2048, availableInput: 1331, outputReserve: 512,
+                systemTokens: 900, toolsTokens: 0, currentTokens: 100,
+                summaryTokens: 0, recentTokens: 100, totalTokens: 1100,
+                fullPromptTokens: 1200, compactionTrigger: 1064,
+                includedTurns: 1, omittedTurns: 0, summaryUsed: false, warning: nil
+            ))
+        }
+        if mode == .pendingTask {
+            let pending = ToolTaskState(
+                originalText: "Создай файл /tmp/c2.txt", effects: [.fileWrite],
+                filePaths: ["/tmp/c2.txt"], completed: ["read_text — /tmp/c2.txt"],
+                operations: [TaskOperation(signature: "read_text:/tmp/c2.txt", tool: "read_text",
+                                           target: "/tmp/c2.txt", state: .confirmed)],
+                pending: .path(.file)
+            )
+            return ToolLoopResult(reply: "Уточни путь.", turn: [
+                OllamaMessage(role: "user", content: text),
+                OllamaMessage(role: "assistant", content: "Уточни путь."),
+            ], pending: pending, completed: ["read_text — /tmp/c2.txt"])
         }
         return ToolLoopResult(reply: "Ответ: \(text)", turn: [
             OllamaMessage(role: "user", content: text),
@@ -44,11 +74,27 @@ enum ChatToolEvent: Sendable {
         ])
     }
 
+
+    func summarizeConversation(oldSummary: ConversationSummaryRecord?,
+                               turns: [ConversationTurnRecord],
+                               alreadyCoveredTurnIDs: [UUID],
+                               budget: ContextBudget,
+                               settings: ModelSettings,
+                               deadline: Date) async throws -> ConversationSummaryRecord {
+        summarizeCalls += 1
+        if summarizeDelay > 0 {
+            try await Task.sleep(for: .milliseconds(summarizeDelay))
+        }
+        return ConversationSummaryRecord(text: "Тестовая сводка",
+                                         coveredTurnIDs: alreadyCoveredTurnIDs + turns.map(\.id),
+                                         estimatedTokens: 5)
+    }
     func recordDiagnostic(_ error: any Error) async {}
     func cancel() {}
     func select(name: String, arguments: [String: ToolValue], source: ToolSource,
                 onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void) async throws -> ToolValue {
-        .null
+        selectCalls += 1
+        return .null
     }
 }
 
@@ -161,5 +207,88 @@ enum ChatToolEvent: Sendable {
         precondition(lateBundle.session.turns.count == 1 && !lateBundle.session.turns[0].complete)
         precondition(lateChat.sessionID == freshID)
         print("PASS: late response cannot mutate a newer chat")
+
+        // A triggered compaction writes a replaced summary and a visible notice.
+        let compactRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RebeccAI/C2ChatCompact-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: compactRoot) }
+        let compactStore = ConversationStore(root: compactRoot)
+        let compactServices = ToolServices()
+        compactServices.emitCompaction = true
+        let compactChat = ChatViewModel(services: compactServices, conversationStore: compactStore)
+        compactChat.input = "Первый"
+        compactChat.send()
+        try await waitUntil { !compactChat.busy }
+        compactChat.input = "Второй"
+        compactChat.send()
+        try await waitUntil { !compactChat.busy }
+        let compactBundle = try await compactStore.loadBundle(compactChat.sessionID)
+        precondition(compactServices.summarizeCalls == 1)
+        precondition(compactBundle.session.summary?.text == "Тестовая сводка")
+        precondition(compactBundle.session.summarizedTurnCount == 1)
+        precondition(compactBundle.session.turns.count == 2)
+        precondition(compactChat.contextNotice?.contains("сокращён") == true)
+        precondition(compactChat.currentSummary?.text == "Тестовая сводка")
+        print("PASS: compaction replaces the summary and keeps the archive")
+
+        // A summary that finishes after New Chat must not touch the old chat.
+        let raceRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RebeccAI/C2ChatSummaryRace-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: raceRoot) }
+        let raceStore = ConversationStore(root: raceRoot)
+        let raceServices = ToolServices()
+        raceServices.emitCompaction = true
+        raceServices.summarizeDelay = 300
+        let raceChat = ChatViewModel(services: raceServices, conversationStore: raceStore)
+        raceChat.input = "Первый"
+        raceChat.send()
+        try await waitUntil { !raceChat.busy }
+        raceChat.input = "Второй"
+        raceChat.send()
+        try await waitUntil { raceServices.summarizeCalls == 1 }
+        let oldID = raceChat.sessionID
+        raceChat.newChat()
+        let freshNewID = raceChat.sessionID
+        try await Task.sleep(for: .milliseconds(450))
+        let oldBundle = try await raceStore.loadBundle(oldID)
+        precondition(oldBundle.session.summary == nil)
+        precondition(raceChat.sessionID == freshNewID)
+        print("PASS: late summary cannot mutate a newer chat")
+
+        // Exact R1 state survives compaction; a continuation uses that state and
+        // no tool effect is replayed by summarization.
+        let exactRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RebeccAI/C2ChatExact-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: exactRoot) }
+        let exactStore = ConversationStore(root: exactRoot)
+        let exactServices = ToolServices()
+        exactServices.emitCompaction = true
+        exactServices.mode = .pendingTask
+        let exactChat = ChatViewModel(services: exactServices, conversationStore: exactStore)
+        exactChat.input = "Создай файл"
+        exactChat.send()
+        try await waitUntil { !exactChat.busy }
+        precondition(exactChat.pendingTask != nil)
+        exactChat.input = "Файл /tmp/c2.txt"
+        exactChat.send()
+        try await waitUntil { !exactChat.busy }
+        precondition(exactServices.summarizeCalls == 1)
+        precondition(exactChat.pendingTask != nil)
+        precondition(exactChat.pendingTask?.operations.first?.state == .confirmed)
+        precondition(exactChat.pendingTask?.completed == ["read_text — /tmp/c2.txt"])
+        precondition(exactChat.message.contains("Контекст сокращён"))
+        precondition(exactServices.selectCalls == 0)
+        exactChat.input = "Продолжай"
+        exactChat.send()
+        try await waitUntil { !exactChat.busy }
+        precondition(exactServices.receivedTask != nil)
+        precondition(exactServices.receivedTask?.operations.first?.state == .confirmed)
+        precondition(exactServices.selectCalls == 0)
+        print("PASS: exact R1 continuation survives compaction without replaying effects")
+
+        exactChat.newChat()
+        precondition(exactChat.pendingTask == nil)
+        precondition(exactChat.contextNotice == nil)
+        print("PASS: new chat resets exact context state")
     }
 }

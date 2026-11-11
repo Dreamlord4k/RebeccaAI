@@ -138,6 +138,38 @@ public actor ConversationStore {
         return updated
     }
 
+    @discardableResult
+    public func updateSummary(sessionID: UUID, summary: ConversationSummaryRecord,
+                              summarizedTurnCount: Int, contextNotice: String?,
+                              expectedRevision: Int, now: Date = Date()) throws -> ConversationSessionRecord {
+        var session = try readSession(sessionID)
+        try checkRevision(session, expected: expectedRevision)
+        guard summarizedTurnCount >= 0, summarizedTurnCount <= session.turns.count else {
+            throw ConversationStoreError.io("некорректное покрытие сводки")
+        }
+        session.summary = summary
+        session.summarizedTurnCount = summarizedTurnCount
+        session.contextNotice = contextNotice
+        session.updatedAt = now
+        session.revision += 1
+        try write(session)
+        try upsertIndex(entry: ConversationIndexEntry(session: session))
+        return session
+    }
+
+    @discardableResult
+    public func updateContextNotice(sessionID: UUID, notice: String?, expectedRevision: Int,
+                                    now: Date = Date()) throws -> ConversationSessionRecord {
+        var session = try readSession(sessionID)
+        try checkRevision(session, expected: expectedRevision)
+        session.contextNotice = notice
+        session.updatedAt = now
+        session.revision += 1
+        try write(session)
+        try upsertIndex(entry: ConversationIndexEntry(session: session))
+        return session
+    }
+
     public func delete(_ id: UUID) throws {
         let file = sessionURL(id)
         guard FileManager.default.fileExists(atPath: file.path) else {
