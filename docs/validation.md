@@ -1293,7 +1293,7 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 
 ## U9 — chat fixes and telemetry (worktree `u9-telemetry`, 2026-11-09)
 
-- PASS offline after merging `main` at `ee770c6` (R1 outcome contract + MATH1 + C2 budget) and U9.03: **609 core checks**, 37/37 deterministic agent cases, exact-text/dialogue/safety checks, release `.app`, full `scripts/check-ui.sh` including ChatScroll/ChatCopy/ToolPresentation/ProcessTree/ResourceSampler checks. Logs: `.build/u9-check-after-c2.log`; earlier runs `.build/u9-check-final-2.log`, `.build/u9-ui-u903.log`, `.build/u9-check.log`, `.build/u9-check-2.log`, `.build/u9-check-merged.log`.
+- PASS offline after merging `main` at `66c8584` (R1 outcome contract + MATH1 + C2 history) and U9.03: **618 core checks**, 37/37 deterministic agent cases, exact-text/dialogue/safety checks, release `.app`, full `scripts/check-ui.sh` including ChatScroll/ChatCopy/ToolPresentation/ProcessTree/ResourceSampler checks. Logs: `.build/u9-check-final-5.log`; earlier runs `.build/u9-check-after-c2.log`, `.build/u9-check-final-2.log`, `.build/u9-ui-u903.log`, `.build/u9-check.log`, `.build/u9-check-2.log`, `.build/u9-check-merged.log`.
 - PASS simulated invariants: app CPU scale and first-sample measuring; PID reuse/disappearance; footprint sum vs unavailable; 8/16/32/64 GiB stress fixtures; pressure/thermal direct critical; CPU alone cannot reach level 4; one sampler cadence 1/3 s visible and 5/15 s hidden.
 - PASS real process prototype: `tests/ProcessTree/check.sh` sampled the test process tree and reported 1 process, CPU 0.00%, footprint ~2.2 MB. PASS real device GPU probe: IORegistry `Device Utilization %` is available (0–100), but only device-wide.
 - NOT TESTED: Gallery manual reopen/detach/resize, mixed Cmd+C/clipboard, mode tooltip, HUD idle/generate/unload/restart, and live model/shared-backend comparison. The running production app was not replaced and no second app/model copy was started.
@@ -1304,7 +1304,8 @@ U7.1.01 (2026-11-03, HEAD 09d5b27): `python3 tests/u7_review_map_checks.py` → 
 - PASS live app idle/restart: `ProcessTreeSampler(rootPID:)` measured the real app PID 70931 at 1 process, CPU 0.01%, footprint 40.9 MB; after quit/relaunch PID 71100 reported CPU 0.00%, footprint 40.3 MB. Measured app only, not Ollama.
 - PASS live generate/unload: with the already loaded `gemma4:e4b` (no second model), `tests/GenerateLive` sampled the MLX runner during a 16-token request (max CPU 0.16%, max RAM 5.0 GB) and then unloaded it; the sampler reported `notRunning`. Production `OllamaClient` + `ModelProcessSampler`, no UI copy.
 - NOT TESTED: Gallery drag/detach, Cmd+C mixed selection (SwiftUI’s opaque provider hides the copy control), and runtime animation of the HUD graphs. These are recorded as limitations, not as U9.07 gates.
-- The branch is not merged into `main`; R1/MATH1 work in the main worktree was left untouched.
+- Integration fixture alignment: `StaleCorpusChecks` now names the target file in the request (R1 authority requires the target) and the C2 probe’s tool event uses `PresentationResult`. Product rules were not weakened.
+- The branch is not merged into `main`; C2/MATH1/R1 work in the main worktree was left untouched except for these test fixtures.
 ## R1 — выбор инструментов и права исполнения (2026-11-10)
 
 - Offline: `sh scripts/check.sh` — PASS, 578 core, deterministic 37/37 (case 36 закрыт), fixtures, release `.app` build и UI checks. `tests/R1Policy/check.sh` — PASS: все 19 effectful tools, цели, daily, память, shell, версия и подложные инструкции.
