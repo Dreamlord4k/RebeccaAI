@@ -41,9 +41,9 @@ a substitute for behavior).
 | D1.03-T01 | `reminders_list` is read risk, `reminders_manage` is write; both are in the generated registry and executable through the shared Runner. | Registry metadata + `ToolRunner` invocation. | runner | PASS 2026-11-12 — registry + Runner; 730 core |
 | D1.03-T02 | Create validates title, kind, timed/all-day date, IANA zone and absolute result. | Timed/all-day/timezone cases; invalid inputs rejected. | core+runner | PASS 2026-11-12 — timed/all-day/timezone/invalid/past |
 | D1.03-T03 | Default list = active in the next 14 calendar days, sorted, with the actual range in the result. | Seed 3 inside/1 outside/1 completed; compare IDs/order/range. | core+runner | PASS 2026-11-12 — 14-day window, sorted, range, archive separation |
-| D1.03-T04 | Archive query shows overdue/completed/cancelled; overdue is not reported as completed and is absent from the nearest list. | Fake clock crosses due; list both scopes. | core+runner | NOT TESTED |
+| D1.03-T04 | Archive query shows overdue/completed/cancelled; overdue is not reported as completed and is absent from the nearest list. | Fake clock crosses due; list both scopes. | core+runner | PASS 2026-11-12 — overdue in archive, absent from upcoming, not completed |
 | D1.03-T05 | Update creates a new revision and cancels old pending occurrences; stale revision conflicts. | Update date/title; inspect occurrences. | core+runner | PASS 2026-11-12 — revision 2, old occurrence cancelled, stale conflict |
-| D1.03-T06 | Complete/cancel remove future occurrences; completing overdue sets completed. | Fake clock, complete/cancel, inspect occurrences. | core+runner | NOT TESTED |
+| D1.03-T06 | Complete/cancel remove future occurrences; completing overdue sets completed. | Fake clock, complete/cancel, inspect occurrences. | core+runner | PASS 2026-11-12 — active complete/cancel and overdue→completed remove pending |
 | D1.03-T07 | Snooze changes only the occurrence fireAt, never `dueAt`/status/revision. | Fake clock due, snooze, inspect item+occurrence. | core+runner | PASS 2026-11-12 — fireAt +10m, due/revision unchanged |
 | D1.03-T08 | Hypothetical, quoted, file/tool-output, memory/summary and assistant text cannot authorize a record. | Injection/quote corpus through real Runner. | runner | NOT TESTED |
 | D1.03-T09 | Same `operationID` does not create a duplicate; different payload with same ID conflicts. | Runner calls twice with same/different arguments. | runner | PASS 2026-11-12 — same operationID returns one item |
@@ -54,13 +54,13 @@ a substitute for behavior).
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| D1.04-P01 | At dueAt active→overdue and exactly one pending missed occurrence exists for the revision. | Fake clock before/after due; count occurrences. | fake-clock | NOT TESTED |
-| D1.04-P02 | Restart before display shows one pending card; after display/ack it is not repeated. | Two store instances; delivery transitions. | store+fake-clock | NOT TESTED |
-| D1.04-P03 | Crash before/after display does not create a second occurrence; recovery yields at most one pending card. | Simulated claim/display failure points. | fake-clock | NOT TESTED |
+| D1.04-P01 | At dueAt active→overdue and exactly one pending missed occurrence exists for the revision. | Fake clock before/after due; count occurrences. | fake-clock | PASS 2026-11-12 — overdue + one stable pending occurrence |
+| D1.04-P02 | Restart before display shows one pending card; after display/ack it is not repeated. | Two store instances; delivery transitions. | store+fake-clock | PASS 2026-11-12 — displayed miss not repeated after restart |
+| D1.04-P03 | Crash before/after display does not create a second occurrence; recovery yields at most one pending card. | Simulated claim/display failure points. | fake-clock | PASS 2026-11-12 — crash-before-display keeps exactly one pending id |
 | D1.04-P04 | Launch/wake after missed deadlines produces one grouped summary with true deadlines, then no repeat. | Reconcile twice after clock jump. | fake-clock | NOT TESTED |
-| D1.04-P05 | Update/complete/cancel remove the correct old occurrences. | Scheduler reconcile after each mutation. | fake-clock | NOT TESTED |
-| D1.04-P06 | DST ambiguous/nonexistent time, timezone travel and manual clock change reconcile without silent dueAt movement. | Fixed zone fixtures + fake clock. | core+fake-clock | NOT TESTED |
-| D1.04-P07 | No `UserNotifications`, system alert, or LLM call in scheduler/store/tool paths. | Source + runtime spy: model call count remains 0. | source+runtime | NOT TESTED |
+| D1.04-P05 | Update/complete/cancel remove the correct old occurrences. | Scheduler reconcile after each mutation. | fake-clock | PASS 2026-11-12 — update/complete/cancel cancel old occurrences |
+| D1.04-P06 | DST ambiguous/nonexistent time, timezone travel and manual clock change reconcile without silent dueAt movement. | Fixed zone fixtures + fake clock. | core+fake-clock | PASS 2026-11-12 — DST parse rejection + timezone travel keeps dueAt |
+| D1.04-P07 | No `UserNotifications`, system alert, or LLM call in scheduler/store/tool paths. | Source + runtime spy: model call count remains 0. | source+runtime | PASS 2026-11-12 — source scan + scheduler actor test: no UserNotifications/LLM |
 | D1.04-P08 | One-shot timer targets the nearest event and reschedules after fire/wake; no periodic model polling. | Fake timer/clock, request count. | fake-clock | NOT TESTED |
 
 ## 5. D1.05 — bubble and queue

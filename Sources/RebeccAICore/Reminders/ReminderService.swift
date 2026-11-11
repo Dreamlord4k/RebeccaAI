@@ -229,6 +229,29 @@ public struct ReminderService: Sendable {
         return snapshot.item(id: itemID).map(ReminderTarget.init(item:))
     }
 
+    public func reconcile(at timestamp: Date = Date()) async throws -> ReminderReconcileOutcome {
+        try await store.reconcile(now: timestamp)
+    }
+
+    /// Earliest future reason to wake: a pending reminder fire time or an
+    /// active deadline. Pending occurrences already due are excluded so a
+    /// presentation failure cannot create a tight loop; launch/wake reconcile
+    /// retries them with the same stable occurrence id.
+    public func nextWake(after timestamp: Date) async throws -> Date? {
+        let snapshot = try await store.load()
+        var candidates: [Date] = []
+        for item in snapshot.items {
+            guard item.status == .active || item.status == .overdue else { continue }
+            if item.status == .active, item.dueAt > timestamp { candidates.append(item.dueAt) }
+            for occurrence in snapshot.occurrences
+            where occurrence.itemID == item.id && occurrence.delivery == .pending
+                && occurrence.fireAt > timestamp {
+                candidates.append(occurrence.fireAt)
+            }
+        }
+        return candidates.min()
+    }
+
     private struct ResolvedDue {
         let dueAt: Date
         let fireAt: Date

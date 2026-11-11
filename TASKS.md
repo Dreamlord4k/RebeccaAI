@@ -1249,6 +1249,8 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   timer, reconcile после launch/wake/изменения часов, overdue и pending delivery.
   **Готово:** перенос/завершение снимают старые occurrences, snooze не меняет deadline;
   missed summary, crash до/после display и duplicate ID покрыты; никакого UserNotifications.
+  **Ход:** Core reconcile/scheduler/lifecycle adapter готовы; core 742 PASS; grouped bubble
+  summary и реальный timer проверяются в D1.05/D1.06, checkbox пока не закрыт.
 - [ ] **D1.05 — Облачко и очередь.** Один BubbleQueue для D1/S7/idle, stable IDs,
   приоритеты, Готово/Отложить, свернутая отметка и группировка событий.
   **Готово:** не теряется S7/result, факты уступают, quiet не съедает reminder,

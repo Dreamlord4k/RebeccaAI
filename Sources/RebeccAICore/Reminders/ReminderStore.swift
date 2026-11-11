@@ -186,6 +186,63 @@ public actor ReminderStore {
         }
     }
 
+    /// Advances active items to overdue at their deadline and returns every
+    /// pending occurrence that is due. A newly overdue item gets exactly one
+    /// pending miss occurrence; an already shown/acknowledged one is not
+    /// recreated. No LLM and no delivery side effects happen here.
+    public func reconcile(now timestamp: Date) throws -> ReminderReconcileOutcome {
+        guard timestamp.timeIntervalSinceReferenceDate.isFinite else {
+            throw ReminderStoreError.corrupt
+        }
+        return try locked {
+            var snapshot = try read()
+            var changed = false
+            var newlyOverdue = Set<UUID>()
+            for index in snapshot.items.indices where snapshot.items[index].status == .active
+                && snapshot.items[index].dueAt <= timestamp {
+                snapshot.items[index].status = .overdue
+                snapshot.items[index].updatedAt = timestamp
+                newlyOverdue.insert(snapshot.items[index].id)
+                changed = true
+            }
+            for index in snapshot.items.indices {
+                let item = snapshot.items[index]
+                guard item.status == .active || item.status == .overdue else { continue }
+                let currentOccurrences = snapshot.occurrences.filter {
+                    $0.itemID == item.id && $0.itemRevision == item.revision
+                }
+                let hasPending = currentOccurrences.contains { $0.delivery == .pending }
+                let hasSeen = currentOccurrences.contains {
+                    $0.delivery == .displayed || $0.delivery == .acknowledged
+                }
+                let needsMiss = item.status == .overdue
+                    && !hasPending
+                    && (newlyOverdue.contains(item.id) || !hasSeen)
+                if needsMiss {
+                    guard snapshot.occurrences.count < Self.maxOccurrences else {
+                        throw ReminderStoreError.limitExceeded
+                    }
+                    snapshot.occurrences.append(ReminderOccurrence(
+                        itemID: item.id, itemRevision: item.revision,
+                        fireAt: item.dueAt, createdAt: timestamp
+                    ))
+                    changed = true
+                }
+            }
+            let pending = snapshot.occurrences.filter { occurrence in
+                guard occurrence.delivery == .pending, occurrence.fireAt <= timestamp,
+                      let item = snapshot.item(id: occurrence.itemID) else { return false }
+                return item.status == .active || item.status == .overdue
+            }.sorted { $0.fireAt < $1.fireAt }
+            let pendingItemIDs = Set(pending.map(\.itemID))
+            let overdue = snapshot.items.filter {
+                $0.status == .overdue && pendingItemIDs.contains($0.id)
+            }.sorted { $0.dueAt < $1.dueAt }
+            if changed { try commit(&snapshot) }
+            return ReminderReconcileOutcome(pending: pending, overdue: overdue, changed: changed)
+        }
+    }
+
     @discardableResult
     public func markDelivery(occurrenceID: UUID, delivery: ReminderDelivery) throws -> ReminderOccurrence {
         try locked {

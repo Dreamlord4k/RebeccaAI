@@ -119,6 +119,18 @@ public struct ReminderSnapshot: Codable, Equatable, Sendable {
     public func occurrence(id: UUID) -> ReminderOccurrence? { occurrences.first { $0.id == id } }
 }
 
+public struct ReminderReconcileOutcome: Sendable {
+    public let pending: [ReminderOccurrence]
+    public let overdue: [ReminderItem]
+    public let changed: Bool
+
+    public init(pending: [ReminderOccurrence], overdue: [ReminderItem], changed: Bool) {
+        self.pending = pending
+        self.overdue = overdue
+        self.changed = changed
+    }
+}
+
 public enum ReminderStoreError: Error, LocalizedError, Equatable {
     case corrupt
     case unsupportedVersion(Int)

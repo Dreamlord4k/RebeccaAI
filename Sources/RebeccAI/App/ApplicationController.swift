@@ -28,6 +28,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     )
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
+    private var reminderRuntime: ReminderRuntime?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let control = WindowFactory.control(model: settings, tools: tools, chat: chat)
@@ -35,6 +36,12 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         self.control = control
         let resources = ResourceSampler()
         self.resources = resources
+        let reminderRuntime = ReminderRuntime(service: tools.reminders) { wake in
+            NSLog("RebeccAI reminders: %d pending, %d overdue, reason=%@",
+                  wake.pending.count, wake.overdue.count, wake.reason.rawValue)
+        }
+        self.reminderRuntime = reminderRuntime
+        reminderRuntime.start()
 
         let primary = NSScreen.screens.first
         let saved = positionStore.load(primaryTopY: Double(primary?.frame.maxY ?? 0), windowHeight: 200)
@@ -208,6 +215,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascotInteraction?.stop()
         mascotMotion?.stop()
         resources?.stop()
+        reminderRuntime?.stop()
         phrasePanel.dismiss()
         poseReset?.cancel()
     }
