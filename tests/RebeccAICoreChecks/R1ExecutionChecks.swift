@@ -76,6 +76,20 @@ private actor R1ContentModel: OllamaChatting {
     }
 }
 
+private actor R1ReadThenInvalidModel: OllamaChatting {
+    let path: String
+    private var calls = 0
+    init(path: String) { self.path = path }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        calls += 1
+        if calls == 1 {
+            return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                r1Call("read_text", ["path": .string(path)])])
+        }
+        return OllamaMessage(role: "assistant", content: "system_stats(bogus=true)")
+    }
+}
+
 private actor R1ReplayModel: OllamaChatting {
     let call: OllamaToolCall
     var step = 0
@@ -760,6 +774,11 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
 
     let rawFile = root.appendingPathComponent("raw.txt")
     try? "raw".write(to: rawFile, atomically: true, encoding: .utf8)
+    let invalidAfterRead = try? await ToolLoop(model: R1ReadThenInvalidModel(path: rawFile.path), runner: runner)
+        .run(text: "Прочитай \(rawFile.path) и покажи загрузку системы", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let invalidAfterReadOK = invalidAfterRead?.status == .partial
+        && invalidAfterRead?.pending != nil && invalidAfterRead?.remaining.isEmpty == false
     let rawValidRunner = R1RecordingRunner(real: runner)
     let rawValidModel = R1ContentModel([#"read_text(path="\#(rawFile.path)")"#, "Готово."])
     let rawValid = try? await ToolLoop(model: rawValidModel, runner: rawValidRunner)
@@ -804,6 +823,7 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 oversized append is refused without changing the file", hugeOK),
         ("r1 stale append version is refused without changing the file", staleOK),
         ("r1 malformed text calls never execute", invalidRawSafe),
+        ("r1 invalid call after a read keeps unfinished work", invalidAfterReadOK),
         ("r1 prose containing a call is not executed", proseSafe),
         ("r1 simple daily uses the common typed tool path", simpleDailyOK),
         ("r1 daily with explicit text is authorized and exact", dailyExactOK),

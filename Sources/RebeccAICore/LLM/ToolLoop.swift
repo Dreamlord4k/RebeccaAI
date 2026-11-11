@@ -586,6 +586,10 @@ public struct ToolLoop: Sendable {
             // tool in the registry. The full set is for a normal action turn.
             planned = ToolSelector.taskNames(registry: registry, context: context,
                                              effects: effectiveTask.effects.union(authority.inheritedEffects))
+            if planned.isEmpty && !effectiveTask.remaining.isEmpty {
+                planned = ToolSelector.names(mode: selectionMode, registry: registry, context: context,
+                                             route: .action, text: selectionText, legacyPlan: legacyPlan)
+            }
         } else if hasReference {
             planned = ToolSelector.taskNames(registry: registry, context: context,
                                              effects: authority.request.effects.union(authority.inheritedEffects))
@@ -1040,10 +1044,9 @@ public struct ToolLoop: Sendable {
                         ? ""
                         : "Уже выполнено: " + completed.joined(separator: "; ") + ". "
                     let answer = prefix + "Модель вернула вызов инструмента в текстовом виде; он не исполнен. Повтори вызов через tool_calls или ответь без действия."
-                    let remaining = Self.remainingTargets(authority, completed: completed)
-                    let status = Self.outcomeStatus(route: route, completed: completed,
-                                                    remaining: remaining,
-                                                    unresolved: unresolved, diagnostics: diagnostics)
+                    var remaining = Self.remainingTargets(authority, completed: completed)
+                    remaining.append("Некорректный вызов инструмента — действие не выполнено")
+                    let status: ToolTaskStatus = completed.isEmpty ? .failed : .partial
                     let pending = (status == .partial || !remaining.isEmpty)
                         ? Self.continuationTask(text: text, effectiveTask: effectiveTask, authority: authority,
                                                 completed: completed, remaining: remaining, operations: operations)
