@@ -42,7 +42,7 @@ struct MathGalleryView: View {
             Spacer()
         }
         .padding(24)
-        .background(Color.black)
+        .background(theme.background)
         .foregroundStyle(theme.text)
     }
 }

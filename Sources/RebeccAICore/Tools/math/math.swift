@@ -38,7 +38,7 @@ public enum MathTool: Tool {
                       required: false, allowedValues: MathLimitDirection.allCases.map { $0.rawValue }),
             ToolField(name: "order", description: "Derivative order, 1 to 5.", type: .integer,
                       required: false, minimum: 1, maximum: 5),
-            ToolField(name: "matrixA", description: "Optional first matrix alias for multiply; expression is preferred.", type: .string,
+            ToolField(name: "matrixA", description: "First matrix alias for any matrix operation; expression is preferred.", type: .string,
                       required: false, maxLength: 4096),
             ToolField(name: "matrixB", description: "Second matrix for multiply; first matrix stays in expression.", type: .string,
                       required: false, maxLength: 4096),
@@ -59,58 +59,82 @@ public enum MathTool: Tool {
     )
 
     public static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
-        let request = try makeRequest(arguments)
+        let normalized = ToolArguments(normalize(arguments: arguments.values))
+        let request = try makeRequest(normalized)
         let parsed = try MathRequestParser.parse(request)
         let result = try await MathToolEngine.shared.compute(parsed)
         try throwIfFailed(result)
         return toolValue(result)
     }
 
-    private static func makeRequest(_ arguments: ToolArguments) throws -> MathRequest {
-        guard let operationName = string(arguments, "operation"),
-              let operation = MathOperation(rawValue: operationName) else {
-            throw MathError.invalidOperationField("operation")
+    public static func normalize(arguments: [String: ToolValue]) -> [String: ToolValue] {
+        var values = arguments
+        if case let .array(items)? = values["variables"] {
+            values["variables"] = .string(items.compactMap { item -> String? in
+                guard case let .string(value) = item else { return nil }
+                return value
+            }.joined(separator: ","))
         }
-        var expression = string(arguments, "expression") ?? ""
-        if expression.isEmpty, operation == .multiply, let matrixA = string(arguments, "matrixA") {
+        if case let .array(items)? = values["assumptions"] {
+            values["assumptions"] = .string(items.compactMap { item -> String? in
+                guard case let .string(value) = item else { return nil }
+                return value
+            }.joined(separator: ";"))
+        }
+        guard case let .string(operationName)? = values["operation"],
+              let operation = MathOperation(rawValue: operationName) else { return values }
+        let matrixOperations: Set<MathOperation> = [.determinant, .rank, .inverse, .multiply, .transpose]
+        var expression = string(values, "expression") ?? ""
+        if operation == .multiply, let matrixA = string(values, "matrixA") {
+            expression = matrixA
+        } else if matrixOperations.contains(operation), expression.isEmpty,
+                  let matrixA = string(values, "matrixA") {
             expression = matrixA
         }
-        guard !expression.isEmpty else {
-            throw MathError.invalidOperationField("expression")
-        }
-        var lower = string(arguments, "lower")
-        var upper = string(arguments, "upper")
-        if operation == .limit, upper == nil {
-            upper = string(arguments, "point") ?? string(arguments, "limit")
-        }
-        if operation == .integral, lower == nil, upper == nil {
-            let spec = string(arguments, "integral") ?? expression
+        if operation == .integral, string(values, "lower") == nil, string(values, "upper") == nil {
+            let spec = string(values, "integral") ?? expression
             if let parsed = integralPhrase(spec) ?? integralSpec(spec) {
-                expression = parsed.body; lower = parsed.lower; upper = parsed.upper
+                expression = parsed.body
+                values["lower"] = .string(parsed.lower)
+                values["upper"] = .string(parsed.upper)
             } else {
                 expression = normalizedExpression(expression, operation: operation)
             }
         } else {
             expression = normalizedExpression(expression, operation: operation)
         }
-        if operation == .multiply, let matrixA = string(arguments, "matrixA") {
-            expression = normalizedExpression(matrixA, operation: operation)
+        if operation == .limit, string(values, "upper") == nil,
+           let point = string(values, "point") ?? string(values, "limit") {
+            values["upper"] = .string(point)
         }
-        let declared = (string(arguments, "variables") ?? "")
+        if !expression.isEmpty { values["expression"] = .string(expression) }
+        return values
+    }
+
+    private static func makeRequest(_ arguments: ToolArguments) throws -> MathRequest {
+        let values = arguments.values
+        guard let operationName = string(values, "operation"),
+              let operation = MathOperation(rawValue: operationName) else {
+            throw MathError.invalidOperationField("operation")
+        }
+        guard let expression = string(values, "expression"), !expression.isEmpty else {
+            throw MathError.invalidOperationField("expression")
+        }
+        let declared = (string(values, "variables") ?? "")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         let variables = inferredVariables(in: expression, declared: declared)
-        let assumptions = (string(arguments, "assumptions") ?? "")
+        let assumptions = (string(values, "assumptions") ?? "")
             .split(separator: ";").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        let domain = MathDomain(rawValue: string(arguments, "domain") ?? MathDomain.real.rawValue) ?? .real
-        let direction = string(arguments, "direction").flatMap { MathLimitDirection(rawValue: $0) }
+        let domain = MathDomain(rawValue: string(values, "domain") ?? MathDomain.real.rawValue) ?? .real
+        let direction = string(values, "direction").flatMap { MathLimitDirection(rawValue: $0) }
         return MathRequest(
             operation: operation, expression: expression,
             variables: variables, assumptions: assumptions, domain: domain,
-            lower: lower, upper: upper,
-            direction: direction, order: integer(arguments, "order"),
-            matrixB: string(arguments, "matrixB"), precision: integer(arguments, "precision")
+            lower: string(values, "lower"), upper: string(values, "upper"),
+            direction: direction, order: integer(values, "order"),
+            matrixB: string(values, "matrixB"), precision: integer(values, "precision")
         )
     }
 
@@ -179,14 +203,14 @@ public enum MathTool: Tool {
         return result
     }
 
-    private static func string(_ arguments: ToolArguments, _ name: String) -> String? {
-        guard case let .string(value)? = arguments.values[name] else { return nil }
+    private static func string(_ values: [String: ToolValue], _ name: String) -> String? {
+        guard case let .string(value)? = values[name] else { return nil }
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static func integer(_ arguments: ToolArguments, _ name: String) -> Int? {
-        guard case let .integer(value)? = arguments.values[name] else { return nil }
+    private static func integer(_ values: [String: ToolValue], _ name: String) -> Int? {
+        guard case let .integer(value)? = values[name] else { return nil }
         return value
     }
 
@@ -282,8 +306,6 @@ public enum MathTool: Tool {
             return "Вычисление не доведено до результата; это не решение."
         case .conditions:
             return "Результат с условиями: \(exact)."
-        case .approx:
-            return "Приближённый результат: \(result.approx ?? exact)."
         default:
             var text = "Точный результат: \(exact)"
             if let approx = result.approx { text += "\nПриближённо: \(approx)" }
@@ -294,19 +316,55 @@ public enum MathTool: Tool {
 }
 
 private actor MathToolEngine {
+    private struct Waiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Void, any Error>
+    }
+
     static let shared = MathToolEngine()
     private var worker: MathWorker?
+    private var busy = false
+    private var waiters: [Waiter] = []
 
     func compute(_ parsed: MathParsedRequest) async throws -> MathWorkerResult {
+        do { try await acquire() }
+        catch { release(); throw error }
+        defer { release() }
+        try Task.checkCancellation()
         if worker == nil {
             guard let runtime = MathRuntime.discover() else { throw MathError.unavailable }
             worker = MathWorker(runtime: runtime)
         }
         guard let worker else { throw MathError.unavailable }
-        do { return try await worker.compute(parsed) }
-        catch {
-            self.worker = nil
-            throw error
+        // MathWorker starts a fresh process for every request. A math error does
+        // not invalidate the shared actor, so keep it for the next queued call.
+        return try await worker.compute(parsed)
+    }
+
+    private func acquire() async throws {
+        if !busy { busy = true; return }
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                waiters.append(Waiter(id: id, continuation: continuation))
+            }
+            try Task.checkCancellation()
+        } onCancel: {
+            Task { await self.cancel(id) }
+        }
+    }
+
+    private func cancel(_ id: UUID) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        let waiter = waiters.remove(at: index)
+        waiter.continuation.resume(throwing: CancellationError())
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            busy = false
+        } else {
+            waiters.removeFirst().continuation.resume(returning: ())
         }
     }
 }

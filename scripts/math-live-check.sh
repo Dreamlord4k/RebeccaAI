@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+export REBECCAI_MODEL_NAME="${REBECCAI_MODEL_NAME:-gemma4:e4b}"
+export REBECCAI_TOP_K="${REBECCAI_TOP_K:-64}"
+export REBECCAI_TOP_P="${REBECCAI_TOP_P:-0.95}"
+export REBECCAI_CONTEXT_TOKENS="${REBECCAI_CONTEXT_TOKENS:-8192}"
+export REBECCAI_THINKING="${REBECCAI_THINKING:-auto}"
 SCRATCH="${REBECCAI_MATH_SCRATCH:-$ROOT/.build/math-swiftpm}"
 PRODUCTS="$SCRATCH/out/Products/Debug"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)

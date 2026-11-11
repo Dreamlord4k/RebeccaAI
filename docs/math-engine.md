@@ -106,7 +106,7 @@ AST-лимиты, 10-секундный deadline, kill process group и bounded 
 ```json
 {
   "requestID": "uuid",
-  "status": "exact|approx|conditions|unevaluated|error|timeout|cancelled",
+  "status": "exact|conditions|unevaluated|error|timeout|cancelled",
   "operation": "solve",
   "normalized": "x + y = 1",
   "exact": "x = 1 - y",
@@ -209,7 +209,7 @@ matrixB и выдаёт типизированные коды ошибок.
 
 `MathWorkerResult` типизирован: `exact`, `approx`, `latex`, `matrix`, `solutions`,
 `family`, `conditions`, `warnings`, `errorCode`, `engine`, `elapsedMs`. `status`
-различает `exact`, `approx`, `conditions`, `no-solution`, `infinite-family`,
+различает `exact`, `conditions`, `no-solution`, `infinite-family`,
 `unevaluated`, `error`, `timeout`, `cancelled`. Ошибки `singular-matrix`,
 `division-by-zero`, `output-too-large`, `timeout`, `worker-failed` не выдаются за
 решение. `MathWorker` не использует shell-команды модели; shell-обёртка —

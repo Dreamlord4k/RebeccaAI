@@ -31,10 +31,14 @@ rsync -a --delete --exclude='.DS_Store' "$ROOT/resources/fonts/" "$APP/Contents/
 mkdir -p "$APP/Contents/Resources/math"
 cp "$ROOT/resources/math/math_worker.py" "$APP/Contents/Resources/math/math_worker.py"
 cp "$ROOT/resources/math/THIRD_PARTY_LICENSES.md" "$APP/Contents/Resources/math/THIRD_PARTY_LICENSES.md"
-if [ -x "$ROOT/.build/math-runtime/python/bin/python3" ]; then
+if [ -x "$ROOT/.build/math-runtime/python/bin/python3" ] && \
+   "$ROOT/.build/math-runtime/python/bin/python3" -I -c 'import sympy, mpmath' >/dev/null 2>&1; then
   mkdir -p "$APP/Contents/Resources/math-runtime"
   rsync -a --delete "$ROOT/.build/math-runtime/python/" "$APP/Contents/Resources/math-runtime/python/"
+elif [ "${REBECCAI_REQUIRE_MATH_RUNTIME:-0}" = "1" ]; then
+  echo "math runtime is missing or invalid; run scripts/fetch-math-runtime.sh" >&2
+  exit 1
 else
-  echo "warning: math runtime is missing; run scripts/fetch-math-runtime.sh for a working math tool" >&2
+  echo "warning: math runtime is missing or invalid; run scripts/fetch-math-runtime.sh for a working math tool" >&2
 fi
 printf '%s\n' "$APP"

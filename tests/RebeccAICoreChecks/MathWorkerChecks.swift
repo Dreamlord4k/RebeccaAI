@@ -296,7 +296,7 @@ func mathWorkerChecks() async -> [(String, Bool)] {
             catch { return "unexpected" }
         }()
         _ = try? await task.value
-        results.append(("worker serializes requests", code == "worker-failed"))
+        results.append(("direct worker overlap is rejected", code == "worker-failed"))
     } catch {
         results.append(("worker serializes requests", false))
     }

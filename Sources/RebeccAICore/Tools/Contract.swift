@@ -209,12 +209,17 @@ public struct ToolContext: Sendable {
 
 public protocol Tool: Sendable {
     static var definition: ToolDefinition { get }
+    /// Pure argument normalization applied before type validation. Tools use it
+    /// for aliases and model-friendly forms; it cannot grant authority or change
+    /// the operation's effect.
+    static func normalize(arguments: [String: ToolValue]) -> [String: ToolValue]
     static func preview(arguments: ToolArguments, context: ToolContext) throws -> String?
     static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue
     static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction
 }
 
 public extension Tool {
+    static func normalize(arguments: [String: ToolValue]) -> [String: ToolValue] { arguments }
     static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { nil }
     static func prepare(arguments: ToolArguments, context: ToolContext) throws -> PreparedToolAction {
         PreparedToolAction(preview: try preview(arguments: arguments, context: context)) {
@@ -233,12 +238,14 @@ public struct PreparedToolAction: Sendable {
 
 public struct RegisteredTool: Sendable {
     public let definition: ToolDefinition
+    public let normalize: @Sendable ([String: ToolValue]) -> [String: ToolValue]
     public let preview: @Sendable (ToolArguments, ToolContext) throws -> String?
     public let run: @Sendable (ToolArguments, ToolContext) async throws -> ToolValue
     public let prepare: @Sendable (ToolArguments, ToolContext) throws -> PreparedToolAction
 
     public init<T: Tool>(_ type: T.Type) {
         definition = T.definition
+        normalize = { T.normalize(arguments: $0) }
         prepare = { try T.prepare(arguments: $0, context: $1) }
         preview = { try T.preview(arguments: $0, context: $1) }
         run = { try await T.run(arguments: $0, context: $1) }
