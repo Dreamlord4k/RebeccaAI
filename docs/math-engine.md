@@ -1,6 +1,6 @@
 # MATH1 — проверяемая математика
 
-Статус: MATH1.01–MATH1.05 реализованы; live 30/30 ×3 PASS, полный `check.sh`
+Статус: MATH1.01–MATH1.05 реализованы; live 30/30 ×5 PASS, полный `check.sh`
 PASS (682 core, deterministic 37/37), release и offline worker проверены.
 Полный screenshot Gallery ограничен разрешением macOS — manual/NOT TESTED.
 
@@ -234,7 +234,7 @@ engine-прогон помечен отдельно; без runtime тест п�
 | MATH1.02 parser | `MathParserChecks` + 30/15 corpus | `Sources/RebeccAICore/Math/`, `tests/RebeccAICoreChecks/MathParserChecks.swift` | real | PASS |
 | MATH1.03 worker | `mathWorkerChecks` (real + fake) | `Sources/RebeccAICore/Math/MathWorker*.swift`, `resources/math/math_worker.py` | real + simulated | PASS |
 | MATH1.04 tool/Runner | `MathToolChecks`, builtin registry, U9 copy | `Tools/math/math.swift` | real | PASS |
-| MATH1.05 live 30 | live `gemma4:e4b` 30/30 ×3 | `.build/math-live-final-{1,2,3}.json` | real | PASS |
+| MATH1.05 live 30 | live `gemma4:e4b` 30/30 ×5 | `.build/math-live-final-{1..5}.json` | real | PASS |
 | MATH1.05 full check | `check.sh` | `.build/math-full-check-residual.log` | real | PASS (682 core, deterministic 37/37) |
 | Gallery/package | Gallery window, SwiftMath render, release `.app` | `docs/math-tool.md` | real + manual limitation | PASS с manual NOT TESTED для screenshot |
 

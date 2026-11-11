@@ -2,7 +2,7 @@
 
 Статус: MATH1.04 реализован: `Tools/math/math.swift` зарегистрирован через
 `rebeccai-tool: MathTool`, риск `read`, есть группа `math` в R1 selector.
-MATH1.05: live 30/30 три раза подряд на закреплённом профиле, полный `check.sh`
+MATH1.05: live 30/30 пять раз на закреплённом профиле, полный `check.sh`
 PASS, release package и isolated launch проверены.
 
 ## Tool contract
