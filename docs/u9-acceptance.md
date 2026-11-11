@@ -1,7 +1,7 @@
 # U9 acceptance matrix — chat fixes and honest Rebecca resources
 
 Status: implementation baseline, 2026-11-09. Branch `u9-telemetry` based on
-`0dfc121`, merged with `main` at `6ca6d56` (R1 outcome contract, MATH1 and C2 history); not yet merged
+`0dfc121`, merged with `main` at `b03129d` (R1 outcome contract, MATH1 and C2 history); not yet merged
 back into `main` because the R1 worktree has uncommitted changes. This document is
 the contract for U9.01–U9.07; it does not replace `TASKS.md` or
 `docs/next-phases-contract.md`.
