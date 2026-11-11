@@ -176,6 +176,11 @@ struct SettingsForm: View {
                         Text(period.title).tag(period)
                     }
                 }
+                .onChange(of: model.historyRetention) {
+                    model.retentionPreview = nil
+                    model.retentionConfirmation = false
+                    model.retentionMessage = ""
+                }
                 Text("Удаляются только локальные чаты RebeccAI и копии приложений. Оригиналы файлов пользователя не затрагиваются. Текущий открытый чат не удаляется; удаление необратимо, корзины нет.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
