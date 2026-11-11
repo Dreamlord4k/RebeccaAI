@@ -87,6 +87,14 @@ MATH1.05 должен прогнать его через live routing и про�
 | release `.app` + bundled runtime | isolated build, worker request | `build-app.sh`, `.app` | PASS (168 MB, 28 tools) |
 | app launch / offline UI | isolated normal launch, temp storage | `.build/math-offline.log` | PASS (no model request) |
 
+## Integration note (2026-11-11)
+
+`sh scripts/check.sh` на main: core 655 PASS, deterministic 37/37 PASS, fixtures
+PASS. Release app build в этот момент был заблокирован незакоммиченным C2-кодом
+(`ChatViewModel+Conversations.swift` обращается к private `composedMessage`), не
+MATH1. Release-сборка MATH1 из отдельного worktree и bundled worker прошли.
+После завершения C2/U9 нужно повторить полный `check.sh` на итоговом main.
+
 ## Risks
 
 - Регистрация изменила R1 tool set (28 tools) и добавила группу `math`; R1 baseline
