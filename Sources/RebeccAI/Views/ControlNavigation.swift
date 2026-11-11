@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum ControlSection: String, CaseIterable, Identifiable {
-    case character, memory, model, sites, quiet, obsidian, system, journal
+    case character, chats, memory, model, sites, quiet, obsidian, system, journal
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .character: "Персонаж"
+        case .chats: "Чаты"
         case .memory: "Память"
         case .model: "Модель"
         case .sites: "Сайты"
@@ -20,6 +21,7 @@ enum ControlSection: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .character: "person.crop.square"
+        case .chats: "bubble.left.and.bubble.right"
         case .memory: "brain.head.profile"
         case .model: "cpu"
         case .sites: "globe"

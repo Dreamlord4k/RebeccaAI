@@ -75,6 +75,9 @@ final class ChatViewModel: ObservableObject {
     @Published var thinkingDecision: ThinkingDecision?
     /// Per-message UI override. Reset after the request finishes.
     @Published var messageThinkingChoice: ChatThinkingChoice = .automatic
+    @Published var conversations: [ConversationIndexEntry] = []
+    @Published var conversationError: String?
+    @Published var contextNotice: String?
     private var pendingChoiceCompleted: [String] = []
     private var pendingChoiceContinuation: CheckedContinuation<ToolValue, any Error>?
     private var pendingIntentText: String?
@@ -86,16 +89,21 @@ final class ChatViewModel: ObservableObject {
     private var telemetryModelName: String?
     private var memoryWarning: String?
     private let services: ToolServices
-    private var history = ConversationHistory()
+    var history = ConversationHistory()
     private var task: Task<Void, Never>?
     private var choiceTask: Task<Void, Never>?
-    private var sessionID = UUID()
+    var sessionID = UUID()
+    let conversationStore: ConversationStore?
+    var conversationRevision = 0
+    var currentTurnID: UUID?
+    var didRestoreArchive = false
     typealias AttachmentLoader = @Sendable (URL) async throws -> ChatAttachment
     typealias AttachmentDataLoader = @Sendable (Data, String) async throws -> ChatAttachment
     private let attachmentLoader: AttachmentLoader
     private let attachmentDataLoader: AttachmentDataLoader
 
     init(services: ToolServices,
+         conversationStore: ConversationStore? = nil,
          attachmentLoader: @escaping AttachmentLoader = { url in
              try await Task.detached(priority: .userInitiated) {
                  try AttachmentProcessor.load(url: url)
@@ -107,6 +115,7 @@ final class ChatViewModel: ObservableObject {
              }.value
          }) {
         self.services = services
+        self.conversationStore = conversationStore
         self.attachmentLoader = attachmentLoader
         self.attachmentDataLoader = attachmentDataLoader
     }
@@ -163,6 +172,7 @@ final class ChatViewModel: ObservableObject {
         announcement = nil
         currentTelemetry = nil
         memoryWarning = nil
+        conversationError = nil
         message = ""
         activity = .waiting
         busy = true
@@ -180,6 +190,10 @@ final class ChatViewModel: ObservableObject {
             }
             do {
                 thinkingDecision = nil
+                let archivedTurn = await archiveBeginTurn(
+                    text: text, attachments: activeAttachments, generation: generation
+                )
+                guard generation == self.sessionID else { return }
                 let response: ToolLoopResult
                 if let memoryResponse = try await services.memoryChat(text: text, hasAttachments: !activeAttachments.isEmpty,
                                                                        task: requestTask) {
@@ -221,6 +235,10 @@ final class ChatViewModel: ObservableObject {
                 }
                 guard generation == self.sessionID else { return }
                 pendingTask = response.pending
+                if let archivedTurn {
+                    await archiveFinishTurn(archivedTurn, messages: response.turn, generation: generation)
+                }
+                guard generation == self.sessionID else { return }
                 streamedText = ""
                 activity = .idle
                 let answer = ChatLine(role: "Ответ", text: response.reply)
@@ -331,6 +349,11 @@ final class ChatViewModel: ObservableObject {
         } catch {
             message = "Перевод виден в чате, но не добавлен в контекст модели: \(error.localizedDescription)"
         }
+        let generation = sessionID
+        Task {
+            await archiveImmediateTurn(userText: result.source, assistantText: result.text,
+                                       generation: generation)
+        }
     }
 
     private static func isContinuationCommand(_ text: String) -> Bool {
@@ -345,6 +368,11 @@ final class ChatViewModel: ObservableObject {
         services.cancel()
         pendingTask = nil
         sessionID = UUID()
+        conversationRevision = 0
+        currentTurnID = nil
+        didRestoreArchive = true
+        contextNotice = nil
+        conversationError = nil
         task = nil
         choiceTask = nil
         busy = false
@@ -387,7 +415,7 @@ final class ChatViewModel: ObservableObject {
     }
     private func appendDelta(_ delta: String) { streamedText += delta }
     private func composedMessage(_ parts: String...) -> String {
-        ([memoryWarning] + parts)
+        ([memoryWarning, conversationError] + parts)
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
