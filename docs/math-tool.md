@@ -94,7 +94,7 @@ MATH1.05 должен прогнать его через live routing и про�
 | 30 live routing | live `gemma4:e4b` + real Runner | `.build/math-live-final-{1,2,3}.json` | PASS 30/30 ×3 (2026-11-12) |
 | Gallery русский текст/матрицы/пределы | Gallery window + SwiftMath render | `MathGalleryView`, `.build/formula-*.png` | PARTIAL: window/formulas PASS, full screenshot NOT TESTED |
 | release `.app` + bundled runtime | full `check.sh` build, worker request | `build-app.sh`, `.app` | PASS (180 MB, 28 tools) |
-| full `check.sh` | 671 core + deterministic 37/37 + UI/release | `.build/math-full-check-final.log` | PASS |
+| full `check.sh` | 682 core + deterministic 37/37 + UI/release | `.build/math-full-check-residual.log` | PASS |
 | app launch / offline UI | isolated normal launch, temp storage | `.build/math-offline.log` | PASS (no model request) |
 
 ## Integration note (2026-11-11)

@@ -1,7 +1,7 @@
 # MATH1 — проверяемая математика
 
 Статус: MATH1.01–MATH1.05 реализованы; live 30/30 ×3 PASS, полный `check.sh`
-PASS (671 core, deterministic 37/37), release и offline worker проверены.
+PASS (682 core, deterministic 37/37), release и offline worker проверены.
 Полный screenshot Gallery ограничен разрешением macOS — manual/NOT TESTED.
 
 ## Границы
@@ -147,7 +147,7 @@ stderr ограничен 4 KiB и не попадает в пользовате
   Ожидания заданы независимыми известными значениями/подстановками, не ответами
   модели. Поля: operation, expression, variables, assumptions, domain, границы,
   order, matrixB, expectedStatus/Exact/Solutions/Family/Matrix, reference.
-- `tests/fixtures/math-hostile.jsonl` — 19 hostile/oversized случаев: длина,
+- `tests/fixtures/math-hostile.jsonl` — 21 hostile/oversized случаев: длина,
   глубина, узлы, цифры, степень, factorial, размер/прямоугольность матрицы,
   неизвестная функция/символ, Python-синтаксис, атрибут, assumptions,
   деление на ноль, вложенная степень.
@@ -193,7 +193,7 @@ matrixB и выдаёт типизированные коды ошибок.
 
 Тест: `REBECCAI_CHECK_DIR=.build/math-check-data .build/.../RebeccAICoreChecks`
 (или соответствующий `check.sh`). На 2026-11-09: `PASS: 524 core checks`, включая
-все 30 задач и 15 hostile-случаев. Отдельный engine/security-прогон — MATH1.03/05.
+все 30 задач и 21 hostile-случаев. Отдельный engine/security-прогон — MATH1.03/05.
 
 ## Worker (MATH1.03)
 
@@ -215,8 +215,8 @@ matrixB и выдаёт типизированные коды ошибок.
 решение. `MathWorker` не использует shell-команды модели; shell-обёртка —
 фиксированный доверенный код.
 
-Проверки на этом Mac (2026-11-12): `PASS: 671 core checks` с
-`REBECCAI_REQUIRE_MATH_RUNTIME=1`; входят 30 corpus-задач, 19 hostile случаев,
+Проверки на этом Mac (2026-11-12): `PASS: 682 core checks` с
+`REBECCAI_REQUIRE_MATH_RUNTIME=1`; входят 30 corpus-задач, 21 hostile случаев,
 singular inverse, `1/0`, односторонний предел, unresolved integral, а также
 fake-worker timeout/cancel/restart/crash/invalid JSON/oversized output/busy, exact/approx. Реальный
 engine-прогон помечен отдельно; без runtime тест печатает NOT TESTED (если не
@@ -227,7 +227,7 @@ engine-прогон помечен отдельно; без runtime тест п�
 | Критерий MATH1.01 | Проверка | Артефакт | Источник | Статус |
 |---|---|---|---|---|
 | 30 задач по всем категориям зафиксированы | JSONL parse/count | `tests/fixtures/math-tasks.jsonl` | real | PASS |
-| 19 hostile/oversized зафиксированы | JSONL parse/count | `tests/fixtures/math-hostile.jsonl` | real | PASS |
+| 21 hostile/oversized зафиксированы | JSONL parse/count | `tests/fixtures/math-hostile.jsonl` | real | PASS |
 | Версия/лицензия/поставка engine | pinned SHA + фактическая установка | `docs/math-engine.md`, `scripts/fetch-math-runtime.sh` | real | PASS |
 | Остановка worker на macOS доказана | spike: CPU limit, group kill | `spikes/math-worker/` | real | PASS |
 | Memory cap | spike: rlimit/ulimit | этот документ | real | NOT TESTED / недоступно; limitation |
@@ -235,7 +235,7 @@ engine-прогон помечен отдельно; без runtime тест п�
 | MATH1.03 worker | `mathWorkerChecks` (real + fake) | `Sources/RebeccAICore/Math/MathWorker*.swift`, `resources/math/math_worker.py` | real + simulated | PASS |
 | MATH1.04 tool/Runner | `MathToolChecks`, builtin registry, U9 copy | `Tools/math/math.swift` | real | PASS |
 | MATH1.05 live 30 | live `gemma4:e4b` 30/30 ×3 | `.build/math-live-final-{1,2,3}.json` | real | PASS |
-| MATH1.05 full check | `check.sh` | `.build/math-full-check-final.log` | real | PASS (671 core, deterministic 37/37) |
+| MATH1.05 full check | `check.sh` | `.build/math-full-check-residual.log` | real | PASS (682 core, deterministic 37/37) |
 | Gallery/package | Gallery window, SwiftMath render, release `.app` | `docs/math-tool.md` | real + manual limitation | PASS с manual NOT TESTED для screenshot |
 
 MATH1.01 не означает приёмку вычислений, parser или tool. Соседние фазы не
