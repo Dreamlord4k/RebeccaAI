@@ -1265,15 +1265,16 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   tool, existing Runner, LaTeX/Markdown, вычисленный ответ отдельно от объяснения.
   **Готово:** инструмент автоматически зарегистрирован, нет shell обхода, unresolved
   результат не выдан за решение; U9 обычное копирование работает, нет новой LaTeX-кнопки.
-- [x] **MATH1.05 — Приёмка.** 30 задач через live routing, отдельные deterministic
+- [ ] **MATH1.05 — Приёмка.** 30 задач через live routing, отдельные deterministic
   engine/security tests, русский текст и матрицы/пределы в Gallery.
   **Готово:** все контрольные вычисления и safety-инварианты PASS; неверный разбор
   моделью не засчитывается; полный offline/release, dependency packaging/offline запуск
   проверены. Пошаговое доказательство/OCR не обещаны; docs и validation обновлены.
-  **Итог:** live 30/30 на `gemma4:e4b` через настоящий ToolLoop/Runner (FAIL IDs нет);
-  `sh scripts/check.sh` PASS (656 core, deterministic 37/37, UI/release), `.app` 180 MB,
-  registry 28 tools; Gallery-окно и SwiftMath-рендер матрицы/предела/интеграла проверены,
-  полный screenshot окна — manual NOT TESTED из-за screen-recording permission.
+  **Итог:** live 30/30 три раза подряд на закреплённом `gemma4:e4b` (top_k 64,
+  top_p 0.95, context 8192, thinking auto; FAIL IDs нет), MATH1-core 665 PASS;
+  `.app` 180 MB, registry 28 tools; Gallery-окно и SwiftMath-рендер проверены.
+  Полный `check.sh` PARTIAL: блокирует несвязанный R1-тест `desired local read`;
+  полный screenshot Gallery — manual NOT TESTED. Задачу переоткрыть после R1-фикса.
 
 ## C2 — история и bounded summary
 
