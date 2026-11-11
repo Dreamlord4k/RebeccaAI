@@ -107,26 +107,19 @@ private final class GalleryState: ObservableObject {
         services.stressDetails = "CPU Mac: 34% · память: повышенное · swap: 0.0 МиБ/с · тепловое состояние: норма"
         metrics.appCPU = "1.2%"; metrics.appCPURatio = 0.012
         metrics.appMemory = "84 МБ"; metrics.appMemoryRatio = 0.005
-        metrics.appCPUDetail = "3 проц.; PID + start, дельта CPU / время / активные CPU"
-        metrics.appMemoryDetail = "Сумма phys_footprint процессов; общие страницы могут учитываться повторно"
         metrics.cpu = "34%"; metrics.cpuRatio = 0.34
         metrics.memory = "8 из 16 ГБ"; metrics.memoryRatio = 0.5
         metrics.disk = "180 из 500 ГБ"; metrics.diskRatio = 0.36
         metrics.memoryPressure = "Повышенное"
         metrics.swap = "0.0 МиБ/с"
         metrics.thermal = "Нормальное"
-        metrics.thermalDetail = "Тепловое состояние ProcessInfo; проверенного источника °C нет"
-        metrics.gpu = "9%"
-        metrics.gpuDetail = "Общая загрузка GPU (IORegistry); не доля Ребекки"
-        metrics.modelCPU = "12.4%"
-        metrics.modelRAM = "4.1 ГБ"
-        metrics.modelProcessDetail = "Ollama: один runner, связь с выбранной моделью неоднозначна"
-        metrics.ollama = .offline
+        metrics.gpu = "9%"; metrics.gpuRatio = 0.09
         for i in 0...20 {
             metrics.history.append(HUDSample(time: Double(i) * 3, cpu: Double(i % 7) / 10,
                                              memory: 0.5, disk: 0.36,
                                              appCPU: 0.01 + Double(i % 5) / 100,
-                                             appMemory: 0.005))
+                                             appMemory: 0.005,
+                                             gpu: Double(i % 10) / 100))
         }
     }
 
@@ -264,33 +257,22 @@ private struct InterfaceGallery: View {
                     MascotHUDView(services: state.services, metrics: state.metrics, openCenter: {})
                         .frame(width: 280, height: 360)
                     VStack(alignment: .leading) {
-                        Button("Ollama офлайн") { state.metrics.ollama = .offline }
-                        Button("Модель загружена") { state.metrics.ollama = .loaded }
-                        Button("Модель выгружена") { state.metrics.ollama = .unloaded }
-                        Button("Проверить Ollama") { Task { state.metrics.ollama = await state.services.modelStatus() } }
-                        Divider()
                         Button("Idle: приложение") {
                             state.metrics.appCPU = "1.2%"; state.metrics.appCPURatio = 0.012
                             state.metrics.appMemory = "84 МБ"; state.metrics.appMemoryRatio = 0.005
-                            state.metrics.modelCPU = "Не запущено"; state.metrics.modelRAM = "Не запущено"
-                            state.metrics.modelProcessDetail = "Ollama не держит выбранную модель в памяти."
                             state.services.stressLabel = "Напряжение системы: 0/4"
                             state.services.stressLevel = 0
                         }
                         Button("Генерация: модель") {
                             state.metrics.appCPU = "18.0%"; state.metrics.appCPURatio = 0.18
-                            state.metrics.modelCPU = "42.0%"; state.metrics.modelRAM = "4.1 ГБ"
-                            state.metrics.modelProcessDetail = "Ollama: один runner; общий backend, не сумма Ребекки"
                             state.services.stressLabel = "Напряжение системы: 2/4"
                             state.services.stressLevel = 2
                         }
                         Button("GPU недоступен") {
-                            state.metrics.gpu = "Недоступно"
-                            state.metrics.gpuDetail = "AGXAccelerator не найден; GPU Ребекки недоступен"
+                            state.metrics.gpu = "—"; state.metrics.gpuRatio = nil
                         }
                         Button("GPU 43% (общий)") {
-                            state.metrics.gpu = "43%"
-                            state.metrics.gpuDetail = "Общая загрузка GPU (IORegistry); не доля Ребекки"
+                            state.metrics.gpu = "43%"; state.metrics.gpuRatio = 0.43
                         }
                         Button("Напряжение 4") {
                             state.services.stressLabel = "Напряжение системы: 4/4"

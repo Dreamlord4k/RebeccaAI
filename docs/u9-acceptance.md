@@ -227,7 +227,22 @@ Add to the existing UI Gallery, without a new panel:
   `tests/ChatScroll`, `tests/ChatCopy`, `tests/ToolPresentation`; debug app build
   PASS.
 
-## 8. Hardware limitations to resolve explicitly
+## 8. Post-acceptance HUD simplification (2026-11-12)
+
+User decision: the HUD shows only Rebecca and the system. The separate
+"Ollama · shared backend" section, model CPU/RAM, PID/VRAM/libproc details and all
+explanatory subtext were removed from the user-facing telemetry. Pressure, swap
+and thermal state remain as bare system values. The overall GPU now has a 60-second
+gauge/history like CPU/RAM. Internal resource sampling and the model sampler remain
+available to tests/other services but are not rendered in the HUD.
+
+- PASS: `sh scripts/check.sh` — 682 core checks, 37/37 deterministic, UI and
+  release `.app`; log `.build/compact-hud-check.log`.
+- PASS: `tests/HUDHistory` covers GPU samples and gaps.
+- NOT TESTED visually: the compact Gallery HUD was not captured because screen
+  recording is unavailable; source and unit checks passed.
+
+## 9. Hardware limitations to resolve explicitly
 
 These are not “done” by showing `unavailable`:
 

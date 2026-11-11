@@ -25,7 +25,6 @@ final class ToolServices: ObservableObject {
     private let model: OllamaClient
     private let capabilityResolver: ModelCapabilityResolver
     private let coordinator: OllamaCoordinator
-    private let modelProcessSampler = ModelProcessSampler()
     private var task: Task<Void, Never>?
     @Published var settings: Settings?
     var onPoseChange: ((CharacterPose) -> Void)?
@@ -125,10 +124,6 @@ final class ToolServices: ObservableObject {
     func unloadModel() async throws {
         try await coordinator.unloadNow()
         lastLoadedModels = []
-    }
-
-    func modelProcessSample() -> ModelProcessSample {
-        modelProcessSampler.sample(models: lastLoadedModels, selectedName: settings?.model.name)
     }
 
     func select(name: String, arguments: [String: ToolValue], source: ToolSource,

@@ -33,9 +33,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         let control = WindowFactory.control(model: settings, tools: tools, chat: chat)
         control.delegate = self
         self.control = control
-        let resources = ResourceSampler(modelSample: { [weak self] in
-            self?.tools.modelProcessSample() ?? .unknown
-        })
+        let resources = ResourceSampler()
         self.resources = resources
 
         let primary = NSScreen.screens.first

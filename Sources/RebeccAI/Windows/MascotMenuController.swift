@@ -91,9 +91,7 @@ final class MascotMenuController: NSObject {
         placePanels(area: area)
         updateHitTesting()
         hud.orderFront(nil)
-        metrics.start(energySaving: services.settings?.energy.enabled ?? true, status: { [weak services] in
-            await services?.modelStatus() ?? .unknown
-        })
+        metrics.start(energySaving: services.settings?.energy.enabled ?? true)
         window.makeKeyAndOrderFront(nil)
         onPanelsChanged?()
         onChatOpened?()
@@ -169,9 +167,7 @@ final class MascotMenuController: NSObject {
         if hud.isVisible { hud.orderOut(nil); metrics.stop(); services.runningContextTokens = nil; services.runningContextModelName = nil }
         else {
             hud.orderFront(nil)
-            metrics.start(energySaving: services.settings?.energy.enabled ?? true, status: { [weak services] in
-                await services?.modelStatus() ?? .unknown
-            })
+            metrics.start(energySaving: services.settings?.energy.enabled ?? true)
         }
         onPanelsChanged?()
     }

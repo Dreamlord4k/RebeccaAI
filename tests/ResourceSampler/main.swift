@@ -11,13 +11,7 @@ private struct FakeGPU: GPUProviding {
 struct ResourceSamplerChecks {
     @MainActor
     static func main() async {
-        let model = ModelProcessSample(
-            cpuPercent: nil, corePercent: nil, residentBytes: nil, footprintBytes: nil,
-            label: "Модель не загружена", detail: "Ollama не держит выбранную модель в памяти.",
-            loadedSizeBytes: nil, loadedVRAMBytes: nil,
-            cpuStatus: .notRunning, memoryStatus: .notRunning
-        )
-        let sampler = ResourceSampler(gpuProvider: FakeGPU(), modelSample: { model })
+        let sampler = ResourceSampler(gpuProvider: FakeGPU())
         sampler.setEnergySaving(true)
         sampler.start()
         try? await Task.sleep(for: .milliseconds(250))
@@ -30,7 +24,6 @@ struct ResourceSamplerChecks {
         precondition(output.systemCPU.attribution == .system)
         precondition(output.gpu.attribution == .system && output.gpu.status == .unavailable)
         precondition(output.thermal.unit == .thermalState && output.thermal.thermalLevel != nil)
-        precondition(output.modelCPU.attribution == .sharedBackend && output.modelCPU.status == .notRunning)
         precondition(output.memoryPressure.attribution == .system)
         precondition(output.swap.attribution == .system)
         precondition(output.stressInput.sampledAt.isFinite)
@@ -53,6 +46,6 @@ struct ResourceSamplerChecks {
         }
         sampler.stop()
         precondition(!sampler.hudVisible)
-        print("PASS: single resource sampler keeps app/backend/system attribution and cadence")
+        print("PASS: single resource sampler keeps app/system attribution and cadence")
     }
 }

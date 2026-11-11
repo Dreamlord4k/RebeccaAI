@@ -15,18 +15,12 @@ struct ResourceOutput {
     let swap: ResourceSnapshot
     let diskUsedBytes: Int64?
     let diskTotalBytes: Int64?
-    let modelCPU: ResourceSnapshot
-    let modelMemory: ResourceSnapshot
-    let modelLabel: String
-    let modelDetail: String
-    let modelLoadedBytes: UInt64?
-    let modelVRAMBytes: UInt64?
     let stress: StressState
     let stressInput: StressInput
     let onBattery: Bool?
 }
 
-/// The single resource sampling loop. It owns app/system/model/GPU/thermal
+/// The single resource sampling loop. It owns app/system/GPU/thermal
 /// measurements and feeds both the HUD and the stress tracker. Views never
 /// create their own timers.
 @MainActor
@@ -39,7 +33,6 @@ final class ResourceSampler: ObservableObject {
     private let system = SystemAdapter()
     private let processTree = ProcessTreeSampler()
     private let gpuProvider: any GPUProviding
-    private let modelSample: @MainActor () -> ModelProcessSample
     private var task: Task<Void, Never>?
     private var hudSubscribers = 0
     private var energySaving = true
@@ -57,10 +50,8 @@ final class ResourceSampler: ObservableObject {
     private var lastStressInput: StressInput?
     private var lastStressState = StressState(level: 0, score: nil, stale: true)
 
-    init(gpuProvider: any GPUProviding = IORegistryGPUProvider(),
-         modelSample: @escaping @MainActor () -> ModelProcessSample = { .unknown }) {
+    init(gpuProvider: any GPUProviding = IORegistryGPUProvider()) {
         self.gpuProvider = gpuProvider
-        self.modelSample = modelSample
     }
 
     var currentInterval: TimeInterval {
@@ -135,7 +126,6 @@ final class ResourceSampler: ObservableObject {
         let thermal = thermalLevel()
         let totalMemory = Int64(exactly: ProcessInfo.processInfo.physicalMemory)
         let availableMemory = system.memoryAvailable()
-        let model = modelSample()
 
         let stressInterval = EnergyPolicy.stressInterval(enabled: energySaving, onBattery: onBattery)
         if lastStressAt == -.infinity || now - lastStressAt >= stressInterval {
@@ -215,27 +205,11 @@ final class ResourceSampler: ObservableObject {
             status: swapStatus,
             detail: "Скорость swap за интервал; первый замер — measuring"
         )
-        let modelCPU = ResourceSnapshot(
-            kind: .cpu, value: model.cpuPercent, unit: .percent, timestamp: timestamp,
-            source: "Ollama runners / proc_pid_rusage", attribution: .sharedBackend,
-            status: model.cpuStatus,
-            detail: model.detail
-        )
-        let modelMemory = ResourceSnapshot(
-            kind: .memory, value: model.residentBytes.map(Double.init), unit: .bytes, timestamp: timestamp,
-            source: "Ollama runners / phys_footprint", attribution: .sharedBackend,
-            status: model.memoryStatus,
-            detail: model.detail
-        )
-
         let result = ResourceOutput(
             timestamp: timestamp, appCPU: appCPU, appMemory: appMemory,
             systemCPU: systemCPUSnapshot, systemMemory: systemMemorySnapshot, gpu: gpu, thermal: thermalSnapshot,
             memoryPressure: pressureSnapshot, swap: swapSnapshot,
             diskUsedBytes: diskUsed, diskTotalBytes: diskTotal,
-            modelCPU: modelCPU, modelMemory: modelMemory,
-            modelLabel: model.label, modelDetail: model.detail,
-            modelLoadedBytes: model.loadedSizeBytes, modelVRAMBytes: model.loadedVRAMBytes,
             stress: lastStressState,
             stressInput: lastStressInput ?? StressInput(cpuPercent: nil, memoryPressure: nil,
                                                         swapBytesPerSecond: nil, thermal: thermal,
