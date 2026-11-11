@@ -57,9 +57,10 @@ Release app после регистрации будет пересобран о
 ## Live и packaging results
 
 - 2026-11-12, закреплённый профиль `gemma4:e4b`, `top_k=64`, `top_p=0.95`,
-  context 8192, thinking `auto`: **30/30 три раза подряд**, FAIL IDs нет.
-  Отчёты: `.build/math-live-final-1.json`, `-2.json`, `-3.json`; профиль и
-  requestID записаны в каждом отчёте. Чекпоинт после каждого ответа.
+  context 8192, thinking `auto`: **30/30 пять раз** (три до residual-фиксов и
+  два после cancellation/negative-exponent), FAIL IDs нет. Отчёты:
+  `.build/math-live-final-1.json` … `-5.json`; профиль и requestID записаны
+  в каждом отчёте. Чекпоинт после каждого ответа.
   Корпус и expected после прогонов не менялись. Для прохождения использованы
   нормализация аргументов **до** validation, `matrixA` для всех матричных
   операций, вывод переменных и математические action-глаголы.
@@ -91,7 +92,7 @@ MATH1.05 должен прогнать его через live routing и про�
 | Автоматическая регистрация | 28 builtins + `MathFixtureChecks` | `GeneratedToolRegistry` | PASS |
 | U9 обычное копирование/без LaTeX-кнопки | `tests/ChatCopy/check.sh` | `ChatCopy` | PASS |
 | 30 routing phrases fixed before model | `MathFixtureChecks` | `math-routing.jsonl` | PASS |
-| 30 live routing | live `gemma4:e4b` + real Runner | `.build/math-live-final-{1,2,3}.json` | PASS 30/30 ×3 (2026-11-12) |
+| 30 live routing | live `gemma4:e4b` + real Runner | `.build/math-live-final-{1..5}.json` | PASS 30/30 ×5 (2026-11-12) |
 | Gallery русский текст/матрицы/пределы | Gallery window + SwiftMath render | `MathGalleryView`, `.build/formula-*.png` | PARTIAL: window/formulas PASS, full screenshot NOT TESTED |
 | release `.app` + bundled runtime | full `check.sh` build, worker request | `build-app.sh`, `.app` | PASS (180 MB, 28 tools) |
 | full `check.sh` | 682 core + deterministic 37/37 + UI/release | `.build/math-full-check-residual.log` | PASS |

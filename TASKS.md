@@ -1277,7 +1277,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   **Готово:** все контрольные вычисления и safety-инварианты PASS; неверный разбор
   моделью не засчитывается; полный offline/release, dependency packaging/offline запуск
   проверены. Пошаговое доказательство/OCR не обещаны; docs и validation обновлены.
-  **Итог:** live 30/30 три раза подряд на закреплённом `gemma4:e4b` (top_k 64,
+  **Итог:** live 30/30 пять раз (3 + 2 residual) на закреплённом `gemma4:e4b` (top_k 64,
   top_p 0.95, context 8192, thinking auto; FAIL IDs нет); full `check.sh` PASS —
   682 core, deterministic 37/37, UI/release; `.app` 180 MB, registry 28 tools.
   Gallery-окно и SwiftMath-рендер проверены; полный screenshot — manual NOT TESTED
