@@ -9,6 +9,13 @@ public enum CommandVerb {
     private static let reading = ["прочитай", "прочитать", "прочти", "read"]
     private static let presentation = ["покажи", "показать"]
     private static let other = ["найди", "найти", "прочитай", "прочитать", "проверь", "проверить", "удали", "удалить", "сохрани", "сохранить", "запомни", "запомнить", "сделай", "нарисуй", "нарисовать"]
+    // Math requests are actions, not small talk. Without these verbs a clear
+    // "посчитай/реши/упрости" request would not expose the math tool at all.
+    private static let math = ["посчитай", "посчитать", "вычисли", "вычислить", "реши", "решить",
+                               "упрости", "упростить", "разложи", "разложить", "раскрой", "раскрыть",
+                               "факторизуй", "факторизовать", "продифференцируй", "дифференцируй",
+                               "интегрируй", "проинтегрируй", "транспонируй", "умножь", "перемножь",
+                               "вырази", "выразить"]
     private static let polite = #"^(?:(?:пожалуйста|можешь|можно)[\s,]+)*"#
     private static let howToStarters = [
         "как ", "каким образом ", "что нужно, чтобы ", "что нужно чтобы ",
@@ -28,7 +35,7 @@ public enum CommandVerb {
     }
     /// Ordered action-verb matches used to bind paths to their own request clause.
     static func actionRanges(in text: String) -> [NSRange] {
-        ranges(for: opening + writing + execution + presentation + other, in: text)
+        ranges(for: opening + writing + execution + presentation + other + math, in: text)
     }
     static func openingRanges(in text: String) -> [NSRange] {
         ranges(for: opening, in: text)
@@ -50,7 +57,7 @@ public enum CommandVerb {
     }
     public static func startsAction(_ text: String) -> Bool {
         guard !isHowTo(text), !startsNegatedAction(text) else { return false }
-        let pattern = polite + alternatives(opening + writing + execution + presentation + other) + #"(?![\p{L}\p{N}_])"#
+        let pattern = polite + alternatives(opening + writing + execution + presentation + other + math) + #"(?![\p{L}\p{N}_])"#
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
     public static func containsAmbiguousAction(_ text: String) -> Bool {

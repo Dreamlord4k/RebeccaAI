@@ -7,13 +7,18 @@ public enum MathTool: Tool {
         description: "Compute verified symbolic or numeric math with a local SymPy worker. "
             + "Use ASCII syntax: numbers, + - * / ^, parentheses, functions abs/sqrt/exp/log/ln/sin/cos/tan/asin/acos/atan/sinh/cosh/tanh/factorial, "
             + "constants pi/e/oo. Separate equations with ';'; write matrices as [[1,2],[3,4]]. "
+            + "Put only the raw expression, equation or matrix in expression; choose operation separately. "
+            + "Do not write determinant(...), diff(...), solve(...), integrate(...) or det(...) in expression. "
+            + "Examples: operation=evaluate expression=sqrt(144) + 3^3; operation=derivative expression=x^2 + 1 variables=x; "
+            + "operation=integral expression=x^2 lower=0 upper=3; operation=limit expression=1/x variables=x upper=0 direction=right; "
+            + "operation=determinant expression=[[1,2],[3,4]]. For a definite integral put only the integrand in expression. "
             + "The library returns the exact/approximate answer; a model explanation is not a proof.",
         fields: [
-            ToolField(name: "operation", description: "Math operation to perform.", type: .string,
+            ToolField(name: "operation", description: "Math operation; expression stays raw and unwrapped.", type: .string,
                       allowedValues: MathOperation.allCases.map { $0.rawValue }),
-            ToolField(name: "expression", description: "ASCII expression, equation(s) split by ';', or matrix.", type: .string,
-                      minLength: 1, maxLength: 4096),
-            ToolField(name: "variables", description: "Comma-separated declared symbols, for example x,y. Default: none.",
+            ToolField(name: "expression", description: "Raw ASCII expression, equation(s) split by ';', or matrix; no function wrapper.", type: .string,
+                      required: false, maxLength: 4096),
+            ToolField(name: "variables", description: "Optional comma-separated string of symbols, never an array; single letters are inferred.",
                       type: .string, required: false, maxLength: 200),
             ToolField(name: "assumptions", description: "Semicolon-separated assumptions, for example x>0;y real.",
                       type: .string, required: false, maxLength: 500),
@@ -23,11 +28,19 @@ public enum MathTool: Tool {
                       type: .string, required: false, maxLength: 4096),
             ToolField(name: "upper", description: "Upper integral bound or the limit point.", type: .string,
                       required: false, maxLength: 4096),
+            ToolField(name: "point", description: "Limit point alias when upper is not used.", type: .string,
+                      required: false, maxLength: 4096),
+            ToolField(name: "integral", description: "Optional integral spec (body lower upper); lower/upper are preferred.", type: .string,
+                      required: false, maxLength: 4096),
+            ToolField(name: "limit", description: "Limit point alias when upper is not used.", type: .string,
+                      required: false, maxLength: 4096),
             ToolField(name: "direction", description: "Limit direction: both, left or right.", type: .string,
                       required: false, allowedValues: MathLimitDirection.allCases.map { $0.rawValue }),
             ToolField(name: "order", description: "Derivative order, 1 to 5.", type: .integer,
                       required: false, minimum: 1, maximum: 5),
-            ToolField(name: "matrixB", description: "Second matrix for operation=multiply.", type: .string,
+            ToolField(name: "matrixA", description: "Optional first matrix alias for multiply; expression is preferred.", type: .string,
+                      required: false, maxLength: 4096),
+            ToolField(name: "matrixB", description: "Second matrix for multiply; first matrix stays in expression.", type: .string,
                       required: false, maxLength: 4096),
             ToolField(name: "precision", description: "Approximation precision in significant digits, 1 to 100.",
                       type: .integer, required: false, minimum: 1, maximum: 100),
@@ -40,8 +53,8 @@ public enum MathTool: Tool {
         ui: ToolUI(title: "Вычислить", fieldLabels: [
             "operation": "Операция", "expression": "Выражение", "variables": "Переменные",
             "assumptions": "Условия", "domain": "Область", "lower": "Нижняя граница",
-            "upper": "Верхняя граница / точка", "direction": "Направление",
-            "order": "Порядок производной", "matrixB": "Вторая матрица", "precision": "Точность",
+            "upper": "Верхняя граница / точка", "point": "Точка предела", "integral": "Интеграл", "limit": "Точка предела", "direction": "Направление",
+            "order": "Порядок производной", "matrixA": "Первая матрица", "matrixB": "Вторая матрица", "precision": "Точность",
         ])
     )
 
@@ -58,12 +71,35 @@ public enum MathTool: Tool {
               let operation = MathOperation(rawValue: operationName) else {
             throw MathError.invalidOperationField("operation")
         }
-        guard let expression = string(arguments, "expression") else {
+        var expression = string(arguments, "expression") ?? ""
+        if expression.isEmpty, operation == .multiply, let matrixA = string(arguments, "matrixA") {
+            expression = matrixA
+        }
+        guard !expression.isEmpty else {
             throw MathError.invalidOperationField("expression")
         }
-        let variables = (string(arguments, "variables") ?? "")
+        var lower = string(arguments, "lower")
+        var upper = string(arguments, "upper")
+        if operation == .limit, upper == nil {
+            upper = string(arguments, "point") ?? string(arguments, "limit")
+        }
+        if operation == .integral, lower == nil, upper == nil {
+            let spec = string(arguments, "integral") ?? expression
+            if let parsed = integralPhrase(spec) ?? integralSpec(spec) {
+                expression = parsed.body; lower = parsed.lower; upper = parsed.upper
+            } else {
+                expression = normalizedExpression(expression, operation: operation)
+            }
+        } else {
+            expression = normalizedExpression(expression, operation: operation)
+        }
+        if operation == .multiply, let matrixA = string(arguments, "matrixA") {
+            expression = normalizedExpression(matrixA, operation: operation)
+        }
+        let declared = (string(arguments, "variables") ?? "")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+        let variables = inferredVariables(in: expression, declared: declared)
         let assumptions = (string(arguments, "assumptions") ?? "")
             .split(separator: ";").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
@@ -72,10 +108,75 @@ public enum MathTool: Tool {
         return MathRequest(
             operation: operation, expression: expression,
             variables: variables, assumptions: assumptions, domain: domain,
-            lower: string(arguments, "lower"), upper: string(arguments, "upper"),
+            lower: lower, upper: upper,
             direction: direction, order: integer(arguments, "order"),
             matrixB: string(arguments, "matrixB"), precision: integer(arguments, "precision")
         )
+    }
+
+    private static func normalizedExpression(_ raw: String, operation: MathOperation) -> String {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let aliases: [String]
+        switch operation {
+        case .evaluate: aliases = ["evaluate"]
+        case .simplify: aliases = ["simplify"]
+        case .factor: aliases = ["factor"]
+        case .expand: aliases = ["expand"]
+        case .solve: aliases = ["solve"]
+        case .derivative: aliases = ["diff", "derivative"]
+        case .integral: aliases = ["integral", "integrate"]
+        case .limit: aliases = ["limit"]
+        case .determinant: aliases = ["determinant", "det"]
+        case .rank: aliases = ["rank"]
+        case .inverse: aliases = ["inverse", "inv"]
+        case .multiply: aliases = ["multiply"]
+        case .transpose: aliases = ["transpose"]
+        }
+        let lowercased = text.lowercased()
+        for alias in aliases {
+            if lowercased.hasPrefix(alias + "("), text.hasSuffix(")") {
+                let inner = String(text.dropFirst(alias.count + 1).dropLast())
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if inner.hasPrefix("[[") || !inner.contains(",") { return inner }
+            }
+            if lowercased.hasPrefix(alias + " ") {
+                return String(text.dropFirst(alias.count + 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return text
+    }
+
+    private static func integralSpec(_ text: String) -> (body: String, lower: String, upper: String)? {
+        let pattern = #"^(.+?)\s+(-?[0-9]+(?:\.[0-9]+)?)\s+(-?[0-9]+(?:\.[0-9]+)?)$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let range = NSRange(location: 0, length: (text as NSString).length)
+        guard let match = regex.firstMatch(in: text, range: range), match.numberOfRanges == 4 else { return nil }
+        let ns = text as NSString
+        return (ns.substring(with: match.range(at: 1)), ns.substring(with: match.range(at: 2)),
+                ns.substring(with: match.range(at: 3)))
+    }
+
+    private static func integralPhrase(_ text: String) -> (body: String, lower: String, upper: String)? {
+        let pattern = #"^(?:integral|integrate)\s+(.+?)\s+from\s+(.+?)\s+to\s+(.+)$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        let range = NSRange(location: 0, length: (text as NSString).length)
+        guard let match = regex.firstMatch(in: text, range: range), match.numberOfRanges == 4 else { return nil }
+        let ns = text as NSString
+        return (ns.substring(with: match.range(at: 1)), ns.substring(with: match.range(at: 2)),
+                ns.substring(with: match.range(at: 3)))
+    }
+
+    private static func inferredVariables(in expression: String, declared: [String]) -> [String] {
+        var result = declared
+        let pattern = #"(?<![A-Za-z0-9_])[a-z](?![A-Za-z0-9_])"#
+        if let regex = try? NSRegularExpression(pattern: pattern) {
+            let text = expression as NSString
+            for match in regex.matches(in: expression, range: NSRange(location: 0, length: text.length)) {
+                let name = text.substring(with: match.range)
+                if name != "e", !result.contains(name) { result.append(name) }
+            }
+        }
+        return result
     }
 
     private static func string(_ arguments: ToolArguments, _ name: String) -> String? {
