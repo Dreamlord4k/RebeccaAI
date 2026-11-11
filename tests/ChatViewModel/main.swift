@@ -52,6 +52,77 @@ private actor LivePartialModel: OllamaChatting {
     }
 }
 
+private actor TargetFlowRunner: ToolInvoking {
+    let real: ToolRunner
+    let onConfirmed: @Sendable (String, [String: ToolValue], ToolValue) async -> Void
+    var names: [String] = []
+
+    init(real: ToolRunner, onConfirmed: @escaping @Sendable (String, [String: ToolValue], ToolValue) async -> Void) {
+        self.real = real
+        self.onConfirmed = onConfirmed
+    }
+
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource,
+                context: ToolContext) async throws -> ToolValue {
+        names.append(name)
+        let value = try await real.invoke(name: name, arguments: arguments, source: source, context: context)
+        await onConfirmed(name, arguments, value)
+        return value
+    }
+}
+
+private actor TargetFlowModel: OllamaChatting {
+    enum Kind { case create, read, append }
+    let kind: Kind
+    let path: String
+    let other: String
+    private var step = 0
+
+    init(kind: Kind, path: String, other: String) {
+        self.kind = kind; self.path = path; self.other = other
+    }
+
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        step += 1
+        switch kind {
+        case .create:
+            if step == 1 {
+                return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                    OllamaToolCall(function: .init(name: "write_text",
+                                                   arguments: ["path": .string(path), "text": .string("base")]))])
+            }
+        case .read:
+            if step == 1 {
+                return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                    OllamaToolCall(function: .init(name: "read_text", arguments: ["path": .string(other)]))])
+            }
+        case .append:
+            if step == 1 {
+                return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                    OllamaToolCall(function: .init(name: "read_text", arguments: ["path": .string(path)]))])
+            }
+            if step == 2, let version = Self.version(in: messages) {
+                return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                    OllamaToolCall(function: .init(name: "write_text", arguments: [
+                        "path": .string(path), "text": .string("tail"),
+                        "version": .string(version), "append": .boolean(true),
+                    ]))])
+            }
+        }
+        return OllamaMessage(role: "assistant", content: "Готово.")
+    }
+
+    private static func version(in messages: [OllamaMessage]) -> String? {
+        for message in messages.reversed() where message.role == "tool" {
+            guard let data = message.content.data(using: .utf8),
+                  let values = try? JSONDecoder().decode([String: ToolValue].self, from: data),
+                  case let .string(value)? = values["version"] else { continue }
+            return value
+        }
+        return nil
+    }
+}
+
 actor AttachmentGate {
     private var started = false
     private var released = false
@@ -74,7 +145,7 @@ actor AttachmentGate {
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success, pendingTask, partialTask, realPartial }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success, pendingTask, partialTask, realPartial, targetFlow }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -90,6 +161,8 @@ actor AttachmentGate {
     var receivedTask: ToolTaskState?
     var liveRoot: URL?
     var liveRunner: LivePartialRunner?
+    var targetPath: String?
+    var targetOther: String?
     var simulateMemory = false
     var memoryWarningToSend: String?
     func memoryChat(text: String, hasAttachments: Bool, task: ToolTaskState? = nil) async throws -> ToolLoopResult? {
@@ -118,6 +191,15 @@ actor AttachmentGate {
         receivedAttachments = attachments
         receivedThinkingOverrides.append(thinkingOverride)
         receivedTask = task
+        if mode == .targetFlow, let path = targetPath, let other = targetOther {
+            let kind: TargetFlowModel.Kind = text.contains("Создай") ? .create
+                : text.contains("Допиши") ? .append : .read
+            let runner = TargetFlowRunner(real: ToolRunner(registry: .builtins, approver: LiveAllow(), audit: LiveAudit()),
+                                          onConfirmed: onTargetConfirmed)
+            return try await ToolLoop(model: TargetFlowModel(kind: kind, path: path, other: other), runner: runner)
+                .run(text: text, history: history, settings: ModelSettings(), context: ToolContext(),
+                     targetLedger: targetLedger)
+        }
         if mode == .realPartial, let root = liveRoot, let runner = liveRunner {
             let directory = root.appendingPathComponent("folder").path
             let file = URL(fileURLWithPath: directory).appendingPathComponent("note.txt").path
@@ -523,6 +605,35 @@ actor AttachmentGate {
                                      encoding: .utf8)) == "x" && chat.pendingTask == nil,
                      "continuation repeated a confirmed effect or lost the remaining write")
         print("PASS: real ToolLoop partial continues through ChatViewModel without replay")
+        let targetRoot = FileManager.default.temporaryDirectory.appendingPathComponent("r1-target-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: targetRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: targetRoot) }
+        let targetPath = targetRoot.appendingPathComponent("note.txt").path
+        let targetOther = targetRoot.appendingPathComponent("other.txt").path
+        try "other".write(toFile: targetOther, atomically: true, encoding: .utf8)
+        services.targetPath = targetPath
+        services.targetOther = targetOther
+        services.mode = .targetFlow
+        chat.newChat()
+        chat.input = "Создай файл \(targetPath) с «base»"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition((try? String(contentsOfFile: targetPath, encoding: .utf8)) == "base",
+                     "target file was not created")
+        precondition(chat.targetLedger.resolve("Допиши в тот файл") == .path(targetPath),
+                     "created target was not retained in the ledger")
+        chat.input = "Прочитай \(targetOther)"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.targetLedger.resolve("Допиши в тот файл") == .path(targetPath),
+                     "unrelated read replaced the created target")
+        chat.input = "Допиши «tail» в тот файл"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition((try? String(contentsOfFile: targetPath, encoding: .utf8)) == "basetail",
+                     "target append did not use the confirmed file")
+        precondition(!chat.message.contains("Какой файл"), "target append asked instead of using the ledger")
+        print("PASS: confirmed file target survives later turns and drives append without clarification")
         services.mode = .partialTask
         chat.newChat()
         chat.input = "Создай папку /tmp/work и файл /tmp/work/note.txt"

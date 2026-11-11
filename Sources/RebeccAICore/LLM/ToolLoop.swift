@@ -635,6 +635,20 @@ public struct ToolLoop: Sendable {
         profileSettings.think = thinking.enabled
         if let onThinking { await onThinking(thinking) }
         if route == .unclear && CommandVerb.containsAmbiguousAction(text) { throw IntentChoiceRequired() }
+        if (route == .question || route == .unclear), authority.request.desiredState, attachments.isEmpty,
+           CommandVerb.actionRanges(in: ToolAuthorization.maskQuotes(text)).isEmpty,
+           let action = localSystemAction(text),
+           registry.tools[action.0]?.definition.modelVisible == true,
+           registry.tools[action.0]?.definition.risk == .read {
+            let value = try await runner.invoke(name: action.0, arguments: action.1, source: .llm, context: context)
+            let answer = formatLocalSystem(name: action.0, value: value)
+            let call = OllamaToolCall(function: .init(name: action.0, arguments: action.1))
+            let encoded = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+            return ToolLoopResult(reply: answer, turn: [userMessage,
+                OllamaMessage(role: "assistant", content: "", toolCalls: [call]),
+                OllamaMessage(role: "tool", content: encoded, toolName: action.0, toolCallID: call.id),
+                OllamaMessage(role: "assistant", content: answer)])
+        }
         if chatRoute {
             let current = [userMessage]
             let personaForRequest = personaEnabled && attachments.isEmpty
@@ -967,7 +981,9 @@ public struct ToolLoop: Sendable {
                !FileManager.default.fileExists(atPath: target) {
                 extra += "\nThe target file does not exist yet. Create it with write_text without a version; do not ask to read a missing file first."
             }
-            if route == .question && (allowed.contains("system_stats") || allowed.contains("top_processes")) {
+            if (route == .question || (route == .unclear && authority.request.desiredState))
+                && RequestIntent.requiresLocalRead(text)
+                && (allowed.contains("system_stats") || allowed.contains("top_processes")) {
                 extra += "\nThis question is about the local Mac, not a remote device. Use the available local read function and do not ask which device or system; in this context «память» means RAM, not saved memory."
             }
             if let forcedLookupName {

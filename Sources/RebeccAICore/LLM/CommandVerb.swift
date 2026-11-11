@@ -48,6 +48,8 @@ public enum CommandVerb {
     }
     public static func isHowTo(_ text: String) -> Bool {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // "Как насчёт ..." is a request, not an explanation of a procedure.
+        if value.hasPrefix("как насчёт") || value.hasPrefix("как насчет") { return false }
         return howToStarters.contains { value.hasPrefix($0) }
     }
     public static func startsNegatedAction(_ text: String) -> Bool {

@@ -16,12 +16,29 @@ public struct ConversationTargetLedger: Codable, Equatable, Sendable {
 
     public mutating func record(tool: String, arguments: [String: ToolValue], result: ToolValue,
                                 turnID: UUID, at: Date = Date()) {
-        guard case let .string(path)? = arguments["path"], path.hasPrefix("/") else { return }
         if case let .object(fields) = result, fields["error"] == .boolean(true) { return }
+        // The Runner result is authoritative: a vault-relative argument may be
+        // resolved to an absolute path, and daily_note has no path argument.
+        let resultPath: String? = {
+            guard case let .object(fields) = result, case let .string(value)? = fields["path"],
+                  value.hasPrefix("/") else { return nil }
+            return URL(fileURLWithPath: value).standardizedFileURL.path
+        }()
+        let argumentPath: String? = {
+            guard case let .string(value)? = arguments["path"], value.hasPrefix("/") else { return nil }
+            return URL(fileURLWithPath: value).standardizedFileURL.path
+        }()
+        guard let path = resultPath ?? argumentPath else { return }
         let role: Role
         switch tool {
-        case "write_text", "write_txt", "daily_note":
+        case "write_text", "write_txt":
             role = arguments["version"] == nil ? .created : .written
+        case "daily_note":
+            if case let .object(fields) = result, fields["created"] == .boolean(true) {
+                role = .created
+            } else {
+                role = .written
+            }
         case "read_text": role = .read
         case "open_file", "reveal_in_finder": role = .opened
         default: return

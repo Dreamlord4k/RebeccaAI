@@ -158,6 +158,18 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     catch { return [("r1 execution fixture", false)] }
     defer { try? FileManager.default.removeItem(at: root) }
     let runner = ToolRunner(registry: .builtins, approver: R1Allow(), audit: R1Audit())
+    let desiredReadRunner = R1RecordingRunner(real: runner)
+    await desiredReadRunner.setStubs(["top_processes": .array([
+        .object(["name": .string("Example"), "pid": .integer(7),
+                 "cpu_percent": .number(2), "memory_bytes": .integer(1024)])])])
+    let desiredReadModel = R1SequenceModel([nil])
+    let desiredRead = try? await ToolLoop(model: desiredReadModel, runner: desiredReadRunner)
+        .run(text: "Как насчёт списка процессов по памяти?", history: ConversationHistory(),
+             settings: ModelSettings(), context: ToolContext())
+    let desiredReadCalls = await desiredReadRunner.calls
+    let desiredReadRequests = await desiredReadModel.requests
+    let desiredReadOK = desiredReadCalls.map(\.0) == ["top_processes"]
+        && desiredReadRequests.isEmpty && desiredRead?.reply.contains("Example") == true
 
     let targetFile = root.appendingPathComponent("target.txt")
     let unrelatedFile = root.appendingPathComponent("unrelated.txt")
@@ -171,6 +183,14 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
                         result: .object(["path": .string(unrelatedFile.path)]), turnID: UUID())
     let targetResolutionOK = targetLedger.resolve("Допиши «X» в тот файл") == .path(targetFile.path)
         && targetLedger.resolve("Допиши «X» в \(unrelatedFile.path)") == .none
+    var resultPathLedger = ConversationTargetLedger()
+    resultPathLedger.record(tool: "read_text", arguments: ["path": .string("relative.txt")],
+                            result: .object(["path": .string(unrelatedFile.path)]), turnID: UUID())
+    let resultPathOK = resultPathLedger.resolve("Прочитай тот файл") == .path(unrelatedFile.path)
+    var dailyLedger = ConversationTargetLedger()
+    dailyLedger.record(tool: "daily_note", arguments: ["text": .string("x")],
+                       result: .object(["path": .string(targetFile.path), "created": .boolean(true)]), turnID: UUID())
+    let dailyLedgerOK = dailyLedger.resolve("Допиши в тот файл") == .path(targetFile.path)
     var ambiguousLedger = targetLedger
     ambiguousLedger.record(tool: "write_text", arguments: ["path": .string(unrelatedFile.path), "text": .string("other")],
                            result: .object(["path": .string(unrelatedFile.path)]), turnID: UUID())
@@ -855,6 +875,9 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 identical append text and path are two operations", twiceOK),
         ("r1 one of two requested appends remains partial", oneOfTwoOK),
         ("r1 target ledger keeps written file after unrelated read", targetResolutionOK),
+        ("r1 target ledger uses the confirmed result path", resultPathOK),
+        ("r1 target ledger records daily note results", dailyLedgerOK),
+        ("r1 desired local read uses the typed tool", desiredReadOK),
         ("r1 ambiguous file reference asks rather than guesses", ambiguityOK),
         ("r1 referenced append uses the confirmed file", targetAppendOK),
         ("r1 prior write path cannot become another opening target", wrongOpenDenied && explicitOpenAllowed),
