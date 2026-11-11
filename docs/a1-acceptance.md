@@ -37,7 +37,7 @@ microphone tests.
 | A1.01-C01 | `docs/voice-input.md` defines capture states, `TranscriptEvent`, draft edit policy, gesture/accessibility and safety invariants before code. | Section 3–7 of the contract. | docs | PASS 2026-11-12 |
 | A1.01-C02 | 20 fixed Russian clips with numbers/terms/silence/noise exist before engine answers; expected text is locked. | `tests/fixtures/voice/corpus.json`, `tests/fixtures/voice/manifest.lock.json` (SHA-256 `4b0eb791…`, 20 clips, 74.51 s total), `scripts/voice-corpus.py --verify`. | synthetic-audio | PASS 2026-11-12 — deterministic regeneration PASS |
 | A1.01-C03 | Actual Ollama backend is tested with the chosen chat model; file transcription and transport limits are documented. | 2026-11-12: `gemma4:e4b` WAV in `images` transcribed a 5.18 s clip correctly (warm 1.76 s and 0.65 s); `audio` field was ignored; no partial endpoint. | live-model | PASS for file fallback; NOT a streaming pass |
-| A1.01-C04 | A specialized local streaming ASR is measured on the same Russian clip: partial latency, WER, cold start, RAM. | macOS Speech on-device probe: `ru-RU` supported, on-device true, auth `notDetermined`; no measurement because permission was not granted. whisper.cpp absent. | source | BLOCKED — engine decision + permission required |
+| A1.01-C04 | A specialized local streaming ASR is measured on the same Russian clip: partial latency, WER, cold start, RAM. | macOS Speech on-device probe: `ru-RU` supported, on-device true, auth `notDetermined`; standalone harness `.build/a1-speech --check` PASS. No measurement because permission was not granted. whisper.cpp absent. | source | BLOCKED — permission required; harness ready |
 | A1.01-C05 | Engine is selected by the contract, with an explicit limitation if streaming is unsupported. | Not selected; section 10 of the contract asks the user. | docs | BLOCKED |
 | A1.01-C06 | Concurrent chat policy is defined; no silent model unload. | macOS Speech does not use Ollama; Gemma fallback rule is documented. | docs | PASS for design; live contention NOT TESTED |
 
@@ -92,7 +92,7 @@ Not started.
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| A1.05-S01 | 20 clips and all gates from section 1 are run with cold/warm results separated. | Live chosen engine; fixed corpus; log per clip. | live | NOT TESTED |
+| A1.05-S01 | 20 clips and all gates from section 1 are run with cold/warm results separated. | `spikes/a1-speech` + `scripts/voice-score.py`; live chosen engine; fixed corpus; log per clip. | live | NOT TESTED |
 | A1.05-S02 | Manual mic hold/lock/stop/cancel, permission changes and headset changes. | Real app + real microphone. | manual | NOT TESTED |
 | A1.05-S03 | Chat + dictation load test; memory bounded; no silent model unload. | Real app under load; sampler evidence. | manual/live | NOT TESTED |
 | A1.05-S04 | Full offline/release check passes; capture contract is stable and documented for L1. | `sh scripts/check.sh`; `docs/voice-input.md` handoff. | build | NOT TESTED |
@@ -106,6 +106,8 @@ Not started.
 | 2026-11-12 | WAV in `audio` field vs text-only: both `prompt_eval_count=22`; answer did not use audio. | transport ignores `audio` |
 | 2026-11-12 | WAV base64 in `images`: “Проверка связи. Встреча с командой в 9:30, код 1234.”; 1.76 s / 0.65 s warm. | file transcription works |
 | 2026-11-12 | macOS Speech probe: `ru-RU` supported, on-device true, auth `notDetermined`; mic auth `notDetermined`. | candidate, no permission prompt |
+| 2026-11-12 | `spikes/a1-speech` built; `--check` printed `ru-RU available: true`, on-device true, auth 0 and exited 0 without prompting. | harness ready; measurement blocked |
+| 2026-11-12 | `scripts/voice-score.py` perfect/bad fixture runs: PASS then FAIL on silence insertions; result JSON parsed. | scorer logic checked |
 | 2026-11-12 | `whisper-cli`/`whisper-cpp` absent; no Russian model. | not installed |
 
 ## 8. Blockers
