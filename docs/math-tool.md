@@ -54,7 +54,7 @@ Release app после регистрации будет пересобран о
   Модель `gemma4:e4b`; FAIL IDs: нет. Корпус и expected не менялись после
   прогонов; для прохождения использовались только нормализация аргументов
   (обёртки/алиасы), вывод переменных и математические action-глаголы.
-- Release `.app` после регистрации: 168 MB, `GeneratedToolRegistry` — 28 tools,
+- Release `.app` после регистрации: 180 MB, `GeneratedToolRegistry` — 28 tools,
   `MathTool` присутствует; bundled Python импортирует SymPy/mpmath и worker
   возвращает `sqrt(2)`/`1.414...` offline.
 - Gallery: `MathGalleryView` окно открыто (828×728) в isolated copy; SwiftMath
@@ -84,16 +84,15 @@ MATH1.05 должен прогнать его через live routing и про�
 | 30 routing phrases fixed before model | `MathFixtureChecks` | `math-routing.jsonl` | PASS |
 | 30 live routing | live `gemma4:e4b` + real Runner | `.build/math-live-30/report.json` | PASS 30/30 (2026-11-11) |
 | Gallery русский текст/матрицы/пределы | Gallery window + SwiftMath render | `MathGalleryView`, `.build/formula-*.png` | PARTIAL: window/formulas PASS, full screenshot NOT TESTED |
-| release `.app` + bundled runtime | isolated build, worker request | `build-app.sh`, `.app` | PASS (168 MB, 28 tools) |
+| release `.app` + bundled runtime | full `check.sh` build, worker request | `build-app.sh`, `.app` | PASS (180 MB, 28 tools) |
 | app launch / offline UI | isolated normal launch, temp storage | `.build/math-offline.log` | PASS (no model request) |
 
 ## Integration note (2026-11-11)
 
-`sh scripts/check.sh` на main: core 655 PASS, deterministic 37/37 PASS, fixtures
-PASS. Release app build в этот момент был заблокирован незакоммиченным C2-кодом
-(`ChatViewModel+Conversations.swift` обращается к private `composedMessage`), не
-MATH1. Release-сборка MATH1 из отдельного worktree и bundled worker прошли.
-После завершения C2/U9 нужно повторить полный `check.sh` на итоговом main.
+`sh scripts/check.sh` на итоговом main — PASS: 656 core checks, deterministic
+37/37, UI/release checks; `.build/RebeccAI.app` содержит bundled runtime и
+`math_worker.py`, registry — 28 tools. Полный прогон выполнен после завершения
+параллельных C2/U9-изменений; ошибки соседних фаз не приписываются MATH1.
 
 ## Risks
 
