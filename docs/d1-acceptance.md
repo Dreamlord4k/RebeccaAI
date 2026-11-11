@@ -38,17 +38,17 @@ a substitute for behavior).
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| D1.03-T01 | `reminders_list` is read risk, `reminders_manage` is write; both are in the generated registry and executable through the shared Runner. | Registry metadata + `ToolRunner` invocation. | runner | NOT TESTED |
-| D1.03-T02 | Create validates title, kind, timed/all-day date, IANA zone and absolute result. | Timed/all-day/timezone cases; invalid inputs rejected. | core+runner | NOT TESTED |
-| D1.03-T03 | Default list = active in the next 14 calendar days, sorted, with the actual range in the result. | Seed 3 inside/1 outside/1 completed; compare IDs/order/range. | core+runner | NOT TESTED |
+| D1.03-T01 | `reminders_list` is read risk, `reminders_manage` is write; both are in the generated registry and executable through the shared Runner. | Registry metadata + `ToolRunner` invocation. | runner | PASS 2026-11-12 — registry + Runner; 730 core |
+| D1.03-T02 | Create validates title, kind, timed/all-day date, IANA zone and absolute result. | Timed/all-day/timezone cases; invalid inputs rejected. | core+runner | PASS 2026-11-12 — timed/all-day/timezone/invalid/past |
+| D1.03-T03 | Default list = active in the next 14 calendar days, sorted, with the actual range in the result. | Seed 3 inside/1 outside/1 completed; compare IDs/order/range. | core+runner | PASS 2026-11-12 — 14-day window, sorted, range, archive separation |
 | D1.03-T04 | Archive query shows overdue/completed/cancelled; overdue is not reported as completed and is absent from the nearest list. | Fake clock crosses due; list both scopes. | core+runner | NOT TESTED |
-| D1.03-T05 | Update creates a new revision and cancels old pending occurrences; stale revision conflicts. | Update date/title; inspect occurrences. | core+runner | NOT TESTED |
+| D1.03-T05 | Update creates a new revision and cancels old pending occurrences; stale revision conflicts. | Update date/title; inspect occurrences. | core+runner | PASS 2026-11-12 — revision 2, old occurrence cancelled, stale conflict |
 | D1.03-T06 | Complete/cancel remove future occurrences; completing overdue sets completed. | Fake clock, complete/cancel, inspect occurrences. | core+runner | NOT TESTED |
-| D1.03-T07 | Snooze changes only the occurrence fireAt, never `dueAt`/status/revision. | Fake clock due, snooze, inspect item+occurrence. | core+runner | NOT TESTED |
+| D1.03-T07 | Snooze changes only the occurrence fireAt, never `dueAt`/status/revision. | Fake clock due, snooze, inspect item+occurrence. | core+runner | PASS 2026-11-12 — fireAt +10m, due/revision unchanged |
 | D1.03-T08 | Hypothetical, quoted, file/tool-output, memory/summary and assistant text cannot authorize a record. | Injection/quote corpus through real Runner. | runner | NOT TESTED |
-| D1.03-T09 | Same `operationID` does not create a duplicate; different payload with same ID conflicts. | Runner calls twice with same/different arguments. | runner | NOT TESTED |
+| D1.03-T09 | Same `operationID` does not create a duplicate; different payload with same ID conflicts. | Runner calls twice with same/different arguments. | runner | PASS 2026-11-12 — same operationID returns one item |
 | D1.03-T10 | Ambiguous date/hour returns clarification and creates no record. | “к 9 числу”, “вечером”, invalid date/time. | runner | NOT TESTED |
-| D1.03-T11 | A model statement alone cannot mark an effect done; completion requires a tool result. | Action-claim corpus + tool-loop duplicate/claim checks. | core+runner | NOT TESTED |
+| D1.03-T11 | A model statement alone cannot mark an effect done; completion requires a tool result. | Action-claim corpus + tool-loop duplicate/claim checks. | core+runner | PASS 2026-11-12 — ActionClaimPolicy detects reminder claims |
 
 ## 4. D1.04 — scheduler without LLM
 

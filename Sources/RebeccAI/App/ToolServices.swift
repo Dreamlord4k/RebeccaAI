@@ -21,6 +21,7 @@ final class ToolServices: ObservableObject {
     private let log: ToolLog
     private let runner: ToolRunner
     let approvals: ApprovalCoordinator
+    let reminders: ReminderService
     private let auditWarnings: AuditWarnings
     private let model: OllamaClient
     private let capabilityResolver: ModelCapabilityResolver
@@ -51,6 +52,9 @@ final class ToolServices: ObservableObject {
         auditWarnings = warnings
         let approvals = ApprovalCoordinator()
         self.approvals = approvals
+        self.reminders = ReminderService(
+            store: ReminderStore(file: AppStoragePaths.file("reminders.json"))
+        )
         let registry = ToolRegistry.builtins
         registryDiagnostics = registry.diagnostics
         runner = ToolRunner(registry: registry, approver: approvals, audit: MemoryAudit(downstream: log),
@@ -147,7 +151,8 @@ final class ToolServices: ObservableObject {
                            shell: ShellExecutor(timeoutSeconds: timeout),
                            allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false,
                            toolTimeoutSeconds: timeout,
-                           browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil)
+                           browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil,
+                           reminders: reminders)
     }
 
     func chat(text: String, history: ConversationHistory, summary: ContextSummary? = nil,
@@ -176,6 +181,7 @@ final class ToolServices: ObservableObject {
         resolvedOptions.numPredictAction = budget.numPredictAction
         let options = resolvedOptions
         let context = makeContext(options: options)
+            .withReminderTarget(ReminderHistoryTarget.last(in: history))
         do {
             onStatus("Обрабатываю запрос…")
             let warningBox = MemoryWarningBox { message in await onMemoryUnavailable(message) }

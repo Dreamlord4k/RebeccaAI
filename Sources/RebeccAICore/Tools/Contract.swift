@@ -3,7 +3,7 @@ import Foundation
 public enum ToolRisk: String, Codable, Sendable { case read, write, shell }
 public enum ToolWriteTarget: String, Codable, Sendable { case file, directory }
 public enum ToolGroup: String, Codable, Sendable, CaseIterable {
-    case files, system, applications, web, obsidian, shell, memory, math
+    case files, system, applications, web, obsidian, shell, memory, math, reminders
 }
 public enum ToolFieldType: String, Codable, Sendable { case string, integer, number, boolean }
 
@@ -109,101 +109,84 @@ public struct ToolArguments: Sendable {
 }
 
 public struct ToolContext: Sendable {
-    public let system: (any SystemPort)?
-    public let files: (any FileSearchPort)?
-    public let desktopFiles: (any DesktopFilePort)?
-    public let desktopLinks: (any DesktopLinkPort)?
-    public let siteAliases: [SiteAlias]
-    public let applicationTargets: (any ApplicationTargetPort)?
-    public let obsidian: ObsidianSettings?
-    public let shell: (any ShellPort)?
-    public let allowReadOnlyShell: Bool
-    public let vaultBoundary: FileTarget?
-    public let toolTimeoutSeconds: Int?
-    public let browserHistory: (any BrowserHistoryPort)?
-    public let resultOrigins: [ToolResultOrigin]
-    public let writeScope: WriteScope?
-    public let memory: MemoryService?
-    public let memoryIntent: MemoryIntent?
-    public let memoryExpectedRevision: Int?
-    public let userAuthority: UserToolAuthority?
+    public var system: (any SystemPort)?
+    public var files: (any FileSearchPort)?
+    public var desktopFiles: (any DesktopFilePort)?
+    public var desktopLinks: (any DesktopLinkPort)?
+    public var siteAliases: [SiteAlias]
+    public var applicationTargets: (any ApplicationTargetPort)?
+    public var obsidian: ObsidianSettings?
+    public var shell: (any ShellPort)?
+    public var allowReadOnlyShell: Bool
+    public var vaultBoundary: FileTarget?
+    public var toolTimeoutSeconds: Int?
+    public var browserHistory: (any BrowserHistoryPort)?
+    public var resultOrigins: [ToolResultOrigin]
+    public var writeScope: WriteScope?
+    public var memory: MemoryService?
+    public var memoryIntent: MemoryIntent?
+    public var memoryExpectedRevision: Int?
+    public var reminders: ReminderService?
+    public var reminderTarget: ReminderTarget?
+    public var userAuthority: UserToolAuthority?
+
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil, resultOrigins: [ToolResultOrigin] = [], writeScope: WriteScope? = nil, memory: MemoryService? = nil, memoryIntent: MemoryIntent? = nil, memoryExpectedRevision: Int? = nil, userAuthority: UserToolAuthority? = nil) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory; self.resultOrigins = resultOrigins; self.writeScope = writeScope; self.memory = memory; self.memoryIntent = memoryIntent; self.memoryExpectedRevision = memoryExpectedRevision; self.userAuthority = userAuthority
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil, resultOrigins: [ToolResultOrigin] = [], writeScope: WriteScope? = nil, memory: MemoryService? = nil, memoryIntent: MemoryIntent? = nil, memoryExpectedRevision: Int? = nil, reminders: ReminderService? = nil, reminderTarget: ReminderTarget? = nil, userAuthority: UserToolAuthority? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory; self.resultOrigins = resultOrigins; self.writeScope = writeScope; self.memory = memory; self.memoryIntent = memoryIntent; self.memoryExpectedRevision = memoryExpectedRevision; self.reminders = reminders; self.reminderTarget = reminderTarget; self.userAuthority = userAuthority
+    }
+
+    private func copying(_ change: (inout ToolContext) -> Void) -> ToolContext {
+        var copy = self
+        change(&copy)
+        return copy
     }
 
     public func restrictingVault(to boundary: FileTarget) -> ToolContext {
-        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
-                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: boundary, toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins, writeScope: writeScope, memory: memory, memoryIntent: memoryIntent, memoryExpectedRevision: memoryExpectedRevision, userAuthority: userAuthority)
+        copying { $0.vaultBoundary = boundary }
     }
 
     public func withResultOrigins(_ origins: [ToolResultOrigin]) -> ToolContext {
-        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
-                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: origins, writeScope: writeScope, memory: memory, memoryIntent: memoryIntent, memoryExpectedRevision: memoryExpectedRevision, userAuthority: userAuthority)
+        copying { $0.resultOrigins = origins }
+    }
+
+    public func withReminderTarget(_ target: ReminderTarget?) -> ToolContext {
+        copying { $0.reminderTarget = target }
     }
 
     public func authorizingUserRequest(_ text: String, selection: RequestIntent? = nil) -> ToolContext {
-        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
-                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
-                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
-                    memoryExpectedRevision: memoryExpectedRevision,
-                    userAuthority: UserToolAuthority(text: text, selection: selection))
+        copying { $0.userAuthority = UserToolAuthority(text: text, selection: selection) }
     }
 
     func authorizingUserRequest(_ text: String, task: ToolTaskState,
                                 reply: UserRequestContext? = nil) -> ToolContext {
-        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
-                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
-                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
-                    memoryExpectedRevision: memoryExpectedRevision,
-                    userAuthority: UserToolAuthority(text: text, task: task,
-                                                     reply: reply ?? UserRequestContext(text: text)))
+        copying {
+            $0.userAuthority = UserToolAuthority(text: text, task: task,
+                                                 reply: reply ?? UserRequestContext(text: text))
+        }
     }
 
     func authorizingUserRequest(_ text: String, task: ToolTaskState,
                                 clarifiedPath: String, isDirectory: Bool) -> ToolContext {
-        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
-                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
-                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
-                    memoryExpectedRevision: memoryExpectedRevision,
-                    userAuthority: UserToolAuthority(text: text, task: task,
-                                                     clarifiedPath: clarifiedPath, isDirectory: isDirectory))
+        copying {
+            $0.userAuthority = UserToolAuthority(text: text, task: task,
+                                                 clarifiedPath: clarifiedPath, isDirectory: isDirectory)
+        }
     }
 
-    func authorizingUserRequest(_ text: String, selection: RequestIntent?, referencedFile: String) -> ToolContext {
-        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
-                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
-                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
-                    memoryExpectedRevision: memoryExpectedRevision,
-                    userAuthority: UserToolAuthority(text: text, selection: selection, referencedFile: referencedFile))
+    func authorizingUserRequest(_ text: String, selection: RequestIntent?,
+                                referencedFile: String) -> ToolContext {
+        copying {
+            $0.userAuthority = UserToolAuthority(text: text, selection: selection,
+                                                 referencedFile: referencedFile)
+        }
     }
 
     func authorizingUserRequest(_ text: String, referencedURL: String) -> ToolContext {
-        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
-                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins,
-                    writeScope: writeScope, memory: memory, memoryIntent: memoryIntent,
-                    memoryExpectedRevision: memoryExpectedRevision,
-                    userAuthority: UserToolAuthority(text: text, referencedURL: referencedURL))
+        copying { $0.userAuthority = UserToolAuthority(text: text, referencedURL: referencedURL) }
     }
 
     public func withWriteScope(_ scope: WriteScope?) -> ToolContext {
-        ToolContext(system: system, files: files, desktopFiles: desktopFiles, desktopLinks: desktopLinks,
-                    siteAliases: siteAliases, applicationTargets: applicationTargets, obsidian: obsidian,
-                    shell: shell, allowReadOnlyShell: allowReadOnlyShell, vaultBoundary: vaultBoundary,
-                    toolTimeoutSeconds: toolTimeoutSeconds, browserHistory: browserHistory, resultOrigins: resultOrigins, writeScope: scope, memory: memory, memoryIntent: memoryIntent, memoryExpectedRevision: memoryExpectedRevision, userAuthority: userAuthority)
+        copying { $0.writeScope = scope }
     }
 }
 

@@ -72,7 +72,7 @@ private func mustReject(_ label: String, _ body: () async throws -> Void) async 
         let site = ["name": ToolValue.string("https://example.com")]
         let context = ToolContext(desktopFiles: ports, desktopLinks: ports, applicationTargets: ports, shell: ports)
         let effectful = registry.tools.values.filter { $0.definition.risk != .read }
-        guard effectful.count == 19, effectful.allSatisfy({ $0.definition.authorityRule != .explicitApproval }) else {
+        guard effectful.count == 20, effectful.allSatisfy({ $0.definition.authorityRule != .explicitApproval }) else {
             fatalError("A registered effectful tool has no explicit authority rule")
         }
         guard registry.ollamaSchemas.contains(where: { value in
@@ -143,6 +143,8 @@ private func mustReject(_ label: String, _ body: () async throws -> Void) async 
             ("obsidian_open", ["file": .string("note.md")]), ("youtube_search", ["query": .string("music")]),
             ("daily_note", [:]), ("memory_save", [:]), ("memory_update", [:]), ("memory_forget", [:]),
             ("memory_clear", [:]), ("memory_toggle", [:]),
+            ("reminders_manage", ["action": .string("create"), "title": .string("test"),
+                                  "dueAt": .string("2026-12-01T10:00:00+03:00")]),
             ("run_shell", ["command": .string("printf ok"), "explanation": .string("печать")])
         ]
         guard Set(cases.map(\.0)) == Set(effectful.map { $0.definition.name }) else { fatalError("incomplete authority matrix") }

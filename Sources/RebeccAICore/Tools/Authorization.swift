@@ -4,7 +4,7 @@ import Foundation
 public enum ToolAuthorityRule: Sendable, Equatable {
     case explicitApproval, fileWrite, legacyFileWrite, directoryWrite
     case openFile, reveal, openSite, openURL, openApplication, openApplicationNamed
-    case selectedApplication, obsidianOpen, youtubeSearch, dailyNote, memory, shell
+    case selectedApplication, obsidianOpen, youtubeSearch, dailyNote, memory, shell, reminder
 }
 
 /// Only the current user message, an explicit mode selection and a typed
@@ -26,7 +26,9 @@ public struct UserToolAuthority: Sendable {
 
     public init(text: String, selection: RequestIntent? = nil) {
         self.text = text
-        self.intent = selection ?? (MemoryIntent.parse(text) == nil ? RequestIntent.classify(text) : .action)
+        let explicitReminder = !ReminderIntent.parse(text).isEmpty || ReminderIntent.hasAnyActionVerb(text)
+        self.intent = selection ?? ((MemoryIntent.parse(text) != nil || explicitReminder)
+            ? .action : RequestIntent.classify(text))
         self.request = UserRequestContext(text: text)
         self.sourceText = text
         self.inheritedEffects = []
@@ -211,6 +213,22 @@ enum ToolAuthorization {
                 CommandVerb.executionSubject(maskQuotes(segment)) != nil &&
                     CommandVerb.explicitShellCommand(segment) == command
             } ? .allow : .deny
+        case .reminder:
+            guard authority.allows(.reminder), let rawAction = argument("action"),
+                  let action = ReminderAction(rawValue: rawAction) else { return .deny }
+            let visible = maskQuotes(authority.text)
+            let parsed = ReminderIntent.parse(visible)
+            if parsed.contains(action) { return .allow }
+            // A follow-up such as "перенеси на 21 ноября" or "готово" may omit
+            // the noun. It is allowed only against the last confirmed reminder
+            // result in this conversation, and the current text must still
+            // contain the explicit action verb.
+            guard ReminderIntent.hasActionVerb(visible, action),
+                  let target = context.reminderTarget else { return .deny }
+            if let rawID = argument("itemID") {
+                guard let itemID = UUID(uuidString: rawID), itemID == target.itemID else { return .deny }
+            }
+            return .allow
         }
     }
 

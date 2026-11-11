@@ -70,7 +70,7 @@ ReminderOccurrence
   itemID: UUID
   itemRevision: Int
   fireAt: Date                   // dueAt или dueAt - offset / reminderTime
-  delivery: pending | displayed | acknowledged
+  delivery: pending | displayed | acknowledged | cancelled
   createdAt, updatedAt: Date
 ```
 

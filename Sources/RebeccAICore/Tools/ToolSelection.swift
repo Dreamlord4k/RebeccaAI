@@ -25,6 +25,7 @@ public enum ToolSelector {
         .math: ["матем", "вычисл", "посчита", "сколько будет", "интеграл", "производн",
                 "предел", "матриц", "определител", "ранг", "факториз", "упрости",
                 "разложи", "уравнен"],
+        .reminders: ["напомин", "дедлайн", "срок", "встреч", "календар", "архив", "просроч"],
     ]
 
     public static func names(mode: ToolSelectionMode, registry: ToolRegistry,
@@ -118,6 +119,8 @@ public enum ToolSelector {
             guard let vault = context.obsidian else { return false }
             return !vault.vaultPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && !vault.vaultName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case "reminders_list", "reminders_manage":
+            return context.reminders != nil
         default:
             return true
         }
