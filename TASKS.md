@@ -1301,6 +1301,10 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   corruption/budget/race tests, ручное открытие старого чата. **Готово:** cap и архив
   сохранены, 0 выдуманных полномочий/дубликатов эффектов; full offline/release,
   результаты accuracy/latency и ограничения в docs/context-lifecycle.md/validation.
+  **Итог:** live `gemma4:e4b` 3/3 PASS (5/5 фактов, 0 ложных отправок, summary
+  161/133/181 из 1024), `check.sh` PASS (657 core, 37/37, release/UI), 100 ходов/
+  5 compaction PASS. Ручной GUI-клик по старому чату NOT TESTED: запущена другая
+  копия приложения; automated restart/open/delete PASS.
 
 ## A1 — голосовой ввод, удержание и фиксация
 

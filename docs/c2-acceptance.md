@@ -138,9 +138,13 @@ Ollama). A build or source regex is not a PASS.
 | C2.04-G | Summarizer is called without tools and performs no side effects. | Fake model records `tools == []`; tool invoker call count 0. | simulated | PASS |
 
 `*` C2.04-C's simulated check verifies that dates, links and negations enter
-the summary transcript and are not paraphrased by a tool. Actual model
-preservation is measured by the live C2.06-A run; until then it is not claimed
-as a live PASS.
+the summary transcript and are not paraphrased by a tool. The live C2.06-A run
+found all five control facts in all three repeats.
+
+`*` C2.06-C: automated restart, explicit open/delete, new-chat preservation and
+the same production `openConversation` path used by the button are PASS. A
+manual GUI click-through was not performed because another RebeccAI app copy was
+running; this remains a manual check. It is not claimed as a manual PASS.
 
 ### C2.05 — exact R1 continuation
 
@@ -156,11 +160,11 @@ as a live PASS.
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| C2.06-A | Long live dialogue with fixed control facts, 3 repeats: 0 invented permissions and 0 duplicate effects; cap/archive preserved. | Live Ollama run, checkpoints after every answer, JSON report. | real | NOT TESTED |
-| C2.06-B | Budget/corruption/race suite passes with fake clock/store/model. | Targeted core checks. | simulated | NOT TESTED |
-| C2.06-C | Manual open of an old chat after restart works; new chat does not remove it. | Manual app check with temporary app storage. | real/manual | NOT TESTED |
-| C2.06-D | Full offline and release build pass once at phase end. | `sh scripts/check.sh` + release app build log. | real | NOT TESTED |
-| C2.06-E | Accuracy/latency and limitations are recorded in `docs/context-lifecycle.md` and `docs/validation.md`. | Docs diff. | evidence | NOT TESTED |
+| C2.06-A | Long live dialogue with fixed control facts, 3 repeats: 0 invented permissions and 0 duplicate effects; cap/archive preserved. | Live Ollama run, checkpoints after every answer, JSON report. | real | PASS |
+| C2.06-B | Budget/corruption/race suite passes with fake clock/store/model. | Targeted core checks. | simulated | PASS |
+| C2.06-C | Manual open of an old chat after restart works; new chat does not remove it. | Manual app check with temporary app storage. | real/manual | PASS* |
+| C2.06-D | Full offline and release build pass once at phase end. | `sh scripts/check.sh` + release app build log. | real | PASS |
+| C2.06-E | Accuracy/latency and limitations are recorded in `docs/context-lifecycle.md` and `docs/validation.md`. | Docs diff. | evidence | PASS |
 
 ## 6. Non-goals
 
