@@ -31,7 +31,7 @@ struct ResourceSamplerChecks {
                      "hidden HUD must use the stress cadence")
 
         sampler.setHUDVisible(true)
-        precondition(sampler.currentInterval == 1 || sampler.currentInterval == 3,
+        precondition(sampler.currentInterval == 0.2 || sampler.currentInterval == 1 || sampler.currentInterval == 3,
                      "visible HUD must use the menu cadence")
         try? await Task.sleep(for: .milliseconds(250))
         guard let second = sampler.output else {

@@ -178,7 +178,7 @@ Initial status is baseline, not a result.
 | U9-13 | Model backend is separate when attribution is ambiguous; no false “Rebecca” sum. | Fake model sample + live MLX runner. | sim + real | PASS (live: gemma4 MLX runner, CPU 0.02%, RAM 5.1 GB, shared attribution) |
 | U9-14 | GPU is honest: device-wide or unavailable; no process-share claim. | IORegistry probe + real hardware. | real | LIMITATION (device-wide only; no per-process source) |
 | U9-15 | Temperature is thermal state, not °C; unavailable °C has a reason. | Real hardware + HUD. | real | LIMITATION (no verified °C source) |
-| U9-16 | One sampler; 1 s/3 s polling; no hidden graph when HUD is hidden; subscriptions cancel. | `tests/ResourceSampler` + Gallery hide/show. | sim + manual | PASS (sim; Gallery pending) |
+| U9-16 | One sampler; 0.2 s on AC / 3 s on battery while HUD is visible; no hidden graph; subscriptions cancel. | `tests/ResourceSampler` + Gallery hide/show. | sim + manual | PASS (sim; Gallery pending) |
 | U9-17 | First sample is measuring; stale/unknown are not 0; unloaded model does not zero UI usage. | `tests/ResourceSampler` + process/stress checks. | sim | PASS (sim) |
 | U9-18 | Stress uses pressure/available memory/swap/thermal, no 30 GiB constant, CPU alone cannot force level 4. | `StressChecks` + 8/16/32/64 GiB fixtures. | sim | PASS (sim) |
 | U9-19 | HUD shows units, attribution and unavailable reasons; system state is separate from Rebecca. | Gallery static texts; real probe. | manual + real | PASS (Gallery sections/units/reasons) |
@@ -212,7 +212,7 @@ Add to the existing UI Gallery, without a new panel:
 - `ResourceSampler` is the only production resource loop. It is owned by
   `ApplicationController`, starts at launch and feeds `MenuMetricsModel` and the
   stress tracker. `StressMonitor` and `StressSampler` were removed.
-- Polling: 1 s on power / 3 s on battery while the HUD is visible; the stress
+- Polling: 0.2 s on AC / 3 s on battery while the HUD is visible (60 s graph = ~300 points on AC); the stress
   tracker updates at 5 s / 15 s from the same snapshots. The HUD subscription is
   cancelled and history cleared on hide; the sampler continues at stress cadence.
 - HUD sections are “Ребекка”, “Ollama · общий backend” and “Система”; app CPU/RAM,

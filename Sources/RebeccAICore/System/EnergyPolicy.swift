@@ -6,7 +6,10 @@ public enum EnergyPolicy {
         conserving(enabled: enabled, onBattery: onBattery) ? 15 : 5
     }
     public static func menuInterval(enabled: Bool, onBattery: Bool?) -> TimeInterval {
-        conserving(enabled: enabled, onBattery: onBattery) ? 3 : 1
+        // Visible HUD on AC is the high-resolution graph mode. Battery keeps the
+        // previous 1/3 s policy; unknown power state stays at the conservative 1 s.
+        if onBattery == false { return 0.2 }
+        return conserving(enabled: enabled, onBattery: onBattery) ? 3 : 1
     }
     public static func animationInterval(liveliness: Int, enabled: Bool, onBattery: Bool?) -> TimeInterval? {
         guard (1...4).contains(liveliness) else { return nil }
