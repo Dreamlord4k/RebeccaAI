@@ -1225,11 +1225,13 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 
 ## D1 — дедлайны и напоминания в облачке
 
-- [ ] **D1.01 — Даты, состояния, interfaces.** Новый Core service, существующие Bubble/
+- [x] **D1.01 — Даты, состояния, interfaces.** Новый Core service, существующие Bubble/
   Scheduler/Tools точки входа. Создать `docs/reminders.md`: schema, дата/зона/all-day,
   state machine, BubbleQueue/ActiveOperation, default 14-day query, корпуса фраз.
   **Готово:** examples ambiguous date, overdue/completed/archive, delivery ack/restart
   описаны; строгие границы UI/Core и права мутаций определены до кода.
+  **Итог:** `docs/reminders.md` + `docs/d1-acceptance.md` (20 live-сценариев, матрица
+  criterion→test→source→status); код ещё не менялся.
 - [ ] **D1.02 — Durable store.** Локальные records/revisions/occurrences/idempotency,
   atomic save и миграция. **Готово:** restart, corrupt/read-only store, дубль вызова,
   concurrent revision, archive и явное удаление проверены временными файлами;
