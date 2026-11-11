@@ -72,7 +72,7 @@ private actor TargetFlowRunner: ToolInvoking {
 }
 
 private actor TargetFlowModel: OllamaChatting {
-    enum Kind { case create, read, append }
+    enum Kind { case create, write, read, append }
     let kind: Kind
     let path: String
     let other: String
@@ -90,6 +90,17 @@ private actor TargetFlowModel: OllamaChatting {
                 return OllamaMessage(role: "assistant", content: "", toolCalls: [
                     OllamaToolCall(function: .init(name: "write_text",
                                                    arguments: ["path": .string(path), "text": .string("base")]))])
+            }
+        case .write:
+            if step == 1 {
+                return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                    OllamaToolCall(function: .init(name: "read_text", arguments: ["path": .string(path)]))])
+            }
+            if step == 2, let version = Self.version(in: messages) {
+                return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                    OllamaToolCall(function: .init(name: "write_text", arguments: [
+                        "path": .string(path), "text": .string("middle"), "version": .string(version),
+                    ]))])
             }
         case .read:
             if step == 1 {
@@ -193,7 +204,7 @@ actor AttachmentGate {
         receivedTask = task
         if mode == .targetFlow, let path = targetPath, let other = targetOther {
             let kind: TargetFlowModel.Kind = text.contains("Создай") ? .create
-                : text.contains("Допиши") ? .append : .read
+                : text.contains("Допиши") ? .append : text.contains("Запиши") ? .write : .read
             let runner = TargetFlowRunner(real: ToolRunner(registry: .builtins, approver: LiveAllow(), audit: LiveAudit()),
                                           onConfirmed: onTargetConfirmed)
             return try await ToolLoop(model: TargetFlowModel(kind: kind, path: path, other: other), runner: runner)
@@ -622,6 +633,11 @@ actor AttachmentGate {
                      "target file was not created")
         precondition(chat.targetLedger.resolve("Допиши в тот файл") == .path(targetPath),
                      "created target was not retained in the ledger")
+        chat.input = "Запиши в тот файл «middle»"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition((try? String(contentsOfFile: targetPath, encoding: .utf8)) == "middle",
+                     "target write did not use the confirmed file")
         chat.input = "Прочитай \(targetOther)"
         chat.send()
         try await waitUntil { !chat.busy }
@@ -630,7 +646,7 @@ actor AttachmentGate {
         chat.input = "Допиши «tail» в тот файл"
         chat.send()
         try await waitUntil { !chat.busy }
-        precondition((try? String(contentsOfFile: targetPath, encoding: .utf8)) == "basetail",
+        precondition((try? String(contentsOfFile: targetPath, encoding: .utf8)) == "middletail",
                      "target append did not use the confirmed file")
         precondition(!chat.message.contains("Какой файл"), "target append asked instead of using the ledger")
         print("PASS: confirmed file target survives later turns and drives append without clarification")

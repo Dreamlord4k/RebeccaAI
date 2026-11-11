@@ -741,9 +741,6 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     let dailyOpenCalls = await dailyOpenRunner.calls
     let dailyOpenContent = dailyOpenPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
     let dailyOpened = await dailyOpenDesktop.opened
-    if dailyOpenCalls.map(\.0) != ["daily_note", "open_file"] || dailyOpenContent != "x" || dailyOpened != [otherOpen.path] {
-        FileHandle.standardError.write(Data("DBG_DAILYOPEN calls=\(dailyOpenCalls.map(\.0)) content=\(String(describing: dailyOpenContent)) opened=\(dailyOpened)\n".utf8))
-    }
     let dailyOpenOK = dailyOpenCalls.map(\.0) == ["daily_note", "open_file"]
         && dailyOpenContent == "x" && dailyOpened == [otherOpen.path]
 
@@ -778,9 +775,6 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
              settings: ModelSettings(), context: ToolContext(obsidian: dailyQuotedSettings))
     let dailyQuotedCalls = await dailyQuotedRunner.calls
     let dailyQuotedContent = dailyQuotedPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
-    if dailyQuotedCalls.map(\.0) != ["daily_note"] || dailyQuotedContent != "покажи процессы и открой файл" {
-        FileHandle.standardError.write(Data("DBG_DAILYQUOTED calls=\(dailyQuotedCalls.map(\.0)) content=\(String(describing: dailyQuotedContent))\n".utf8))
-    }
     let dailyQuotedOK = dailyQuotedCalls.map(\.0) == ["daily_note"]
         && dailyQuotedContent == "покажи процессы и открой файл"
 
