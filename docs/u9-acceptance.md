@@ -1,10 +1,9 @@
 # U9 acceptance matrix — chat fixes and honest Rebecca resources
 
-Status: implementation baseline, 2026-11-09. Branch `u9-telemetry` based on
-`0dfc121`, merged with `main` at `22fb210` (R1 outcome contract, MATH1 and C2 history); not yet merged
-back into `main` because the R1 worktree has uncommitted changes. This document is
-the contract for U9.01–U9.07; it does not replace `TASKS.md` or
-`docs/next-phases-contract.md`.
+Status: implemented 2026-11-11. Branch `u9-telemetry` was merged into `main` at
+`6fca2ca`; full main check PASS: 682 core checks, 37/37 deterministic, UI and
+release (`.build/u9-main-check.log`). This document is the contract for U9.01–U9.07;
+it does not replace `TASKS.md` or `docs/next-phases-contract.md`.
 
 User decision 2026-11-09: U9 starts while R1/V1 remain open. R1.09 is now complete,
 so U9.03 uses the R1 `ToolLoopResult.status`/`ToolTaskState` contract; it no longer
