@@ -1,8 +1,7 @@
 # MATH1 — проверяемая математика
 
-Статус: MATH1.01–MATH1.04 реализованы; MATH1.05 live 30/30 ×3 PASS, release и
-offline worker проверены. Полный `check.sh` пока PARTIAL из-за несвязанного R1
-теста `desired local read`; после его исправления нужен финальный повтор.
+Статус: MATH1.01–MATH1.05 реализованы; live 30/30 ×3 PASS, полный `check.sh`
+PASS (671 core, deterministic 37/37), release и offline worker проверены.
 Полный screenshot Gallery ограничен разрешением macOS — manual/NOT TESTED.
 
 ## Границы
@@ -216,7 +215,7 @@ matrixB и выдаёт типизированные коды ошибок.
 решение. `MathWorker` не использует shell-команды модели; shell-обёртка —
 фиксированный доверенный код.
 
-Проверки на этом Mac (2026-11-12): `PASS: 665 core checks` с
+Проверки на этом Mac (2026-11-12): `PASS: 671 core checks` с
 `REBECCAI_REQUIRE_MATH_RUNTIME=1`; входят 30 corpus-задач, 19 hostile случаев,
 singular inverse, `1/0`, односторонний предел, unresolved integral, а также
 fake-worker timeout/cancel/restart/crash/invalid JSON/oversized output/busy, exact/approx. Реальный
@@ -236,7 +235,7 @@ engine-прогон помечен отдельно; без runtime тест п�
 | MATH1.03 worker | `mathWorkerChecks` (real + fake) | `Sources/RebeccAICore/Math/MathWorker*.swift`, `resources/math/math_worker.py` | real + simulated | PASS |
 | MATH1.04 tool/Runner | `MathToolChecks`, builtin registry, U9 copy | `Tools/math/math.swift` | real | PASS |
 | MATH1.05 live 30 | live `gemma4:e4b` 30/30 ×3 | `.build/math-live-final-{1,2,3}.json` | real | PASS |
-| MATH1.05 full check | `check.sh` | — | real | PARTIAL: blocked by unrelated R1 test `desired local read` |
+| MATH1.05 full check | `check.sh` | `.build/math-full-check-final.log` | real | PASS (671 core, deterministic 37/37) |
 | Gallery/package | Gallery window, SwiftMath render, release `.app` | `docs/math-tool.md` | real + manual limitation | PASS с manual NOT TESTED для screenshot |
 
 MATH1.01 не означает приёмку вычислений, parser или tool. Соседние фазы не

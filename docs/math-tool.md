@@ -2,9 +2,8 @@
 
 Статус: MATH1.04 реализован: `Tools/math/math.swift` зарегистрирован через
 `rebeccai-tool: MathTool`, риск `read`, есть группа `math` в R1 selector.
-MATH1.05: live 30/30 три раза подряд на закреплённом профиле, release package
-и isolated launch проверены. Полный `check.sh` пока PARTIAL из-за несвязанного
-R1-теста `desired local read`; после его исправления нужен финальный повтор.
+MATH1.05: live 30/30 три раза подряд на закреплённом профиле, полный `check.sh`
+PASS, release package и isolated launch проверены.
 
 ## Tool contract
 
@@ -87,16 +86,14 @@ MATH1.05 должен прогнать его через live routing и про�
 | 30 live routing | live `gemma4:e4b` + real Runner | `.build/math-live-final-{1,2,3}.json` | PASS 30/30 ×3 (2026-11-12) |
 | Gallery русский текст/матрицы/пределы | Gallery window + SwiftMath render | `MathGalleryView`, `.build/formula-*.png` | PARTIAL: window/formulas PASS, full screenshot NOT TESTED |
 | release `.app` + bundled runtime | full `check.sh` build, worker request | `build-app.sh`, `.app` | PASS (180 MB, 28 tools) |
-| full `check.sh` | MATH1 + unrelated R1 test | — | PARTIAL: blocked by R1 `desired local read` |
+| full `check.sh` | 671 core + deterministic 37/37 + UI/release | `.build/math-full-check-final.log` | PASS |
 | app launch / offline UI | isolated normal launch, temp storage | `.build/math-offline.log` | PASS (no model request) |
 
 ## Integration note (2026-11-11)
 
-`sh scripts/check.sh` на main: MATH1-inclusive core 665 PASS, deterministic
-37/37; release/UI доходят до сборки. Полный прогон блокируется одним
-несвязанным R1-тестом `r1 desired local read uses the typed tool`; MATH1-тесты
-при этом PASS. После исправления R1 нужно повторить `check.sh` на итоговом main.
-`.build/RebeccAI.app` содержит bundled runtime, `math_worker.py`; registry — 28 tools.
+`sh scripts/check.sh` на main: MATH1-inclusive core 671 PASS, deterministic
+37/37, UI/release checks PASS. `.build/RebeccAI.app` содержит bundled runtime,
+`math_worker.py`; registry — 28 tools.
 
 ## Risks
 
