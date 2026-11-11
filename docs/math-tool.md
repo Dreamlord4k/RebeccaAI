@@ -36,7 +36,15 @@ PASS, release package и isolated launch проверены.
 - `MathFixtureChecks` — auto-registration и изоляция группы `math` от file actions.
 - Проверка 2026-11-11: `PASS: 613 core checks` с реальным runtime.
 
-## Packaging check
+## Runtime gate и packaging check
+
+`sh scripts/check.sh` теперь требует проверенный `.build/math-runtime`:
+проверяет `import sympy, mpmath`, экспортирует `REBECCAI_REQUIRE_MATH_RUNTIME=1`
+и падает с инструкцией, если runtime отсутствует. `sh scripts/math-check.sh`
+сначала вызывает `fetch-math-runtime.sh` (первый запуск требует сеть), затем
+запускает полный check. `build-app.sh` в acceptance-режиме также не копирует
+отсутствующий/битый runtime в `.app`.
+
 
 2026-11-10 в отдельном worktree собран release `.app` (`scripts/build-app.sh`).
 `Contents/Resources/math-runtime/python/bin/python3 -I` импортирует SymPy 1.14.0
