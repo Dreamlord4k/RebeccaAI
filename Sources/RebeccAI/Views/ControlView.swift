@@ -20,7 +20,7 @@ struct ControlView: View {
             Rectangle().fill(theme.primary.opacity(0.18)).frame(height: 1)
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 5) {
-                    ForEach(ControlSection.allCases) { section in
+                    ForEach(ControlSection.allCases.filter { $0 != .chats || chat != nil }) { section in
                         navigationButton(section, theme: theme)
                     }
                     Spacer(minLength: 0)

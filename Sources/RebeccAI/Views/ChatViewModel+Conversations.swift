@@ -221,7 +221,10 @@ extension ChatViewModel {
             let covered = Set(summary.coveredTurnIDs)
             let coveredCount = complete.prefix { covered.contains($0.id) }.count
             let newCount = min(plan.summarizedTurnCount, coveredCount)
-            guard newCount > already else { return false }
+            guard newCount > already else {
+                message = contextNotice ?? ""
+                return false
+            }
             let notice = "Контекст сокращён: часть старой истории передана кратким содержанием."
             let saved = try await store.updateSummary(
                 sessionID: generation, summary: summary, summarizedTurnCount: newCount,
