@@ -1148,7 +1148,11 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   parser, отдельные регрессии соседних формулировок. **Готово:** целевые тесты и
   production Runner PASS; A/B 40×3, live 37 и вторичные модели повторены; docs
   обновлены; R1.07/R1.10 переоткрыты до фактического результата.
-  **Итог:** в работе.
+  **Итог:** daily fast-path удалён; добавлен единый classifier исходов; partial/error
+  передают `ToolTaskState` с app-owned `TaskOperation`; ChatViewModel продолжает
+  «Продолжай» только по этому состоянию. Core 655, R1Policy, UI и deterministic 37/37
+  PASS. Итоговый A/B: A 81/120, B 106/120 (88.3%), p50 B 3.663 с, p95 18.267 с;
+  гейт 95% не выполнен, приёмка R1.07/R1.10 не закрыта. Остатки: R1-10/13/17/35/39. Live 35/37 (case 22/23 known); вторичные qwen3.5/qwen3 — 32/40 каждая. `sh scripts/check.sh` — PASS (655 core, deterministic 37/37, release/UI).
 
 ## V1 — итоговая приёмка приложения
 

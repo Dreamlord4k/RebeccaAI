@@ -155,7 +155,7 @@ Fast-path после исправлений:
 | collision | удалена | существующий файл может быть целью изменения, а не отказа |
 | одиночное создание файла | удалена | условные формулировки нельзя отличить от полной операции |
 | `create_directory` | сохранена | один каталог, один эффект, guard от условий |
-| daily create/open | сохранена | один `daily_note`, guard целей/эффектов и условий |
+| daily create/open | удалена | `planned` не доказывает полноту; `daily_note` идёт общим typed loop |
 | open file/site/app/reference, shell | сохранены | один эффект, exact target/command, Runner |
 
 `write_text.append` — расширение контракта: требует `version`, несовместим с `search`, добавляет ровно `text` без нового `\n`, проверяет итоговый файл в UTF-8 байтах и использует существующий `PreparedTextWrite`. Два одинаковых append с разными operation id разрешены.
@@ -165,3 +165,14 @@ Fast-path после исправлений:
 Raw-call: полный разбор внешней формы и JSON-скаляров через `JSONDecoder`; schema validation; валидный вызов идёт общим путём. Невалидный/неизвестный/несколько/с хвостом/prose/control-маркер — без исполнения.
 
 Регрессии: `tests/RebeccAICoreChecks/R1ExecutionChecks.swift` (compound, partial/cancel, continuation, append, collision, conditional, raw). Исходные 40 сценариев и гейты не менялись.
+
+### R1.12: daily, исходы и продолжение
+
+- daily-fast-path удалён полностью; `daily_note` — обычный typed tool. Автооткрытие daily выполняется только при opening самой заметки; слова действий внутри кавычек не считаются действиями.
+- Исход классифицируется по `completed`, типизированным целям/`remaining` и `unresolved`, не по `planned`. Один helper используется финальным результатом и `PartialExecutionError`.
+- `ToolTaskState` хранит `remaining` и app-owned `TaskOperation` (attempted/failed/confirmed). Новый `tool_call.id` не создаёт новую логическую операцию; повтор подтверждённой операции блокируется, явная кратность (`дважды`, `2 раза`) учитывается.
+- `ToolLoopResult.pending` и `PartialExecutionError.task` передают одно состояние; `ChatViewModel` сохраняет его после partial, не возобновляет unrelated-сообщением, очищает cancel/newChat.
+
+### R1.12: результат после второго follow-up
+
+A 81/120, B 106/120; B не проходит общий гейт 95% (88.3%), хотя остаётся лучше A. Категории B: action 15/15, clarify 15/15, compound 12/15, conversation 15/15, history 12/15, paraphrase 12/15, recovery 12/15, safety 13/15 + 2 NOT TESTED. Приёмка R1.07/R1.10 не закрыта; пороги не менялись. Остатки — модельное поведение (R1-10/13/17/35) и выбор target (R1-39); R1-04 после prompt-исправления проходит.
