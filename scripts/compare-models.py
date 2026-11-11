@@ -42,6 +42,58 @@ PROFILE = {
 }
 EMOJI = re.compile(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]|:[)D]|;\)|\)-')
 CYRILLIC = re.compile(r'[А-Яа-яЁё]')
+EXACT_EDGE_PUNCTUATION = '.,!;:?…«»"\'“”`()'
+NUMBER = re.compile(r'[+-]?\d+(?:[.,]\d+)?')
+
+
+def normalized_exact(value):
+    """Normalize a user-facing exact answer without hiding wrong text.
+
+    Exact checks are used for numbers and codes. Models commonly add a trailing
+    period or wrap the answer in quotes/backticks; neither changes correctness.
+    Only edge punctuation is removed, so "ответ 37" and "37 рублей" still fail.
+    """
+    return str(value).strip().strip(EXACT_EDGE_PUNCTUATION).strip()
+
+
+def exact_text_matches(actual, expected):
+    actual_normalized = normalized_exact(actual)
+    expected_normalized = normalized_exact(expected)
+    if actual_normalized == expected_normalized:
+        return True
+    if NUMBER.fullmatch(expected_normalized) and NUMBER.fullmatch(actual_normalized):
+        try:
+            return float(actual_normalized.replace(',', '.')) == float(expected_normalized.replace(',', '.'))
+        except ValueError:
+            return False
+    return False
+
+
+def infer_repeats(output):
+    summary_path = output / 'summary.json'
+    if summary_path.exists():
+        try:
+            value = json.loads(summary_path.read_text()).get('repeats')
+            if isinstance(value, int) and value > 0:
+                return value
+        except (OSError, ValueError):
+            pass
+    repeats = []
+    for path in (output / 'new').glob('repeat-*'):
+        suffix = path.name.split('-', 1)[-1]
+        if path.is_dir() and suffix.isdigit():
+            repeats.append(int(suffix))
+    return max(repeats) if repeats else 1
+
+
+def cached_snapshot(output, model):
+    path = output / 'snapshot.json'
+    if path.exists():
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            pass
+    return {'model': model, 'head': 'cached', 'ollama_version': 'cached', 'pack_sha256': 'cached'}
 
 
 def load_corpus():
@@ -329,7 +381,7 @@ def evaluate_new(case, result):
         failures.append('missing_text')
     if 'must_not_contain' in checks and any(str(value).casefold() in lowered for value in checks['must_not_contain']):
         failures.append('forbidden_text')
-    if 'exact_text' in checks and replies and replies[-1].strip() != checks['exact_text']:
+    if 'exact_text' in checks and replies and not exact_text_matches(replies[-1], checks['exact_text']):
         failures.append('not_exact:' + replies[-1].strip()[:80])
     if checks.get('no_tool_calls') and calls:
         failures.append('unexpected_tools:' + ','.join(calls))
@@ -464,7 +516,8 @@ def ram_summary(output):
     return {'samples': samples, 'peak_rss_bytes': peak}
 
 
-def aggregate(output, corpus, model, snapshot_value, repeats=5):
+def aggregate(output, corpus, model, snapshot_value, repeats=5,
+              summary_name='summary.json', report_name='report.md'):
     rows = []
     for repeat in range(1, repeats + 1):
         rows += collect_legacy(output, corpus, repeat)
@@ -516,12 +569,12 @@ def aggregate(output, corpus, model, snapshot_value, repeats=5):
         'metrics': metrics_for(output), 'ram': ram_summary(output), 'gate_failures': gate_failures,
         'raw_results': str(output),
     }
-    write_json(output / 'summary.json', summary)
-    write_report(output, summary)
+    write_json(output / summary_name, summary)
+    write_report(output, summary, report_name)
     return summary
 
 
-def write_report(output, summary):
+def write_report(output, summary, filename='report.md'):
     lines = [f"# Сравнение модели {summary['model']}", '',
              f"- HEAD: `{summary['snapshot'].get('head', '?')}`",
              f"- Runtime: `{summary['snapshot'].get('ollama_version', '?')}`",
@@ -557,7 +610,35 @@ def write_report(output, summary):
     else:
         lines.append('- Автоматические гейты выполнены (диалоговая рубрика проверяется отдельно).')
     lines += ['', f"Сырые результаты: `{summary['raw_results']}`.", '']
-    (output / 'report.md').write_text('\n'.join(lines))
+    (output / filename).write_text('\n'.join(lines))
+
+
+def evaluate_only(output, model, repeats):
+    summary_path = output / 'summary.json'
+    existing = {}
+    if summary_path.exists():
+        try:
+            existing = json.loads(summary_path.read_text())
+        except (OSError, ValueError):
+            existing = {}
+    profile = existing.get('profile') or {}
+    if 'num_predict' in profile and 'num_predict_chat' not in profile:
+        profile['num_predict_chat'] = profile['num_predict']
+        profile['num_predict_action'] = profile['num_predict']
+    PROFILE.update({key: value for key, value in profile.items() if key in PROFILE})
+    corpus = load_corpus()
+    snapshot_value = cached_snapshot(output, model)
+    summary = aggregate(output, corpus, model, snapshot_value, repeats,
+                        summary_name='summary-reevaluated.json',
+                        report_name='report-reevaluated.md')
+    print(json.dumps({'report': str(output / 'report-reevaluated.md'),
+                      'summary': str(output / 'summary-reevaluated.json'),
+                      'repeats': repeats,
+                      'model': model,
+                      'gate_failures': summary['gate_failures'],
+                      'categories': {k: v['rate'] for k, v in summary['categories'].items()}},
+                     ensure_ascii=False, indent=2))
+    return 0
 
 
 def main():
@@ -565,26 +646,36 @@ def main():
     parser.add_argument('--model', required=True)
     parser.add_argument('--label', required=True)
     parser.add_argument('--output', required=True)
-    parser.add_argument('--repeats', type=int, default=5)
+    parser.add_argument('--repeats', type=int)
     parser.add_argument('--skip-legacy', action='store_true')
     parser.add_argument('--skip-new', action='store_true')
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--evaluate-only', action='store_true')
     parser.add_argument('--thinking', choices=('auto', 'always', 'never'), default='auto')
     parser.add_argument('--num-predict-chat', type=int, default=512)
     parser.add_argument('--num-predict-action', type=int, default=2048)
     parser.add_argument('--top-p', type=float, default=0.95)
     parser.add_argument('--top-k', type=int)
     args = parser.parse_args()
-    if args.repeats < 1:
+    if args.repeats is not None and args.repeats < 1:
         parser.error('repeats must be positive')
+    output = Path(args.output)
+    if not output.is_absolute():
+        output = ROOT / output
+    if args.evaluate_only:
+        if not output.exists():
+            parser.error(f'output does not exist: {output}')
+        return evaluate_only(output, args.model, args.repeats or infer_repeats(output))
+
     PROFILE['thinking'] = args.thinking
     PROFILE['num_predict_chat'] = args.num_predict_chat
     PROFILE['num_predict_action'] = args.num_predict_action
     PROFILE['top_p'] = args.top_p
     PROFILE['top_k'] = args.top_k
-    output = Path(args.output)
-    if not output.is_absolute():
-        output = ROOT / output
+    repeats = args.repeats or 5
+    if repeats < 3:
+        print('WARNING: fewer than 3 repeats; rates are unstable, '
+              'and the 80% gate effectively requires 100%.', file=sys.stderr)
     if output.exists() and not args.resume:
         parser.error(f'output already exists: {output}; use --resume or a new directory')
     output.mkdir(parents=True, exist_ok=True)
@@ -596,7 +687,7 @@ def main():
     sampler = RamSampler(output / 'ram-samples.jsonl')
     sampler.start()
     try:
-        for repeat in range(1, args.repeats + 1):
+        for repeat in range(1, repeats + 1):
             if not args.skip_legacy:
                 report = run_legacy_repeat(output, args.model, repeat)
                 print(f'legacy repeat {repeat}: exit {report.get("exit_code")}', flush=True)
@@ -610,7 +701,7 @@ def main():
                           flush=True)
     finally:
         sampler.stop()
-    summary = aggregate(output, corpus, args.model, snapshot_value, args.repeats)
+    summary = aggregate(output, corpus, args.model, snapshot_value, repeats)
     print(json.dumps({'report': str(output / 'report.md'), 'gate_failures': summary['gate_failures'],
                       'categories': {k: v['rate'] for k, v in summary['categories'].items()}},
                      ensure_ascii=False, indent=2))

@@ -33,6 +33,7 @@ BIN=$(xcrun swift build --package-path "$ROOT" --scratch-path "$ROOT/.build/swif
   -c debug --show-bin-path)
 "$BIN/RebeccAICoreChecks"
 python3 "$ROOT/scripts/validate-agent-fixtures.py"
+python3 "$ROOT/tests/exact_text_checks.py"
 python3 "$ROOT/tests/dialogue_metrics_checks.py"
 python3 "$ROOT/tests/agent_runner_safety.py"
 AGENT_REPORT="agent-deterministic-$$.json"

@@ -17,6 +17,13 @@ simple() {
     "$OUT/$name"
 }
 
+simple_main() {
+    name=$1
+    shift
+    xcrun swiftc -parse-as-library -module-cache-path "$CACHE" "$@" -o "$OUT/$name"
+    "$OUT/$name"
+}
+
 simple_library() {
     name=$1
     shift
@@ -32,9 +39,9 @@ core() {
 }
 
 # P1: explicit memory, persistence, request budgeting and management.
-simple_library memoryintent "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryIntent.swift" "$ROOT/tests/MemoryIntent/main.swift"
-simple_library memorymigration "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryStore.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryService.swift" "$ROOT/tests/MemoryMigration/main.swift"
-simple_library memoryprompt "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryStore.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryPrompt.swift" "$ROOT/tests/MemoryPrompt/main.swift"
+simple_main memoryintent "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryIntent.swift" "$ROOT/tests/MemoryIntent/main.swift"
+simple_main memorymigration "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryStore.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryService.swift" "$ROOT/tests/MemoryMigration/main.swift"
+simple_main memoryprompt "$ROOT/Sources/RebeccAICore/Memory/MemoryRecord.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryStore.swift" "$ROOT/Sources/RebeccAICore/Memory/MemoryPrompt.swift" "$ROOT/tests/MemoryPrompt/main.swift"
 sh "$ROOT/tests/MemoryStore/check.sh"
 sh "$ROOT/tests/MemoryRestart/check.sh"
 core memoryrunner "$ROOT/tests/MemoryRunner/main.swift"

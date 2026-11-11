@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git diff *", "effect": "allow" },
+    { "action": "shell", "resource": "git log *", "effect": "allow" },
+    { "action": "shell", "resource": "git add *", "effect": "allow" },
+    { "action": "shell", "resource": "git commit *", "effect": "allow" },
+    { "action": "shell", "resource": "git push *", "effect": "allow" },
+    { "action": "shell", "resource": "sh scripts/check.sh *", "effect": "allow" },
+    { "action": "shell", "resource": "sh scripts/ship.sh *", "effect": "allow" }
+  ],
+  "commands": {
+    "ship": {
+      "description": "Проверить, закоммитить и запушить изменения фазы",
+      "template": "Сначала покажи `git status --short`. Затем запусти `sh scripts/ship.sh --message \"<type>(<scope>): <summary>\" -- <только файлы этой фазы>`. Не используй --all без явной необходимости. Если проверки или push не прошли — не форси и покажи ошибку."
+    }
+  }
+}
