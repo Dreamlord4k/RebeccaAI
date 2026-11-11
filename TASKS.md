@@ -1160,7 +1160,7 @@ conversationOnly: true)` выбрасывает весь ход с `tool`/`toolC
   очищать при New Chat; права на действие остаются из текущей реплики, append
   требует свежую версию. **Готово:** core/архив/UI/release-проверки, явный путь,
   постороннее чтение, неоднозначность, partial и restart покрыты.
-  **Итог:** 664 core, 37/37 deterministic, UI/release PASS; код `37f951a`.
+  **Итог:** 671 core, 37/37 deterministic, UI/release PASS. Межходовый сценарий create→unrelated read→append проверен через ChatViewModel; цель берётся из подтверждённого result path, daily также учитывается; код `37f951a` + follow-up `cc54f98`.
 - [x] **R1.13 — Регрессии завершения.** Кратность привязать к действию;
   некорректный raw-call после выполненного шага оставляет задачу незавершённой;
   сквозной partial через ChatViewModel/Runner без повтора эффекта.
