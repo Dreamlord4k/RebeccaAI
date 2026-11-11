@@ -131,6 +131,7 @@ extension ChatViewModel {
             conversationRevision = bundle.session.revision
             currentTurnID = nil
             currentSummary = bundle.session.summary?.contextSummary
+            targetLedger = bundle.session.targetLedger ?? ConversationTargetLedger()
             contextEstimate = nil
             contextNotice = bundle.session.contextNotice
 

@@ -62,6 +62,8 @@ actor AttachmentGate {
               onMemoryUnavailable: @escaping @Sendable (String) async -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
+              targetLedger: ConversationTargetLedger = .init(),
+              onTargetConfirmed: @escaping @Sendable (String, [String: ToolValue], ToolValue) async -> Void = { _, _, _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
               onContextPlan: @escaping @Sendable (ContextEstimate) async -> Void = { _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },

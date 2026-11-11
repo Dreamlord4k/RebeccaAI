@@ -9,6 +9,7 @@ enum ChatToolEvent: Sendable {
 struct ReportedToolRunner: ToolInvoking {
     let runner: ToolRunner
     let report: @Sendable (ChatToolEvent) async -> Void
+    var confirmed: @Sendable (String, [String: ToolValue], ToolValue) async -> Void = { _, _, _ in }
 
     func invoke(name: String, arguments: [String: ToolValue], source: ToolSource, context: ToolContext) async throws -> ToolValue {
         let id = UUID()
@@ -19,6 +20,7 @@ struct ReportedToolRunner: ToolInvoking {
             let text = data.map { String(decoding: $0, as: UTF8.self) } ?? "Результат недоступен"
             let display = String(text.prefix(1500)) + (text.count > 1500 ? "…" : "")
             await report(.finished(id, name, display))
+            await confirmed(name, arguments, result)
             return result
         } catch let choice as WebsiteChoiceRequired {
             await report(.finished(id, name, "Требуется выбор адреса."))

@@ -165,6 +165,8 @@ final class ToolServices: ObservableObject {
               onMemoryUnavailable: @escaping @Sendable (String) async -> Void = { _ in },
               onDelta: @escaping @Sendable (String) async -> Void = { _ in },
               onToolEvent: @escaping @Sendable (ChatToolEvent) async -> Void = { _ in },
+              targetLedger: ConversationTargetLedger = .init(),
+              onTargetConfirmed: @escaping @Sendable (String, [String: ToolValue], ToolValue) async -> Void = { _, _, _ in },
               onEstimate: @escaping @Sendable (Int, Int, String) async -> Void = { _, _, _ in },
               onContextPlan: @escaping @Sendable (ContextEstimate) async -> Void = { _ in },
               onTelemetry: @escaping @Sendable (OllamaTelemetry) async -> Void = { _ in },
@@ -188,7 +190,8 @@ final class ToolServices: ObservableObject {
             let memory = MemoryService(store: MemoryStore(file: AppStoragePaths.file("memory.json")))
             let memoryModel = MemoryAwareModel(underlying: model, memory: memory, currentText: text,
                                                onUnavailable: warningHandler)
-            let loop = ToolLoop(model: memoryModel, runner: ReportedToolRunner(runner: runner, report: onToolEvent))
+            let loop = ToolLoop(model: memoryModel, runner: ReportedToolRunner(runner: runner, report: onToolEvent,
+                                                                              confirmed: onTargetConfirmed))
             let style = speechStyle
             let guidance = conversationGuidance
             let examples = dialogueExamples
@@ -196,7 +199,9 @@ final class ToolServices: ObservableObject {
             let userName = try await memory.resolvedAddress(legacyNames: settings?.userNames ?? [],
                                                             onUnavailable: warningHandler)
             let result = try await coordinator.run(settings: options) {
-                try await loop.run(text: text, history: history, summary: summary, settings: options, context: context, speechStyle: style, identity: characterIdentity, userName: userName, intent: intent, task: task, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, thinkingOverride: thinkingOverride, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
+                try await loop.run(text: text, history: history, summary: summary, settings: options, context: context,
+                                   targetLedger: targetLedger, speechStyle: style, identity: characterIdentity, userName: userName,
+                                   intent: intent, task: task, conversationGuidance: guidance, dialogueExamples: examples, personaEnabled: personaEnabled, attachments: attachments, thinkingOverride: thinkingOverride, onThinking: onThinking, onDelta: onDelta, onEstimate: { estimate in
                     await onEstimate(estimate, options.contextTokens, options.name)
                 }, onContextPlan: onContextPlan, onTelemetry: onTelemetry, onProgress: onProgress, onChoice: onChoice)
             }

@@ -457,7 +457,8 @@ public struct ToolLoop: Sendable {
 
     public func run(text: String, history: ConversationHistory, summary: ContextSummary? = nil,
                     settings: ModelSettings,
-                    context: ToolContext, speechStyle: String? = nil, identity: String? = nil, userName: String? = nil,
+                    context: ToolContext, targetLedger: ConversationTargetLedger = .init(),
+                    speechStyle: String? = nil, identity: String? = nil, userName: String? = nil,
                     intent: RequestIntent? = nil, task: ToolTaskState? = nil, conversationGuidance: String? = nil,
                     dialogueExamples: [CharacterDialogueExample]? = nil, personaEnabled: Bool = true,
                     attachments: [ChatAttachment] = [],
@@ -529,6 +530,20 @@ public struct ToolLoop: Sendable {
                 requestContext = context.authorizingUserRequest(text, task: effectiveTask, reply: replyContext)
             }
         } else if selectedPath == nil {
+            switch targetLedger.resolve(text) {
+            case .path(let path):
+                requestContext = context.authorizingUserRequest(text, selection: intent, referencedFile: path)
+            case .ambiguous(let paths):
+                let answer = "Какой файл имеется в виду? Укажи полный путь: " + paths.joined(separator: "; ")
+                let authority = UserToolAuthority(text: text, selection: intent)
+                let pending = ToolTaskState(originalText: text, effects: authority.request.effects,
+                                            remaining: ["Уточнить файл"], pending: .path(.file))
+                return ToolLoopResult(reply: answer, turn: [userMessage, OllamaMessage(role: "assistant", content: answer)],
+                                      pending: pending, remaining: pending.remaining, status: .needsClarification)
+            case .none: break
+            }
+        }
+        if requestContext.userAuthority?.referencedFile == nil, selectedPath == nil, effectiveTask == nil {
             let lower = text.lowercased()
             let referenceToFile = ["её", "ее", "его", "это", "этот файл", "эту заметку"].contains { lower.contains($0) }
             if CommandVerb.containsOpening(text), referenceToFile,

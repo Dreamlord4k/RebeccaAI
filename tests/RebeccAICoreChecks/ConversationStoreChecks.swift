@@ -172,5 +172,24 @@ func conversationStoreChecks() async -> [(String, Bool)] {
         results.append(("conversation stale revision is a conflict", false))
     }
 
+    do {
+        let store = ConversationStore(root: root)
+        let session = try await store.create(title: "Цели")
+        let started = try await store.beginTurn(sessionID: session.id, userText: "Создай файл",
+                                                attachments: [], expectedRevision: 0)
+        let turnID = started.turns[0].id
+        _ = try await store.recordTarget(sessionID: session.id, turnID: turnID,
+                                         tool: "write_text", arguments: ["path": .string("/tmp/target.txt")],
+                                         result: .object(["path": .string("/tmp/target.txt")]))
+        let finished = try await store.finishTurn(sessionID: session.id, turnID: turnID,
+                                                  messages: [OllamaMessage(role: "assistant", content: "Готово")],
+                                                  expectedRevision: started.revision)
+        let restored = try await ConversationStore(root: root).load(session.id)
+        results.append(("confirmed target survives turn finish and restart",
+                        finished.targetLedger?.resolve("Допиши в тот файл") == .path("/tmp/target.txt")
+                        && restored.targetLedger == finished.targetLedger))
+    } catch {
+        results.append(("confirmed target survives turn finish and restart", false))
+    }
     return results
 }

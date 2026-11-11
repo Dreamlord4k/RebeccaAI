@@ -78,6 +78,19 @@ public actor ConversationStore {
         return ConversationBundle(session: session, attachments: loaded, attachmentWarnings: warnings)
     }
 
+    /// Persist a confirmed target before the next model step. Keep the turn
+    /// revision unchanged so its in-flight finishTurn remains valid.
+    public func recordTarget(sessionID: UUID, turnID: UUID, tool: String,
+                             arguments: [String: ToolValue], result: ToolValue) throws -> ConversationTargetLedger {
+        var session = try readSession(sessionID)
+        guard session.turns.contains(where: { $0.id == turnID }) else { throw ConversationStoreError.notFound(turnID) }
+        var ledger = session.targetLedger ?? ConversationTargetLedger()
+        ledger.record(tool: tool, arguments: arguments, result: result, turnID: turnID)
+        session.targetLedger = ledger
+        try write(session)
+        return ledger
+    }
+
     @discardableResult
     public func beginTurn(sessionID: UUID, userText: String, attachments: [ChatAttachment],
                           expectedRevision: Int?, now: Date = Date()) throws -> ConversationSessionRecord {

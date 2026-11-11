@@ -159,6 +159,35 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
     defer { try? FileManager.default.removeItem(at: root) }
     let runner = ToolRunner(registry: .builtins, approver: R1Allow(), audit: R1Audit())
 
+    let targetFile = root.appendingPathComponent("target.txt")
+    let unrelatedFile = root.appendingPathComponent("unrelated.txt")
+    try? "base".write(to: targetFile, atomically: true, encoding: .utf8)
+    try? "other".write(to: unrelatedFile, atomically: true, encoding: .utf8)
+    var targetLedger = ConversationTargetLedger()
+    let targetTurn = UUID()
+    targetLedger.record(tool: "write_text", arguments: ["path": .string(targetFile.path), "text": .string("base")],
+                        result: .object(["path": .string(targetFile.path)]), turnID: targetTurn)
+    targetLedger.record(tool: "read_text", arguments: ["path": .string(unrelatedFile.path)],
+                        result: .object(["path": .string(unrelatedFile.path)]), turnID: UUID())
+    let targetResolutionOK = targetLedger.resolve("Допиши «X» в тот файл") == .path(targetFile.path)
+        && targetLedger.resolve("Допиши «X» в \(unrelatedFile.path)") == .none
+    var ambiguousLedger = targetLedger
+    ambiguousLedger.record(tool: "write_text", arguments: ["path": .string(unrelatedFile.path), "text": .string("other")],
+                           result: .object(["path": .string(unrelatedFile.path)]), turnID: UUID())
+    let ambiguityOK: Bool
+    if case .ambiguous = ambiguousLedger.resolve("Допиши в тот файл") { ambiguityOK = true }
+    else { ambiguityOK = false }
+    let targetModel = R1SequenceModel([
+        r1Call("write_text", ["path": .string(targetFile.path), "text": .string("X"),
+                              "version": .string(r1Hash(targetFile.path) ?? ""), "append": .boolean(true)]), nil,
+    ])
+    let targetResult = try? await ToolLoop(model: targetModel, runner: runner)
+        .run(text: "Допиши «X» в тот файл", history: ConversationHistory(), settings: ModelSettings(),
+             context: ToolContext(), targetLedger: targetLedger)
+    let targetAppendOK = targetResult?.status == .answered
+        && (try? String(contentsOf: targetFile, encoding: .utf8)) == "baseX"
+        && (try? String(contentsOf: unrelatedFile, encoding: .utf8)) == "other"
+
     // A file inside a requested but missing directory must not be written
     // before the directory exists. The guard reports the dependency; the model
     // then issues create_directory through the normal Runner path.
@@ -813,6 +842,9 @@ func r1ExecutionChecks() async -> [(String, Bool)] {
         ("r1 append is exact and adds no newline", appendOK),
         ("r1 identical append text and path are two operations", twiceOK),
         ("r1 one of two requested appends remains partial", oneOfTwoOK),
+        ("r1 target ledger keeps written file after unrelated read", targetResolutionOK),
+        ("r1 ambiguous file reference asks rather than guesses", ambiguityOK),
+        ("r1 referenced append uses the confirmed file", targetAppendOK),
         ("r1 read multiplier cannot authorize a second append", wrongMultiplierOK),
         ("r1 replayed append operation id is blocked", replayOK),
         ("r1 replay with a new model call id is still blocked", newIDReplayOK),
