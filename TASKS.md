@@ -1257,15 +1257,19 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 
 ## C2 — история и bounded summary
 
-- [ ] **C2.01 — Бюджет и хранение.** ConversationHistory/ChatViewModel и R1 state,
+- [x] **C2.01 — Бюджет и хранение.** ConversationHistory/ChatViewModel и R1 state,
   `docs/context-lifecycle.md`. Зафиксировать политику размеров по контракту, store schema,
   ownership attachments, роли summary/recent/exact grants. **Готово:** бюджет рассчитан
   для малого/обычного/большого context, определены concurrent request/revision и fallback;
   нет автоматического нового чата/очистки по времени.
-- [ ] **C2.02 — Архив диалогов.** ConversationStore и небольшой existing UI списка
+  **Итог:** `ContextBudget` + table для 2048/8192/32768, 622 core PASS; schema v1,
+  attachment ownership и exact-state разделение — `docs/context-lifecycle.md`.
+- [x] **C2.02 — Архив диалогов.** ConversationStore и небольшой existing UI списка
   чатов; текущая in-memory сессия сохраняется без потери доступных сообщений.
   **Готово:** restart, explicit new/open/delete chat, attachment lifetime, corrupt store,
   partial turn и oversized attachment; файл пользователя вне app storage не удаляется.
+  **Итог:** durable store + компактный раздел «Чаты» в центре; restart/new/open/delete,
+  blob lifetime, corrupt/partial/oversized и stale revision PASS (core + C2ChatViewModel).
 - [ ] **C2.03 — Единый ContextBuilder.** Budget system/tools/current/reply/summary/recent,
   estimator и telemetry. Убрать конкурирующую политику 12 turns/16000 для контекста.
   **Готово:** каждый payload в budget либо честный отказ; большой tool output bounded,
