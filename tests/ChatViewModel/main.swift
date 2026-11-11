@@ -9,6 +9,49 @@ enum ChatToolEvent: Sendable {
 
 enum ChoiceTestError: Error { case save }
 
+private struct LiveAllow: ToolApprover {
+    func approve(_ request: ApprovalRequest) async throws -> Bool { true }
+}
+private struct LiveAudit: ToolAudit {
+    func begin(id: UUID, name: String, source: ToolSource, arguments: [String: ToolValue]) async throws {}
+    func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
+}
+actor LivePartialRunner: ToolInvoking {
+    let real = ToolRunner(registry: .builtins, approver: LiveAllow(), audit: LiveAudit())
+    var names: [String] = []
+    private var failWrite = true
+    func invoke(name: String, arguments: [String: ToolValue], source: ToolSource,
+                context: ToolContext) async throws -> ToolValue {
+        names.append(name)
+        if name == "write_text" && failWrite {
+            failWrite = false
+            throw ChoiceTestError.save
+        }
+        return try await real.invoke(name: name, arguments: arguments, source: source, context: context)
+    }
+}
+private actor LivePartialModel: OllamaChatting {
+    let directory: String
+    let file: String
+    let continuation: Bool
+    private var step = 0
+    init(directory: String, file: String, continuation: Bool) {
+        self.directory = directory; self.file = file; self.continuation = continuation
+    }
+    func chat(messages: [OllamaMessage], tools: [ToolValue], settings: ModelSettings) async throws -> OllamaMessage {
+        step += 1
+        if !continuation && step == 1 {
+            return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                OllamaToolCall(function: .init(name: "create_directory", arguments: ["path": .string(directory)]))])
+        }
+        if step == (continuation ? 1 : 2) {
+            return OllamaMessage(role: "assistant", content: "", toolCalls: [
+                OllamaToolCall(function: .init(name: "write_text", arguments: ["path": .string(file), "text": .string("x")]))])
+        }
+        return OllamaMessage(role: "assistant", content: "Готово.")
+    }
+}
+
 actor AttachmentGate {
     private var started = false
     private var released = false
@@ -31,7 +74,7 @@ actor AttachmentGate {
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")
-    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success, pendingTask, partialTask }
+    enum Mode { case partialFailure, toolFailure, cancellable, cancelledPartial, choiceAfterRead, choiceAppAfterRead, interactiveChoice, waiting, lateCompletion, oversizedTurn, success, pendingTask, partialTask, realPartial }
     var mode = Mode.partialFailure
     var settings: Settings?
     var status = ""
@@ -45,6 +88,8 @@ actor AttachmentGate {
     var receivedAttachments: [ChatAttachment] = []
     var receivedThinkingOverrides: [ThinkingMode?] = []
     var receivedTask: ToolTaskState?
+    var liveRoot: URL?
+    var liveRunner: LivePartialRunner?
     var simulateMemory = false
     var memoryWarningToSend: String?
     func memoryChat(text: String, hasAttachments: Bool, task: ToolTaskState? = nil) async throws -> ToolLoopResult? {
@@ -73,6 +118,13 @@ actor AttachmentGate {
         receivedAttachments = attachments
         receivedThinkingOverrides.append(thinkingOverride)
         receivedTask = task
+        if mode == .realPartial, let root = liveRoot, let runner = liveRunner {
+            let directory = root.appendingPathComponent("folder").path
+            let file = URL(fileURLWithPath: directory).appendingPathComponent("note.txt").path
+            return try await ToolLoop(model: LivePartialModel(directory: directory, file: file,
+                                                              continuation: task != nil), runner: runner)
+                .run(text: text, history: history, settings: ModelSettings(), context: ToolContext(), task: task)
+        }
         await onEstimate(123, 2048, "test")
         if let warning = memoryWarningToSend {
             await onMemoryUnavailable(warning)
@@ -450,6 +502,27 @@ actor AttachmentGate {
         precondition(services.receivedTask?.remaining == ["write_text — /tmp/work/note.txt"],
                      "continuation did not receive the exact remaining work")
         precondition(chat.pendingTask == nil, "completed continuation kept pending state")
+        let liveRoot = FileManager.default.temporaryDirectory.appendingPathComponent("r1-ui-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: liveRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: liveRoot) }
+        services.liveRoot = liveRoot
+        services.liveRunner = LivePartialRunner()
+        services.mode = .realPartial
+        chat.newChat()
+        chat.input = "Создай папку \(liveRoot.path)/folder и файл \(liveRoot.path)/folder/note.txt с «x»"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        precondition(chat.pendingTask != nil && chat.pendingTask?.completed.count == 1,
+                     "real ToolLoop partial was not retained")
+        chat.input = "Продолжай"
+        chat.send()
+        try await waitUntil { !chat.busy }
+        let liveCalls = await services.liveRunner!.names
+        precondition(liveCalls == ["create_directory", "write_text", "write_text"]
+                     && (try? String(contentsOfFile: liveRoot.appendingPathComponent("folder/note.txt").path,
+                                     encoding: .utf8)) == "x" && chat.pendingTask == nil,
+                     "continuation repeated a confirmed effect or lost the remaining write")
+        print("PASS: real ToolLoop partial continues through ChatViewModel without replay")
         services.mode = .partialTask
         chat.newChat()
         chat.input = "Создай папку /tmp/work и файл /tmp/work/note.txt"
