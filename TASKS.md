@@ -1232,10 +1232,13 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   описаны; строгие границы UI/Core и права мутаций определены до кода.
   **Итог:** `docs/reminders.md` + `docs/d1-acceptance.md` (20 live-сценариев, матрица
   criterion→test→source→status); код ещё не менялся.
-- [ ] **D1.02 — Durable store.** Локальные records/revisions/occurrences/idempotency,
+- [x] **D1.02 — Durable store.** Локальные records/revisions/occurrences/idempotency,
   atomic save и миграция. **Готово:** restart, corrupt/read-only store, дубль вызова,
   concurrent revision, archive и явное удаление проверены временными файлами;
   «Новый чат» и очистка P1 не затрагивают дедлайны.
+  **Итог:** `ReminderStore` + модели; 18 store-проверок (restart, corrupt/oversized,
+  read-only, revision conflict, operation idempotency, archive/delete, limits, new chat/P1);
+  core checks 714 PASS.
 - [ ] **D1.03 — Tools и календарная семантика.** Create/list/update/complete/cancel/
   snooze через registry/Runner/R1. **Готово:** абсолютные даты в ответе, DST/границы
   месяца/«к 9 числу» уточняются; список исключает выполненное/просроченное, архив

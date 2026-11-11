@@ -25,14 +25,14 @@ a substitute for behavior).
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| D1.02-S01 | Create/update/complete/cancel/snooze survive process restart exactly. | Temp store, new store instance, compare snapshot. | store | NOT TESTED |
-| D1.02-S02 | Corrupt/unsupported/oversized file is reported and preserved byte-for-byte. | Write corrupt fixture, call load/save, compare bytes. | store | NOT TESTED |
-| D1.02-S03 | Read-only/unwritable location fails without changing existing file. | Temp path with read-only parent, compare bytes. | store | NOT TESTED |
-| D1.02-S04 | Two mutations with the same expected revision: one wins, one `conflict`, no lost write. | Concurrent tasks; final revision increments once. | store | NOT TESTED |
-| D1.02-S05 | Duplicate `operationID` with same fingerprint returns the same item; different fingerprint conflicts. | Two `create` calls with same/different payload. | store | NOT TESTED |
-| D1.02-S06 | Archive is retained; explicit delete is the only removal; no age cleanup exists. | Advance fake clock by years, list archive, delete explicitly. | store | NOT TESTED |
-| D1.02-S07 | New chat and P1 memory clear do not touch `reminders.json`. | Temp reminder + temp conversation/memory stores; compare bytes. | store | NOT TESTED |
-| D1.02-S08 | Item/occurrence/operation/file limits fail honestly and do not drop existing data. | Fill to limit, attempt one more, reload. | store | NOT TESTED |
+| D1.02-S01 | Create/update/complete/cancel/snooze survive process restart exactly. | Temp store, new store instance, compare snapshot. | store | PASS 2026-11-12 — `reminder store create survives reload` |
+| D1.02-S02 | Corrupt/unsupported/oversized file is reported and preserved byte-for-byte. | Write corrupt fixture, call load/save, compare bytes. | store | PASS 2026-11-12 — corrupt + unsupported version preserved |
+| D1.02-S03 | Read-only/unwritable location fails without changing existing file. | Temp path with read-only parent, compare bytes. | store | PASS 2026-11-12 — unwritable location leaves bytes unchanged |
+| D1.02-S04 | Two mutations with the same expected revision: one wins, one `conflict`, no lost write. | Concurrent tasks; final revision increments once. | store | PASS 2026-11-12 — one success, one conflict, item revision 2 |
+| D1.02-S05 | Duplicate `operationID` with same fingerprint returns the same item; different fingerprint conflicts. | Two `create` calls with same/different payload. | store | PASS 2026-11-12 — same op returns same id; different fingerprint conflicts |
+| D1.02-S06 | Archive is retained; explicit delete is the only removal; no age cleanup exists. | Advance fake clock by years, list archive, delete explicitly. | store | PASS 2026-11-12 — archive survives 10-year clock jump; explicit delete only |
+| D1.02-S07 | New chat and P1 memory clear do not touch `reminders.json`. | Temp reminder + temp conversation/memory stores; compare bytes. | store | PASS 2026-11-12 — conversation create + P1 clear leave reminder bytes intact |
+| D1.02-S08 | Item/occurrence/operation/file limits fail honestly and do not drop existing data. | Fill to limit, attempt one more, reload. | store | PASS 2026-11-12 — title/item/occurrence/operation limits; no data dropped |
 
 ## 3. D1.03 — tools and calendar semantics
 
