@@ -14,14 +14,20 @@ struct MathGalleryView: View {
             ChatMessageView(
                 source: """
                 Предел:
-                $$\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$$
+                $$
+                \\lim_{x \\to 0} \\frac{\\sin x}{x} = 1
+                $$
 
                 Матрица:
-                $$\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}^{-1}
-                = \\begin{bmatrix} -2 & 1 \\\\ \\frac{3}{2} & -\\frac{1}{2} \\end{bmatrix}$$
+                $$
+                \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}^{-1}
+                = \\begin{bmatrix} -2 & 1 \\\\ \\frac{3}{2} & -\\frac{1}{2} \\end{bmatrix}
+                $$
 
                 Интеграл:
-                $$\\int_0^3 x^2\\,dx = 9$$
+                $$
+                \\int_0^3 x^2\\,dx = 9
+                $$
 
                 Приближённо: $\\sqrt{2} \\approx 1.4142135623$.
                 """,

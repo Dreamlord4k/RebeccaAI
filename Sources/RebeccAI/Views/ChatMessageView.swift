@@ -152,6 +152,7 @@ struct ChatMessageView: View {
                         Button("Копировать формулу") { copy(ChatCopy.formula(latex)) }
                     }
             }
+            .frame(height: min(max(image.size.height, 32), 240))
         } else {
             Text(raw).font(.system(size: 14, design: .monospaced)).textSelection(.enabled)
         }
