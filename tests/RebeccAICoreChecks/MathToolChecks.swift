@@ -1,5 +1,5 @@
 import Foundation
-import RebeccAICore
+@testable import RebeccAICore
 
 private actor MathApprovalCounter {
     private var value = 0
@@ -252,6 +252,39 @@ func mathToolChecks() async -> [(String, Bool)] {
                         statuses.count == 2 && statuses.allSatisfy { $0 == "exact" }))
     } catch {
         results.append(("math tool queues concurrent requests", false))
+    }
+    do {
+        let real = MathRuntime.discover()!
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rebeccai-math-queue-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let worker = directory.appendingPathComponent("worker.py")
+        try """
+        import json, sys, time
+        request = json.load(sys.stdin)
+        time.sleep(0.45)
+        print(json.dumps({"requestID": request["requestID"], "status": "exact", "operation": request.get("operation"), "exact": "2"}))
+        """.write(to: worker, atomically: true, encoding: .utf8)
+        let fake = MathRuntime(python: real.python, worker: worker)
+        let engine = MathToolEngine(runtime: fake)
+        let parsed = try MathRequestParser.parse(MathRequest(operation: .evaluate, expression: "1 + 1"))
+        let first = Task { try await engine.compute(parsed) }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let second = Task { try await engine.compute(parsed) }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        second.cancel()
+        let third = Task { try await engine.compute(parsed) }
+        let firstResult = try await first.value
+        let secondCancelled: Bool
+        do { _ = try await second.value; secondCancelled = false }
+        catch is CancellationError { secondCancelled = true }
+        catch { secondCancelled = false }
+        let thirdResult = try await third.value
+        results.append(("math engine cancellation releases the queue",
+                        firstResult.exact == "2" && secondCancelled && thirdResult.exact == "2"))
+    } catch {
+        results.append(("math engine cancellation releases the queue", false))
     }
     results.append(("math routing metadata selects the tool",
                     ToolPlan.names(for: "посчитай интеграл x^2", registry: registry) == ["math"]))

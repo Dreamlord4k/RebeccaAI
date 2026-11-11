@@ -315,24 +315,32 @@ public enum MathTool: Tool {
     }
 }
 
-private actor MathToolEngine {
+actor MathToolEngine {
     private struct Waiter {
         let id: UUID
-        let continuation: CheckedContinuation<Void, any Error>
+        let continuation: CheckedContinuation<Bool, Never>
     }
 
     static let shared = MathToolEngine()
+    private let runtimeOverride: MathRuntime?
     private var worker: MathWorker?
     private var busy = false
     private var waiters: [Waiter] = []
 
+    init(runtime: MathRuntime? = nil) {
+        runtimeOverride = runtime
+    }
+
     func compute(_ parsed: MathParsedRequest) async throws -> MathWorkerResult {
-        do { try await acquire() }
-        catch { release(); throw error }
+        // acquire returns false only when the waiter was cancelled without
+        // taking the lock. In that case compute must not call release().
+        guard await acquire() else { throw CancellationError() }
         defer { release() }
         try Task.checkCancellation()
         if worker == nil {
-            guard let runtime = MathRuntime.discover() else { throw MathError.unavailable }
+            guard let runtime = runtimeOverride ?? MathRuntime.discover() else {
+                throw MathError.unavailable
+            }
             worker = MathWorker(runtime: runtime)
         }
         guard let worker else { throw MathError.unavailable }
@@ -341,14 +349,17 @@ private actor MathToolEngine {
         return try await worker.compute(parsed)
     }
 
-    private func acquire() async throws {
-        if !busy { busy = true; return }
+    private func acquire() async -> Bool {
+        if !busy { busy = true; return true }
         let id = UUID()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                waiters.append(Waiter(id: id, continuation: continuation))
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                if Task.isCancelled {
+                    continuation.resume(returning: false)
+                } else {
+                    waiters.append(Waiter(id: id, continuation: continuation))
+                }
             }
-            try Task.checkCancellation()
         } onCancel: {
             Task { await self.cancel(id) }
         }
@@ -357,14 +368,14 @@ private actor MathToolEngine {
     private func cancel(_ id: UUID) {
         guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
         let waiter = waiters.remove(at: index)
-        waiter.continuation.resume(throwing: CancellationError())
+        waiter.continuation.resume(returning: false)
     }
 
     private func release() {
         if waiters.isEmpty {
             busy = false
         } else {
-            waiters.removeFirst().continuation.resume(returning: ())
+            waiters.removeFirst().continuation.resume(returning: true)
         }
     }
 }

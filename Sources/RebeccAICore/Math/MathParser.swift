@@ -109,7 +109,7 @@ public enum MathParser {
         default: deferredSizeCheck = false
         }
         if !deferredSizeCheck, let log = ast.constantLog10,
-           log == .infinity || log > limits.maxResultLog10 {
+           log == .infinity || abs(log) > limits.maxResultLog10 {
             throw MathError.numberTooLarge
         }
         switch ast {
@@ -127,10 +127,10 @@ public enum MathParser {
                 guard value.isFinite, abs(value) <= Double(limits.maxExponent) else { throw MathError.exponentLimit }
             }
             if let baseLog = base.constantLog10, let exponentValue = exponent.constantDouble,
-               exponentValue.isFinite, baseLog * exponentValue > limits.maxResultLog10 {
+               exponentValue.isFinite, abs(baseLog * exponentValue) > limits.maxResultLog10 {
                 throw MathError.numberTooLarge
             }
-            if let log = ast.constantLog10, log == .infinity || log > limits.maxResultLog10 {
+            if let log = ast.constantLog10, log == .infinity || abs(log) > limits.maxResultLog10 {
                 throw MathError.numberTooLarge
             }
             try validateConstants(base, limits: limits)
@@ -140,7 +140,7 @@ public enum MathParser {
                 guard args.count == 1, let value = args[0].constantDouble,
                       value.isFinite, value >= 0, value.rounded() == value,
                       value <= Double(limits.maxFactorial) else { throw MathError.factorialLimit }
-                if let log = ast.constantLog10, log == .infinity || log > limits.maxResultLog10 {
+                if let log = ast.constantLog10, log == .infinity || abs(log) > limits.maxResultLog10 {
                     throw MathError.numberTooLarge
                 }
             }
