@@ -153,7 +153,7 @@ stderr ограничен 4 KiB и не попадает в пользовате
   деление на ноль, вложенная степень.
 
 Пороговые значения и expected зафиксированы до ответов модели; после FAIL они не
-меняются. Live-routing 30 задач выполняется только на MATH1.05 после R1.
+меняются. Live-routing 30 задач выполнен на MATH1.05; результат 30/30, FAIL IDs нет.
 
 ## Spike ограничений worker
 
@@ -233,8 +233,9 @@ engine-прогон помечен отдельно; без runtime тест п�
 | Memory cap | spike: rlimit/ulimit | этот документ | real | NOT TESTED / недоступно; limitation |
 | MATH1.02 parser | `MathParserChecks` + 30/15 corpus | `Sources/RebeccAICore/Math/`, `tests/RebeccAICoreChecks/MathParserChecks.swift` | real | PASS |
 | MATH1.03 worker | `mathWorkerChecks` (real + fake) | `Sources/RebeccAICore/Math/MathWorker*.swift`, `resources/math/math_worker.py` | real + simulated | PASS |
-| MATH1.04 tool/Runner | зависит от R1 | — | — | BLOCKED |
-| MATH1.05 live 30/Gallery | зависит от R1/U9 | — | — | BLOCKED |
+| MATH1.04 tool/Runner | `MathToolChecks`, builtin registry, U9 copy | `Tools/math/math.swift` | real | PASS |
+| MATH1.05 live 30 | live `gemma4:e4b` 30/30 + full check | `.build/math-live-30/report.json` | real | PASS |
+| Gallery/package | Gallery window, SwiftMath render, release `.app` | `docs/math-tool.md` | real + manual limitation | PASS с manual NOT TESTED для screenshot |
 
 MATH1.01 не означает приёмку вычислений, parser или tool. Соседние фазы не
 закрываются этим документом.
