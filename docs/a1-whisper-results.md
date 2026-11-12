@@ -134,5 +134,6 @@ With the energy gate, both silence clips are skipped entirely and produce 0 inse
 - Phrase-level A1.01 latency and real growing-stream A1.03 latency are both reported; the real stream measured first partial 1.96–2.42 s from start and p95 1.419 s after phrase end. A 5-minute real session remains NOT TESTED.
 - Raw silence hallucinations mean ASR must never be fed silence; the energy gate is a capture requirement to implement and test with real noise in A1.03/A1.05.
 - One WER pass per model; no repeat/variance estimate. The corpus and v3 metric were locked before this comparison.
+- a1-04 remains weak: bond005 returned `Эндпоинт-эпи вернул JSON с полем юзерайд и кодом ошибки 429` (3/12 errors); `API`/`user_id` are not preserved. The draft is editable and no auto-send occurs; term post-processing is future work, not an A1 promise.
 - Server RSS is process RSS, not GPU wired memory; CLI child RSS is reported separately.
 - Model packaging/app-size decision is not made; 874 MB per model, only the winner should be bundled after approval.

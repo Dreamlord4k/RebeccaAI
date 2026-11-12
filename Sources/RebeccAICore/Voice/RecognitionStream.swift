@@ -204,6 +204,10 @@ public actor RecognitionStream: AudioRecognitionSink {
         finalizingSegment = false
         if !finishing {
             mergeDeferredIfSpeech()
+            if buffer.isEmpty {
+                speaking = false
+                segmentID = nil
+            }
         }
     }
 
