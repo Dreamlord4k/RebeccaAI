@@ -30,6 +30,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var lastPosition: MascotPosition?
     private var reminderRuntime: ReminderRuntime?
     private var taskRuntime: TaskRuntime?
+    private var factRuntime: FactRuntime?
+    private var factCatalogID: String?
+    private var factCatalogCount = 0
+    private var factAddress: String?
     private let obsidianSettings = ObsidianSettingsBox()
     private let planningHours = PlanningHoursBox()
     private var reminderGroupOccurrences: [String: [UUID]] = [:]
@@ -124,6 +128,17 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             self?.chat.announcement = phrase
             self?.mascotMenu?.show()
         }
+        bubbles.onOpenFact = { [weak self] event in
+            guard let self else { return }
+            if let id = event.contextID, let fact = self.factRuntime?.fact(id: id) {
+                self.chat.showAmbientFact(fact)
+            }
+            self.mascotMenu?.show()
+        }
+        bubbles.onFactPresented = { [weak self] event in
+            guard let id = event.contextID else { return }
+            self?.factRuntime?.recordPresented(id)
+        }
         bubbles.onOpenTranslation = { [weak self] in
             self?.mascotMenu?.show()
         }
@@ -174,6 +189,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         bubbles.bind(mascot: mascot, palette: characterPack?.manifest.palette)
         reminderRuntime.start()
         taskRuntime.start()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(systemDidWake),
+            name: NSWorkspace.didWakeNotification, object: nil
+        )
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
@@ -262,6 +281,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         saveMascotPosition()
     }
 
+    @objc private func systemDidWake() {
+        factRuntime?.didWake()
+    }
+
     @objc private func quit() {
         NSApp.terminate(nil)
     }
@@ -283,6 +306,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         resources?.stop()
         reminderRuntime?.stop()
         taskRuntime?.stop()
+        factRuntime?.stop()
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         bubbles.dismissAll()
         poseReset?.cancel()
     }
@@ -367,6 +392,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 view.setPack(nil)
             }
         }
+        configureFactRuntime(pack: characterPack, settings: settings)
         obsidianSettings.value = settings.obsidian
         planningHours.morning = settings.planning.morningHour
         planningHours.review = settings.planning.reviewHour
@@ -377,6 +403,53 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascot.collectionBehavior = settings.showOverFullscreen
             ? [.canJoinAllSpaces, .fullScreenAuxiliary]
             : [.canJoinAllSpaces, .fullScreenNone]
+    }
+
+    private func configureFactRuntime(pack: CharacterPack?, settings: Settings) {
+        guard let pack, !pack.facts.isEmpty, let catalog = try? AmbientFactCatalog(facts: pack.facts) else {
+            factRuntime?.stop()
+            factRuntime = nil
+            factCatalogID = nil
+            factCatalogCount = 0
+            return
+        }
+        if factRuntime != nil, factCatalogID == pack.manifest.id, factCatalogCount == pack.facts.count {
+            return
+        }
+        factRuntime?.stop()
+        let runtime = FactRuntime(
+            catalog: catalog,
+            historyFile: AppStoragePaths.file("ambient-facts.json"),
+            context: { [weak self] in
+                guard let self else { return AmbientFactContext(enabled: false) }
+                let current = self.tools.settings ?? settings
+                return AmbientFactContext(
+                    enabled: current.ambientFacts,
+                    liveliness: current.liveliness,
+                    quiet: self.mascotMotion?.quiet ?? true,
+                    busy: self.chat.busy || self.chat.activity != .idle || self.bubbles.isShowingTranslation,
+                    inputActive: !self.chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    recording: self.mascotMenu?.isVoiceActive ?? false,
+                    reminderPending: self.bubbles.hasReminderActivity
+                )
+            },
+            present: { [weak self] fact in self?.presentAmbientFact(fact) ?? false }
+        )
+        factRuntime = runtime
+        factCatalogID = pack.manifest.id
+        factCatalogCount = pack.facts.count
+        runtime.start()
+        Task { [weak self] in
+            guard let self else { return }
+            let name = await self.tools.resolvedAddress()
+            self.factAddress = name
+        }
+    }
+
+    private func presentAmbientFact(_ fact: AmbientFact) -> Bool {
+        guard let pack = characterPack, tools.settings?.ambientFacts == true else { return false }
+        let text = PhraseSelector.chooseFact(book: pack.phrases, fact: fact, userName: factAddress)
+        return bubbles.showFact(fact, text: text)
     }
 
     private func previewPhrase() {

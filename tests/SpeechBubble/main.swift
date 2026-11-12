@@ -60,4 +60,19 @@ for x in [wide.minX, wide.maxX - 160] {
         precondition(bubble.width <= translationSize.width && bubble.height <= translationSize.height)
     }
 }
-print("PASS: timer, hover, reset and five bubble placements")
+var factTimer = SpeechBubbleTimer(seconds: 15)
+for _ in 0..<150 { precondition(!factTimer.advance(seconds: 0.1, hovered: false)) }
+precondition(factTimer.advance(seconds: 0.1, hovered: false), "fact bubble dismisses after fifteen seconds")
+let factSize = CGSize(width: 300, height: 92)
+for x in [wide.minX, wide.maxX - 160] {
+    for y in [wide.minY, wide.maxY - 200] {
+        let mascot = CGRect(x: x, y: y, width: 160, height: 200)
+        let panels = PanelPlacement.frames(mascot: mascot, area: wide)
+        let bubble = SpeechBubblePlacement.frame(mascot: mascot, area: wide,
+                                                 avoiding: [panels.chat, panels.hud], size: factSize)
+        precondition(wide.contains(bubble) && !bubble.intersects(mascot))
+        precondition(!bubble.intersects(panels.chat) && !bubble.intersects(panels.hud))
+        precondition(bubble.width <= factSize.width && bubble.height <= factSize.height)
+    }
+}
+print("PASS: timer, hover, reset and six bubble placements")

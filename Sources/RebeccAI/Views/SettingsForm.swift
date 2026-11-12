@@ -21,6 +21,9 @@ struct SettingsForm: View {
                     ), in: 0...4, step: 1)
                     Text("\(model.draft.liveliness)").monospacedDigit()
                 }
+                Toggle("Интересные факты", isOn: $model.draft.ambientFacts)
+                Text("Редкие проверенные факты в облачке. При живости 0 и в тихом режиме не показываются.")
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 Toggle("Показывать поверх полноэкранных приложений", isOn: $model.draft.showOverFullscreen)
                 HStack {
                     Button("Показать пример облачка") { tools.previewPhrase?() }

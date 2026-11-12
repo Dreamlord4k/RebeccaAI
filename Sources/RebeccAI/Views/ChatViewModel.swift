@@ -104,6 +104,7 @@ final class ChatViewModel: ObservableObject {
     private var requestHasTools = false
     private var telemetryModelName: String?
     private var memoryWarning: String?
+    private var factLog = AmbientFactChatLog()
     let services: ToolServices
     var history = ConversationHistory()
     private var task: Task<Void, Never>?
@@ -487,6 +488,14 @@ final class ChatViewModel: ObservableObject {
         }
     }
 
+    /// Display-only fact line. It is not added to history or the archive and
+    /// never triggers a model request; repeated clicks are ignored.
+    func showAmbientFact(_ fact: AmbientFact) {
+        guard let text = factLog.consume(fact) else { return }
+        announcement = nil
+        lines.append(ChatLine(role: "Факт", text: text))
+    }
+
     func appendSelectionTranslation(_ result: SelectionTranslation) {
         announcement = nil
         lines.append(ChatLine(role: "Вы", text: result.source))
@@ -565,6 +574,7 @@ final class ChatViewModel: ObservableObject {
         pendingChoiceCompleted = []
         websiteAddress = ""
         rememberWebsite = false
+        factLog = AmbientFactChatLog()
         services.status = ""
         onNewChat?()
         services.onPoseChange?(.idle)

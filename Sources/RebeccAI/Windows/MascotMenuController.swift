@@ -25,6 +25,7 @@ final class MascotMenuController: NSObject {
     var onPanelsChanged: (() -> Void)?
     var onChatOpened: (() -> Void)?
     var isVisible: Bool { panel?.isVisible == true || hud?.isVisible == true }
+    var isVoiceActive: Bool { voice.isActive }
     var visibleFrames: [CGRect] { [panel, hud].compactMap { $0?.isVisible == true ? $0?.frame : nil } }
 
     init(mascot: NSPanel, services: ToolServices, chat: ChatViewModel,

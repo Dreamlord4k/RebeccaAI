@@ -7,12 +7,14 @@ import SwiftUI
 @MainActor
 final class BubblePresenter {
     var onOpenPhrase: ((String) -> Void)?
+    var onOpenFact: ((BubbleEvent) -> Void)?
     var onOpenTranslation: (() -> Void)?
     var onOpenChat: (() -> Void)?
     var onOpenTask: ((String) -> Void)?
     var onReminderAction: (@MainActor (BubbleEvent, BubbleAction) async throws -> Void)?
     var onReminderAcknowledge: (@MainActor (BubbleEvent) async -> Void)?
     var onReminderPresented: (@MainActor (BubbleEvent) async -> Void)?
+    var onFactPresented: (@MainActor (BubbleEvent) -> Void)?
     var obstacles: (() -> [CGRect])? {
         didSet { panel.obstacles = obstacles }
     }
@@ -32,6 +34,7 @@ final class BubblePresenter {
     }
 
     var pendingReminderCount: Int { queue.reminderCount }
+    var hasReminderActivity: Bool { queue.reminderCount > 0 || current?.kind == .reminder }
     var currentEventID: String? { current?.id }
 
     init() {
@@ -59,6 +62,13 @@ final class BubblePresenter {
         guard !quiet else { return }
         enqueue(BubbleEvent(id: "idle:\(UUID().uuidString)", kind: .idle, text: text,
                             autoDismissSeconds: 7))
+    }
+
+    @discardableResult
+    func showFact(_ fact: AmbientFact, text: String) -> Bool {
+        enqueue(BubbleEvent(id: "fact:\(fact.id)", kind: .fact, title: "Факт",
+                            text: text, detail: AmbientFactPresentation.bubbleDetail(fact),
+                            contextID: fact.id, autoDismissSeconds: 15))
     }
 
     func showTranslationWaiting() {
@@ -176,6 +186,8 @@ final class BubblePresenter {
         }
         if event.kind == .reminder {
             Task { [weak self] in await self?.onReminderPresented?(event) }
+        } else if event.kind == .fact {
+            onFactPresented?(event)
         }
     }
 
@@ -184,7 +196,8 @@ final class BubblePresenter {
         case .translation, .error: NSSize(width: 360, height: 132)
         case .reminder: NSSize(width: 320, height: 112)
         case .requestedResult, .activeOperation: NSSize(width: 360, height: 132)
-        case .fact, .idle: NSSize(width: 280, height: 64)
+        case .fact: NSSize(width: 300, height: 92)
+        case .idle: NSSize(width: 280, height: 64)
         }
     }
 
@@ -260,6 +273,7 @@ final class BubblePresenter {
         switch event.kind {
         case .translation: onOpenTranslation?()
         case .reminder: onOpenChat?()
+        case .fact: onOpenFact?(event)
         default: onOpenPhrase?(text)
         }
     }
