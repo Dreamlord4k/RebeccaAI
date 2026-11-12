@@ -1306,8 +1306,10 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   checks; `taskRuntime.refresh()`; Obsidian I/O вне main actor. P2: DST-полдень,
   retention boundary, звук после snooze, закрытие task card, строгий legacy
   marker, год в дате, directory fsync, cap очереди, валидация store.
-  **Готово:** 752 core checks PASS в изолированной директории; полный
-  `check.sh` и ручная D1.07.06 — после коммита.
+  **Готово:** 752 core checks PASS; `sh scripts/check.sh` exit 0 (752 core,
+  37/37, release/UI); live 20/20; reminder-часть D1.07.06 PASS через
+  AX/window bounds. Task card/wake, звук на слух и групповая визуальная
+  проверка остаются NOT TESTED.
 - [ ] **D1.07.06 — Ручная приёмка облачка/task card/wake.** Reminder-часть
   PASS 2026-11-12 на временном store (AX + window bounds): «Напоминание» +
   текст, одна `✓`, без auto-hide >2 мин, клик по тексту открыл чат без

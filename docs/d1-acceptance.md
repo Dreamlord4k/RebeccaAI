@@ -62,8 +62,15 @@ real local `gemma4:e4b` through the real Runner. Checkpoints after every answer:
 - Full offline/release: `sh scripts/check.sh` exit 0 — 728 core, 37/37
   deterministic, release `.build/RebeccAI.app`, UI checks.
 - Remediation re-run: 752 core checks PASS in an isolated check directory
-  (2026-11-12); full `sh scripts/check.sh` and manual D1.07.06 are re-run
-  after the remediation commit.
+  (2026-11-12); live re-run 20/20 PASS with `gemma4:e4b`; report
+  `.build/d1-remediation-live-report.json`.
+- Manual reminder bubble PASS 2026-11-12 on a temporary store (AX/window
+  evidence): one checkmark, no auto-hide, click-to-chat without dismissal,
+  checkmark-only acknowledge, no restart duplicate. Task-card visual/click,
+  wake, audible sound and group-bubble visual remain NOT TESTED.
+- Full offline/release after remediation: `sh scripts/check.sh` **exit 0** —
+  752 core checks, 37/37 deterministic, release `.build/RebeccAI.app`, UI
+  checks (2026-11-12; log `/private/tmp/d1-final-check.log`).
 
 ## 5. Remediation after code review (2026-11-12)
 
