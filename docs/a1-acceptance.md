@@ -112,6 +112,7 @@ Not started.
 | 2026-11-12 | `spikes/a1-speech` built; `--check` printed `ru-RU available: true`, on-device true, auth 0 and exited 0 without prompting. | harness ready |
 | 2026-11-12 | First harness version used `SFSpeechURLRecognitionRequest`; callbacks were not pumped on a CLI run loop, so clips timed out. It produced no transcript and is discarded. | harness bug fixed before measurement |
 | 2026-11-12 | Full 20-clip on-device buffer streaming; cold clip requestID `37EBC925-3BC9-4B10-A804-56F597D83890`; artifacts `.build/a1-speech-run.log`, `.build/voice-corpus/hypotheses.json`, `.build/voice-corpus/score.json`. | clean WER 18.28% FAIL; noisy 15.38%; p95 1.228 s PASS; silence 0 PASS |
+| 2026-11-12 | Exploratory, not gate: macOS 26 `DictationTranscriber` (ru_RU installed), file mode, same 20 clips. | clean WER 22.04% (41/186), noisy 19.23%; worse than SFSpeechRecognizer |
 | 2026-11-12 | `scripts/voice-score.py` perfect/bad fixture runs: PASS then FAIL on silence insertions; result JSON parsed. | scorer logic checked |
 | 2026-11-12 | `whisper-cli`/`whisper-cpp` absent; no Russian model. | not installed |
 

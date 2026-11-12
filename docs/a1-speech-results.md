@@ -55,6 +55,7 @@ Status: measured FAIL on the locked clean-WER gate. This is evidence, not an acc
 - Genuine content errors remain, especially a1-04 (`API/JSON/user_id/429` → unrelated words), a1-06 (missing `хлеб`, changed `если`), a1-11 (missing `Анне и`) and a1-16 (`Swift Package Manager` → `SWIFT Pages менеджеры`).
 - Silence clips produced no text and no command; the harness reported “No speech detected”, which is expected for silence.
 - The measured WER is on synthetic TTS, not real microphone speech; manual A1.05 WER is still NOT TESTED.
+- Exploratory, **not the gate**: macOS 26 `DictationTranscriber` (Russian assets already installed) was run in file mode over the same 20 clips. It produced clean WER 22.04% (41/186) and noisy 19.23% (5/26), with no live partial timing (0.37 s per file is processing time, not latency). This is worse than the legacy recognizer, so the newer macOS dictation API is not selected either.
 
 ## Verdict
 
