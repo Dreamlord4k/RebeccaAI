@@ -10,8 +10,11 @@
 // Run:   .build/a1-speech --request-permission
 
 import AVFoundation
+import Darwin
 import Foundation
 import Speech
+
+setvbuf(stdout, nil, _IONBF, 0)
 
 struct Clip: Decodable {
     let id: String
@@ -174,25 +177,46 @@ func currentRSS() -> Int64? {
 
 func transcribe(_ clip: Clip, url: URL) -> Hypothesis {
     let requestID = UUID().uuidString
-    let request = SFSpeechURLRecognitionRequest(url: url)
-    request.requiresOnDeviceRecognition = true
-    request.shouldReportPartialResults = true
-    request.taskHint = .dictation
-    request.addsPunctuation = false
-
     let started = CFAbsoluteTimeGetCurrent()
-    let lock = NSLock()
+    let stateLock = NSLock()
     var partials: [Partial] = []
     var finalText: String?
     var firstPartial: Double?
     var finalSeconds: Double?
     var failure: String?
     var finished = false
-    let semaphore = DispatchSemaphore(value: 0)
+
+    guard let audioFile = try? AVAudioFile(forReading: url) else {
+        return Hypothesis(id: clip.id, requestID: requestID, final: nil, partials: [],
+                          firstPartialSeconds: nil, finalSeconds: nil,
+                          maxRSSBytes: currentRSS(), error: "cannot open \(url.lastPathComponent)")
+    }
+    let format = audioFile.processingFormat
+    guard format.sampleRate > 0, format.channelCount > 0 else {
+        return Hypothesis(id: clip.id, requestID: requestID, final: nil, partials: [],
+                          firstPartialSeconds: nil, finalSeconds: nil,
+                          maxRSSBytes: currentRSS(), error: "invalid audio format")
+    }
+
+    // The app will use the live buffer request; use the same path here so the
+    // measured partial behavior is not a URL/file transcription shortcut.
+    let request = SFSpeechAudioBufferRecognitionRequest()
+    request.requiresOnDeviceRecognition = true
+    request.shouldReportPartialResults = true
+    request.taskHint = .dictation
+    request.addsPunctuation = false
+
+    func pump(_ seconds: TimeInterval) {
+        let deadline = Date().addingTimeInterval(max(0.001, seconds))
+        repeat {
+            RunLoop.current.run(mode: .default,
+                                before: min(deadline, Date().addingTimeInterval(0.02)))
+        } while Date() < deadline
+    }
 
     let task = recognizer.recognitionTask(with: request) { result, error in
-        lock.lock()
-        defer { lock.unlock() }
+        stateLock.lock()
+        defer { stateLock.unlock() }
         guard !finished else { return }
         let elapsed = CFAbsoluteTimeGetCurrent() - started
         if let result {
@@ -201,7 +225,6 @@ func transcribe(_ clip: Clip, url: URL) -> Hypothesis {
                 finalText = text
                 finalSeconds = elapsed
                 finished = true
-                semaphore.signal()
                 return
             }
             if firstPartial == nil, !text.isEmpty {
@@ -214,22 +237,56 @@ func transcribe(_ clip: Clip, url: URL) -> Hypothesis {
         if let error {
             failure = String(describing: error)
             finished = true
-            semaphore.signal()
         }
     }
 
-    let waitResult = semaphore.wait(timeout: .now() + timeoutSeconds)
-    if waitResult == .timedOut {
-        lock.lock()
-        if !finished {
-            finished = true
-            failure = "timeout after \(timeoutSeconds)s"
-        }
-        lock.unlock()
+    let chunkFrames = AVAudioFrameCount(max(1, Int(format.sampleRate * 0.1)))
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunkFrames) else {
         task.cancel()
+        return Hypothesis(id: clip.id, requestID: requestID, final: nil, partials: [],
+                          firstPartialSeconds: nil, finalSeconds: nil,
+                          maxRSSBytes: currentRSS(), error: "cannot allocate audio buffer")
     }
 
-    lock.lock()
+    let deadline = started + timeoutSeconds
+    while CFAbsoluteTimeGetCurrent() < deadline {
+        stateLock.lock()
+        let done = finished
+        stateLock.unlock()
+        if done { break }
+        do {
+            try audioFile.read(into: buffer, frameCount: chunkFrames)
+        } catch {
+            let ns = error as NSError
+            if ns.domain == NSOSStatusErrorDomain && ns.code == -39 {
+                break // eofErr: AVAudioFile throws at end of file on this SDK
+            }
+            stateLock.lock()
+            failure = "audio read: \(error)"
+            finished = true
+            stateLock.unlock()
+            break
+        }
+        if buffer.frameLength == 0 { break }
+        request.append(buffer)
+        // Real-time pacing: partial latency is measured as a live session,
+        // not by feeding the whole file instantly.
+        pump(Double(buffer.frameLength) / format.sampleRate)
+    }
+    request.endAudio()
+
+    while CFAbsoluteTimeGetCurrent() < deadline {
+        stateLock.lock()
+        let done = finished
+        stateLock.unlock()
+        if done { break }
+        pump(0.02)
+    }
+    stateLock.lock()
+    if !finished {
+        failure = "timeout after \(timeoutSeconds)s"
+        finished = true
+    }
     let hypothesis = Hypothesis(
         id: clip.id,
         requestID: requestID,
@@ -240,7 +297,8 @@ func transcribe(_ clip: Clip, url: URL) -> Hypothesis {
         maxRSSBytes: currentRSS(),
         error: failure
     )
-    lock.unlock()
+    stateLock.unlock()
+    task.cancel()
     return hypothesis
 }
 

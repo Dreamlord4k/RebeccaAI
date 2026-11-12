@@ -91,6 +91,9 @@ def main() -> int:
         is_silence = not ref_words
         errors = edit_distance(ref_words, hyp_words) if not is_silence else 0
         wer = (errors / len(ref_words)) if ref_words else None
+        error = item.get("error")
+        if is_silence and error and "no speech detected" in error.lower():
+            error = None  # expected for a silent clip; no text was produced
         rows.append({
             "id": clip["id"],
             "tags": tags,
@@ -103,7 +106,7 @@ def main() -> int:
             "false_insertions": len(hyp_words) if is_silence else 0,
             "first_partial_seconds": item.get("firstPartialSeconds"),
             "final_seconds": item.get("finalSeconds"),
-            "error": item.get("error"),
+            "error": error,
             "silence": is_silence,
             "noisy": "noise" in tags,
         })

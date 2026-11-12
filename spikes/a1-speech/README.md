@@ -2,8 +2,9 @@
 
 Standalone measurement for A1.01. It is **not** part of the app, it does not
 open the microphone, and it does not change settings. It reads the synthetic
-WAV corpus from `.build/voice-corpus` and transcribes files with
-`SFSpeechRecognizer` forced to on-device recognition.
+WAV corpus from `.build/voice-corpus` and feeds it in real time through
+`SFSpeechAudioBufferRecognitionRequest` (the same streaming API the app will
+use), forced to on-device recognition.
 
 The speech-recognition permission is a user action. The tool does not request
 it unless `--request-permission` is passed, so an accidental run cannot show a

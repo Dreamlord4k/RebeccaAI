@@ -35,12 +35,14 @@ label is not proof that the HTTP transport accepts audio.
 | same | The documented `ChatMessage` has `content`, `images`, `tool_calls`; it has no `audio` field. A base64 WAV in `audio` changed neither prompt token count nor the answer (22 tokens with and without audio; the model answered “Неизвестно”). | OpenAPI `ChatMessage`; two controlled requests. | The `audio` field is ignored. |
 | same | A base64 16 kHz mono WAV placed in `images` **is** transcribed. A 5.18 s synthesized Russian clip returned “Проверка связи. Встреча с командой в 9:30, код 1234.” | Warm requests: 1.76 s and 0.65 s, `prompt_eval_count=157`. | File transcription works; it is not streaming. |
 | same | There is no partial/streaming ASR endpoint and no transcript event in `/api/chat`. Each request needs a complete clip. | OpenAPI paths and streaming schema. | Cannot satisfy live partial text by itself. |
-| macOS Speech (`SFSpeechRecognizer`) | `ru-RU` is supported; `supportsOnDeviceRecognition == true`; speech and microphone authorization are both `notDetermined`. | Read-only probe of `supportedLocales()` and authorization status; no prompt was shown. | Best no-download streaming candidate; requires user permission. |
+| macOS Speech (`SFSpeechRecognizer`) | `ru-RU` is supported; `supportsOnDeviceRecognition == true`. Speech recognition is authorized (`auth=3`); microphone is still `notDetermined`. Buffer streaming over the fixed 20-clip corpus: clean WER 18.28% (34/186), noisy 15.38% (4/26), cold first partial 1.026 s, warm p95 1.228 s, silence insertions 0. | `spikes/a1-speech` real-time buffer feed, 2026-11-12; artifacts in `.build/voice-corpus/`. | Streaming works; **WER gate FAIL** (18.28% > 15%). Not accepted. |
 | whisper.cpp | Not installed (`whisper-cli`, `whisper-cpp`, `whisper` absent); no Russian model present. | `which` and `/opt/homebrew/bin` inspection. | Requires install + model download approval. |
 
-Measured cold start, WER, first-partial latency and RAM are **not** claimed yet.
-The 1.76 s / 0.65 s figures are warm file-transcription times, not the A1
-`p95 first partial <= 2 s` gate.
+Measured result: the latency and silence gates pass, but the locked clean-WER
+gate fails at 18.28% (34/186). The 1.76 s / 0.65 s Gemma figures are warm
+file-transcription times, not the streaming gate. The macOS Speech harness
+process maxRSS was about 17.5 MB; the Speech recognition service runs
+out-of-process, so total ASR RAM is **not measured**.
 
 ### Why Gemma audio is not the A1 streaming engine
 
@@ -50,15 +52,15 @@ spike with boundary duplication and loss risks; it is not silently treated as
 streaming. Gemma audio may remain a fallback for final-file transcription only
 if the user accepts that limitation in writing.
 
-### Recommended engine decision
+### Measured engine decision
 
-Use **macOS Speech on-device** (`SFSpeechRecognizer` with
-`requiresOnDeviceRecognition = true`, `ru-RU`) for A1. It is already present on
-the Mac, needs no model download, provides partial hypotheses and can be
-cancelled. Risks to measure before acceptance: on-device quality, first-partial
-latency, behavior while the chat model is generating, and permission/device
-changes. If the gate fails, the fallback is a separately approved whisper.cpp
-install, not a silent switch.
+macOS Speech on-device was tested first at the user's direction. It provides
+partial hypotheses and needs no model download, but it produced **18.28% clean
+WER** on the deliberately hard locked corpus, so it does not pass the 15% gate.
+It is not selected. The next options are: test whisper.cpp against the same
+locked corpus, accept a documented quality limitation without calling it a gate
+pass, or re-lock a new corpus/metric protocol by an explicit decision before a
+new run. The expected text is not tuned after this failure.
 
 ## 3. Core interfaces
 
@@ -232,12 +234,16 @@ fixture, not a substitute for the manual real-microphone checks.
 
 ## 10. Open decisions (blocking A1.01)
 
-1. **Engine:** approve macOS Speech on-device `ru-RU` (recommended, no download)
-   or approve a local whisper.cpp install/model download. Without this, A1.01
-   cannot meet “выбран движок по контракту”, and A1.02–A1.05 must not be
-   presented as accepted.
-2. **Shared files:** A1 needs the chat input, chat view model, app lifecycle and
-   settings integration points. Another agent is currently changing D1 files in
-   the same worktree; the owner of `ChatViewModel`, `ChatInput`, lifecycle and
-   settings must be agreed before integration. Design/fixtures are safe;
-   editing those shared files in parallel is not.
+1. **Engine after the failed gate:** macOS Speech was measured first and failed
+   the locked clean-WER gate at 18.28% (latency and silence passed). Choose:
+   test whisper.cpp against the same locked corpus; accept a documented quality
+   limitation without calling it a gate pass; or re-lock a new corpus/metric
+   protocol by explicit decision before another run. Do not tune the expected
+   text after this result.
+2. **Microphone permission:** Speech recognition is authorized, but the
+   microphone is still `notDetermined`; the manual A1.02/A1.05 capture checks
+   need the user to grant it in the app.
+3. **Shared files:** the user assigned A1 ownership of `ChatInput`,
+   `ChatViewModel`, `ApplicationController` and the settings integration points
+   on 2026-11-12. In-flight D1 changes in this worktree must be committed first;
+   A1 must not fold them into its commits.
