@@ -8,6 +8,8 @@ actor SilentAudit: ToolAudit {
     func finish(id: UUID, result: Result<ToolValue, any Error>) async throws {}
 }
 @MainActor final class ToolServices {
+    let tasks = TaskService(store: TaskStore(file: FileManager.default.temporaryDirectory.appendingPathComponent("rebeccai-test-tasks-\(UUID().uuidString).json")))
+
     let service: MemoryService
     let runner: ToolRunner
     init(file: URL) {

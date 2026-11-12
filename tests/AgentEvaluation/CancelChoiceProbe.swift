@@ -8,6 +8,8 @@ enum ChatToolEvent: Sendable {
 }
 
 @MainActor final class ToolServices {
+    let tasks = TaskService(store: TaskStore(file: FileManager.default.temporaryDirectory.appendingPathComponent("rebeccai-test-tasks-\(UUID().uuidString).json")))
+
     var onPoseChange: ((CharacterPose) -> Void)?
     var logError = ""
     var status = ""

@@ -168,6 +168,15 @@ struct SettingsForm: View {
                 error("hotkeys.clipboard", "Нужна комбинация с ⌘, ⌥ или ⌃, например ⌥⌘T.")
                 Toggle("Экономить энергию на батарее", isOn: $model.draft.energy.enabled)
                 Toggle("Разрешать команды чтения без подтверждения", isOn: $model.draft.allowReadOnlyShellWithoutConfirmation)
+                Divider()
+                Stepper("Список задач в \(model.draft.planning.morningHour):00",
+                        value: $model.draft.planning.morningHour, in: 0...23)
+                Stepper("Проверка задач в \(model.draft.planning.reviewHour):00",
+                        value: $model.draft.planning.reviewHour, in: 0...23)
+                Text("Утренний список и вечерняя проверка задач. Если приложение было закрыто, проверка появится при следующем запуске.")
+                    .font(typography.body(13)).foregroundStyle(theme.secondaryText)
+                error("planning.hours", "Часы должны быть от 0 до 23.")
+                error("planning.order", "Утренний список должен быть раньше вечерней проверки.")
                 Text("Только строго ограниченные команды ls, ps, df и mdfind; остальные требуют подтверждения.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 Divider()

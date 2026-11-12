@@ -139,6 +139,9 @@ public enum ReminderDate {
     private static func relativeTimed(_ value: String, timeZone: TimeZone, now: Date,
                                       raw: String) throws -> Date {
         let lower = value.lowercased().replacingOccurrences(of: " at ", with: " ")
+        if let duration = relativeDuration(lower) {
+            return now.addingTimeInterval(duration)
+        }
         guard let clock = relativeClock(lower) else { throw ReminderDateError.invalidDate(raw) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -185,6 +188,22 @@ public enum ReminderDate {
             return nil
         }
         return String(format: "%02d:%02d", parts[0], parts[1])
+    }
+
+    private static func relativeDuration(_ value: String) -> TimeInterval? {
+        let patterns: [(String, TimeInterval)] = [
+            (#"(?:через|in)?\s*(\d+)\s*(?:минут[аы]?|минут|minutes?|мин)"#, 60),
+            (#"(?:через|in)?\s*(\d+)\s*(?:час[аов]*|hours?|ч)"#, 3_600),
+            (#"(?:через|in)?\s*(\d+)\s*(?:недел[юияь]*|weeks?)"#, 7 * 86_400),
+        ]
+        for (pattern, unit) in patterns {
+            guard let match = value.range(of: pattern, options: .regularExpression) else { continue }
+            let text = String(value[match])
+            guard let number = text.split(whereSeparator: { !$0.isNumber }).compactMap({ Int($0) }).first,
+                  number > 0 else { continue }
+            return TimeInterval(number) * unit
+        }
+        return nil
     }
 
     private static func relativeDayOffset(_ value: String) -> Int? {

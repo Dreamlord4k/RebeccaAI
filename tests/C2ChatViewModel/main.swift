@@ -7,6 +7,8 @@ enum ChatToolEvent: Sendable {
 }
 
 @MainActor final class ToolServices {
+    let tasks = TaskService(store: TaskStore(file: FileManager.default.temporaryDirectory.appendingPathComponent("rebeccai-test-tasks-\(UUID().uuidString).json")))
+
     enum Mode { case success, timeout, lateSuccess, pendingTask }
     var mode = Mode.success
     var settings: Settings?

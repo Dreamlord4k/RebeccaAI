@@ -1000,7 +1000,14 @@ public struct ToolLoop: Sendable {
                 formatter.locale = Locale(identifier: "en_US_POSIX")
                 formatter.timeZone = .current
                 formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-                extra += "\nFor reminders, dueAt should be an absolute ISO 8601 value in the local zone or a simple relative value like tomorrow 15:00 / завтра 15:00, which the app resolves. Local now is \(formatter.string(from: Date())); local timezone is \(TimeZone.current.identifier). If the user names a city/timezone, pass its IANA id in timeZone and keep the named local clock time; do not attach a different zone offset. If no zone is named, use the local timezone. If the year is missing, use the current year from the local date above; never ask for the year for a near date. If the user says \"встреча\", set kind=event; for a task/deadline use kind=task. For an all-day deadline use dueDate YYYY-MM-DD and reminderTime HH:mm. Ask only if the month, date or reminder hour is genuinely missing."
+                extra += "\nFor reminders, dueAt should be an absolute ISO 8601 value in the local zone or a simple relative value like tomorrow 15:00 / завтра 15:00, which the app resolves. Local now is \(formatter.string(from: Date())); local timezone is \(TimeZone.current.identifier). If the user names a city/timezone, pass its IANA id in timeZone and keep the named local clock time; do not attach a different zone offset. If no zone is named, use the local timezone. If the year is missing, use the current year from the local date above; never ask for the year for a near date. If the user gives only a date, use dueDate YYYY-MM-DD without asking for a time; the deadline is the end of that day. Acceptable relative values include tomorrow 15:00, завтра 15:00, in 1 week and через 1 неделю. Ask only if the month or date is genuinely missing; never ask for a time when the user gave only a date. Reminders have no completion button."
+            }
+            if allowed.contains("tasks_manage") {
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                formatter.timeZone = .current
+                formatter.dateFormat = "yyyy-MM-dd"
+                extra += "\nFor date-based tasks use tasks_list/tasks_manage. Local today is \(formatter.string(from: Date())). Default date is today. Use numbers returned by tasks_list; do not invent them. Add, complete, uncomplete or move only when the user explicitly asks. Never carry unfinished tasks to another date automatically."
             }
             if let dailyPath, allowed.contains("obsidian_open") {
                 extra += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."

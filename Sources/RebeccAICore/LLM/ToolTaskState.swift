@@ -96,6 +96,7 @@ public struct UserRequestContext: Sendable, Equatable {
         let youtube = lower.contains("youtube") || lower.contains("ютуб")
         let memory = MemoryIntent.parse(text) != nil
         let reminderActions = ReminderIntent.parse(text)
+        let taskActions = TaskIntent.parse(text)
         let directoryNoun = Self.has(#"(?<![\p{L}\p{N}_])(?:папк|каталог|директори)[\p{L}]*"#, in: lower)
         let fileNoun = Self.has(#"(?<![\p{L}\p{N}_])(?:файл|заметк|документ|строк|текст|содержим)[\p{L}]*"#, in: lower)
             || lower.contains(".md") || lower.contains(".txt")
@@ -146,6 +147,7 @@ public struct UserRequestContext: Sendable, Equatable {
         if execution { effects.insert(.shell) }
         if memory { effects.insert(.memory) }
         if !reminderActions.isEmpty || ReminderIntent.hasAnyActionVerb(text) { effects.insert(.reminder) }
+        if !taskActions.isEmpty || TaskIntent.hasAnyActionVerb(text) { effects.insert(.task) }
 
         self.text = text
         self.effects = effects

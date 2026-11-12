@@ -32,13 +32,14 @@ public struct BubbleEvent: Identifiable, Equatable, Sendable {
     public let groupKey: String?
     public let contextID: String?
     public let revision: Int?
+    public let priority: Int
     public let createdAt: Date
     public let autoDismissSeconds: Double?
 
     public init(id: String, kind: BubbleKind, title: String = "", text: String,
                 detail: String = "", busy: Bool = false, canOpen: Bool = true,
                 actions: Set<BubbleAction> = [], groupKey: String? = nil,
-                contextID: String? = nil, revision: Int? = nil,
+                contextID: String? = nil, revision: Int? = nil, priority: Int? = nil,
                 createdAt: Date = Date(), autoDismissSeconds: Double? = nil) {
         self.id = id
         self.kind = kind
@@ -51,6 +52,7 @@ public struct BubbleEvent: Identifiable, Equatable, Sendable {
         self.groupKey = groupKey
         self.contextID = contextID
         self.revision = revision
+        self.priority = priority ?? kind.priority
         self.createdAt = createdAt
         self.autoDismissSeconds = autoDismissSeconds
     }
@@ -71,7 +73,7 @@ public struct BubbleQueue: Sendable {
                 id: old.id, kind: event.kind, title: event.title, text: event.text,
                 detail: event.detail, busy: event.busy, canOpen: event.canOpen,
                 actions: event.actions, groupKey: event.groupKey,
-                contextID: event.contextID, revision: event.revision,
+                contextID: event.contextID, revision: event.revision, priority: event.priority,
                 createdAt: old.createdAt, autoDismissSeconds: event.autoDismissSeconds
             )
         } else {
@@ -101,8 +103,8 @@ public struct BubbleQueue: Sendable {
 
     public func best() -> BubbleEvent? {
         events.filter { !pausedKinds.contains($0.kind) }.max { lhs, rhs in
-            if lhs.kind.priority != rhs.kind.priority {
-                return lhs.kind.priority < rhs.kind.priority
+            if lhs.priority != rhs.priority {
+                return lhs.priority < rhs.priority
             }
             return lhs.createdAt > rhs.createdAt
         }
@@ -111,8 +113,8 @@ public struct BubbleQueue: Sendable {
     public var pending: [BubbleEvent] {
         events.filter { !pausedKinds.contains($0.kind) }
             .sorted { lhs, rhs in
-                if lhs.kind.priority != rhs.kind.priority {
-                    return lhs.kind.priority > rhs.kind.priority
+                if lhs.priority != rhs.priority {
+                    return lhs.priority > rhs.priority
                 }
                 return lhs.createdAt < rhs.createdAt
             }

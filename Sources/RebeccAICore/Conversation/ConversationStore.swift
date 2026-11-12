@@ -215,6 +215,15 @@ public actor ConversationStore {
     }
 
     @discardableResult
+    public func setTaskCardDate(sessionID: UUID, date: String?, expectedRevision: Int?) throws -> ConversationSessionRecord {
+        var session = try readSession(sessionID)
+        try checkRevision(session, expected: expectedRevision)
+        session.taskCardDate = date
+        session.revision += 1
+        try write(session)
+        return session
+    }
+
     public func updateContextNotice(sessionID: UUID, notice: String?, expectedRevision: Int,
                                     now: Date = Date()) throws -> ConversationSessionRecord {
         var session = try readSession(sessionID)

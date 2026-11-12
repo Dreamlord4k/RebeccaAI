@@ -153,6 +153,8 @@ actor AttachmentGate {
 }
 
 @MainActor final class ToolServices {
+    let tasks = TaskService(store: TaskStore(file: FileManager.default.temporaryDirectory.appendingPathComponent("rebeccai-test-tasks-\(UUID().uuidString).json")))
+
     static let appCandidate = TargetCandidate(id: "test", label: "Test", kind: .application,
                                               source: .applicationCatalog, address: "/tmp/Test.app",
                                               bundleIdentifier: "test.app")

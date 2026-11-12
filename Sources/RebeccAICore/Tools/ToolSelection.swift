@@ -25,7 +25,8 @@ public enum ToolSelector {
         .math: ["матем", "вычисл", "посчита", "сколько будет", "интеграл", "производн",
                 "предел", "матриц", "определител", "ранг", "факториз", "упрости",
                 "разложи", "уравнен"],
-        .reminders: ["напомн", "напомин", "дедлайн", "срок", "встреч", "календар", "архив", "просроч"],
+        .reminders: ["напомн", "напомин", "дедлайн", "срок", "календар"],
+        .tasks: ["задач", "to-do", "todo", "список задач", "галочк"],
     ]
 
     public static func names(mode: ToolSelectionMode, registry: ToolRegistry,
@@ -121,6 +122,8 @@ public enum ToolSelector {
                 && !vault.vaultName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case "reminders_list", "reminders_manage":
             return context.reminders != nil
+        case "tasks_list", "tasks_manage":
+            return context.tasks != nil
         default:
             return true
         }

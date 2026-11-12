@@ -9,6 +9,7 @@ final class BubblePresenter {
     var onOpenPhrase: ((String) -> Void)?
     var onOpenTranslation: (() -> Void)?
     var onOpenChat: (() -> Void)?
+    var onOpenTask: ((String) -> Void)?
     var onReminderAction: (@MainActor (BubbleEvent, BubbleAction) async throws -> Void)?
     var onReminderPresented: (@MainActor (BubbleEvent) async -> Void)?
     var obstacles: (() -> [CGRect])? {
@@ -188,12 +189,8 @@ final class BubblePresenter {
 
     private func panelDismissed() {
         guard let event = current else { return }
-        if event.kind == .reminder {
-            collapsed.insert(event.id)
-            current = nil
-            updateBadge()
-            return
-        }
+        // D1 reminders and task notices have no completion action and leave no
+        // collapsed badge. Their delivery state is recorded by the app callback.
         queue.acknowledge(event.id)
         current = nil
         presentNext()
@@ -237,6 +234,10 @@ final class BubblePresenter {
 
     private func openCurrent(_ text: String) {
         guard let event = current else { return }
+        if event.groupKey == "tasks", let date = event.contextID {
+            onOpenTask?(date)
+            return
+        }
         switch event.kind {
         case .translation: onOpenTranslation?()
         case .reminder: onOpenChat?()

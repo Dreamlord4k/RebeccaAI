@@ -29,6 +29,9 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
     private var reminderRuntime: ReminderRuntime?
+    private var taskRuntime: TaskRuntime?
+    private let obsidianSettings = ObsidianSettingsBox()
+    private let planningHours = PlanningHoursBox()
     private var reminderGroupOccurrences: [String: [UUID]] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -42,6 +45,18 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         }
         self.reminderRuntime = reminderRuntime
         reminderRuntime.start()
+        let settingsBox = obsidianSettings
+        let hoursBox = planningHours
+        let taskRuntime = TaskRuntime(
+            service: tools.tasks,
+            obsidian: { settingsBox.value },
+            hours: { (hoursBox.morning, hoursBox.review) },
+            stateFile: AppStoragePaths.file("task-notices.json")
+        ) { [weak self] notice in
+            await MainActor.run { self?.presentTaskNotice(notice) }
+        }
+        self.taskRuntime = taskRuntime
+        taskRuntime.start()
 
         let primary = NSScreen.screens.first
         let saved = positionStore.load(primaryTopY: Double(primary?.frame.maxY ?? 0), windowHeight: 200)
@@ -88,6 +103,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         settings.onFinishedLoading = { [weak self] in
             guard let self else { return }
             Task { await self.chat.restoreArchive() }
+            self.taskRuntime?.refresh()
         }
         settings.retentionPreviewHandler = { [weak self] history in
             await self?.chat.retentionPreview(history)
@@ -111,26 +127,17 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         bubbles.onOpenChat = { [weak self] in
             self?.mascotMenu?.show()
         }
+        bubbles.onOpenTask = { [weak self] date in
+            guard let self else { return }
+            Task { await self.chat.showTaskCard(date: date) }
+            self.mascotMenu?.show()
+        }
         bubbles.onReminderPresented = { [weak self] event in
             guard let self else { return }
             if let ids = reminderGroupOccurrences.removeValue(forKey: event.id) {
                 for id in ids { _ = try? await tools.reminders.markDisplayed(occurrenceID: id) }
             } else if let id = UUID(uuidString: event.id) {
                 _ = try? await tools.reminders.markDisplayed(occurrenceID: id)
-            }
-        }
-        bubbles.onReminderAction = { [weak self] event, action in
-            guard let self else { return }
-            guard let rawID = event.contextID, let itemID = UUID(uuidString: rawID) else {
-                throw ReminderServiceError.missingItem
-            }
-            switch action {
-            case .done:
-                _ = try await tools.reminders.complete(itemID: itemID, revision: event.revision)
-            case .snooze:
-                _ = try await tools.reminders.snooze(itemID: itemID, minutes: 10)
-            default:
-                break
             }
         }
         bubbles.bind(mascot: mascot, palette: characterPack?.manifest.palette)
@@ -241,6 +248,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascotMotion?.stop()
         resources?.stop()
         reminderRuntime?.stop()
+        taskRuntime?.stop()
         bubbles.dismissAll()
         poseReset?.cancel()
     }
@@ -325,6 +333,9 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 view.setPack(nil)
             }
         }
+        obsidianSettings.value = settings.obsidian
+        planningHours.morning = settings.planning.morningHour
+        planningHours.review = settings.planning.reviewHour
         resources?.setEnergySaving(settings.energy.enabled)
         mascotMotion?.apply(settings)
         mascotMenu?.dismiss()
@@ -371,8 +382,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     private func presentReminderWake(_ wake: ReminderWake) {
-        if (wake.reason == .launch || wake.reason == .wake),
-           wake.pending.count > 1, wake.overdue.count == wake.pending.count {
+        if (wake.reason == .launch || wake.reason == .wake), wake.pending.count > 1 {
             Task { [weak self] in await self?.enqueueReminderGroup(wake) }
         } else {
             Task { [weak self] in await self?.enqueueReminderEvents(wake.pending) }
@@ -384,13 +394,15 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         for occurrence in occurrences {
             guard seen.insert(occurrence.itemID).inserted,
                   let item = try? await tools.reminders.item(itemID: occurrence.itemID) else { continue }
+            let urgency = ReminderPlanner.urgency(dueAt: item.dueAt, isAllDay: item.isAllDay, now: Date())
             let event = BubbleEvent(
                 id: occurrence.id.uuidString, kind: .reminder,
-                title: item.status == .overdue ? "Просрочено" : "Напоминание",
+                title: occurrence.kind == .due ? "Срок" : "Напоминание",
                 text: item.title, detail: reminderDueText(item),
-                canOpen: false, actions: [.done, .snooze, .openChat, .dismiss],
-                groupKey: "reminders", contextID: item.id.uuidString,
-                revision: item.revision, autoDismissSeconds: nil
+                canOpen: true, actions: [], groupKey: "reminders",
+                contextID: item.id.uuidString, revision: item.revision,
+                priority: occurrence.kind == .due ? urgency.priority : max(60, urgency.priority - 2),
+                autoDismissSeconds: 9
             )
             bubbles.enqueue(event)
         }
@@ -409,10 +421,27 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         var lines = items.prefix(3).map { "\($0.title) — \(reminderDueText($0))" }
         if items.count > 3 { lines.append("…и ещё \(items.count - 3)") }
         let event = BubbleEvent(
-            id: id, kind: .reminder, title: "Пропущено",
-            text: "Дедлайнов: \(items.count)", detail: lines.joined(separator: "\n"),
-            canOpen: false, actions: [.openChat, .dismiss], groupKey: "reminders",
-            autoDismissSeconds: nil
+            id: id, kind: .reminder, title: "Пропущенные напоминания",
+            text: "Напоминаний: \(items.count)", detail: lines.joined(separator: "\n"),
+            canOpen: true, actions: [], groupKey: "reminders",
+            priority: 68, autoDismissSeconds: 10
+        )
+        bubbles.enqueue(event)
+    }
+
+    private func presentTaskNotice(_ notice: TaskNotice) {
+        let date = notice.dates.last ?? tools.tasks.today()
+        let title = switch notice.kind {
+        case .morning: "Задачи на сегодня"
+        case .review: "Проверка задач"
+        case .missed: "Неотмеченные задачи"
+        }
+        let detail = notice.tasks.prefix(3).map { "\($0.order). \($0.title)" }.joined(separator: "\n")
+        let event = BubbleEvent(
+            id: "task-notice:\(notice.kind.rawValue):\(date)", kind: .requestedResult,
+            title: title, text: notice.message, detail: detail,
+            canOpen: true, actions: [], groupKey: "tasks", contextID: date,
+            priority: 80, autoDismissSeconds: 10
         )
         bubbles.enqueue(event)
     }
@@ -432,4 +461,13 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private func screenID(_ screen: NSScreen) -> UInt32 {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
     }
+}
+
+final class ObsidianSettingsBox: @unchecked Sendable {
+    var value: ObsidianSettings?
+}
+
+final class PlanningHoursBox: @unchecked Sendable {
+    var morning = 12
+    var review = 23
 }

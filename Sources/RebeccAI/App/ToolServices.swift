@@ -22,6 +22,7 @@ final class ToolServices: ObservableObject {
     private let runner: ToolRunner
     let approvals: ApprovalCoordinator
     let reminders: ReminderService
+    let tasks: TaskService
     private let auditWarnings: AuditWarnings
     private let model: OllamaClient
     private let capabilityResolver: ModelCapabilityResolver
@@ -55,6 +56,7 @@ final class ToolServices: ObservableObject {
         self.reminders = ReminderService(
             store: ReminderStore(file: AppStoragePaths.file("reminders.json"))
         )
+        self.tasks = TaskService(store: TaskStore(file: AppStoragePaths.file("tasks.json")))
         let registry = ToolRegistry.builtins
         registryDiagnostics = registry.diagnostics
         runner = ToolRunner(registry: registry, approver: approvals, audit: MemoryAudit(downstream: log),
@@ -152,7 +154,7 @@ final class ToolServices: ObservableObject {
                            allowReadOnlyShell: settings?.allowReadOnlyShellWithoutConfirmation ?? false,
                            toolTimeoutSeconds: timeout,
                            browserHistory: settings?.browserHistoryEnabled == true ? BrowserHistoryReader() : nil,
-                           reminders: reminders)
+                           reminders: reminders, tasks: tasks)
     }
 
     func chat(text: String, history: ConversationHistory, summary: ContextSummary? = nil,

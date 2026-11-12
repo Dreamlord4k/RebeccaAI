@@ -71,6 +71,9 @@ struct ChatTimeline: View {
                 announcementCard(announcement)
             }
             ForEach(chat.lines) { line in lineView(line) }
+            if let card = chat.taskCard {
+                taskCardView(card)
+            }
             if chat.busy && chat.streamedText.isEmpty {
                 busyCard
             }
@@ -90,6 +93,61 @@ struct ChatTimeline: View {
         .background(ChatScrollObserver { atBottom in
             scroll.viewportChanged(isAtBottom: atBottom)
         })
+    }
+
+    private func taskCardView(_ card: TaskCardState) -> some View {
+        InterfaceCard(theme: theme) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Задачи на \(TaskDate.display(card.date))")
+                        .font(InterfaceTypography.shared.body(14, weight: 600))
+                    Text(card.source == .obsidian ? "Obsidian daily" : "локально")
+                        .font(InterfaceTypography.shared.body(10))
+                        .foregroundStyle(theme.secondaryText)
+                    Spacer(minLength: 0)
+                    Button { chat.taskCard = nil } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.plain).accessibilityLabel("Закрыть задачи")
+                }
+                if card.tasks.isEmpty {
+                    Text("На эту дату задач нет.")
+                        .font(InterfaceTypography.shared.body(13))
+                        .foregroundStyle(theme.secondaryText)
+                } else {
+                    ForEach(card.tasks) { task in
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Button {
+                                Task { await chat.toggleTask(number: task.order) }
+                            } label: {
+                                Image(systemName: task.isCompleted ? "checkmark.square.fill" : "square")
+                                    .foregroundStyle(task.isCompleted ? theme.primary : theme.secondaryText)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(task.isCompleted ? "Снять отметку с задачи \(task.order)" : "Отметить задачу \(task.order) выполненной")
+                            Text("\(task.order). \(task.title)")
+                                .font(InterfaceTypography.shared.body(13))
+                                .strikethrough(task.isCompleted)
+                                .foregroundStyle(task.isCompleted ? theme.secondaryText : theme.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if task.isMoved {
+                                Text("перенесено")
+                                    .font(InterfaceTypography.shared.body(10))
+                                    .foregroundStyle(theme.secondaryText)
+                            }
+                        }
+                    }
+                }
+                if !card.message.isEmpty {
+                    Text(card.message)
+                        .font(InterfaceTypography.shared.body(11))
+                        .foregroundStyle(theme.secondaryText)
+                }
+                HStack {
+                    Button("Обновить") { Task { await chat.refreshTaskCard() } }
+                        .buttonStyle(InterfaceButtonStyle(color: theme.secondary))
+                        .accessibilityLabel("Обновить задачи")
+                }
+            }
+        }
     }
 
     private func announcementCard(_ announcement: String) -> some View {

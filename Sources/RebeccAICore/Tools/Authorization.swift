@@ -4,7 +4,7 @@ import Foundation
 public enum ToolAuthorityRule: Sendable, Equatable {
     case explicitApproval, fileWrite, legacyFileWrite, directoryWrite
     case openFile, reveal, openSite, openURL, openApplication, openApplicationNamed
-    case selectedApplication, obsidianOpen, youtubeSearch, dailyNote, memory, shell, reminder
+    case selectedApplication, obsidianOpen, youtubeSearch, dailyNote, memory, shell, reminder, task
 }
 
 /// Only the current user message, an explicit mode selection and a typed
@@ -213,6 +213,10 @@ enum ToolAuthorization {
                 CommandVerb.executionSubject(maskQuotes(segment)) != nil &&
                     CommandVerb.explicitShellCommand(segment) == command
             } ? .allow : .deny
+        case .task:
+            guard authority.allows(.task), let rawAction = argument("action"),
+                  let action = TaskAction(rawValue: rawAction) else { return .deny }
+            return TaskIntent.parse(authority.text).contains(action) ? .allow : .deny
         case .reminder:
             guard authority.allows(.reminder), let rawAction = argument("action"),
                   let action = ReminderAction(rawValue: rawAction) else { return .deny }

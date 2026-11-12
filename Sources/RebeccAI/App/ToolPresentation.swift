@@ -76,6 +76,8 @@ enum ToolPresentation {
             return PresentationResult(summary: "Состояние памяти обновлено.")
         case "reminders_list", "reminders_manage":
             return PresentationResult(summary: string(fields["message"]) ?? "Напоминания обновлены.")
+        case "tasks_list", "tasks_manage":
+            return PresentationResult(summary: string(fields["message"]) ?? "Задачи обновлены.")
         default:
             return PresentationResult(summary: "Действие выполнено.")
         }
@@ -84,6 +86,9 @@ enum ToolPresentation {
     static func failure(name: String, arguments: [String: ToolValue], error: Error) -> PresentationResult {
         if let reminder = error as? ReminderServiceError {
             return PresentationResult(summary: reminder.localizedDescription, outcome: .failed)
+        }
+        if let task = error as? TaskServiceError {
+            return PresentationResult(summary: task.localizedDescription, outcome: .failed)
         }
         if let date = error as? ReminderDateError {
             return PresentationResult(summary: date.localizedDescription, outcome: .needsClarification)

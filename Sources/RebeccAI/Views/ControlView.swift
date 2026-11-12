@@ -31,8 +31,6 @@ struct ControlView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if navigation.selection == .memory {
                         MemoryManagementView(tools: tools)
-                    } else if navigation.selection == .reminders {
-                        ReminderListView(tools: tools, theme: theme)
                     } else if navigation.selection == .chats, let chat {
                         ConversationListView(chat: chat, theme: theme)
                     } else {

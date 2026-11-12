@@ -89,6 +89,7 @@ extension ChatViewModel {
             conversationRevision = session.revision
             currentTurnID = nil
             await refreshConversationList()
+            await persistTaskCardDate()
         } catch {
             conversationError = "Ответ не добавлен в историю: \(error.localizedDescription)"
         }
@@ -168,6 +169,11 @@ extension ChatViewModel {
             }
             history.replace(turns: restoredTurns)
             lines = restoredLines
+            if let cardDate = bundle.session.taskCardDate {
+                await showTaskCard(date: cardDate, persist: false)
+            } else {
+                taskCard = nil
+            }
             if let warning = bundle.attachmentWarnings.first {
                 message = composedMessage(warning)
             } else if let notice = bundle.session.contextNotice {

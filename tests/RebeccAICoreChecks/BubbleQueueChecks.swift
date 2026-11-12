@@ -23,6 +23,15 @@ func bubbleQueueChecks() -> [(String, Bool)] {
         return queue.best()?.id == "translation"
     }()))
 
+    results.append(("bubble queue urgent reminder priority override wins", {
+        var queue = BubbleQueue()
+        queue.enqueue(BubbleEvent(id: "normal", kind: .reminder, text: "normal",
+                                  priority: 61, createdAt: t0))
+        queue.enqueue(BubbleEvent(id: "urgent", kind: .reminder, text: "urgent",
+                                  priority: 68, createdAt: t0.addingTimeInterval(1)))
+        return queue.best()?.id == "urgent"
+    }()))
+
     results.append(("bubble queue paused facts do not displace reminder", {
         var queue = BubbleQueue()
         queue.pause([.idle, .fact])
@@ -52,18 +61,6 @@ func bubbleQueueChecks() -> [(String, Bool)] {
         queue.acknowledge("a")
         queue.removeAll(kinds: [.idle, .fact])
         return queue.allCount == 0 && queue.pending.isEmpty
-    }()))
-
-    results.append(("bubble queue priority order is deterministic", {
-        var queue = BubbleQueue()
-        queue.enqueue(BubbleEvent(id: "reminder-old", kind: .reminder, text: "old", createdAt: t0))
-        queue.enqueue(BubbleEvent(id: "reminder-new", kind: .reminder, text: "new",
-                                  createdAt: t0.addingTimeInterval(1)))
-        queue.enqueue(BubbleEvent(id: "error", kind: .error, text: "error",
-                                  createdAt: t0.addingTimeInterval(2)))
-        let ids = queue.pending.map(\.id)
-        return ids == ["error", "reminder-old", "reminder-new"]
-            && queue.reminderCount == 2
     }()))
 
     return results

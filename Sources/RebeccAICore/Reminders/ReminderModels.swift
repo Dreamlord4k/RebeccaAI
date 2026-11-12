@@ -1,13 +1,14 @@
 import Foundation
 
-public enum ReminderKind: String, Codable, Sendable, CaseIterable {
-    case task, event
+public enum ReminderStatus: String, Codable, Sendable, CaseIterable {
+    case active, cancelled
 }
 
-public enum ReminderStatus: String, Codable, Sendable, CaseIterable {
-    case active, overdue, completed, cancelled
-
-    public var isArchive: Bool { self != .active }
+public enum ReminderOccurrenceKind: String, Codable, Sendable, CaseIterable {
+    /// Early notice before the deadline. No completion action.
+    case early
+    /// The deadline itself. Still no completion action in D1 reminders.
+    case due
 }
 
 public enum ReminderDelivery: String, Codable, Sendable, CaseIterable {
@@ -17,7 +18,6 @@ public enum ReminderDelivery: String, Codable, Sendable, CaseIterable {
 public struct ReminderItem: Codable, Equatable, Sendable, Identifiable {
     public var id: UUID
     public var title: String
-    public var kind: ReminderKind
     public var status: ReminderStatus
     public var dueAt: Date
     public var isAllDay: Bool
@@ -26,17 +26,14 @@ public struct ReminderItem: Codable, Equatable, Sendable, Identifiable {
     public var createdAt: Date
     public var updatedAt: Date
     public var revision: Int
-    public var completedAt: Date?
     public var cancelledAt: Date?
 
-    public init(id: UUID = UUID(), title: String, kind: ReminderKind = .task,
-                status: ReminderStatus = .active, dueAt: Date, isAllDay: Bool = false,
-                allDayDate: String? = nil, timeZoneID: String,
-                createdAt: Date, updatedAt: Date? = nil, revision: Int = 1,
-                completedAt: Date? = nil, cancelledAt: Date? = nil) {
+    public init(id: UUID = UUID(), title: String, status: ReminderStatus = .active,
+                dueAt: Date, isAllDay: Bool = false, allDayDate: String? = nil,
+                timeZoneID: String, createdAt: Date, updatedAt: Date? = nil,
+                revision: Int = 1, cancelledAt: Date? = nil) {
         self.id = id
         self.title = title
-        self.kind = kind
         self.status = status
         self.dueAt = dueAt
         self.isAllDay = isAllDay
@@ -45,7 +42,6 @@ public struct ReminderItem: Codable, Equatable, Sendable, Identifiable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt ?? createdAt
         self.revision = revision
-        self.completedAt = completedAt
         self.cancelledAt = cancelledAt
     }
 }
@@ -54,6 +50,7 @@ public struct ReminderOccurrence: Codable, Equatable, Sendable, Identifiable {
     public var id: UUID
     public var itemID: UUID
     public var itemRevision: Int
+    public var kind: ReminderOccurrenceKind
     public var fireAt: Date
     public var delivery: ReminderDelivery
     public var createdAt: Date
@@ -61,18 +58,38 @@ public struct ReminderOccurrence: Codable, Equatable, Sendable, Identifiable {
     public var displayedAt: Date?
     public var snoozedAt: Date?
 
-    public init(id: UUID = UUID(), itemID: UUID, itemRevision: Int, fireAt: Date,
-                delivery: ReminderDelivery = .pending, createdAt: Date, updatedAt: Date? = nil,
-                displayedAt: Date? = nil, snoozedAt: Date? = nil) {
+    public init(id: UUID = UUID(), itemID: UUID, itemRevision: Int,
+                kind: ReminderOccurrenceKind, fireAt: Date,
+                delivery: ReminderDelivery = .pending, createdAt: Date,
+                updatedAt: Date? = nil, displayedAt: Date? = nil, snoozedAt: Date? = nil) {
         self.id = id
         self.itemID = itemID
         self.itemRevision = itemRevision
+        self.kind = kind
         self.fireAt = fireAt
         self.delivery = delivery
         self.createdAt = createdAt
         self.updatedAt = updatedAt ?? createdAt
         self.displayedAt = displayedAt
         self.snoozedAt = snoozedAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, itemID, itemRevision, kind, fireAt, delivery, createdAt, updatedAt, displayedAt, snoozedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        itemID = try values.decode(UUID.self, forKey: .itemID)
+        itemRevision = try values.decode(Int.self, forKey: .itemRevision)
+        kind = try values.decodeIfPresent(ReminderOccurrenceKind.self, forKey: .kind) ?? .due
+        fireAt = try values.decode(Date.self, forKey: .fireAt)
+        delivery = try values.decode(ReminderDelivery.self, forKey: .delivery)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        displayedAt = try values.decodeIfPresent(Date.self, forKey: .displayedAt)
+        snoozedAt = try values.decodeIfPresent(Date.self, forKey: .snoozedAt)
     }
 }
 
@@ -121,13 +138,11 @@ public struct ReminderSnapshot: Codable, Equatable, Sendable {
 
 public struct ReminderReconcileOutcome: Sendable {
     public let pending: [ReminderOccurrence]
-    public let overdue: [ReminderItem]
-    public let changed: Bool
+    public let next: Date?
 
-    public init(pending: [ReminderOccurrence], overdue: [ReminderItem], changed: Bool) {
+    public init(pending: [ReminderOccurrence], next: Date?) {
         self.pending = pending
-        self.overdue = overdue
-        self.changed = changed
+        self.next = next
     }
 }
 

@@ -112,12 +112,14 @@ public struct ConversationSessionRecord: Codable, Equatable, Sendable, Identifia
     public var targetLedger: ConversationTargetLedger?
     public var lastOpenedAt: Date?
     public var pinned: Bool?
+    public var taskCardDate: String?
 
     public init(id: UUID = UUID(), title: String = "Новый чат", createdAt: Date = Date(),
                 updatedAt: Date = Date(), revision: Int = 0,
                 turns: [ConversationTurnRecord] = [], summary: ConversationSummaryRecord? = nil,
                 summarizedTurnCount: Int = 0, contextNotice: String? = nil,
-                lastOpenedAt: Date? = nil, pinned: Bool? = nil) {
+                lastOpenedAt: Date? = nil, pinned: Bool? = nil,
+                taskCardDate: String? = nil) {
         self.schemaVersion = Self.currentVersion
         self.id = id
         self.title = title
@@ -131,6 +133,7 @@ public struct ConversationSessionRecord: Codable, Equatable, Sendable, Identifia
         self.targetLedger = nil
         self.lastOpenedAt = lastOpenedAt
         self.pinned = pinned
+        self.taskCardDate = taskCardDate
     }
 
     /// Age source: the newest of the stored update and the last explicit open.

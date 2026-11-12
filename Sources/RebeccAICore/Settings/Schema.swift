@@ -13,6 +13,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var model = ModelSettings()
     public var hotkeys = HotkeySettings()
     public var energy = EnergySettings()
+    public var planning = PlanningSettings()
     public var allowReadOnlyShellWithoutConfirmation = false
     public var conversationPersonaEnabled: Bool? = nil
     public var browserHistoryEnabled: Bool? = nil
@@ -57,6 +58,10 @@ public struct Settings: Codable, Equatable, Sendable {
         if !model.actionTemperature.isFinite || !(0...2).contains(model.actionTemperature) { errors.append("model.actionTemperature") }
         if !(2048...32768).contains(model.contextTokens) { errors.append("model.contextTokens") }
         if !(30...3600).contains(model.idleSeconds) { errors.append("model.idleSeconds") }
+        if !(0...23).contains(planning.morningHour) || !(0...23).contains(planning.reviewHour) {
+            errors.append("planning.hours")
+        }
+        if planning.morningHour >= planning.reviewHour { errors.append("planning.order") }
         if !AgentLimits.timeoutRange.contains(model.requestTimeoutSeconds) { errors.append("model.requestTimeoutSeconds") }
         if !AgentLimits.timeoutRange.contains(model.toolTimeoutSeconds) { errors.append("model.toolTimeoutSeconds") }
         if !(1...32768).contains(model.numPredict) { errors.append("model.numPredict") }
@@ -221,6 +226,23 @@ public struct HotkeySettings: Codable, Equatable, Sendable {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(clipboard, forKey: .clipboard)
         try values.encode(enabled, forKey: .enabled)
+    }
+}
+
+public struct PlanningSettings: Codable, Equatable, Sendable {
+    public var morningHour = 12
+    public var reviewHour = 23
+    public init() {}
+    private enum CodingKeys: String, CodingKey { case morningHour, reviewHour }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        morningHour = try values.decodeIfPresent(Int.self, forKey: .morningHour) ?? 12
+        reviewHour = try values.decodeIfPresent(Int.self, forKey: .reviewHour) ?? 23
+    }
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(morningHour, forKey: .morningHour)
+        try values.encode(reviewHour, forKey: .reviewHour)
     }
 }
 

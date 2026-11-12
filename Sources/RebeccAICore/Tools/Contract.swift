@@ -3,7 +3,7 @@ import Foundation
 public enum ToolRisk: String, Codable, Sendable { case read, write, shell }
 public enum ToolWriteTarget: String, Codable, Sendable { case file, directory }
 public enum ToolGroup: String, Codable, Sendable, CaseIterable {
-    case files, system, applications, web, obsidian, shell, memory, math, reminders
+    case files, system, applications, web, obsidian, shell, memory, math, reminders, tasks
 }
 public enum ToolFieldType: String, Codable, Sendable { case string, integer, number, boolean }
 
@@ -128,11 +128,12 @@ public struct ToolContext: Sendable {
     public var memoryExpectedRevision: Int?
     public var reminders: ReminderService?
     public var reminderTarget: ReminderTarget?
+    public var tasks: TaskService?
     public var userAuthority: UserToolAuthority?
 
     public init(system: (any SystemPort)? = nil, files: (any FileSearchPort)? = nil,
-                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil, resultOrigins: [ToolResultOrigin] = [], writeScope: WriteScope? = nil, memory: MemoryService? = nil, memoryIntent: MemoryIntent? = nil, memoryExpectedRevision: Int? = nil, reminders: ReminderService? = nil, reminderTarget: ReminderTarget? = nil, userAuthority: UserToolAuthority? = nil) {
-        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory; self.resultOrigins = resultOrigins; self.writeScope = writeScope; self.memory = memory; self.memoryIntent = memoryIntent; self.memoryExpectedRevision = memoryExpectedRevision; self.reminders = reminders; self.reminderTarget = reminderTarget; self.userAuthority = userAuthority
+                desktopFiles: (any DesktopFilePort)? = nil, desktopLinks: (any DesktopLinkPort)? = nil, siteAliases: [SiteAlias] = [], applicationTargets: (any ApplicationTargetPort)? = nil, obsidian: ObsidianSettings? = nil, shell: (any ShellPort)? = nil, allowReadOnlyShell: Bool = false, vaultBoundary: FileTarget? = nil, toolTimeoutSeconds: Int? = nil, browserHistory: (any BrowserHistoryPort)? = nil, resultOrigins: [ToolResultOrigin] = [], writeScope: WriteScope? = nil, memory: MemoryService? = nil, memoryIntent: MemoryIntent? = nil, memoryExpectedRevision: Int? = nil, reminders: ReminderService? = nil, reminderTarget: ReminderTarget? = nil, tasks: TaskService? = nil, userAuthority: UserToolAuthority? = nil) {
+        self.system = system; self.files = files; self.desktopFiles = desktopFiles; self.desktopLinks = desktopLinks; self.siteAliases = siteAliases; self.applicationTargets = applicationTargets; self.obsidian = obsidian; self.shell = shell; self.allowReadOnlyShell = allowReadOnlyShell; self.vaultBoundary = vaultBoundary; self.toolTimeoutSeconds = toolTimeoutSeconds; self.browserHistory = browserHistory; self.resultOrigins = resultOrigins; self.writeScope = writeScope; self.memory = memory; self.memoryIntent = memoryIntent; self.memoryExpectedRevision = memoryExpectedRevision; self.reminders = reminders; self.reminderTarget = reminderTarget; self.tasks = tasks; self.userAuthority = userAuthority
     }
 
     private func copying(_ change: (inout ToolContext) -> Void) -> ToolContext {

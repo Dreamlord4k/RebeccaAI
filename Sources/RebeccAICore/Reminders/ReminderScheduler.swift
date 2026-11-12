@@ -7,14 +7,11 @@ public enum ReminderWakeReason: String, Sendable {
 public struct ReminderWake: Sendable {
     public let reason: ReminderWakeReason
     public let pending: [ReminderOccurrence]
-    public let overdue: [ReminderItem]
     public let next: Date?
 
-    public init(reason: ReminderWakeReason, pending: [ReminderOccurrence],
-                overdue: [ReminderItem], next: Date?) {
+    public init(reason: ReminderWakeReason, pending: [ReminderOccurrence], next: Date?) {
         self.reason = reason
         self.pending = pending
-        self.overdue = overdue
         self.next = next
     }
 }
@@ -78,9 +75,8 @@ public actor ReminderScheduler {
         do {
             let outcome = try await service.reconcile(at: timestamp)
             let next = try await service.nextWake(after: timestamp)
-            if !outcome.pending.isEmpty || !outcome.overdue.isEmpty {
-                await onWake(ReminderWake(reason: reason, pending: outcome.pending,
-                                          overdue: outcome.overdue, next: next))
+            if !outcome.pending.isEmpty {
+                await onWake(ReminderWake(reason: reason, pending: outcome.pending, next: next))
             }
             schedule(next)
         } catch {

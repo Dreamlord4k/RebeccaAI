@@ -32,6 +32,14 @@ enum ChatThinkingChoice: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+struct TaskCardState: Identifiable {
+    let id = UUID()
+    let date: String
+    let tasks: [TaskItem]
+    let source: TaskSource
+    let message: String
+}
+
 struct ChatLine: Identifiable {
     let id: UUID
     let role: String
@@ -53,6 +61,7 @@ final class ChatViewModel: ObservableObject {
     @Published var lines: [ChatLine] = []
     @Published var message = ""
     @Published var announcement: String?
+    @Published var taskCard: TaskCardState?
     @Published var streamedText = ""
     @Published var activity: ChatActivity = .idle
     @Published var estimatedContext: Int?
@@ -238,18 +247,31 @@ final class ChatViewModel: ObservableObject {
                             do {
                                 let saved = try await store.recordTarget(sessionID: generation, turnID: targetTurnID,
                                                                          tool: name, arguments: arguments, result: result)
-                                await MainActor.run { if generation == self.sessionID { self.targetLedger = saved } }
+                                await MainActor.run {
+                                    if generation == self.sessionID {
+                                        self.targetLedger = saved
+                                        if let date = self.taskDate(from: result) {
+                                            Task { await self.showTaskCard(date: date, persist: true) }
+                                        }
+                                    }
+                                }
                             } catch {
                                 await MainActor.run { if generation == self.sessionID {
                                     self.targetLedger.record(tool: name, arguments: arguments, result: result,
                                                              turnID: targetTurnID)
                                     self.conversationError = "Цель файла не сохранена: \(error.localizedDescription)"
+                                    if let date = self.taskDate(from: result) {
+                                        Task { await self.showTaskCard(date: date, persist: false) }
+                                    }
                                 } }
                             }
                         } else {
                             await MainActor.run { if generation == self.sessionID {
                                 self.targetLedger.record(tool: name, arguments: arguments, result: result,
                                                          turnID: targetTurnID)
+                                if let date = self.taskDate(from: result) {
+                                    Task { await self.showTaskCard(date: date, persist: false) }
+                                }
                             } }
                         }
                     }, onEstimate: { estimate, limit, name in
@@ -376,6 +398,77 @@ final class ChatViewModel: ObservableObject {
         }
     }
 
+    func showTaskCard(date rawDate: String? = nil, persist: Bool = true) async {
+        let date = rawDate ?? services.tasks.today()
+        do {
+            let result = try await services.tasks.list(date: date, obsidian: services.settings?.obsidian)
+            taskCard = TaskCardState(date: result.date, tasks: result.tasks,
+                                     source: result.source, message: result.message)
+            if persist, currentTurnID == nil, let store = conversationStore {
+                await persistTaskCard(date: result.date, store: store)
+            }
+        } catch {
+            taskCard = nil
+            conversationError = "Задачи недоступны: \(error.localizedDescription)"
+        }
+    }
+
+    func refreshTaskCard() async {
+        guard let card = taskCard else { return }
+        await showTaskCard(date: card.date, persist: false)
+    }
+
+    func toggleTask(number: Int) async {
+        guard let card = taskCard, let task = card.tasks.first(where: { $0.order == number }) else { return }
+        do {
+            _ = try await services.tasks.setCompleted(
+                date: card.date, numbers: [number], completed: !task.isCompleted,
+                obsidian: services.settings?.obsidian
+            )
+            await showTaskCard(date: card.date, persist: false)
+        } catch {
+            conversationError = "Задача не изменена: \(error.localizedDescription)"
+        }
+    }
+
+    func persistTaskCardDate() async {
+        guard let card = taskCard, let store = conversationStore, currentTurnID == nil else { return }
+        await persistTaskCard(date: card.date, store: store)
+    }
+
+    private func persistTaskCard(date: String, store: ConversationStore) async {
+        await ensureTaskCardSession(store: store)
+        do {
+            let session = try await store.setTaskCardDate(
+                sessionID: sessionID, date: date, expectedRevision: conversationRevision
+            )
+            conversationRevision = session.revision
+            await refreshConversationList()
+        } catch {
+            conversationError = "Карточка задач не сохранена: \(error.localizedDescription)"
+        }
+    }
+
+    private func taskDate(from value: ToolValue) -> String? {
+        guard case let .object(fields) = value, case let .string(date)? = fields["date"] else { return nil }
+        return date
+    }
+
+    private func ensureTaskCardSession(store: ConversationStore) async {
+        do {
+            _ = try await store.load(sessionID)
+        } catch ConversationStoreError.notFound {
+            do {
+                let session = try await store.create(id: sessionID, title: "Задачи")
+                conversationRevision = session.revision
+            } catch {
+                conversationError = "Чат для задач не создан: \(error.localizedDescription)"
+            }
+        } catch {
+            conversationError = "Чат для задач недоступен: \(error.localizedDescription)"
+        }
+    }
+
     func appendSelectionTranslation(_ result: SelectionTranslation) {
         announcement = nil
         lines.append(ChatLine(role: "Вы", text: result.source))
@@ -436,6 +529,7 @@ final class ChatViewModel: ObservableObject {
         streamedText = ""
         activity = .idle
         announcement = nil
+        taskCard = nil
         message = "Новый чат."
         memoryWarning = nil
         estimatedContext = nil

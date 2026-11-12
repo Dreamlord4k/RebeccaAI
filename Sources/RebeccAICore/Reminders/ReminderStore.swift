@@ -5,14 +5,14 @@ public extension Notification.Name {
     static let reminderStoreChanged = Notification.Name("RebeccAI.ReminderStoreChanged")
 }
 
-/// Durable local repository for D1. It owns persistence, snapshot/item
-/// revisions, stable occurrence IDs and operation-idempotency records.
-/// Authorization and date semantics belong to `ReminderService`/Runner.
+/// Durable local repository for reminders. It owns persistence, revisions,
+/// stable occurrence IDs and operation-idempotency. Tasks live in a separate
+/// store/Obsidian bridge.
 public actor ReminderStore {
     public static let maxItems = 1_000
-    public static let maxOccurrences = 1_000
+    public static let maxOccurrences = 4_000
     public static let maxOperations = 512
-    public static let maxFileBytes = 1024 * 1024
+    public static let maxFileBytes = 2 * 1024 * 1024
     public static let maxTitleCharacters = 300
     public static let maxOperationIDCharacters = 80
 
@@ -32,7 +32,7 @@ public actor ReminderStore {
     }
 
     @discardableResult
-    public func create(item: ReminderItem, occurrence: ReminderOccurrence? = nil,
+    public func create(item: ReminderItem, occurrences: [ReminderOccurrence],
                        operationID: String? = nil, fingerprint: String = "") throws -> ReminderItem {
         try locked {
             var snapshot = try read()
@@ -43,25 +43,25 @@ public actor ReminderStore {
             try validate(item: item)
             guard item.status == .active else { throw ReminderStoreError.invalidState }
             guard snapshot.items.count < Self.maxItems else { throw ReminderStoreError.limitExceeded }
+            guard snapshot.occurrences.count + occurrences.count <= Self.maxOccurrences else {
+                throw ReminderStoreError.limitExceeded
+            }
             guard !snapshot.items.contains(where: { $0.id == item.id }) else { throw ReminderStoreError.conflict }
-            if let occurrence {
+            for occurrence in occurrences {
                 try validate(occurrence: occurrence, item: item)
-                guard snapshot.occurrences.count < Self.maxOccurrences else { throw ReminderStoreError.limitExceeded }
             }
             snapshot.items.append(item)
-            if let occurrence { snapshot.occurrences.append(occurrence) }
+            snapshot.occurrences.append(contentsOf: occurrences)
             try record(operationID: operationID, fingerprint: fingerprint, action: "create",
-                       item: item, occurrenceID: occurrence?.id, in: &snapshot)
+                       item: item, occurrenceID: occurrences.first?.id, in: &snapshot)
             try commit(&snapshot)
             return item
         }
     }
 
-    /// Reschedules an active/overdue item. All pending/displayed occurrences of
-    /// the previous revision become cancelled; acknowledged history stays.
     @discardableResult
     public func update(itemID: UUID, expectedRevision: Int?, replacement: ReminderItem,
-                       newOccurrence: ReminderOccurrence? = nil,
+                       occurrences: [ReminderOccurrence],
                        operationID: String? = nil, fingerprint: String = "") throws -> ReminderItem {
         try locked {
             var snapshot = try read()
@@ -73,7 +73,7 @@ public actor ReminderStore {
                 throw ReminderStoreError.notFound
             }
             let old = snapshot.items[index]
-            guard old.status == .active || old.status == .overdue else { throw ReminderStoreError.invalidState }
+            guard old.status == .active else { throw ReminderStoreError.invalidState }
             if let expectedRevision, expectedRevision != old.revision { throw ReminderStoreError.conflict }
             try validate(title: replacement.title)
             guard TimeZone(identifier: replacement.timeZoneID) != nil else { throw ReminderStoreError.corrupt }
@@ -85,7 +85,6 @@ public actor ReminderStore {
             updated.createdAt = old.createdAt
             updated.updatedAt = timestamp
             updated.revision = old.revision + 1
-            updated.completedAt = nil
             updated.cancelledAt = nil
             try validate(item: updated)
             for occurrenceIndex in snapshot.occurrences.indices
@@ -95,27 +94,28 @@ public actor ReminderStore {
                 snapshot.occurrences[occurrenceIndex].delivery = .cancelled
                 snapshot.occurrences[occurrenceIndex].updatedAt = timestamp
             }
-            if let newOccurrence {
-                var occurrence = newOccurrence
-                occurrence.itemID = old.id
-                occurrence.itemRevision = updated.revision
-                try validate(occurrence: occurrence, item: updated)
-                guard snapshot.occurrences.count < Self.maxOccurrences else { throw ReminderStoreError.limitExceeded }
-                snapshot.occurrences.append(occurrence)
+            guard snapshot.occurrences.count + occurrences.count <= Self.maxOccurrences else {
+                throw ReminderStoreError.limitExceeded
+            }
+            for occurrence in occurrences {
+                var value = occurrence
+                value.itemID = old.id
+                value.itemRevision = updated.revision
+                try validate(occurrence: value, item: updated)
+                snapshot.occurrences.append(value)
             }
             snapshot.items[index] = updated
             try record(operationID: operationID, fingerprint: fingerprint, action: "update",
-                       item: updated, occurrenceID: newOccurrence?.id, in: &snapshot)
+                       item: updated, occurrenceID: occurrences.first?.id, in: &snapshot)
             try commit(&snapshot)
             return updated
         }
     }
 
     @discardableResult
-    public func setStatus(itemID: UUID, expectedRevision: Int?, status: ReminderStatus,
-                          operationID: String? = nil, fingerprint: String = "") throws -> ReminderItem {
-        guard status == .completed || status == .cancelled else { throw ReminderStoreError.invalidState }
-        return try locked {
+    public func cancel(itemID: UUID, expectedRevision: Int?,
+                       operationID: String? = nil, fingerprint: String = "") throws -> ReminderItem {
+        try locked {
             var snapshot = try read()
             if let replay = try replay(snapshot: snapshot, operationID: operationID, fingerprint: fingerprint) {
                 guard let existing = snapshot.item(id: replay.itemID) else { throw ReminderStoreError.notFound }
@@ -125,20 +125,14 @@ public actor ReminderStore {
                 throw ReminderStoreError.notFound
             }
             let old = snapshot.items[index]
-            guard old.status == .active || old.status == .overdue else { throw ReminderStoreError.invalidState }
+            guard old.status == .active else { throw ReminderStoreError.invalidState }
             if let expectedRevision, expectedRevision != old.revision { throw ReminderStoreError.conflict }
             let timestamp = now()
             var updated = old
-            updated.status = status
+            updated.status = .cancelled
             updated.updatedAt = timestamp
             updated.revision = old.revision + 1
-            if status == .completed {
-                updated.completedAt = timestamp
-                updated.cancelledAt = nil
-            } else {
-                updated.cancelledAt = timestamp
-                updated.completedAt = nil
-            }
+            updated.cancelledAt = timestamp
             for occurrenceIndex in snapshot.occurrences.indices
             where snapshot.occurrences[occurrenceIndex].itemID == old.id
                 && (snapshot.occurrences[occurrenceIndex].delivery == .pending
@@ -147,7 +141,7 @@ public actor ReminderStore {
                 snapshot.occurrences[occurrenceIndex].updatedAt = timestamp
             }
             snapshot.items[index] = updated
-            try record(operationID: operationID, fingerprint: fingerprint, action: status.rawValue,
+            try record(operationID: operationID, fingerprint: fingerprint, action: "cancel",
                        item: updated, occurrenceID: nil, in: &snapshot)
             try commit(&snapshot)
             return updated
@@ -175,6 +169,9 @@ public actor ReminderStore {
             }
             let timestamp = now()
             guard fireAt > timestamp else { throw ReminderStoreError.invalidState }
+            guard let item = snapshot.item(id: old.itemID), item.status == .active else {
+                throw ReminderStoreError.invalidState
+            }
             var updated = old
             updated.fireAt = fireAt
             updated.delivery = .pending
@@ -182,68 +179,10 @@ public actor ReminderStore {
             updated.snoozedAt = timestamp
             updated.updatedAt = timestamp
             snapshot.occurrences[index] = updated
-            guard let item = snapshot.item(id: old.itemID) else { throw ReminderStoreError.corrupt }
             try record(operationID: operationID, fingerprint: fingerprint, action: "snooze",
                        item: item, occurrenceID: occurrenceID, in: &snapshot)
             try commit(&snapshot)
             return updated
-        }
-    }
-
-    /// Advances active items to overdue at their deadline and returns every
-    /// pending occurrence that is due. A newly overdue item gets exactly one
-    /// pending miss occurrence; an already shown/acknowledged one is not
-    /// recreated. No LLM and no delivery side effects happen here.
-    public func reconcile(now timestamp: Date) throws -> ReminderReconcileOutcome {
-        guard timestamp.timeIntervalSinceReferenceDate.isFinite else {
-            throw ReminderStoreError.corrupt
-        }
-        return try locked {
-            var snapshot = try read()
-            var changed = false
-            var newlyOverdue = Set<UUID>()
-            for index in snapshot.items.indices where snapshot.items[index].status == .active
-                && snapshot.items[index].dueAt <= timestamp {
-                snapshot.items[index].status = .overdue
-                snapshot.items[index].updatedAt = timestamp
-                newlyOverdue.insert(snapshot.items[index].id)
-                changed = true
-            }
-            for index in snapshot.items.indices {
-                let item = snapshot.items[index]
-                guard item.status == .active || item.status == .overdue else { continue }
-                let currentOccurrences = snapshot.occurrences.filter {
-                    $0.itemID == item.id && $0.itemRevision == item.revision
-                }
-                let hasPending = currentOccurrences.contains { $0.delivery == .pending }
-                let hasSeen = currentOccurrences.contains {
-                    $0.delivery == .displayed || $0.delivery == .acknowledged
-                }
-                let needsMiss = item.status == .overdue
-                    && !hasPending
-                    && (newlyOverdue.contains(item.id) || !hasSeen)
-                if needsMiss {
-                    guard snapshot.occurrences.count < Self.maxOccurrences else {
-                        throw ReminderStoreError.limitExceeded
-                    }
-                    snapshot.occurrences.append(ReminderOccurrence(
-                        itemID: item.id, itemRevision: item.revision,
-                        fireAt: item.dueAt, createdAt: timestamp
-                    ))
-                    changed = true
-                }
-            }
-            let pending = snapshot.occurrences.filter { occurrence in
-                guard occurrence.delivery == .pending, occurrence.fireAt <= timestamp,
-                      let item = snapshot.item(id: occurrence.itemID) else { return false }
-                return item.status == .active || item.status == .overdue
-            }.sorted { $0.fireAt < $1.fireAt }
-            let pendingItemIDs = Set(pending.map(\.itemID))
-            let overdue = snapshot.items.filter {
-                $0.status == .overdue && pendingItemIDs.contains($0.id)
-            }.sorted { $0.dueAt < $1.dueAt }
-            if changed { try commit(&snapshot) }
-            return ReminderReconcileOutcome(pending: pending, overdue: overdue, changed: changed)
         }
     }
 
@@ -289,6 +228,32 @@ public actor ReminderStore {
         }
     }
 
+    /// Returns all pending occurrences whose fire time has arrived. D1 reminders
+    /// have no completion state; delivery is internal and only prevents repeats.
+    public func reconcile(now timestamp: Date) throws -> ReminderReconcileOutcome {
+        guard timestamp.timeIntervalSinceReferenceDate.isFinite else {
+            throw ReminderStoreError.corrupt
+        }
+        return try locked {
+            let snapshot = try read()
+            let pending = snapshot.occurrences.filter { occurrence in
+                guard occurrence.delivery == .pending, occurrence.fireAt <= timestamp,
+                      let item = snapshot.item(id: occurrence.itemID) else { return false }
+                return item.status == .active
+            }.sorted { $0.fireAt < $1.fireAt }
+            return ReminderReconcileOutcome(pending: pending, next: nextFire(snapshot: snapshot, after: timestamp))
+        }
+    }
+
+    private func nextFire(snapshot: ReminderSnapshot, after timestamp: Date) -> Date? {
+        snapshot.occurrences.compactMap { occurrence -> Date? in
+            guard occurrence.delivery == .pending,
+                  let item = snapshot.item(id: occurrence.itemID), item.status == .active,
+                  occurrence.fireAt > timestamp else { return nil }
+            return occurrence.fireAt
+        }.min()
+    }
+
     // MARK: - Persistence
 
     private func replay(snapshot: ReminderSnapshot, operationID: String?,
@@ -326,7 +291,7 @@ public actor ReminderStore {
             throw ReminderStoreError.corrupt
         }
         if item.isAllDay {
-            guard let allDayDate = item.allDayDate, Self.validDateString(allDayDate) else {
+            guard let allDayDate = item.allDayDate, ReminderDate.validDay(allDayDate) else {
                 throw ReminderStoreError.corrupt
             }
         } else if item.allDayDate != nil {
@@ -344,9 +309,63 @@ public actor ReminderStore {
 
     private func validate(occurrence: ReminderOccurrence, item: ReminderItem) throws {
         guard occurrence.itemID == item.id, occurrence.itemRevision == item.revision,
-              occurrence.fireAt.timeIntervalSinceReferenceDate.isFinite else {
+              occurrence.fireAt.timeIntervalSinceReferenceDate.isFinite,
+              occurrence.kind == .early || occurrence.kind == .due else {
             throw ReminderStoreError.corrupt
         }
+    }
+
+    private struct LegacyItem: Decodable {
+        let id: UUID
+        let title: String
+        let kind: String?
+        let status: String
+        let dueAt: Date
+        let isAllDay: Bool
+        let allDayDate: String?
+        let timeZoneID: String
+        let createdAt: Date
+        let updatedAt: Date
+        let revision: Int
+        let completedAt: Date?
+        let cancelledAt: Date?
+    }
+
+    private struct LegacySnapshot: Decodable {
+        let schemaVersion: Int
+        let revision: Int
+        let items: [LegacyItem]
+        let occurrences: [ReminderOccurrence]
+        let operations: [ReminderOperation]
+    }
+
+    private func migrateLegacy(_ data: Data) throws -> ReminderSnapshot? {
+        guard let legacy = try? JSONDecoder().decode(LegacySnapshot.self, from: data),
+              legacy.schemaVersion == ReminderSnapshot.currentVersion else { return nil }
+        var items: [ReminderItem] = []
+        var byID: [UUID: ReminderItem] = [:]
+        for old in legacy.items {
+            let status: ReminderStatus = old.status == "completed" || old.status == "cancelled"
+                ? .cancelled : .active
+            let item = ReminderItem(id: old.id, title: old.title, status: status,
+                                    dueAt: old.dueAt, isAllDay: old.isAllDay,
+                                    allDayDate: old.allDayDate, timeZoneID: old.timeZoneID,
+                                    createdAt: old.createdAt, updatedAt: old.updatedAt,
+                                    revision: old.revision,
+                                    cancelledAt: status == .cancelled ? old.cancelledAt : nil)
+            items.append(item)
+            byID[item.id] = item
+        }
+        let occurrences = legacy.occurrences.map { occurrence -> ReminderOccurrence in
+            var value = occurrence
+            if let item = byID[occurrence.itemID] {
+                value.kind = occurrence.fireAt < item.dueAt ? .early : .due
+            }
+            return value
+        }
+        return ReminderSnapshot(schemaVersion: ReminderSnapshot.currentVersion,
+                                revision: legacy.revision, items: items,
+                                occurrences: occurrences, operations: legacy.operations)
     }
 
     private func read() throws -> ReminderSnapshot {
@@ -365,7 +384,15 @@ public actor ReminderStore {
             guard version.schemaVersion == ReminderSnapshot.currentVersion else {
                 throw ReminderStoreError.unsupportedVersion(version.schemaVersion)
             }
-            guard let snapshot = try? JSONDecoder().decode(ReminderSnapshot.self, from: data) else {
+            let hasLegacyKind = data.range(of: Data("\"kind\"".utf8)) != nil
+            let snapshot: ReminderSnapshot
+            if hasLegacyKind, let migrated = try migrateLegacy(data) {
+                snapshot = migrated
+            } else if let decoded = try? JSONDecoder().decode(ReminderSnapshot.self, from: data) {
+                snapshot = decoded
+            } else if let migrated = try migrateLegacy(data) {
+                snapshot = migrated
+            } else {
                 throw ReminderStoreError.corrupt
             }
             try validate(snapshot: snapshot)
@@ -424,20 +451,16 @@ public actor ReminderStore {
         let fd = open(temporary.path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600))
         guard fd >= 0 else { throw ReminderStoreError.unavailable(String(cString: strerror(errno))) }
         defer { _ = close(fd); _ = unlink(temporary.path) }
-        do {
-            try data.withUnsafeBytes { buffer in
-                var offset = 0
-                while offset < buffer.count {
-                    let count = Darwin.write(fd, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
-                    if count < 0 && errno == EINTR { continue }
-                    guard count > 0 else {
-                        throw ReminderStoreError.unavailable(String(cString: strerror(errno)))
-                    }
-                    offset += count
+        try data.withUnsafeBytes { buffer in
+            var offset = 0
+            while offset < buffer.count {
+                let count = Darwin.write(fd, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else {
+                    throw ReminderStoreError.unavailable(String(cString: strerror(errno)))
                 }
+                offset += count
             }
-        } catch {
-            throw error
         }
         guard fsync(fd) == 0 else { throw ReminderStoreError.unavailable(String(cString: strerror(errno))) }
         guard rename(temporary.path, file.path) == 0 else {
@@ -461,18 +484,5 @@ public actor ReminderStore {
         guard flock(fd, LOCK_EX) == 0 else { throw ReminderStoreError.lockFailed }
         defer { _ = flock(fd, LOCK_UN) }
         return try body()
-    }
-
-    private static func validDateString(_ value: String) -> Bool {
-        guard value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else {
-            return false
-        }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM-dd"
-        guard let date = formatter.date(from: value) else { return false }
-        return formatter.string(from: date) == value
     }
 }

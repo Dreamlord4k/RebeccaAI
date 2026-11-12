@@ -14,6 +14,9 @@ public enum RequestIntent: Sendable, Equatable {
         if !ReminderIntent.parse(input).isEmpty || ReminderIntent.hasAnyActionVerb(input) {
             return .action
         }
+        if !TaskIntent.parse(input).isEmpty || TaskIntent.hasAnyActionVerb(input) {
+            return .action
+        }
         if CommandVerb.startsAction(input) { return .action }
         let afterRoleExit = input.replacingOccurrences(of: #"^(хватит игры|выходим из роли|вернёмся к делу)[\s,;.!:]+"#, with: "", options: .regularExpression)
         if afterRoleExit != input && CommandVerb.startsAction(afterRoleExit) { return .action }

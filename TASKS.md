@@ -1225,6 +1225,11 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 
 ## D1 — дедлайны и напоминания в облачке
 
+> Ревизия 2026-11-12: первая итерация D1.01–D1.06 заменена продуктовой моделью
+> Reminder + Task (без `event`, без кнопок у reminder, с task card и Obsidian).
+> Чекбоксы D1.05/D1.06 ниже относятся к старой итерации и не закрывались;
+> актуальная приёмка — D1.07.
+
 - [x] **D1.01 — Даты, состояния, interfaces.** Новый Core service, существующие Bubble/
   Scheduler/Tools точки входа. Создать `docs/reminders.md`: schema, дата/зона/all-day,
   state machine, BubbleQueue/ActiveOperation, default 14-day query, корпуса фраз.
@@ -1270,6 +1275,32 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   `ReminderListModel` PASS, `sh scripts/check.sh` exit 0 (751 core, 37/37,
   release/UI), R1Policy PASS. Ручной bubble/wake NOT TESTED по той же причине;
   opt-in автозапуск не добавлял (нужно отдельное согласование).
+
+### D1.07 — ревизия Reminder/Task (2026-11-12)
+
+- [x] **D1.07.01 — Разделить Reminder и Task, убрать event.** Отдельные модели,
+  store/service/tools; старые D1-записи мигрируют в reminders. **Готово:**
+  `Reminder` без kind/complete/overdue, `Task` date-only; registry/Runner
+  обновлены; core checks PASS.
+- [x] **D1.07.02 — План уведомлений Reminder.** ≤10 мин / 5 мин / 15 мин /
+  день в 12:00 / date-only 12:00+23:45+23:59; auto urgency. **Готово:**
+  `ReminderPlanner` + store/service + scheduler checks; live R01–R08 PASS.
+- [x] **D1.07.03 — Задачи и Obsidian.** Local store с 7-дневной retention;
+  Obsidian daily как source of truth, `- [ ]`/`- [x]` под `## Задачи`,
+  добавление/галочка/перенос со старой помеченной строкой; tools
+  `tasks_list`/`tasks_manage`. **Готово:** temp-vault checks + live T01–T12 PASS.
+- [x] **D1.07.04 — Task card, review и настройки.** Чекбоксы в чате,
+  `taskCardDate` в conversation session, morning 12:00/review 23:00
+  настраиваемые, combined missed. **Готово:** ChatViewModelSettings/Core
+  checks, app build; визуальный клик NOT TESTED.
+- [x] **D1.07.05 — Убрать центр и старые действия.** Раздел «Напоминания»
+  удалён; D1-облачка без кнопок; после срока reminder исчезает; R1Policy 21.
+  **Готово:** `sh scripts/check.sh` — exit 0, 727 core, 37/37, release/UI;
+  live 20/20.
+- [ ] **D1.07.06 — Ручная приёмка облачка/task card/wake.** Визуально
+  проверить пузырь без кнопок, авто-скрытие, task card и wake на живом
+  приложении с временным store. **Не закрыто:** запущена другая копия
+  RebeccAI; второй экземпляр не запускал.
 
 ## MATH1 — вычисления и высшая математика
 
