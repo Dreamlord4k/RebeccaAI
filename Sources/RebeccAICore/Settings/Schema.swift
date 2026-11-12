@@ -25,6 +25,34 @@ public struct Settings: Codable, Equatable, Sendable {
 
     public init() {}
 
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, liveliness, showOverFullscreen, quiet, obsidian, model
+        case hotkeys, energy, planning, allowReadOnlyShellWithoutConfirmation
+        case conversationPersonaEnabled, browserHistoryEnabled, historyRetention
+        case characterId, userNames, siteAliases
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
+        liveliness = try values.decode(Int.self, forKey: .liveliness)
+        showOverFullscreen = try values.decode(Bool.self, forKey: .showOverFullscreen)
+        quiet = try values.decode(QuietSettings.self, forKey: .quiet)
+        obsidian = try values.decode(ObsidianSettings.self, forKey: .obsidian)
+        model = try values.decode(ModelSettings.self, forKey: .model)
+        hotkeys = try values.decode(HotkeySettings.self, forKey: .hotkeys)
+        energy = try values.decode(EnergySettings.self, forKey: .energy)
+        planning = try values.decodeIfPresent(PlanningSettings.self, forKey: .planning) ?? PlanningSettings()
+        allowReadOnlyShellWithoutConfirmation = try values.decode(
+            Bool.self, forKey: .allowReadOnlyShellWithoutConfirmation)
+        conversationPersonaEnabled = try values.decodeIfPresent(Bool.self, forKey: .conversationPersonaEnabled)
+        browserHistoryEnabled = try values.decodeIfPresent(Bool.self, forKey: .browserHistoryEnabled)
+        historyRetention = try values.decodeIfPresent(RetentionPeriod.self, forKey: .historyRetention)
+        characterId = try values.decodeIfPresent(String.self, forKey: .characterId)
+        userNames = try values.decodeIfPresent([String].self, forKey: .userNames)
+        siteAliases = try values.decodeIfPresent([SiteAlias].self, forKey: .siteAliases)
+    }
+
     public func validationErrors() -> [String] {
         var errors: [String] = []
         if schemaVersion != Self.currentVersion { errors.append("schemaVersion") }
