@@ -1,6 +1,8 @@
-# A1 WER v2 — entity-normalized metric
+# A1 WER v2 — entity-normalized metric (historical)
 
-Status: locked before the whisper comparison, 2026-11-12, with explicit user
+Status: **historical since 2026-11-13; superseded by `docs/a1-metric-v3.md`.**
+
+Original status: locked before the whisper comparison, 2026-11-12, with explicit user
 approval. This metric is the A1 gate for the whisper model comparison. It does
 not retroactively turn the earlier macOS Speech v1 run into a pass.
 

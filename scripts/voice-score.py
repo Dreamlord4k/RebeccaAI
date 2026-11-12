@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Score A1 speech hypotheses against the fixed corpus lock.
 
-Two metrics are reported:
+Three metrics are reported:
   v1 — word-level normalization (historical; numbers as words are penalized).
-  v2 — entity-normalized (numbers/dates/times/currency/codes canonicalized).
+  v2 — the first entity-normalized metric (kept for historical comparison).
+  v3 — entity-normalized with strict time context and currency symbols.
 
-The gate uses v2, as fixed before the whisper comparison: numbers are expected
-to be digits, so formatting must not count as a recognition error. v1 stays
-visible as a diagnostic and is never renamed to a pass.
+The gate uses v3, approved before this comparison: numbers are expected to be
+digits, so formatting must not count as a recognition error, while duration
+phrases such as "два дня" and symbols such as ₽/% stay meaningful.
 
 The first clip is the cold observation; the p95 gate excludes it. First partial
 elapsed is measured from the start of the WAV, so it is a conservative upper
@@ -44,7 +45,8 @@ def load_module(filename: str, module_name: str):
 
 
 normalize = load_module("voice-corpus.py", "voice_corpus").normalize
-canonicalize = load_module("voice-entities.py", "voice_entities").canonicalize
+canonicalize_v2 = load_module("voice-entities-v2.py", "voice_entities_v2").canonicalize
+canonicalize_v3 = load_module("voice-entities-v3.py", "voice_entities_v3").canonicalize
 
 
 def edit_distance(reference: list[str], hypothesis: list[str]) -> int:
@@ -112,7 +114,7 @@ def main() -> int:
     parser.add_argument("--lock", type=Path, default=LOCK)
     parser.add_argument("--json-out", type=Path)
     parser.add_argument("--gate", action="store_true")
-    parser.add_argument("--gate-metric", choices=("v1", "v2"), default="v2")
+    parser.add_argument("--gate-metric", choices=("v1", "v2", "v3"), default="v3")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
 
@@ -132,7 +134,8 @@ def main() -> int:
         if silence and error and "no speech detected" in error.lower():
             error = None  # expected for a silent clip; no text was produced
         v1 = metric_score(normalize(expected), normalize(final or ""))
-        v2 = metric_score(canonicalize(expected), canonicalize(final or ""))
+        v2 = metric_score(canonicalize_v2(expected), canonicalize_v2(final or ""))
+        v3 = metric_score(canonicalize_v3(expected), canonicalize_v3(final or ""))
         rows.append({
             "id": clip["id"],
             "tags": clip.get("tags", []),
@@ -144,6 +147,7 @@ def main() -> int:
             "noisy": "noise" in clip.get("tags", []),
             "v1": v1,
             "v2": v2,
+            "v3": v3,
         })
 
     missing = [clip["id"] for clip in lock["clips"] if clip["id"] not in by_id]
@@ -158,7 +162,7 @@ def main() -> int:
 
     gate_metric = args.gate_metric
     gates = {}
-    for metric in ("v1", "v2"):
+    for metric in ("v1", "v2", "v3"):
         values = aggregate(rows, metric)
         clean_wer = values[f"clean_wer_{metric}"]
         clean_words = values[f"clean_reference_words_{metric}"]
@@ -179,21 +183,22 @@ def main() -> int:
 
     v1_values = aggregate(rows, "v1")
     v2_values = aggregate(rows, "v2")
+    v3_values = aggregate(rows, "v3")
     summary = {
         "clips": len(rows),
         "missing": missing,
         "errored": errored,
         "metric_gate": gate_metric,
-        "clean_wer": v2_values["clean_wer_v2"],
-        "clean_errors": v2_values["clean_errors_v2"],
-        "clean_reference_words": v2_values["clean_reference_words_v2"],
-        "noisy_wer": v2_values["noisy_wer_v2"],
-        "noisy_errors": v2_values["noisy_errors_v2"],
-        "noisy_reference_words": v2_values["noisy_reference_words_v2"],
+        "clean_wer": v3_values["clean_wer_v3"],
+        "clean_errors": v3_values["clean_errors_v3"],
+        "clean_reference_words": v3_values["clean_reference_words_v3"],
+        "noisy_wer": v3_values["noisy_wer_v3"],
+        "noisy_errors": v3_values["noisy_errors_v3"],
+        "noisy_reference_words": v3_values["noisy_reference_words_v3"],
         "cold_first_partial_seconds": cold,
         "warm_p95_first_partial_seconds": warm_p95,
         "all_p95_first_partial_seconds": all_p95,
-        "silence_false_insertions": v2_values["silence_false_insertions_v2"],
+        "silence_false_insertions": v3_values["silence_false_insertions_v3"],
         "gate": {
             "metric": gate_metric,
             "clean_wer_max": CLEAN_WER_GATE,
@@ -201,28 +206,33 @@ def main() -> int:
             "passed": gates[gate_metric]["passed"],
             "v1": gates["v1"],
             "v2": gates["v2"],
+            "v3": gates["v3"],
         },
     }
     summary.update(v1_values)
     summary.update(v2_values)
+    summary.update(v3_values)
 
     for row in rows:
         if args.verbose or row["error"]:
             print(f"{row['id']}: v1 {row['v1']['wer']} v2 {row['v2']['wer']} "
-                  f"ref={row['v2']['reference']!r} hyp={row['v2']['hypothesis']!r} "
-                  f"error={row['error']}")
+                  f"v3 {row['v3']['wer']} ref={row['v3']['reference']!r} "
+                  f"hyp={row['v3']['hypothesis']!r} error={row['error']}")
     print(f"clips: {summary['clips']} missing={missing} errored={errored}")
     print(f"clean WER v1: {summary['clean_wer_v1']} "
           f"({summary['clean_errors_v1']}/{summary['clean_reference_words_v1']})")
     print(f"clean WER v2: {summary['clean_wer_v2']} "
           f"({summary['clean_errors_v2']}/{summary['clean_reference_words_v2']})")
+    print(f"clean WER v3: {summary['clean_wer_v3']} "
+          f"({summary['clean_errors_v3']}/{summary['clean_reference_words_v3']})")
     print(f"noisy WER v1: {summary['noisy_wer_v1']} | "
-          f"v2: {summary['noisy_wer_v2']}")
+          f"v2: {summary['noisy_wer_v2']} | v3: {summary['noisy_wer_v3']}")
     print(f"cold first partial: {cold}")
     print(f"warm p95 first partial: {warm_p95} (all p95 {all_p95})")
     print(f"silence false insertions: v1 "
           f"{summary['silence_false_insertions_v1']} | v2 "
-          f"{summary['silence_false_insertions_v2']}")
+          f"{summary['silence_false_insertions_v2']} | v3 "
+          f"{summary['silence_false_insertions_v3']}")
     print(f"gate ({gate_metric}): "
           f"{'PASS' if summary['gate']['passed'] else 'FAIL'} "
           f"(clean <= {CLEAN_WER_GATE:.0%}, warm p95 <= {FIRST_PARTIAL_GATE}s, "
