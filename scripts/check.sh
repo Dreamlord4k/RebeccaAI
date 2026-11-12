@@ -23,6 +23,7 @@ mkdir -p "$ROOT/.build/swiftpm-cache" "$ROOT/.build/swiftpm-config" "$ROOT/.buil
 export CLANG_MODULE_CACHE_PATH="$ROOT/.build/ModuleCache"
 export SWIFT_MODULE_CACHE_PATH="$ROOT/.build/ModuleCache"
 export REBECCAI_CHECK_DIR="$ROOT/.build/check-data"
+export REBECCAI_REQUIRE_WHISPER="${REBECCAI_REQUIRE_WHISPER:-1}"
 xcrun swift build --package-path "$ROOT" --scratch-path "$ROOT/.build/swiftpm" \
   --cache-path "$ROOT/.build/swiftpm-cache" --config-path "$ROOT/.build/swiftpm-config" \
   --security-path "$ROOT/.build/swiftpm-security" --disable-sandbox \
@@ -32,6 +33,10 @@ BIN=$(xcrun swift build --package-path "$ROOT" --scratch-path "$ROOT/.build/swif
   --security-path "$ROOT/.build/swiftpm-security" --disable-sandbox \
   -c debug --show-bin-path)
 "$BIN/RebeccAICoreChecks"
+sh "$ROOT/tests/A1VoiceCapture/run.sh"
+sh "$ROOT/tests/A1VoiceRecognition/run.sh"
+sh "$ROOT/tests/A1VoiceDraft/run.sh"
+python3 "$ROOT/tests/A1Voice/test_voice_entities.py"
 python3 "$ROOT/scripts/validate-agent-fixtures.py"
 python3 "$ROOT/tests/exact_text_checks.py"
 python3 "$ROOT/tests/dialogue_metrics_checks.py"

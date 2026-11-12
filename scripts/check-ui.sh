@@ -89,3 +89,11 @@ core c2viewmodel "$ROOT/tests/C2ChatViewModel/main.swift" "$ROOT/Sources/RebeccA
 core approval "$ROOT/tests/InlineApproval/main.swift" "$ROOT/Sources/RebeccAI/Windows/ApprovalCoordinator.swift" "$ROOT/Sources/RebeccAI/Views/ApprovalView.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift"
 xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" "$ROOT/tests/AgentEvaluation/CancelChoiceProbe.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel+Conversations.swift" "$ROOT/Sources/RebeccAI/Views/ToolResultText.swift" "$ROOT/Sources/RebeccAI/App/ToolPresentation.swift" "$OBJECTS"/*.o -o "$OUT/selection"
 "$OUT/selection" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["cancelled"] and d["statusRecorded"] and not d["dispatches"] and d["saves"] == 0; print("PASS: cancellation and selected-result history")'
+
+# A1: real local whisper adapter; explicit SKIP (not a false PASS) when absent.
+if [ -x /opt/homebrew/bin/whisper-server ] &&    [ -f "$ROOT/.build/whisper-models/bond005-q8_0.bin" ]; then
+  sh "$ROOT/tests/A1VoiceWhisper/run.sh"
+  echo "PASS: A1 whisper adapter"
+else
+  echo "SKIP: A1 whisper adapter (local runtime/model not installed)"
+fi

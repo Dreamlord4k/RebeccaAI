@@ -12,5 +12,8 @@ fine-tune for offline dictation. Nothing is sent to a network service.
 
 Selected model SHA-256:
 `4f790d4b6f402815e902d95146f67b083330ea6d4b6baf7d9873c2ea1f48d930`.
+
+Full license texts are bundled next to this table:
+`LICENSE.whisper.cpp.txt` (MIT) and `LICENSE.apache-2.0.txt` (Apache-2.0).
 Backup model SHA-256:
 `ad66043c436d919587fa96e3c2c1bcd9d1b8c9c0e81bb76531d38389a840deeb`.
