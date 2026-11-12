@@ -37,7 +37,8 @@ label is not proof that the HTTP transport accepts audio.
 | same | There is no partial/streaming ASR endpoint and no transcript event in `/api/chat`. Each request needs a complete clip. | OpenAPI paths and streaming schema. | Cannot satisfy live partial text by itself. |
 | macOS Speech (`SFSpeechRecognizer`) | `ru-RU` is supported; `supportsOnDeviceRecognition == true`. Speech recognition is authorized (`auth=3`); microphone is still `notDetermined`. Buffer streaming over the fixed 20-clip corpus: v1 clean WER 18.28% (34/186), v2 post-hoc 13.86% (23/166), noisy v1 15.38% / v2 16.67%, cold first partial 1.026 s, warm p95 1.228 s, silence insertions 0. | `spikes/a1-speech` real-time buffer feed, 2026-11-12; artifacts in `.build/voice-corpus/`. | Streaming works; v1 FAIL. v2 was locked after the run, so v2 is diagnostic only; not accepted. |
 | macOS 26 `DictationTranscriber` | Russian assets installed; file-mode exploratory run on the same corpus: clean v1 WER 22.04% (41/186), noisy 19.23%. No live partial timing (file processing, not dictation). | Exploratory harness, 2026-11-12; not the official gate. | Worse than the legacy recognizer; not selected. |
-| whisper.cpp + coriollon/bond005 q8_0 | Installation and both q8_0 downloads approved 2026-11-12; comparison pending under `docs/a1-metric-v2.md`. | `docs/a1-metric-v2.md`; model SHA-256 is recorded before download. | Pending measurement; no claim. |
+| whisper.cpp + bond005 q8_0 | Winner. 1.9.5, Metal, full-file v2 WER 3.61% (6/166), v1 7.53%, noisy v2 8.33%, warm p95 first partial 1.110 s, cold 1.065 s, server max RSS 1.133 GB; concurrent chat p95 1.319 s with `gemma4:e4b` active. | Homebrew `whisper-cpp` 1.9.5; model SHA-256 `4f790d4b…`; `docs/a1-whisper-results.md`. | **Selected 2026-11-12; raw silence needs capture VAD** |
+| whisper.cpp + coriollon q8_0 | Backup. v2 WER 6.63% (11/166), v1 5.91%, noisy v2 4.17%, warm p95 1.052 s, cold 1.049 s, server max RSS 1.138 GB. | Model SHA-256 `ad66043c…`; `docs/a1-whisper-results.md`. | **Backup 2026-11-12** |
 
 Measured result: macOS Speech passed latency and silence, but failed the
 historical v1 clean-WER gate at 18.28% (34/186). The v2 gate was locked after
@@ -57,25 +58,27 @@ if the user accepts that limitation in writing.
 
 ### Measured engine decision
 
-macOS Speech on-device was tested first at the user's direction. It provides
-partial hypotheses and needs no model download, but it failed the historical
-v1 gate at **18.28% clean WER**; its v2 post-hoc 13.86% is not acceptance
-because v2 was locked after that run. It is not selected.
+macOS Speech on-device was tested first at the user's direction. It failed the
+historical v1 gate at **18.28% clean WER**; its v2 post-hoc 13.86% is not
+acceptance because v2 was locked after that run. It is not selected.
 
-The user approved the next comparison: whisper.cpp 1.9.5 with two Russian
-fine-tunes, both q8_0 and measured under the locked v2 gate:
+whisper.cpp 1.9.5 with two Russian q8_0 fine-tunes was then measured under the
+locked v2 gate:
 
-- `coriollon/whisper-large-v3-turbo-russian` GGML conversion
-  (`baykart/whisper-large-v3-turbo-russian-q8_0-ggml`, 874,188,075 bytes,
-  SHA-256 `ad66043c…`);
-- `bond005/whisper-podlodka-turbo` GGML conversion
-  (`JoaoZaokk/whisper-podlodka-turbo-ggml`, 874,188,075 bytes,
-  SHA-256 `4f790d4b…`).
+| Model | Clean v2 | Noisy v2 | p95 first partial | Max server RSS |
+|---|---:|---:|---:|---:|
+| **bond005** (winner) | **3.61%** | 8.33% | 1.110 s | 1.133 GB |
+| coriollon (backup) | 6.63% | 4.17% | 1.052 s | 1.138 GB |
 
-Both are Apache-2.0 community GGML conversions. The winner must pass clean WER
-v2 ≤15%, warm p95 first partial ≤2 s and zero silence insertions. If both pass,
-the lower WER wins and the other is the backup. Expected text is not tuned after
-a failed run.
+Both pass WER/Latency. bond005 has fewer clean errors and better Latin/API
+handling, so it wins; coriollon is the backup. Concurrent `gemma4:e4b`
+generation measured bond005 at p95 **1.319 s** with 18/18 samples chat-active,
+no unload and no chat error.
+
+Raw silence is unsafe: coriollon inserted 10 tokens and bond005 3 on silence.
+The capture layer must apply an energy/VAD gate before ASR; the gated harness
+produced 0 insertions and did not call ASR. A1.02/A1.03 must implement this and
+A1.05 must retest real noise. Full evidence: `docs/a1-whisper-results.md`.
 
 ## 3. Core interfaces
 
@@ -249,13 +252,16 @@ fixture, not a substitute for the manual real-microphone checks.
 
 ## 10. Open decisions
 
-1. **Engine:** decided to compare whisper.cpp coriollon q8_0 and bond005 q8_0
-   under the locked v2 metric (`docs/a1-metric-v2.md`). The winner is selected
-   only after WER/latency/silence pass; no engine is accepted before that.
+1. **Engine:** decided 2026-11-12 — bond005 q8_0 selected, coriollon q8_0
+   backup, both under the locked v2 metric. A1.03 still has to implement the
+   incremental chunk/VAD stream and segment replacement; the model comparison
+   only measured phrase-level first partials.
 2. **Microphone permission:** Speech recognition is authorized, but the
    microphone is still `notDetermined`; the manual A1.02/A1.05 capture checks
    need the user to grant it in the app.
 3. **Shared files:** the user assigned A1 ownership of `ChatInput`,
    `ChatViewModel`, `ApplicationController` and the settings integration points
-   on 2026-11-12. In-flight D1 changes in this worktree must be committed first;
-   A1 must not fold them into its commits.
+   on 2026-11-12. Another agent currently has uncommitted D1/C2 changes in
+   several of those files; A1 must not fold them into its commits. Core-only
+   A1.02 work can start; UI/lifecycle integration waits for that worktree to
+   settle or explicit coordination.

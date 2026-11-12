@@ -60,3 +60,12 @@ The canonicalizer and its tests were committed before any whisper answer. The
 corpus text and expected values are not changed after a failed model run. If
 the canonicalizer is wrong, a new metric version must be written and locked
 before a new run; the old result stays FAIL.
+
+## First locked-v2 results
+
+| Model | Clean WER v2 | Noisy WER v2 | Warm p95 | Status |
+|---|---:|---:|---:|---|
+| bond005 q8_0 | 3.61% | 8.33% | 1.110 s | selected |
+| coriollon q8_0 | 6.63% | 4.17% | 1.052 s | backup |
+
+Details and per-clip evidence: `docs/a1-whisper-results.md`.

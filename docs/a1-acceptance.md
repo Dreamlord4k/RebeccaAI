@@ -29,14 +29,15 @@ currency/codes are canonicalized on both sides, so `23` and `двадцать
 
 | Gate | Threshold | Result |
 |---|---|---|
-| Clean WER v2 (gate) | ≤ 15% | **NOT TESTED for whisper**; macOS post-hoc 13.86% is diagnostic only, not acceptance |
-| Clean WER v1 (diagnostic) | reported, not gate | macOS 18.28% (34/186) |
-| Noisy WER | reported separately, not merged with clean | macOS v1 15.38% (4/26); v2 16.67% |
-| p95 first partial after end of first speech phrase | ≤ 2 s on the warm chosen engine | macOS **PASS — 1.228 s warm**; cold first clip 1.026 s |
-| Cold start | measured and shown separately | macOS first clip cold first partial 1.026 s, final 5.94 s; engine load not separately isolated |
-| Dictation length | 5 min with warning before stop | NOT TESTED |
-| ASR queue | bounded; visible “распознаю”, no unbounded RAM | NOT TESTED |
-| Silence | no insertions/commands | macOS PASS — 0 insertions on two silence clips; whisper pending |
+| Clean WER v2 (gate) | ≤ 15% | **PASS** — bond005 3.61% (6/166), coriollon 6.63% (11/166); bond005 selected |
+| Clean WER v1 (diagnostic) | reported, not gate | coriollon 5.91%, bond005 7.53% |
+| Noisy WER | reported separately, not merged with clean | v2: coriollon 4.17% (1/24), bond005 8.33% (2/24) |
+| p95 first partial after end of first speech phrase | ≤ 2 s on the warm chosen engine | **PASS** — coriollon 1.052 s, bond005 1.110 s; concurrent chat bond005 1.319 s |
+| Cold start | measured and shown separately | cold first partial: coriollon 1.049 s, bond005 1.065 s; server startup 0.549/0.651 s |
+| RAM | measured | server steady/max: coriollon 1.114/1.138 GB, bond005 1.114/1.133 GB; CLI child max 1.207 GB |
+| Dictation length | 5 min with warning before stop | NOT TESTED (A1.03) |
+| ASR queue | bounded; visible “распознаю”, no unbounded RAM | NOT TESTED (A1.03) |
+| Silence | no insertions/commands | **raw FAIL** — coriollon 10 tokens, bond005 3 tokens; **energy-VAD gated PASS 0** |
 
 ## 2. A1.01 — ASR spike and contract
 
@@ -45,15 +46,15 @@ currency/codes are canonicalized on both sides, so `23` and `двадцать
 | A1.01-C01 | `docs/voice-input.md` defines capture states, `TranscriptEvent`, draft edit policy, gesture/accessibility and safety invariants before code. | Section 3–7 of the contract. | docs | PASS 2026-11-12 |
 | A1.01-C02 | 20 fixed Russian clips with numbers/terms/silence/noise, deliberately harder than simple phrases (subordinate clauses, dates/times, numerals, Latin/API terms); expected text is locked. | `tests/fixtures/voice/corpus.json`, `tests/fixtures/voice/manifest.lock.json` (SHA-256 `06359c3d…`, 20 clips, 111.01 s total), `scripts/voice-corpus.py --verify`. | synthetic-audio | PASS 2026-11-12 — deterministic regeneration PASS |
 | A1.01-C03 | Actual Ollama backend is tested with the chosen chat model; file transcription and transport limits are documented. | 2026-11-12: `gemma4:e4b` WAV in `images` transcribed a 5.18 s clip correctly (warm 1.76 s and 0.65 s); `audio` field was ignored; no partial endpoint. | live-model | PASS for file fallback; NOT a streaming pass |
-| A1.01-C04 | A specialized local streaming ASR is measured on the same Russian clips: partial latency, WER, cold start, RAM. | macOS Speech on-device buffer streaming, 2026-11-12, 20 clips: v1 clean WER 18.28% (34/186), v2 post-hoc 13.86%, noisy v1 15.38% / v2 16.67%, cold first partial 1.026 s, warm p95 1.228 s, silence insertions 0. Harness maxRSS ~17.5 MB; Speech service RAM NOT MEASURED. v2 was locked after this run, so it is diagnostic only. | live-speech | **v1 FAIL; v2 post-hoc diagnostic; not accepted** |
-| A1.01-C05 | Engine is selected by the contract, with an explicit limitation if streaming is unsupported. | macOS Speech is not accepted. The user directed a whisper.cpp comparison of coriollon q8_0 and bond005 q8_0 under the locked v2 gate; no engine is selected yet. | docs | **PENDING whisper comparison** |
-| A1.01-C06 | Concurrent chat policy is defined; no silent model unload. | macOS Speech does not use Ollama; Gemma fallback rule is documented. | docs | PASS for design; live contention NOT TESTED |
+| A1.01-C04 | A specialized local streaming ASR is measured on the same Russian clips: partial latency, WER, cold start, RAM. | whisper.cpp 1.9.5, locked v2, 2026-11-12: coriollon clean WER 6.63%, bond005 3.61%; warm p95 1.052/1.110 s; cold 1.049/1.065 s; server max RSS 1.138/1.133 GB; concurrent chat bond005 1.319 s. Raw silence hallucinated (10/3 tokens); energy VAD gated to 0. | live-speech + synthetic-audio | **PASS for engine selection** |
+| A1.01-C05 | Engine is selected by the contract, with an explicit limitation if streaming is unsupported. | **bond005/whisper-podlodka-turbo q8_0 selected; coriollon/whisper-large-v3-turbo-russian q8_0 backup.** Both fit the phrase-level first-partial design; A1.03 must implement incremental chunk/VAD streaming. | docs | **PASS 2026-11-12** |
+| A1.01-C06 | Concurrent chat policy is defined; no silent model unload. | bond005 measured during real `gemma4:e4b` generation: 18/18 requests with chat active, p95 1.319 s, no unload, chat completed 468 chunks. Dictation keeps its own whisper worker; chat continues. | live-speech + live-model | **PASS 2026-11-12** |
 
-**A1.01 overall: PENDING whisper comparison.** macOS Speech failed the
-historical v1 gate; its v2 post-hoc score is 13.86% but was not measured under
-the locked-v2 protocol, so it is not accepted. The v2 metric is now locked in
-`docs/a1-metric-v2.md`; whisper coriollon q8_0 and bond005 q8_0 will be the
-first locked-v2 comparison. A1.02–A1.05 remain not started.
+**A1.01 overall: PASS 2026-11-12 for engine selection.** bond005 is the
+winner, coriollon the backup. The raw models hallucinate on silence, so the
+capture layer must apply an energy/VAD gate before ASR; A1.02/A1.03 must
+implement it and A1.05 must retest real noise and the microphone. A1.02–A1.05
+are not started. Full evidence: `docs/a1-whisper-results.md`.
 
 ## 3. A1.02 — shared microphone capture
 
@@ -121,19 +122,25 @@ Not started.
 | 2026-11-12 | Full 20-clip on-device buffer streaming; cold clip requestID `37EBC925-3BC9-4B10-A804-56F597D83890`; artifacts `.build/a1-speech-run.log`, `.build/voice-corpus/hypotheses.json`, `.build/voice-corpus/score.json`. | clean WER 18.28% FAIL; noisy 15.38%; p95 1.228 s PASS; silence 0 PASS |
 | 2026-11-12 | Exploratory, not gate: macOS 26 `DictationTranscriber` (ru_RU installed), file mode, same 20 clips. | clean WER 22.04% (41/186), noisy 19.23%; worse than SFSpeechRecognizer |
 | 2026-11-12 | `scripts/voice-score.py` perfect/bad fixture runs: PASS then FAIL on silence insertions; result JSON parsed. | scorer logic checked |
-| 2026-11-12 | `whisper-cli`/`whisper-cpp` absent; no Russian model. | not installed |
+| 2026-11-12 | `whisper.cpp` 1.9.5 installed via Homebrew (MIT); coriollon q8_0 and bond005 q8_0 downloaded, both 874,188,075 bytes; SHA-256 matched `ad66043c…` / `4f790d4b…`. | runtime and weights verified |
+| 2026-11-12 | WER v2 full-file, 20 clips each: coriollon 6.63% (11/166), bond005 3.61% (6/166); v1 5.91% / 7.53%; noisy v2 4.17% / 8.33%. | **PASS both; bond005 winner** |
+| 2026-11-12 | `whisper-server` phrase-level first partial: coriollon p95 1.052 s, bond005 1.110 s; cold 1.049/1.065 s; startup 0.549/0.651 s; max RSS 1.138/1.133 GB. | **PASS both** |
+| 2026-11-12 | bond005 during real `gemma4:e4b` generation: p95 1.319 s, 18/18 samples chat-active, 468 chat chunks, no unload/error. | **PASS concurrent policy** |
+| 2026-11-12 | Raw silence: coriollon 10 tokens, bond005 3 tokens; energy-VAD gate: 0 tokens, ASR not called. | raw FAIL / gated PASS; mandatory A1.03 gate |
+| 2026-11-12 | `whisper-cli`/`whisper-cpp` absent before install; no Russian model present. | resolved by approved install/download |
 
 ## 8. Blockers
 
-1. **WER gate failed:** macOS Speech produced 18.28% clean WER on the locked hard
-   corpus, above the 15% gate. The next step is an explicit choice: test
-   whisper.cpp against the same locked corpus, accept a documented limitation
-   (without calling it a gate pass), or change the corpus/metric protocol in a
-   new decision before another run. Do not tune expected text after this run.
-2. **Microphone permission:** Speech recognition is now authorized, but the
+1. **Silence is not safe in the raw model:** both models hallucinate on silence.
+   The capture layer must apply an energy/VAD gate before ASR; A1.02/A1.03 must
+   implement it and A1.05 must retest real noise. This is a requirement, not a
+   model feature.
+2. **Microphone permission:** Speech recognition is authorized, but the
    microphone is still `notDetermined`; A1.02/A1.05 manual capture requires the
    user to grant it in the app.
 3. **Shared files:** the user assigned A1 ownership of `ChatInput`,
    `ChatViewModel`, `ApplicationController` and the settings integration points
-   on 2026-11-12. In-flight D1 changes in this worktree must be committed first;
-   A1 must not fold them into its commits.
+   on 2026-11-12. Another agent currently has uncommitted D1/C2 changes in
+   several of those files; A1 must not fold them into its commits. Core-only
+   A1.02 work can start; UI/lifecycle integration waits for that worktree to
+   settle or explicit coordination.

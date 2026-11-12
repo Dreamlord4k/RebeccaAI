@@ -1354,11 +1354,16 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 
 ## A1 — голосовой ввод, удержание и фиксация
 
-- [ ] **A1.01 — ASR spike и контракт.** `docs/voice-input.md`, русский корпус 20 клипов,
+- [x] **A1.01 — ASR spike и контракт.** `docs/voice-input.md`, русский корпус 20 клипов,
   backend support matrix, AudioCaptureSession/TranscriptEvent, draft edit policy.
   Сравнить Gemma audio фактического backend со специализированным локальным ASR;
   согласовать установку. **Готово:** partial latency/WER/cold start/RAM и concurrent
   chat policy измерены, выбран движок по контракту; неподдержанный streaming — blocker.
+  **Итог:** v2 WER/порог зафиксированы до whisper; bond005 q8_0 — 3.61% clean,
+  p95 1.110 s, RSS 1.133 GB, concurrent chat 1.319 s; coriollon q8_0 — 6.63% /
+  1.052 s / 1.138 GB, запасной. Оба проходят; сырая тишина галлюцинирует (10/3
+  токена), energy-VAD gate — 0. A1.03 обязан не подавать тишину в ASR.
+  Артефакты: `docs/a1-whisper-results.md`, `docs/a1-metric-v2.md`.
 - [ ] **A1.02 — Общий захват микрофона.** OS adapter + Core state, один owner,
   permission/device changes/interruption/deadline. **Готово:** denied/revoked/unplug/
   cancel/exit останавливают capture; requestID защищает от late callback; микрофон
