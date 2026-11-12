@@ -117,4 +117,12 @@ public struct MicGesturePolicy: Sendable {
     public static func progress(verticalTranslation: Double) -> Double {
         min(1, max(0, -verticalTranslation / lockThresholdPoints))
     }
+
+    /// Release stops a hold only while still recording. A locked capture, or a
+    /// release that already crossed the lock threshold, must stay active.
+    public static func shouldStopOnRelease(isRecording: Bool,
+                                           isLocked: Bool,
+                                           didLock: Bool) -> Bool {
+        isRecording && !isLocked && !didLock
+    }
 }

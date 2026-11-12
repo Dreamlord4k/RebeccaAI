@@ -78,7 +78,10 @@ struct MicHoldButton: View {
             }
             .onEnded { _ in
                 controller.pressing = false
-                if controller.isRecording {
+                if MicGesturePolicy.shouldStopOnRelease(
+                    isRecording: controller.isRecording,
+                    isLocked: controller.isLocked,
+                    didLock: controller.didLock) {
                     Task { await controller.stop() }
                 } else if controller.state == .requestingPermission {
                     Task { await controller.cancel() }
@@ -122,7 +125,7 @@ struct VoiceCaptureStatusView: View {
                     .frame(maxWidth: 90)
             }
             Spacer()
-            if controller.isRecording {
+            if controller.isCapturing {
                 Button("Стоп") { Task { await controller.stop() } }
                     .buttonStyle(.plain)
                     .font(InterfaceTypography.shared.body(12))

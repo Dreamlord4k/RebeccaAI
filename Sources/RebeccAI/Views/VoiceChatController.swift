@@ -55,9 +55,16 @@ final class VoiceChatController: ObservableObject {
 
     var isRecording: Bool {
         if case .recording = state { return true }
+        return false
+    }
+
+    var isLocked: Bool {
         if case .locked = state { return true }
         return false
     }
+
+    /// Capture is active in either hold or locked mode.
+    var isCapturing: Bool { isRecording || isLocked }
 
     var statusText: String {
         switch state {

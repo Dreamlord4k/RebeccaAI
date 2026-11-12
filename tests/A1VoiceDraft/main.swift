@@ -93,6 +93,22 @@ struct A1VoiceDraftChecks {
             check("41 pt locks", MicGesturePolicy.shouldLock(verticalTranslation: -41))
             check("downward does not lock", !MicGesturePolicy.shouldLock(verticalTranslation: 20))
             check("progress clamps", MicGesturePolicy.progress(verticalTranslation: -80) == 1)
+            check("release stops a plain hold",
+                  MicGesturePolicy.shouldStopOnRelease(isRecording: true,
+                                                       isLocked: false,
+                                                       didLock: false))
+            check("release after lock keeps capture",
+                  !MicGesturePolicy.shouldStopOnRelease(isRecording: false,
+                                                        isLocked: true,
+                                                        didLock: true))
+            check("release after drag threshold keeps capture",
+                  !MicGesturePolicy.shouldStopOnRelease(isRecording: true,
+                                                        isLocked: false,
+                                                        didLock: true))
+            check("release in finalizing does not stop again",
+                  !MicGesturePolicy.shouldStopOnRelease(isRecording: false,
+                                                        isLocked: false,
+                                                        didLock: false))
         }
 
         print("A1 draft checks: \(passes) PASS, \(failures) FAIL")
