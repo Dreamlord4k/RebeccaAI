@@ -35,6 +35,14 @@ struct MascotMenuView: View {
                         windowState.toggleAttachment?()
                     }
                 Spacer()
+                Button { chat.newChat() } label: {
+                    Label("Новый чат", systemImage: "plus.bubble")
+                        .labelStyle(.titleAndIcon)
+                }
+                .buttonStyle(.plain)
+                .font(typography.body(12))
+                .help("Начать новый чат")
+                .accessibilityLabel("Новый чат")
                 Button(action: dismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть чат")
             }

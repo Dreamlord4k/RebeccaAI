@@ -121,6 +121,27 @@ struct SettingsViewModelChecks {
         await model.confirmRetentionCleanup()
         precondition(model.retentionMessage.contains("Удалено чатов: 2"))
         print("PASS: retention setting and cleanup preview/confirmation")
+
+        // The old 8192 default is bumped to 16384 once; the marker prevents a
+        // later explicit 8192 from being overwritten again.
+        let migrationFile = root.appendingPathComponent("context-migration.json")
+        var oldContext = Settings()
+        oldContext.model.contextTokens = 8192
+        oldContext.contextDefaultMigratedTo16k = nil
+        try JSONEncoder().encode(oldContext).write(to: migrationFile)
+        let migrationModel = SettingsViewModel(storeFile: migrationFile, autoLoad: false)
+        await migrationModel.load()
+        let migratedContext = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: migrationFile))
+        precondition(migrationModel.contextTokens == "16384")
+        precondition(migratedContext.model.contextTokens == 16384)
+        precondition(migratedContext.contextDefaultMigratedTo16k == true)
+        var explicitOld = migratedContext
+        explicitOld.model.contextTokens = 8192
+        try JSONEncoder().encode(explicitOld).write(to: migrationFile)
+        let explicitModel = SettingsViewModel(storeFile: migrationFile, autoLoad: false)
+        await explicitModel.load()
+        precondition(explicitModel.contextTokens == "8192")
+        print("PASS: legacy 8192 context migrates to 16k once")
         print("PASS: settings apply after load and aliases with equals survive editing")
     }
 }

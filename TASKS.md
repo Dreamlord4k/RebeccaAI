@@ -1381,8 +1381,12 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   UI «Система», `lastOpenedAt`/`markOpened`, cleanup при старте и по кнопке с preview.
   **Готово:** границы 6/7/8, 29/30/31, 89/90/91, 364/365/366; lastOpenedAt,
   current/excluded/pinned/corrupt, external original, idempotency; recent reserve,
-  archive tool bounding, orphan blobs. **Итог:** core 696 PASS, Settings/C2ChatViewModel
+  archive tool bounding, orphan blobs. **Итог:** core 731 PASS, Settings/C2ChatViewModel
   PASS, `check.sh` PASS (37/37, release/UI); ручной GUI C2.06-C не закрыт.
+- [x] **C2.08 — Видимый новый чат и контекст 16k.** Кнопка «Новый чат» в шапке
+  чата; `contextTokens` default 16384 с одной миграцией старых 8192; резерв summary
+  только при наличии summary, иначе recent-only. **Готово:** app build, Settings/
+  C2ChatViewModel/ContextBuilder/ActionReserve PASS, full check 731 core, 37/37.
 
 ## A1 — голосовой ввод, удержание и фиксация
 

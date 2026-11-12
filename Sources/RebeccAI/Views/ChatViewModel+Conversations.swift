@@ -234,6 +234,12 @@ extension ChatViewModel {
                                               outputReserve: estimate.outputReserve) else {
             return false
         }
+        // A summary that cannot coexist with the fixed prompt and recent
+        // reserve would be stored but never used. Do not spend a model call.
+        if estimate.systemTokens + estimate.toolsTokens + estimate.currentTokens
+            + budget.summaryCap + budget.minimumRecentReserve > budget.availableInput {
+            return false
+        }
         let complete = bundle.session.turns.filter(\.complete)
         let already = min(max(0, bundle.session.summarizedTurnCount), complete.count)
         let alreadyIDs = Array(complete.prefix(already).map(\.id))

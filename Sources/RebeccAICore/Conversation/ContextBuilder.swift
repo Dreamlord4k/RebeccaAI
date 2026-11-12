@@ -107,19 +107,28 @@ public enum ContextBuilder {
             )) ?? 0
         }
 
+        let fixedWithoutSummary = (try? ConversationHistory.estimateRequestTokens(
+            messages: [systemMessage] + current, tools: tools
+        )) ?? budget.availableInput
+        if !filtered.isEmpty {
+            // The summary cap is reserved only while a summary is actually
+            // present. If it cannot coexist with the fixed prompt and the
+            // recent reserve, use recent-only with a visible warning instead
+            // of deadlocking every request before a summary can be created.
+            if activeSummary != nil,
+               fixedWithoutSummary + budget.summaryCap + budget.minimumRecentReserve > budget.availableInput {
+                activeSummary = nil
+                warning = "Краткое содержание не помещается в контекст; используются последние сообщения."
+            }
+            if fixedWithoutSummary + budget.minimumRecentReserve > budget.availableInput {
+                throw ConversationError.recentReserve
+            }
+        }
         let fullPromptTokens = (try? ConversationHistory.estimateRequestTokens(
             messages: [systemMessage] + (activeSummary.map { [$0] } ?? [])
                 + selected.flatMap { $0 } + current,
             tools: tools
         )) ?? budget.availableInput
-        let fixedTokens = (try? ConversationHistory.estimateRequestTokens(
-            messages: [systemMessage] + (activeSummary.map { [$0] } ?? []) + current,
-            tools: tools
-        )) ?? budget.availableInput
-        if !filtered.isEmpty,
-           fixedTokens + budget.summaryCap + budget.minimumRecentReserve > budget.availableInput {
-            throw ConversationError.recentReserve
-        }
         var estimated = try total()
         while estimated > budget.availableInput && !selected.isEmpty {
             selected.removeFirst()

@@ -18,6 +18,7 @@ enum ChatToolEvent: Sendable {
     var onPoseChange: ((CharacterPose) -> Void)?
     var invocations = 0
     var emitCompaction = false
+    var turnTextSize = 0
     var summarizeDelay = 0
     var summarizeCalls = 0
     var selectCalls = 0
@@ -52,10 +53,10 @@ enum ChatToolEvent: Sendable {
         }
         if emitCompaction {
             await onContextPlan(ContextEstimate(
-                contextTokens: 2048, availableInput: 1331, outputReserve: 512,
+                contextTokens: 4096, availableInput: 3174, outputReserve: 512,
                 systemTokens: 900, toolsTokens: 0, currentTokens: 100,
                 summaryTokens: 0, recentTokens: 100, totalTokens: 1100,
-                fullPromptTokens: 1200, compactionTrigger: 1064,
+                fullPromptTokens: 3000, compactionTrigger: 2539,
                 includedTurns: 1, omittedTurns: 0, summaryUsed: false, warning: nil
             ))
         }
@@ -67,14 +68,20 @@ enum ChatToolEvent: Sendable {
                                            target: "/tmp/c2.txt", state: .confirmed)],
                 pending: .path(.file)
             )
-            return ToolLoopResult(reply: "Уточни путь.", turn: [
+            let reply = turnTextSize > 0
+                ? String(repeating: "x", count: turnTextSize)
+                : "Уточни путь."
+            return ToolLoopResult(reply: reply, turn: [
                 OllamaMessage(role: "user", content: text),
-                OllamaMessage(role: "assistant", content: "Уточни путь."),
+                OllamaMessage(role: "assistant", content: reply),
             ], pending: pending, completed: ["read_text — /tmp/c2.txt"])
         }
-        return ToolLoopResult(reply: "Ответ: \(text)", turn: [
+        let reply = turnTextSize > 0
+            ? String(repeating: "x", count: turnTextSize)
+            : "Ответ: \(text)"
+        return ToolLoopResult(reply: reply, turn: [
             OllamaMessage(role: "user", content: text),
-            OllamaMessage(role: "assistant", content: "Ответ: \(text)"),
+            OllamaMessage(role: "assistant", content: reply),
         ])
     }
 
@@ -219,6 +226,7 @@ enum ChatToolEvent: Sendable {
         let compactStore = ConversationStore(root: compactRoot)
         let compactServices = ToolServices()
         compactServices.emitCompaction = true
+        compactServices.turnTextSize = 4_000
         let compactChat = ChatViewModel(services: compactServices, conversationStore: compactStore)
         compactChat.input = "Первый"
         compactChat.send()
@@ -242,6 +250,7 @@ enum ChatToolEvent: Sendable {
         let raceStore = ConversationStore(root: raceRoot)
         let raceServices = ToolServices()
         raceServices.emitCompaction = true
+        raceServices.turnTextSize = 4_000
         raceServices.summarizeDelay = 300
         let raceChat = ChatViewModel(services: raceServices, conversationStore: raceStore)
         raceChat.input = "Первый"
@@ -267,6 +276,7 @@ enum ChatToolEvent: Sendable {
         let exactStore = ConversationStore(root: exactRoot)
         let exactServices = ToolServices()
         exactServices.emitCompaction = true
+        exactServices.turnTextSize = 4_000
         exactServices.mode = .pendingTask
         let exactChat = ChatViewModel(services: exactServices, conversationStore: exactStore)
         exactChat.input = "Создай файл"

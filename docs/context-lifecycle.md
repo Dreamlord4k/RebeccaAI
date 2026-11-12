@@ -26,6 +26,10 @@ C2 separates three things:
 
 ## 2. Budget
 
+Default application context is `16384` tokens (`ModelSettings.contextTokens`). Existing
+settings with the old default `8192` are migrated to `16384` once, guarded by the
+optional `contextDefaultMigratedTo16k` marker; an explicit later `8192` is preserved.
+
 Definitions for context limit `C` (tokens), output reserve `O`, safety `S`:
 
 ```
@@ -49,9 +53,14 @@ Initial values:
 | 8192 | 512 | 820 | 6860 | 1024 | 5488 |
 | 32768 | 2048 | 3277 | 27443 | 1024 | 21954 |
 
-`ContextBudget.resolve` refuses when `A <= 0` or when fixed prompt costs plus
-`M + Rmin` cannot fit. The refusal is shown to the user; the request is not sent
-with an oversized payload and `num_ctx` is not raised.
+`ContextBudget.resolve` refuses when `A <= 0`. For a request with history, the
+minimum recent reserve `Rmin` is always enforced: if fixed costs plus `Rmin`
+cannot fit, the request is refused with `recentReserve`. The summary cap `M` is
+reserved only while a summary is actually present. If a summary exists but
+`fixed + M + Rmin` does not fit, the summary is dropped for that request and a
+recent-only prompt is used with a visible warning; a summary that cannot be used
+is not generated in the first place. No request is sent with an oversized
+payload and `num_ctx` is not raised.
 
 The estimator is the existing UTF-8/JSON approximation used by
 `ConversationHistory.estimateRequestTokens`. It is intentionally only an
@@ -186,6 +195,8 @@ fit, the request is refused.
 
 Summary generation:
 
+- only attempted when fixed prompt costs + `M + Rmin` fit; otherwise the
+  request proceeds recent-only and no unusable summary is stored;
 - no tools, no memory/persona prompt, no tool calls;
 - input: old summary (if any) + selected old turns, labeled with exact turn IDs;
 - instruction: preserve goals, facts, decisions, open questions, dates, links,
@@ -216,8 +227,9 @@ metadata written by the app after a successful replacement.
   сообщения.” and keep the old summary/archive.
 - R1 pending choice/approval UI is unchanged. Compaction never hides a shell/write
   confirmation.
-- No automatic chat switching or deletion on new chat. Age cleanup is described
-  below and is opt-in.
+- The chat header has a visible «Новый чат» action; the old chat stays in the
+  archive. There is no automatic chat switching or deletion on new chat.
+- Age cleanup is described below and is opt-in.
 
 ## 7. Retention (opt-in)
 

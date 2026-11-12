@@ -32,6 +32,7 @@ public struct Settings: Codable, Equatable, Sendable {
         case schemaVersion, liveliness, showOverFullscreen, quiet, obsidian, model
         case hotkeys, energy, planning, allowReadOnlyShellWithoutConfirmation
         case conversationPersonaEnabled, browserHistoryEnabled, historyRetention
+        case contextDefaultMigratedTo16k
         case characterId, userNames, siteAliases
     }
 
@@ -51,6 +52,7 @@ public struct Settings: Codable, Equatable, Sendable {
         conversationPersonaEnabled = try values.decodeIfPresent(Bool.self, forKey: .conversationPersonaEnabled)
         browserHistoryEnabled = try values.decodeIfPresent(Bool.self, forKey: .browserHistoryEnabled)
         historyRetention = try values.decodeIfPresent(RetentionPeriod.self, forKey: .historyRetention)
+        contextDefaultMigratedTo16k = try values.decodeIfPresent(Bool.self, forKey: .contextDefaultMigratedTo16k)
         characterId = try values.decodeIfPresent(String.self, forKey: .characterId)
         userNames = try values.decodeIfPresent([String].self, forKey: .userNames)
         siteAliases = try values.decodeIfPresent([SiteAlias].self, forKey: .siteAliases)

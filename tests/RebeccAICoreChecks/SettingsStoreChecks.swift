@@ -125,6 +125,7 @@ func settingsStoreChecks() async -> [(String, Bool)] {
         do { try await failedStore.save(Settings()) } catch { writeFailed = true }
         return [
             ("missing settings use defaults", first == .ready(Settings())),
+            ("default context is 16384", Settings().model.contextTokens == 16384),
             ("old settings without retention mean forever", legacyOK),
             ("retention setting survives save and reload", retentionOK),
             ("concurrent saves persist valid settings across restart", serialized),

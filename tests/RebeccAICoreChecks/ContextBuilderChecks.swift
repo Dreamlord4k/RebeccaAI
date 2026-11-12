@@ -86,7 +86,7 @@ func contextBuilderChecks() -> [(String, Bool)] {
 
     // Rmin is a real reservation: a large fixed prompt cannot erase all recent
     // turns and still send.
-    let largeCurrent = [OllamaMessage(role: "user", content: String(repeating: "q", count: 3_000))]
+    let largeCurrent = [OllamaMessage(role: "user", content: String(repeating: "q", count: 4_000))]
     var recentReserveRefused = false
     do {
         _ = try ContextBuilder.build(
@@ -105,6 +105,18 @@ func contextBuilderChecks() -> [(String, Bool)] {
         && (reservePlan?.estimate.includedTurns ?? 0) > 0
         && (reservePlan?.estimate.recentTokens ?? 0) >= (reserveBudget?.minimumRecentReserve ?? 0)
     let reserveApplied = recentReserveRefused && recentKept
+
+    // A summary that cannot coexist with the fixed prompt and recent reserve is
+    // dropped for this request (recent-only warning), not used to deadlock it.
+    let fallbackCurrent = [OllamaMessage(role: "user", content: String(repeating: "q", count: 2_400))]
+    let fallback = try? ContextBuilder.build(
+        system: "system", current: fallbackCurrent, tools: [], turns: [pair], summary: summary,
+        contextTokens: 2048, outputReserve: 512
+    )
+    let summaryFallback = fallback?.estimate.summaryUsed == false
+        && fallback?.estimate.warning?.contains("Краткое содержание") == true
+        && fallback?.messages.contains(where: { $0.content.contains("Цель: проверить") }) == false
+        && (fallback?.estimate.totalTokens ?? 9999) <= 1331
 
     // Archive tool output is bounded too, so one huge historical result does
     // not erase the whole turn.
@@ -157,6 +169,7 @@ func contextBuilderChecks() -> [(String, Bool)] {
         ("context builder trigger is based on the full recent window", compactionExpected == true && smallNoCompaction == false),
         ("context builder exposes component estimates", estimatesPresent),
         ("context builder keeps the recent reserve or refuses", reserveApplied),
+        ("context builder falls back to recent-only when summary cannot fit", summaryFallback),
         ("context builder bounds tool output in archive turns", archiveBoundedOK),
     ]
 }

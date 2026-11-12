@@ -45,7 +45,7 @@ func ollamaClientChecks() async -> [(String, Bool)] {
     let customOptions = customBody?["options"] as? [String: Any]
     let payload = request?.url?.absoluteString == "http://127.0.0.1:11434/api/chat" && body?["model"] as? String == "gemma4:e4b"
         && body?["think"] as? Bool == false && body?["stream"] as? Bool == false
-        && body?["keep_alive"] as? String == "300s" && options?["num_ctx"] as? Int == 8192
+        && body?["keep_alive"] as? String == "300s" && options?["num_ctx"] as? Int == 16384
     let imageMessage = OllamaMessage(role: "user", content: "Смотри", images: [Data([1, 2, 3])], hasAttachments: true)
     _ = try? await client?.chat(messages: [imageMessage])
     let imageRequest = await mock.requests.last

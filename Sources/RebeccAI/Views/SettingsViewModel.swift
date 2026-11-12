@@ -29,7 +29,7 @@ final class SettingsViewModel: ObservableObject {
     @Published var retentionPreview: RetentionCleanupPreview?
     @Published var retentionConfirmation = false
     @Published var retentionMessage = ""
-    @Published var contextTokens = "8192"
+    @Published var contextTokens = "16384"
     @Published var idleSeconds = "300"
     @Published var requestTimeoutSeconds = "120"
     @Published var toolTimeoutSeconds = "120"
@@ -87,10 +87,17 @@ final class SettingsViewModel: ObservableObject {
         do {
             switch try await store.load() {
             case .ready(let settings):
-                var migrated = settings
+                var base = settings
+                if base.contextDefaultMigratedTo16k != true && base.model.contextTokens == 8192 {
+                    base.model.contextTokens = 16384
+                    base.contextDefaultMigratedTo16k = true
+                    do { try await store.save(base) }
+                    catch { message = "Не удалось сохранить новый контекст 16k: \(error.localizedDescription)" }
+                }
+                var migrated = base
                 addressMigrationPending = true
                 do {
-                    try await memory.migrateAddresses(settings.userNames ?? [])
+                    try await memory.migrateAddresses(base.userNames ?? [])
                     if settings.userNames != nil {
                         migrated.userNames = nil
                         try await store.save(migrated)
@@ -98,7 +105,7 @@ final class SettingsViewModel: ObservableObject {
                     addressMigrationPending = false
                     message = ""
                 } catch {
-                    migrated = settings
+                    migrated = base
                     message = "Не удалось перенести обращения в память. Старые настройки сохранены: \(error.localizedDescription)"
                 }
                 saved = migrated
