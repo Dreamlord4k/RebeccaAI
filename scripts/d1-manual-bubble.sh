@@ -42,7 +42,7 @@ with open(sys.argv[1], "w", encoding="utf-8") as f:
     json.dump(snapshot, f, ensure_ascii=False)
 PY
 echo "Temporary D1 store: $DIR"
-echo "A reminder appears in about 12 seconds. Check: Done, Snooze, collapse badge,"
-echo "closing the bubble does not complete the task, and quiet does not hide it."
+echo "A reminder appears in about 12 seconds. It has no buttons, auto-hides in 8-10 seconds,"
+echo "and a click opens chat. Quiet does not hide an explicitly requested reminder."
 REBECCAI_GALLERY_DIR="$DIR" "$APP" >/dev/null 2>&1 &
 echo "App started. Close it from the menu bar when done; the temporary store is disposable."
