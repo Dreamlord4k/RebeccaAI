@@ -26,11 +26,16 @@ func settingsStoreChecks() async -> [(String, Bool)] {
             with: JSONEncoder().encode(Settings())
         ) as! [String: Any]
         legacyObject.removeValue(forKey: "historyRetention")
+        legacyObject.removeValue(forKey: "planning")
         let legacyData = try JSONSerialization.data(withJSONObject: legacyObject)
         try legacyData.write(to: legacyFile, options: .atomic)
         let legacyResult = try await SettingsStore(file: legacyFile).load()
         var legacyOK = false
-        if case let .ready(settings) = legacyResult { legacyOK = settings.historyRetention == nil }
+        if case let .ready(settings) = legacyResult {
+            legacyOK = settings.historyRetention == nil
+                && settings.planning.morningHour == 12
+                && settings.planning.reviewHour == 23
+        }
 
         // A new retention value survives save/load.
         let retentionFile = dir.appendingPathComponent("retention.json")
