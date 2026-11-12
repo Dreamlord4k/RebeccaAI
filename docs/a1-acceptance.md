@@ -73,17 +73,23 @@ Implemented 2026-11-12: Core `AudioCaptureSession` actor + `AudioCapturePort`/`C
 
 ## 4. A1.03 — recognition stream
 
-Not started.
+Implemented 2026-11-12: Core `RecognitionStream` (VAD, bounded growing segments, revision partials, idempotent finish) + `WhisperServerSegmentRecognizer` (local whisper-server HTTP) + `VoiceRuntime` composition. Tests: `sh tests/A1VoiceRecognition/run.sh` — **20 PASS**; `sh tests/A1VoiceWhisper/run.sh` — **PASS** real adapter against bond005 with temp cleanup. UI “распознаю”/insertion is A1.04.
 
-| ID | Criterion | Planned test | Source | Status |
+| ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| A1.03-S01 | Partial replaces the same segment by revision; no duplicated words at chunk boundaries. | Synthetic two-chunk transcript with overlap; feed out of order. | core | NOT STARTED |
-| A1.03-S02 | Finalization replaces the last partial and is idempotent for the same `requestID`. | Duplicate final event; compare draft. | core | NOT STARTED |
-| A1.03-S03 | Silence produces no command and no auto-submit. | Synthetic silence clip through fake engine. | synthetic-audio | NOT STARTED |
-| A1.03-S04 | Backlog is bounded and the UI shows “распознаю”; stop is honest when the bound is hit. | Fake slow recognizer + queue probes. | core | NOT STARTED |
-| A1.03-S05 | 5-minute limit warns before stop and finalizes, without hidden truncation. | Fake clock at 4:45/5:00; inspect state/text. | fake-clock | NOT STARTED |
-| A1.03-S06 | Temporary audio is cleaned after finalize/cancel/error and never contains logged speech. | Temp directory + audit inspection. | core | NOT STARTED |
-| A1.03-S07 | Real first-partial latency and WER on the fixed corpus. | Live chosen-engine run, checkpoints per clip. | synthetic-audio/live | NOT TESTED |
+| A1.03-S01 | Partial replaces the same segment by revision; no duplicated words at chunk boundaries. | RecognitionStream re-recognizes the growing segment; partial revisions strictly increase, one requestID; VAD segment final joins once (`слово слово`, not duplicated partials). | core | PASS 2026-11-12 |
+| A1.03-S02 | Finalization replaces the last partial and is idempotent for the same `requestID`. | First `finish` returns full text; second returns nil; session emits one final and returns idle. | core | PASS 2026-11-12 |
+| A1.03-S03 | Silence produces no command and no auto-submit. | 0.6 s silence: no recognizer call, no final text; session capture tests cover deadline silence. | synthetic-audio | PASS 2026-11-12 |
+| A1.03-S04 | Backlog is bounded and the UI shows “распознаю”; stop is honest when the bound is hit. | Slow recognizer: call count bounded, samples ≤24k; segment cap 30 s; no concurrent partial queue. UI indicator is A1.04. | core | PASS core; UI NOT TESTED |
+| A1.03-S05 | 5-minute limit warns before stop and finalizes, without hidden truncation. | AudioCaptureSession fake clock 4:45/5:00 (A1.02); 20,000-char transcript returned intact by RecognitionStream. | fake-clock | PASS 2026-11-12 |
+| A1.03-S06 | Temporary audio is cleaned after finalize/cancel/error and never contains logged speech. | Real adapter smoke: `audio temp files after recognize: false`; no print/NSLog/os_log/FileHandle in Voice/adapter; temp WAV deleted in `defer` and cancel. | core/source | PASS 2026-11-12 |
+| A1.03-S07 | Real first-partial latency and WER on the fixed corpus. | A1.01 server corpus: bond005 WER 3.61%, p95 1.110 s; adapter smoke on a1-04 returned “Эндпоинт-эпи вернул JSON… 429”. Full in-app corpus remains A1.05. | live | PASS for server/adapter; full in-app NOT TESTED |
+
+**A1.03 overall: PASS 2026-11-12 for Core stream and real adapter.** The app UI
+does not yet start the session; A1.04 wires gesture/draft. Runtime packaging
+(bundled whisper-server + model) is not done: `VoiceRuntime` resolves
+`REBECCAI_WHISPER_SERVER`/`REBECCAI_WHISPER_MODEL` or app resources, and returns
+unavailable if missing. A1.05 must test the packaged path.
 
 ## 5. A1.04 — gesture and draft
 

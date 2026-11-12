@@ -90,22 +90,26 @@ public actor AudioCaptureSession {
     public let events: AsyncStream<AudioCaptureEvent>
 
     private let port: any AudioCapturePort
+    private let recognition: (any AudioRecognitionSink)?
     private let clock: any CaptureClock
     private let deadlineSeconds: TimeInterval
     private let warningSeconds: TimeInterval
     private let finalizationTimeout: TimeInterval
     private let continuation: AsyncStream<AudioCaptureEvent>.Continuation
     private var eventTask: Task<Void, Never>?
+    private var recognitionTask: Task<Void, Never>?
     private var deadlineTask: Task<Void, Never>?
     private var finalizationTask: Task<Void, Never>?
     private var cancelled = false
 
     public init(port: any AudioCapturePort,
+                recognition: (any AudioRecognitionSink)? = nil,
                 clock: any CaptureClock = SystemCaptureClock(),
                 deadlineSeconds: TimeInterval = 300,
                 warningSeconds: TimeInterval = 15,
                 finalizationTimeout: TimeInterval = 2) {
         self.port = port
+        self.recognition = recognition
         self.clock = clock
         self.deadlineSeconds = deadlineSeconds
         self.warningSeconds = warningSeconds
@@ -161,6 +165,7 @@ public actor AudioCaptureSession {
             await port.cancel(requestID: requestID)
             return nil
         }
+        await recognition?.begin(requestID: requestID)
         setState(.recording)
         emit(.requestStarted(requestID))
         startDeadline(for: requestID)
@@ -190,6 +195,7 @@ public actor AudioCaptureSession {
         activeOwner = nil
         setState(.idle)
         emit(.cancelled)
+        await recognition?.cancel(requestID: requestID)
         await port.cancel(requestID: requestID)
     }
 
@@ -199,10 +205,12 @@ public actor AudioCaptureSession {
         deadlineTask?.cancel()
         finalizationTask?.cancel()
         eventTask?.cancel()
+        recognitionTask?.cancel()
         let requestID = activeRequestID
         activeRequestID = nil
         activeOwner = nil
         if let requestID {
+            await recognition?.cancel(requestID: requestID)
             await port.cancel(requestID: requestID)
         }
         setState(.idle)
@@ -213,25 +221,35 @@ public actor AudioCaptureSession {
         guard eventTask == nil else { return }
         eventTask = Task { [weak self] in
             guard let self else { return }
-            for await event in await self.port.events() {
+            for await event in self.port.events() {
                 await self.handle(event)
+            }
+        }
+        if let recognition, recognitionTask == nil {
+            recognitionTask = Task { [weak self] in
+                guard let self else { return }
+                for await event in recognition.events {
+                    await self.handleRecognition(event)
+                }
             }
         }
     }
 
-    private func handle(_ event: AudioInputEvent) {
+    private func handle(_ event: AudioInputEvent) async {
         guard !cancelled, let requestID = activeRequestID else { return }
         switch event {
         case .level(let value):
             emit(.level(value))
-        case .frame:
-            break // A1.03 recognition pipeline consumes frames.
+        case .frame(let frame):
+            await recognition?.accept(frame, requestID: requestID)
         case .partial(let transcript):
             guard transcript.requestID == requestID else { return }
             emit(.partial(transcript))
         case .final(let transcript):
             guard transcript.requestID == requestID else { return }
-            finish(requestID: requestID, transcript: transcript)
+            if recognition == nil {
+                finish(requestID: requestID, transcript: transcript)
+            }
         case .failure(let failure):
             fail(failure)
         case .interrupted:
@@ -240,6 +258,17 @@ public actor AudioCaptureSession {
             fail(.deviceUnavailable)
         case .permissionRevoked:
             fail(.permissionRevoked)
+        }
+    }
+
+    private func handleRecognition(_ event: RecognitionEvent) {
+        guard !cancelled, let requestID = activeRequestID else { return }
+        switch event {
+        case .partial(let transcript):
+            guard transcript.requestID == requestID else { return }
+            emit(.partial(transcript))
+        case .failure(let failure):
+            fail(failure)
         }
     }
 
@@ -255,6 +284,23 @@ public actor AudioCaptureSession {
             await self.finalizationTimedOut(requestID: requestID)
         }
         await port.stop(requestID: requestID)
+        guard let recognition else { return }
+        let text = await recognition.finish(requestID: requestID)
+        finalizationTask?.cancel()
+        guard activeRequestID == requestID else { return }
+        if let text, !text.isEmpty {
+            let event = TranscriptEvent(requestID: requestID,
+                                        segmentID: UUID(),
+                                        revision: 0,
+                                        isFinal: true,
+                                        text: text,
+                                        startTime: 0,
+                                        endTime: 0)
+            emit(.final(event))
+        }
+        activeRequestID = nil
+        activeOwner = nil
+        setState(.idle)
     }
 
     private func finish(requestID: UUID, transcript: TranscriptEvent) {
@@ -275,7 +321,11 @@ public actor AudioCaptureSession {
         activeOwner = nil
         setState(.error(failure))
         emit(.failure(failure))
-        Task { await self.port.cancel(requestID: requestID) }
+        recognitionTask?.cancel()
+        Task {
+            await self.recognition?.cancel(requestID: requestID)
+            await self.port.cancel(requestID: requestID)
+        }
     }
 
     private func startDeadline(for requestID: UUID) {

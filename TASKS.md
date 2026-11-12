@@ -1373,10 +1373,14 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   interruption/cancel/exit, late requestID, deadline 4:45/5:00, finalization timeout);
   Info.plist mic usage added; app build PASS. Реальный mic/headset — NOT TESTED,
   вынесен в A1.05.
-- [ ] **A1.03 — Поток распознавания.** Bounded chunks/VAD queue и partial revisions,
+- [x] **A1.03 — Поток распознавания.** Bounded chunks/VAD queue и partial revisions,
   finalization/cancel, временные файлы. **Готово:** partial заменяет сегмент, границы
   не дублируют слова, тишина не порождает команды; backlog bounded, остановка worker,
   cleanup и 5-minute limit проверены, нет скрытого усечения текста.
+  **Итог:** `RecognitionStream` + `WhisperServerSegmentRecognizer`/`VoiceRuntime`;
+  recognition 20 PASS (VAD, revisions, idempotent finish, silence, slow queue,
+  20k text intact); real adapter smoke PASS, temp WAV cleaned. UI-индикатор и
+  вставка — A1.04; упаковка runtime/модели — A1.05.
 - [ ] **A1.04 — Жест и черновик.** Микрофон ChatInput: hold/drag-up lock/release/stop/
   cancel, доступный keyboard toggle, persistent mic indicator.
   **Готово:** текст виден во время записи, release оставляет черновик, автоотправки нет;

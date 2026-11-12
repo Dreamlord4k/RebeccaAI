@@ -114,6 +114,57 @@ actor Collector {
     func has(_ predicate: (AudioCaptureEvent) -> Bool) -> Bool { values.contains(where: predicate) }
 }
 
+final class FakeRecognition: AudioRecognitionSink, @unchecked Sendable {
+    private let lock = NSLock()
+    private var requestID: UUID?
+    private var accepted = 0
+    private var cancelled = 0
+    private var text = ""
+    let events: AsyncStream<RecognitionEvent>
+    private let continuation: AsyncStream<RecognitionEvent>.Continuation
+
+    init(text: String) {
+        self.text = text
+        let pair = AsyncStream.makeStream(of: RecognitionEvent.self,
+                                          bufferingPolicy: .bufferingNewest(32))
+        events = pair.stream
+        continuation = pair.continuation
+    }
+
+    func begin(requestID: UUID) async {
+        lock.lock(); defer { lock.unlock() }
+        self.requestID = requestID
+        accepted = 0
+    }
+
+    func accept(_ frame: AudioFrame, requestID: UUID) async {
+        lock.lock()
+        guard self.requestID == requestID else { lock.unlock(); return }
+        accepted += 1
+        let revision = UInt64(accepted)
+        lock.unlock()
+        continuation.yield(.partial(TranscriptEvent(
+            requestID: requestID, segmentID: UUID(), revision: revision,
+            isFinal: false, text: "частично", startTime: 0, endTime: 0)))
+    }
+
+    func finish(requestID: UUID) async -> String? {
+        lock.lock(); defer { lock.unlock() }
+        guard self.requestID == requestID else { return nil }
+        return text.isEmpty ? nil : text
+    }
+
+    func cancel(requestID: UUID) async {
+        lock.lock(); defer { lock.unlock() }
+        cancelled += 1
+    }
+
+    func snapshot() -> (accepted: Int, cancelled: Int) {
+        lock.lock(); defer { lock.unlock() }
+        return (accepted, cancelled)
+    }
+}
+
 var failures = 0
 var passes = 0
 
@@ -334,6 +385,35 @@ struct A1VoiceCaptureChecks {
             port.emit(.final(transcript(id, text: "после выхода")))
             await settle()
             check("shutdown ignores late final", await session.state == .idle)
+        }
+
+        // Recognition sink integration: frames in, partials out, final on stop.
+        do {
+            let port = FakePort()
+            let recognition = FakeRecognition(text: "итоговый текст")
+            let session = AudioCaptureSession(port: port, recognition: recognition,
+                                              deadlineSeconds: 300,
+                                              warningSeconds: 15,
+                                              finalizationTimeout: 2)
+            let collector = Collector()
+            Task { await collector.run(session.events) }
+            _ = await session.start(owner: .dictation)
+            port.emit(.frame(AudioFrame(samples: [1, 2, 3], sampleRate: 16_000,
+                                        timestamp: 0)))
+            await settle()
+            check("recognition receives frame", recognition.snapshot().accepted == 1)
+            check("recognition partial reaches session", await collector.has {
+                if case .partial(let event) = $0 { return event.text == "частично" }
+                return false
+            })
+            await session.stop()
+            await settle()
+            check("recognition final returns idle", await session.state == .idle)
+            check("recognition final text emitted", await collector.has {
+                if case .final(let event) = $0 { return event.text == "итоговый текст" }
+                return false
+            })
+            await session.shutdown()
         }
 
         print("A1 capture checks: \(passes) PASS, \(failures) FAIL")

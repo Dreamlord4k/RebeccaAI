@@ -1401,3 +1401,11 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - Audio logging: no print/NSLog/os_log/FileHandle in Core Voice or adapter; Core stores text events, not audio; PCM frames are transient and not persisted.
 - Build: `xcrun swift build --product RebeccAI` PASS (7.94 s) with new adapter and Info.plist; no shared UI wiring yet.
 - NOT TESTED/manual: real microphone permission prompt, headset/device change with hardware, actual audible capture; deferred to A1.05. A1.03 is next: recognition stream/queue/temp cleanup. A1.01 remains selected bond005; no settings/rights changes.
+
+## A1.03 — поток распознавания и whisper adapter (2026-11-12)
+
+- Core: `RecognitionStream` actor: energy VAD, growing segment re-recognized with monotonic revision, silence/30 s segment cap, partial replacement, idempotent finish, cancel, bounded one-in-flight partial task; 48→16 kHz linear resample; no hidden transcript truncation.
+- Adapter: `WhisperServerSegmentRecognizer` keeps one local `whisper-server` (bond005 q8_0) loaded, writes a temporary WAV per segment under `RebeccAI-Dictation/<requestID>/`, posts to localhost `/inference`, parses JSON, deletes the temp file in `defer`/cancel; `VoiceRuntime` composes adapter + recognizer only when runtime/model paths exist.
+- Tests: `sh tests/A1VoiceRecognition/run.sh` — **20 PASS** (silence, grown-segment revisions, VAD split `слово слово`, cancel, 48k resample, 30 s cap, stale requestID, idempotent finish, slow-recognizer bounds, 20,000-char text intact, failure event). `sh tests/A1VoiceWhisper/run.sh` — **PASS** real bond005 adapter on a1-04: “Эндпоинт-эпи вернул JSON с полем юзерайд и кодом ошибки 429.”, temp WAV files false.
+- App build: `xcrun swift build --product RebeccAI` PASS. `NSAppTransportSecurity/NSAllowsLocalNetworking` added for localhost whisper-server; microphone usage string remains.
+- NOT TESTED/limitations: UI does not start capture yet (A1.04); runtime/model are not bundled into the `.app`, `VoiceRuntime` returns unavailable without `REBECCAI_WHISPER_SERVER`/`REBECCAI_WHISPER_MODEL` or app resources; full in-app 20-clip run remains A1.05. 30 s cap can cut a very long unbroken phrase; dictation deadline remains A1.02.
