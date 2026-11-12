@@ -25,6 +25,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var characterId: String? = nil
     public var userNames: [String]? = nil
     public var siteAliases: [SiteAlias]? = nil
+    /// Rare verified facts in the bubble; opt-out without disabling liveliness.
+    public var ambientFacts = true
 
     public init() {}
 
@@ -33,7 +35,7 @@ public struct Settings: Codable, Equatable, Sendable {
         case hotkeys, energy, planning, allowReadOnlyShellWithoutConfirmation
         case conversationPersonaEnabled, browserHistoryEnabled, historyRetention
         case contextDefaultMigratedTo16k
-        case characterId, userNames, siteAliases
+        case characterId, userNames, siteAliases, ambientFacts
     }
 
     public init(from decoder: Decoder) throws {
@@ -56,6 +58,7 @@ public struct Settings: Codable, Equatable, Sendable {
         characterId = try values.decodeIfPresent(String.self, forKey: .characterId)
         userNames = try values.decodeIfPresent([String].self, forKey: .userNames)
         siteAliases = try values.decodeIfPresent([SiteAlias].self, forKey: .siteAliases)
+        ambientFacts = try values.decodeIfPresent(Bool.self, forKey: .ambientFacts) ?? true
     }
 
     public func validationErrors() -> [String] {
