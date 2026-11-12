@@ -224,7 +224,8 @@ final class ToolServices: ObservableObject {
                                alreadyCoveredTurnIDs: [UUID],
                                budget: ContextBudget,
                                settings: ModelSettings,
-                               deadline: Date) async throws -> ConversationSummaryRecord {
+                               deadline: Date,
+                               maxSummaryTokens: Int? = nil) async throws -> ConversationSummaryRecord {
         let model = self.model
         let coordinator = self.coordinator
         return try await ContextSummarizer.summarize(
@@ -232,6 +233,7 @@ final class ToolServices: ObservableObject {
             alreadyCoveredTurnIDs: alreadyCoveredTurnIDs,
             budget: budget, settings: settings, deadline: deadline,
             maxTranscriptCharacters: max(3_000, settings.contextTokens * 3 / 2),
+            maxSummaryTokens: maxSummaryTokens,
             generate: { messages, summarySettings in
                 try await coordinator.run(settings: summarySettings) {
                     try await model.chat(messages: messages, tools: [], settings: summarySettings)

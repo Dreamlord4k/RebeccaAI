@@ -48,9 +48,11 @@ public actor ConversationStore {
     private let attachmentsURL: URL
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    private let indexWriteFailure: (@Sendable () throws -> Void)?
 
-    public init(root: URL) {
+    public init(root: URL, indexWriteFailure: (@Sendable () throws -> Void)? = nil) {
         self.root = root
+        self.indexWriteFailure = indexWriteFailure
         self.indexURL = root.appendingPathComponent("index.json")
         self.sessionsURL = root.appendingPathComponent("sessions", isDirectory: true)
         self.attachmentsURL = root.appendingPathComponent("attachments", isDirectory: true)
@@ -272,36 +274,107 @@ public actor ConversationStore {
         }
         let scan = try retentionCandidates(entries: entries, history: history,
                                            excluding: excluding, now: now)
-        var remaining = entries
-        remaining.removeAll { scan.stale.contains($0.id) }
+        let trash = root.appendingPathComponent(".cleanup-\(UUID().uuidString)", isDirectory: true)
+        var allMoves: [CleanupMove] = []
         var deleted: [UUID] = []
+        var staleRemoved: Set<UUID> = []
         var failed: [UUID] = []
         var freed: Int64 = 0
+
         for candidate in scan.candidates {
             let id = candidate.entry.id
-            let directory = attachmentDirectory(id)
+            var moves: [CleanupMove] = []
             do {
-                if FileManager.default.fileExists(atPath: directory.path) {
-                    try FileManager.default.removeItem(at: directory)
+                // Session first: if it cannot be moved, attachments stay intact.
+                if let move = try moveToTrash(sessionURL(id), trash: trash,
+                                              name: "session-\(id.uuidString).json") {
+                    moves.append(move)
                 }
-                try FileManager.default.removeItem(at: sessionURL(id))
-                remaining.removeAll { $0.id == id }
+                if let move = try moveToTrash(attachmentDirectory(id), trash: trash,
+                                              name: "attachments-\(id.uuidString)") {
+                    moves.append(move)
+                }
+                allMoves.append(contentsOf: moves)
                 deleted.append(id)
                 freed += candidate.bytes
             } catch {
+                if !rollback(moves) {
+                    // Leave the trash for manual recovery; do not report a
+                    // clean deletion if the files cannot be restored.
+                    failed.append(id)
+                    continue
+                }
                 failed.append(id)
             }
         }
-        if !deleted.isEmpty || !scan.stale.isEmpty {
-            try writeIndex(remaining)
+
+        for id in scan.stale {
+            let directory = attachmentDirectory(id)
+            let bytes = byteSize(of: directory)
+            var moves: [CleanupMove] = []
+            do {
+                if let move = try moveToTrash(directory, trash: trash,
+                                              name: "attachments-\(id.uuidString)") {
+                    moves.append(move)
+                }
+                allMoves.append(contentsOf: moves)
+                freed += bytes
+                staleRemoved.insert(id)
+            } catch {
+                _ = rollback(moves)
+                failed.append(id)
+            }
         }
+
+        if !deleted.isEmpty || !staleRemoved.isEmpty {
+            let remaining = entries.filter {
+                !deleted.contains($0.id) && !staleRemoved.contains($0.id)
+            }
+            do {
+                try writeIndex(remaining)
+            } catch {
+                let restored = rollback(allMoves)
+                if restored {
+                    try? FileManager.default.removeItem(at: trash)
+                }
+                throw ConversationStoreError.io(
+                    "не удалось обновить индекс очистки; файлы "
+                    + (restored ? "восстановлены" : "сохранены в \(trash.lastPathComponent)")
+                )
+            }
+            try? FileManager.default.removeItem(at: trash)
+        }
+
+        let remainingCount = entries.count - deleted.count - staleRemoved.count
         return RetentionCleanupResult(
             deletedSessionIDs: deleted,
             skippedCorruptSessionIDs: scan.corrupt,
             failedSessionIDs: failed,
             freedBytes: freed,
-            remainingSessionCount: remaining.count
+            remainingSessionCount: max(0, remainingCount)
         )
+    }
+
+    private struct CleanupMove {
+        let original: URL
+        let trashed: URL
+    }
+
+    private func moveToTrash(_ source: URL, trash: URL, name: String) throws -> CleanupMove? {
+        guard FileManager.default.fileExists(atPath: source.path) else { return nil }
+        let destination = trash.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: source, to: destination)
+        return CleanupMove(original: source, trashed: destination)
+    }
+
+    private func rollback(_ moves: [CleanupMove]) -> Bool {
+        var restored = true
+        for move in moves.reversed() {
+            do { try FileManager.default.moveItem(at: move.trashed, to: move.original) }
+            catch { restored = false }
+        }
+        return restored
     }
 
     public func delete(_ id: UUID) throws {
@@ -556,6 +629,7 @@ public actor ConversationStore {
 
     private func writeIndex(_ entries: [ConversationIndexEntry]) throws {
         do {
+            try indexWriteFailure?()
             let file = IndexFile(schemaVersion: Self.indexVersion, entries: entries)
             let data = try encoder.encode(file)
             try data.write(to: indexURL, options: .atomic)

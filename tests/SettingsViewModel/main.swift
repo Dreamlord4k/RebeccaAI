@@ -142,6 +142,28 @@ struct SettingsViewModelChecks {
         await explicitModel.load()
         precondition(explicitModel.contextTokens == "8192")
         print("PASS: legacy 8192 context migrates to 16k once")
+
+        // A fresh 16384 file with no marker gets the marker on first load, so a
+        // later explicit 8192 is not migrated again.
+        let freshFile = root.appendingPathComponent("fresh-context.json")
+        var fresh = Settings()
+        fresh.model.contextTokens = 16384
+        fresh.contextDefaultMigratedTo16k = nil
+        try JSONEncoder().encode(fresh).write(to: freshFile)
+        let freshModel = SettingsViewModel(storeFile: freshFile, autoLoad: false)
+        await freshModel.load()
+        let afterFirstLoad = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: freshFile))
+        precondition(afterFirstLoad.contextDefaultMigratedTo16k == true)
+        precondition(afterFirstLoad.model.contextTokens == 16384)
+        freshModel.contextTokens = "8192"
+        await freshModel.save()
+        let explicit = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: freshFile))
+        precondition(explicit.model.contextTokens == 8192)
+        precondition(explicit.contextDefaultMigratedTo16k == true)
+        let reloaded = SettingsViewModel(storeFile: freshFile, autoLoad: false)
+        await reloaded.load()
+        precondition(reloaded.contextTokens == "8192")
+        print("PASS: explicit 8192 after fresh 16k is preserved")
         print("PASS: settings apply after load and aliases with equals survive editing")
     }
 }

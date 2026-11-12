@@ -108,7 +108,7 @@ func contextBuilderChecks() -> [(String, Bool)] {
 
     // A summary that cannot coexist with the fixed prompt and recent reserve is
     // dropped for this request (recent-only warning), not used to deadlock it.
-    let fallbackCurrent = [OllamaMessage(role: "user", content: String(repeating: "q", count: 2_400))]
+    let fallbackCurrent = [OllamaMessage(role: "user", content: String(repeating: "q", count: 2_800))]
     let fallback = try? ContextBuilder.build(
         system: "system", current: fallbackCurrent, tools: [], turns: [pair], summary: summary,
         contextTokens: 2048, outputReserve: 512
@@ -117,6 +117,17 @@ func contextBuilderChecks() -> [(String, Bool)] {
         && fallback?.estimate.warning?.contains("Краткое содержание") == true
         && fallback?.messages.contains(where: { $0.content.contains("Цель: проверить") }) == false
         && (fallback?.estimate.totalTokens ?? 9999) <= 1331
+
+    // A short summary below the cap is used even though the maximum cap
+    // would not fit next to the fixed prompt and recent reserve.
+    let shortSummaryCurrent = [OllamaMessage(role: "user", content: String(repeating: "q", count: 2_200))]
+    let shortSummaryPlan = try? ContextBuilder.build(
+        system: "system", current: shortSummaryCurrent, tools: [], turns: [pair], summary: summary,
+        contextTokens: 2048, outputReserve: 512
+    )
+    let shortSummaryKept = shortSummaryPlan?.estimate.summaryUsed == true
+        && shortSummaryPlan?.messages.contains(where: { $0.content.contains("Цель: проверить") }) == true
+        && (shortSummaryPlan?.estimate.totalTokens ?? 9999) <= 1331
 
     // Archive tool output is bounded too, so one huge historical result does
     // not erase the whole turn.
@@ -170,6 +181,7 @@ func contextBuilderChecks() -> [(String, Bool)] {
         ("context builder exposes component estimates", estimatesPresent),
         ("context builder keeps the recent reserve or refuses", reserveApplied),
         ("context builder falls back to recent-only when summary cannot fit", summaryFallback),
+        ("context builder uses actual summary size below the cap", shortSummaryKept),
         ("context builder bounds tool output in archive turns", archiveBoundedOK),
     ]
 }

@@ -19,6 +19,8 @@ enum ChatToolEvent: Sendable {
     var invocations = 0
     var emitCompaction = false
     var turnTextSize = 0
+    var estimateSystemTokens = 900
+    var estimateCurrentTokens = 100
     var summarizeDelay = 0
     var summarizeCalls = 0
     var selectCalls = 0
@@ -54,7 +56,7 @@ enum ChatToolEvent: Sendable {
         if emitCompaction {
             await onContextPlan(ContextEstimate(
                 contextTokens: 4096, availableInput: 3174, outputReserve: 512,
-                systemTokens: 900, toolsTokens: 0, currentTokens: 100,
+                systemTokens: estimateSystemTokens, toolsTokens: 0, currentTokens: estimateCurrentTokens,
                 summaryTokens: 0, recentTokens: 100, totalTokens: 1100,
                 fullPromptTokens: 3000, compactionTrigger: 2539,
                 includedTurns: 1, omittedTurns: 0, summaryUsed: false, warning: nil
@@ -91,7 +93,8 @@ enum ChatToolEvent: Sendable {
                                alreadyCoveredTurnIDs: [UUID],
                                budget: ContextBudget,
                                settings: ModelSettings,
-                               deadline: Date) async throws -> ConversationSummaryRecord {
+                               deadline: Date,
+                               maxSummaryTokens: Int? = nil) async throws -> ConversationSummaryRecord {
         summarizeCalls += 1
         if summarizeDelay > 0 {
             try await Task.sleep(for: .milliseconds(summarizeDelay))
@@ -242,6 +245,29 @@ enum ChatToolEvent: Sendable {
         precondition(compactChat.contextNotice?.contains("сокращён") == true)
         precondition(compactChat.currentSummary?.text == "Тестовая сводка")
         print("PASS: compaction replaces the summary and keeps the archive")
+
+        // The full summary cap may not fit, but a short summary still has room;
+        // compaction must not be disabled by the maximum cap.
+        let tightRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RebeccAI/C2ChatTightCompact-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tightRoot) }
+        let tightStore = ConversationStore(root: tightRoot)
+        let tightServices = ToolServices()
+        tightServices.emitCompaction = true
+        tightServices.turnTextSize = 4_000
+        tightServices.estimateSystemTokens = 2_300
+        tightServices.estimateCurrentTokens = 200
+        let tightChat = ChatViewModel(services: tightServices, conversationStore: tightStore)
+        tightChat.input = "Первый"
+        tightChat.send()
+        try await waitUntil { !tightChat.busy }
+        tightChat.input = "Второй"
+        tightChat.send()
+        try await waitUntil { !tightChat.busy }
+        let tightBundle = try await tightStore.loadBundle(tightChat.sessionID)
+        precondition(tightServices.summarizeCalls == 1)
+        precondition(tightBundle.session.summary?.text == "Тестовая сводка")
+        print("PASS: compaction uses available summary room when the cap is too large")
 
         // A summary that finishes after New Chat must not touch the old chat.
         let raceRoot = FileManager.default.temporaryDirectory

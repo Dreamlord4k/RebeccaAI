@@ -35,6 +35,7 @@ public enum ContextSummarizer {
         settings: ModelSettings,
         deadline: Date = Date().addingTimeInterval(TimeInterval(AgentLimits.defaultTimeoutSeconds)),
         maxTranscriptCharacters: Int? = nil,
+        maxSummaryTokens: Int? = nil,
         generate: @Sendable ([OllamaMessage], ModelSettings) async throws -> OllamaMessage
     ) async throws -> ConversationSummaryRecord {
         let room = min(maxTranscriptCharacters ?? Self.maxTranscriptCharacters,
@@ -43,7 +44,9 @@ public enum ContextSummarizer {
         guard !prepared.coveredTurnIDs.isEmpty else { throw SummaryError.emptyInput }
         var summarySettings = settings
         summarySettings.think = false
-        summarySettings.numPredict = max(32, min(budget.summaryCap, max(settings.numPredict, 128)))
+        let allowedSummaryTokens = max(1, min(budget.summaryCap,
+                                              maxSummaryTokens ?? budget.summaryCap))
+        summarySettings.numPredict = max(32, min(allowedSummaryTokens, max(settings.numPredict, 128)))
         summarySettings.chatTemperature = min(summarySettings.chatTemperature, 0.3)
         summarySettings.temperature = min(summarySettings.temperature, 0.3)
 
@@ -60,7 +63,7 @@ public enum ContextSummarizer {
                 let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !text.isEmpty else { lastError = .invalid; continue }
                 let estimated = ConversationHistory.estimateTextTokens(text)
-                guard budget.summaryFits(estimated) else { lastError = .overBudget; continue }
+                guard estimated <= allowedSummaryTokens else { lastError = .overBudget; continue }
                 let covered = deduplicated(alreadyCoveredTurnIDs + prepared.coveredTurnIDs)
                 return ConversationSummaryRecord(text: text, coveredTurnIDs: covered,
                                                  createdAt: Date(), model: settings.name,

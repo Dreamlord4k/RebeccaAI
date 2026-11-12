@@ -88,11 +88,13 @@ final class SettingsViewModel: ObservableObject {
             switch try await store.load() {
             case .ready(let settings):
                 var base = settings
-                if base.contextDefaultMigratedTo16k != true && base.model.contextTokens == 8192 {
-                    base.model.contextTokens = 16384
+                if base.contextDefaultMigratedTo16k != true {
+                    if base.model.contextTokens == 8192 {
+                        base.model.contextTokens = 16384
+                    }
                     base.contextDefaultMigratedTo16k = true
                     do { try await store.save(base) }
-                    catch { message = "Не удалось сохранить новый контекст 16k: \(error.localizedDescription)" }
+                    catch { message = "Не удалось сохранить маркер контекста 16k: \(error.localizedDescription)" }
                 }
                 var migrated = base
                 addressMigrationPending = true
@@ -228,6 +230,7 @@ final class SettingsViewModel: ObservableObject {
         candidate.conversationPersonaEnabled = conversationPersonaEnabled
         candidate.browserHistoryEnabled = browserHistoryEnabled
         candidate.historyRetention = historyRetention == .forever ? nil : historyRetention
+        candidate.contextDefaultMigratedTo16k = true
         errors = []
         if let value = Double(chatTemperature.replacingOccurrences(of: ",", with: ".")) { candidate.model.chatTemperature = value }
         else { errors.append("model.chatTemperature") }

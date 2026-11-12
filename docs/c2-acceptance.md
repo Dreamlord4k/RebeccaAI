@@ -175,8 +175,8 @@ was not performed because another RebeccAI app copy was running.
 | C2.07-A | `RetentionPeriod` has forever (default), year, 90/30/7 days; optional `historyRetention` reads old settings without migration. | `SettingsStoreChecks`, `SettingsViewModel` test. | simulated | PASS |
 | C2.07-B | Age is `max(updatedAt, lastOpenedAt)`; old records without `lastOpenedAt` use `updatedAt`; `openConversation` calls `markOpened`. | `RetentionChecks` lastOpenedAt; `C2ChatViewModel` open test. | simulated | PASS |
 | C2.07-C | Boundary days 6/7/8, 29/30/31, 89/90/91, 364/365/366; exactly at the interval is expired. | `RetentionChecks` boundary loops. | simulated | PASS |
-| C2.07-D | Cleanup skips current/excluded, pinned, and corrupt sessions; external user originals are untouched; attachments are removed with the session. | `RetentionChecks`, `ConversationStoreChecks`. | simulated | PASS |
-| C2.07-E | Cleanup is atomic on the index and idempotent; forever deletes nothing; preview reports count/bytes. | `RetentionChecks`, `ConversationStoreChecks`. | simulated | PASS |
+| C2.07-D | Cleanup skips current/excluded, pinned, and corrupt sessions; external user originals are untouched; attachments are removed with the session; a failed session move does not delete attachments. | `RetentionChecks` normal + move-failure injection, `ConversationStoreChecks`. | simulated | PASS |
+| C2.07-E | Cleanup is atomic on the index and idempotent; stale entries remove orphan attachments; index-write failure restores moved files; forever deletes nothing; preview reports count/bytes. | `RetentionChecks` index-failure/stale tests, `ConversationStoreChecks`. | simulated | PASS |
 | C2.07-F | UI shows «Хранить чаты» in «Система», explanation and a confirmed cleanup button; changing the setting alone does not delete. | App build + `SettingsViewModel` cleanup test; manual GUI remains C2.06-C. | simulated/UI | PASS |
 | C2.07-G | Residual C2 fixes: recent reserve is enforced (or honest refusal); the summary cap is reserved only for an existing summary and falls back to recent-only when it cannot fit; archive tool output is bounded; failed session write removes staged blobs. | `ContextBuilderChecks`, `ActionReserveChecks`, `ConversationStoreChecks`. | simulated | PASS |
 
@@ -185,8 +185,8 @@ was not performed because another RebeccAI app copy was running.
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
 | C2.08-A | A visible «Новый чат» action exists in the chat header, not only in the context menu; it uses the production `newChat()` and leaves the old archive intact. | `MascotMenuView` app build/source; C2ChatViewModel new-chat tests. | simulated/UI | PASS |
-| C2.08-B | Default context is 16384; old settings with 8192 migrate once via `contextDefaultMigratedTo16k`; a later explicit 8192 is preserved. | `SettingsStoreChecks`, `SettingsViewModel` migration test, `OllamaClientChecks`. | simulated | PASS |
-| C2.08-C | An action request without a summary is not blocked by an unused summary reserve; a summary that cannot coexist with fixed costs + recent reserve falls back to recent-only with a warning; `fixed + Rmin` still refuses honestly. | `ActionReserveChecks`, `ContextBuilderChecks`. | simulated + production ToolLoop | PASS |
+| C2.08-B | Default context is 16384; old settings with 8192 migrate once via `contextDefaultMigratedTo16k`; the marker is written on first load and on save, so a later explicit 8192 is preserved. | `SettingsStoreChecks`, `SettingsViewModel` fresh-16k/explicit-8192 test, `OllamaClientChecks`. | simulated | PASS |
+| C2.08-C | An action request without a summary is not blocked by an unused summary reserve; a summary that cannot coexist with fixed costs + recent reserve falls back to recent-only with a warning; a short summary below the cap is still used; `fixed + Rmin` still refuses honestly. | `ActionReserveChecks`, `ContextBuilderChecks`, `C2ChatViewModel` tight-room compaction, `ContextCompactionChecks` effective cap. | simulated + production ToolLoop | PASS |
 
 ## 6. Non-goals
 

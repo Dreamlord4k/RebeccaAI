@@ -188,6 +188,29 @@ func contextCompactionChecks() async -> [(String, Bool)] {
         results.append(("compaction deadline prevents a late summary", timedOut && calls == 0))
     }
 
+    // The effective cap is the usable room, not always the global cap.
+    do {
+        let fake = SummaryFake([
+            .success(OllamaMessage(role: "assistant", content: "Слишком длинная сводка для теста.")),
+            .success(OllamaMessage(role: "assistant", content: "Слишком длинная сводка для теста.")),
+        ])
+        let turns = (0..<5).map(summaryTurn)
+        var overBudget = false
+        do {
+            _ = try await ContextSummarizer.summarize(
+                oldSummary: nil, turns: turns, alreadyCoveredTurnIDs: [], budget: budget,
+                settings: ModelSettings(), deadline: Date().addingTimeInterval(5),
+                maxSummaryTokens: 5,
+                generate: { messages, settings in try await fake.next(messages, settings) }
+            )
+        } catch SummaryError.overBudget {
+            overBudget = true
+        } catch {}
+        let calls = await fake.prompts.count
+        results.append(("compaction respects the effective summary cap",
+                        overBudget && calls == 2))
+    }
+
     // Cancellation is not retried as a normal failure.
     do {
         let fake = SummaryFake([.failure(CancellationError())])

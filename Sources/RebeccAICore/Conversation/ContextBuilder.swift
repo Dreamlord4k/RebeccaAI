@@ -111,12 +111,16 @@ public enum ContextBuilder {
             messages: [systemMessage] + current, tools: tools
         )) ?? budget.availableInput
         if !filtered.isEmpty {
-            // The summary cap is reserved only while a summary is actually
-            // present. If it cannot coexist with the fixed prompt and the
-            // recent reserve, use recent-only with a visible warning instead
-            // of deadlocking every request before a summary can be created.
+            // Reserve the actual summary text, not the maximum cap: a short
+            // summary can be useful even when the cap itself would not fit.
+            // If it still cannot coexist with the fixed prompt and the recent
+            // reserve, use recent-only with a visible warning.
+            let actualSummaryTokens = activeSummary.map {
+                (try? ConversationHistory.estimateRequestTokens(messages: [$0], tools: []))
+                    ?? budget.summaryCap
+            } ?? 0
             if activeSummary != nil,
-               fixedWithoutSummary + budget.summaryCap + budget.minimumRecentReserve > budget.availableInput {
+               fixedWithoutSummary + actualSummaryTokens + budget.minimumRecentReserve > budget.availableInput {
                 activeSummary = nil
                 warning = "Краткое содержание не помещается в контекст; используются последние сообщения."
             }

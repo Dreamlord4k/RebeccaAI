@@ -55,12 +55,12 @@ Initial values:
 
 `ContextBudget.resolve` refuses when `A <= 0`. For a request with history, the
 minimum recent reserve `Rmin` is always enforced: if fixed costs plus `Rmin`
-cannot fit, the request is refused with `recentReserve`. The summary cap `M` is
-reserved only while a summary is actually present. If a summary exists but
-`fixed + M + Rmin` does not fit, the summary is dropped for that request and a
-recent-only prompt is used with a visible warning; a summary that cannot be used
-is not generated in the first place. No request is sent with an oversized
-payload and `num_ctx` is not raised.
+cannot fit, the request is refused with `recentReserve`. A summary reserves its
+**actual estimated size**, not the maximum cap: a short summary is usable even
+when the cap itself would not fit. If the actual summary cannot coexist with
+fixed costs and `Rmin`, it is dropped for that request and a recent-only prompt
+is used with a visible warning. No request is sent with an oversized payload and
+`num_ctx` is not raised.
 
 The estimator is the existing UTF-8/JSON approximation used by
 `ConversationHistory.estimateRequestTokens`. It is intentionally only an
@@ -195,8 +195,9 @@ fit, the request is refused.
 
 Summary generation:
 
-- only attempted when fixed prompt costs + `M + Rmin` fit; otherwise the
-  request proceeds recent-only and no unusable summary is stored;
+- only attempted when there is positive room after fixed costs + `Rmin`; the
+  effective cap is `min(M, room)` and the actual summary size is used by
+  `ContextBuilder`; otherwise the request proceeds recent-only;
 - no tools, no memory/persona prompt, no tool calls;
 - input: old summary (if any) + selected old turns, labeled with exact turn IDs;
 - instruction: preserve goals, facts, decisions, open questions, dates, links,

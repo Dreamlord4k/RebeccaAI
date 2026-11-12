@@ -127,6 +127,87 @@ func retentionChecks() async -> [(String, Bool)] {
         results.append(("retention removes app attachment copies only", false))
     }
 
+    // Failure injection: a session move failure must not remove attachments.
+    do {
+        let root = RetentionTestRoot(checkRoot, "move-failure")
+        defer { root.remove() }
+        let store = ConversationStore(root: root.url)
+        let session = try await makeOldSession(store, now: now, days: 30)
+        let attachment = ChatAttachment(kind: .text, displayName: "keep.txt", mimeType: "text/plain",
+                                        byteCount: 4, text: "keep")
+        let old = now.addingTimeInterval(-30 * 24 * 60 * 60)
+        _ = try await store.beginTurn(sessionID: session.id, userText: "keep",
+                                      attachments: [attachment], expectedRevision: 0, now: old)
+        let sessions = root.url.appendingPathComponent("sessions")
+        let original = try FileManager.default.attributesOfItem(atPath: sessions.path)[.posixPermissions]
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: sessions.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: original], ofItemAtPath: sessions.path) }
+        let result = try await store.cleanup(history: .thirtyDays, excluding: [], now: now)
+        let directory = root.url.appendingPathComponent("attachments/\(session.id.uuidString)")
+        let intact = try await store.loadBundle(session.id)
+        results.append(("retention move failure keeps session and attachments",
+                        result.deletedCount == 0
+                        && result.failedSessionIDs == [session.id]
+                        && FileManager.default.fileExists(atPath: directory.path)
+                        && intact.attachments.count == 1))
+    } catch {
+        results.append(("retention move failure keeps session and attachments", false))
+    }
+
+    // Failure injection: an index write failure must restore every moved file.
+    do {
+        let root = RetentionTestRoot(checkRoot, "index-failure")
+        defer { root.remove() }
+        let setup = ConversationStore(root: root.url)
+        let session = try await makeOldSession(setup, now: now, days: 30)
+        let attachment = ChatAttachment(kind: .text, displayName: "restore.txt", mimeType: "text/plain",
+                                        byteCount: 7, text: "restore")
+        let old = now.addingTimeInterval(-30 * 24 * 60 * 60)
+        _ = try await setup.beginTurn(sessionID: session.id, userText: "restore",
+                                      attachments: [attachment], expectedRevision: 0, now: old)
+        struct InjectedCleanupFailure: Error {}
+        let failing = ConversationStore(root: root.url,
+                                        indexWriteFailure: { throw InjectedCleanupFailure() })
+        var failed = false
+        do { _ = try await failing.cleanup(history: .thirtyDays, excluding: [], now: now) }
+        catch { failed = true }
+        let verify = ConversationStore(root: root.url)
+        let list = try await verify.list()
+        let bundle = try await verify.loadBundle(session.id)
+        let directory = root.url.appendingPathComponent("attachments/\(session.id.uuidString)")
+        let trash = (try? FileManager.default.contentsOfDirectory(atPath: root.url.path))?
+            .filter { $0.hasPrefix(".cleanup-") } ?? []
+        results.append(("retention index failure restores files and index",
+                        failed && list.count == 1 && bundle.attachments.count == 1
+                        && FileManager.default.fileExists(atPath: directory.path)
+                        && trash.isEmpty))
+    } catch {
+        results.append(("retention index failure restores files and index", false))
+    }
+
+    // A stale index entry must remove its orphan attachment directory too.
+    do {
+        let root = RetentionTestRoot(checkRoot, "stale-attachments")
+        defer { root.remove() }
+        let store = ConversationStore(root: root.url)
+        let session = try await makeOldSession(store, now: now, days: 30)
+        let attachment = ChatAttachment(kind: .text, displayName: "stale.txt", mimeType: "text/plain",
+                                        byteCount: 5, text: "stale")
+        let old = now.addingTimeInterval(-30 * 24 * 60 * 60)
+        _ = try await store.beginTurn(sessionID: session.id, userText: "stale",
+                                      attachments: [attachment], expectedRevision: 0, now: old)
+        let sessionFile = root.url.appendingPathComponent("sessions/\(session.id.uuidString).json")
+        try FileManager.default.removeItem(at: sessionFile)
+        let result = try await store.cleanup(history: .thirtyDays, excluding: [], now: now)
+        let directory = root.url.appendingPathComponent("attachments/\(session.id.uuidString)")
+        let list = try await store.list()
+        results.append(("retention stale entry removes orphan attachments",
+                        result.deletedCount == 0 && list.isEmpty
+                        && !FileManager.default.fileExists(atPath: directory.path)))
+    } catch {
+        results.append(("retention stale entry removes orphan attachments", false))
+    }
+
     // forever and idempotency.
     do {
         let root = RetentionTestRoot(checkRoot, "forever")

@@ -40,7 +40,8 @@ enum ChatToolEvent: Sendable {
                                alreadyCoveredTurnIDs: [UUID],
                                budget: ContextBudget,
                                settings: ModelSettings,
-                               deadline: Date) async throws -> ConversationSummaryRecord {
+                               deadline: Date,
+                               maxSummaryTokens: Int? = nil) async throws -> ConversationSummaryRecord {
         ConversationSummaryRecord(text: "Тестовая сводка",
                                   coveredTurnIDs: alreadyCoveredTurnIDs + turns.map(\.id),
                                   estimatedTokens: 5)

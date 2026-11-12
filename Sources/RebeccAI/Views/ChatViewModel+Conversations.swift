@@ -234,16 +234,16 @@ extension ChatViewModel {
                                               outputReserve: estimate.outputReserve) else {
             return false
         }
-        // A summary that cannot coexist with the fixed prompt and recent
-        // reserve would be stored but never used. Do not spend a model call.
-        if estimate.systemTokens + estimate.toolsTokens + estimate.currentTokens
-            + budget.summaryCap + budget.minimumRecentReserve > budget.availableInput {
-            return false
-        }
+        // Generate only if some real summary room exists. Use the actual
+        // summary text in ContextBuilder; the cap is a maximum, not a
+        // reservation that should disable compaction for short summaries.
+        let fixed = estimate.systemTokens + estimate.toolsTokens + estimate.currentTokens
+        let availableForSummary = budget.availableInput - fixed - budget.minimumRecentReserve
+        guard availableForSummary > 0 else { return false }
+        let effectiveSummaryCap = min(budget.summaryCap, availableForSummary)
         let complete = bundle.session.turns.filter(\.complete)
         let already = min(max(0, bundle.session.summarizedTurnCount), complete.count)
         let alreadyIDs = Array(complete.prefix(already).map(\.id))
-        let fixed = estimate.systemTokens + estimate.toolsTokens + estimate.currentTokens
         let plan = ContextCompactor.plan(session: bundle.session, budget: budget, fixedTokens: fixed)
         guard plan.needsCompaction, !plan.turnsToSummarize.isEmpty else { return false }
 
@@ -258,7 +258,8 @@ extension ChatViewModel {
                 alreadyCoveredTurnIDs: alreadyIDs,
                 budget: budget,
                 settings: settings,
-                deadline: deadline
+                deadline: deadline,
+                maxSummaryTokens: effectiveSummaryCap
             )
             guard generation == sessionID else { return false }
             let covered = Set(summary.coveredTurnIDs)
