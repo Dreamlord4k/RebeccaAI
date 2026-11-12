@@ -1,28 +1,28 @@
 {
-  "version": 1,
+  "version": 2,
   "locale": "ru-RU",
   "sample_rate": 16000,
-  "description": "Fixed A1 Russian dictation corpus. Synthetic TTS is a regression fixture, not a substitute for the manual real-microphone checks.",
+  "description": "Fixed A1 Russian dictation corpus. Deliberately harder than simple phrases: subordinate clauses, dates/times, numerals, Latin/API terms, noise and silence. Synthetic TTS is a regression fixture, not a substitute for the manual real-microphone checks.",
   "clips": [
     {
       "id": "a1-01",
-      "text": "Встреча с командой в девять тридцать, код один два три четыре.",
-      "tags": ["numbers", "clean"]
+      "text": "На встрече двадцать третьего ноября в девять тридцать обсуждали бюджет на следующий квартал.",
+      "tags": ["numbers", "date", "long", "clean"]
     },
     {
       "id": "a1-02",
-      "text": "Перезвони в 9:30 и подтверди встречу.",
-      "tags": ["numbers", "time", "clean"]
+      "text": "Проверь, что переменная окружения содержит путь к конфигурации, и перезапусти сервис.",
+      "tags": ["terms", "long", "clean"]
     },
     {
       "id": "a1-03",
-      "text": "Открой файл конфигурации и проверь переменную окружения.",
-      "tags": ["terms", "clean"]
+      "text": "Сначала я проверил журнал, потом перезапустил сервис, но ошибка повторилась только после обновления схемы.",
+      "tags": ["long", "clean"]
     },
     {
       "id": "a1-04",
-      "text": "Обнови эндпоинт API и проверь JSON.",
-      "tags": ["terms", "latin", "clean"]
+      "text": "Эндпоинт API вернул JSON с полем user_id и кодом ошибки 429.",
+      "tags": ["terms", "latin", "numbers", "clean"]
     },
     {
       "id": "a1-05",
@@ -32,75 +32,75 @@
     },
     {
       "id": "a1-06",
-      "text": "Купи молоко и хлеб по дороге домой.",
-      "tags": ["noise", "clean_text"],
+      "text": "Купи молоко, хлеб и что-нибудь к чаю, если успеешь до закрытия магазина.",
+      "tags": ["noise", "clean_text", "long"],
       "noise_snr_db": 10.0,
       "noise_seed": 106
     },
     {
       "id": "a1-07",
-      "text": "Напомни двенадцатого ноября про собрание.",
-      "tags": ["date", "clean"]
+      "text": "Напомни двенадцатого ноября в половине восьмого утра про собрание команды.",
+      "tags": ["date", "numbers", "clean"]
     },
     {
       "id": "a1-08",
-      "text": "Потратил две тысячи рублей на обед.",
+      "text": "Потратил две тысячи триста пятьдесят рублей на обед и такси.",
       "tags": ["numbers", "currency", "clean"]
     },
     {
       "id": "a1-09",
-      "text": "Сначала проверь журнал, потом перезапусти сервис и только после этого отправь отчёт.",
+      "text": "Пожалуйста, перечитай последний абзац, исправь опечатки и только после этого отправь отчёт руководителю.",
       "tags": ["long", "clean"]
     },
     {
       "id": "a1-10",
-      "text": "Код доступа семь четыре ноль два.",
+      "text": "Код доступа семь четыре ноль два, повтори: семь четыре ноль два.",
       "tags": ["numbers", "clean"]
     },
     {
       "id": "a1-11",
-      "text": "Передай привет Анне и Михаилу.",
+      "text": "Передай Анне и Михаилу, что встреча переносится на пятницу.",
       "tags": ["names", "clean"]
     },
     {
       "id": "a1-12",
-      "text": "Какая загрузка процессора и памяти сейчас?",
-      "tags": ["question", "terms", "clean"]
+      "text": "Какая сейчас загрузка процессора, сколько свободной памяти и не перегревается ли ноутбук?",
+      "tags": ["question", "terms", "long", "clean"]
     },
     {
       "id": "a1-13",
-      "text": "Удали временные файлы в папке загрузок.",
+      "text": "Удали временные файлы в папке загрузок, но не трогай документы.",
       "tags": ["command", "clean"]
     },
     {
       "id": "a1-14",
-      "text": "Создай заметку с заголовком План на неделю.",
-      "tags": ["command", "clean"]
+      "text": "Создай заметку с заголовком План на неделю и добавь три пункта.",
+      "tags": ["command", "numbers", "clean"]
     },
     {
       "id": "a1-15",
-      "text": "Во-первых, проверь бэкап; во-вторых, обнови схему.",
-      "tags": ["punctuation", "clean"]
+      "text": "Во-первых, проверь бэкап; во-вторых, обнови схему; в-третьих, напиши мне.",
+      "tags": ["punctuation", "long", "clean"]
     },
     {
       "id": "a1-16",
-      "text": "Открой документацию по Swift Package Manager.",
+      "text": "Открой документацию по Swift Package Manager и найди раздел про плагины.",
       "tags": ["latin", "terms", "clean"]
     },
     {
       "id": "a1-17",
-      "text": "В комнате двадцать три стула и четыре стола.",
+      "text": "В комнате двадцать три стула, четыре стола и одна доска.",
       "tags": ["numbers", "clean"]
     },
     {
       "id": "a1-18",
-      "text": "Отправь письмо на почту и открой сайт примера.",
-      "tags": ["command", "clean"]
+      "text": "Отправь письмо на почту и открой сайт примера, но не переходи по ссылкам из письма.",
+      "tags": ["command", "long", "clean"]
     },
     {
       "id": "a1-19",
-      "text": "Запиши, что завтра в десять утра созвон.",
-      "tags": ["noise", "date", "clean_text"],
+      "text": "Запиши, что завтра в десять утра созвон с клиентом, и подготовь короткий статус.",
+      "tags": ["noise", "date", "long", "clean_text"],
       "noise_snr_db": 15.0,
       "noise_seed": 119
     },

@@ -9,55 +9,58 @@
       "id": "a1-01",
       "tags": [
         "numbers",
+        "date",
+        "long",
         "clean"
       ],
-      "text": "Встреча с командой в девять тридцать, код один два три четыре.",
-      "expected_normalized": "встреча с командой в девять тридцать код один два три четыре",
+      "text": "На встрече двадцать третьего ноября в девять тридцать обсуждали бюджет на следующий квартал.",
+      "expected_normalized": "на встрече двадцать третьего ноября в девять тридцать обсуждали бюджет на следующий квартал",
       "wav": "a1-01.wav",
-      "sha256": "4e778e36565f8d649e0f29597b71db7464e09248d86f5809be8f9f21ccccbc1e",
+      "sha256": "26a7e1d05a67a7268d48de18f435934d8e5edf42348e24404c7fc5211f1ae346",
       "sample_rate": 16000,
-      "duration_seconds": 4.452
+      "duration_seconds": 5.837
     },
     {
       "id": "a1-02",
       "tags": [
-        "numbers",
-        "time",
+        "terms",
+        "long",
         "clean"
       ],
-      "text": "Перезвони в 9:30 и подтверди встречу.",
-      "expected_normalized": "перезвони в девять тридцать и подтверди встречу",
+      "text": "Проверь, что переменная окружения содержит путь к конфигурации, и перезапусти сервис.",
+      "expected_normalized": "проверь что переменная окружения содержит путь к конфигурации и перезапусти сервис",
       "wav": "a1-02.wav",
-      "sha256": "59da8efd966e3ca0b3e79e530d61957024fafaab7e4f5c3e20efa3ffbfe49af7",
+      "sha256": "c7cca63554e724f5e872003a70318fd631b3e69fd1808e0c8e15b7310c4dd4a6",
       "sample_rate": 16000,
-      "duration_seconds": 4.316
+      "duration_seconds": 6.155
     },
     {
       "id": "a1-03",
       "tags": [
-        "terms",
+        "long",
         "clean"
       ],
-      "text": "Открой файл конфигурации и проверь переменную окружения.",
-      "expected_normalized": "открой файл конфигурации и проверь переменную окружения",
+      "text": "Сначала я проверил журнал, потом перезапустил сервис, но ошибка повторилась только после обновления схемы.",
+      "expected_normalized": "сначала я проверил журнал потом перезапустил сервис но ошибка повторилась только после обновления схемы",
       "wav": "a1-03.wav",
-      "sha256": "44cb7c43c04b285df094348a786655f60976136bdf0247ae6497766075f4edfe",
+      "sha256": "487ced660b60fc0cc268e750593fd49b2a0cb9838cf1fda3f18bbd0cfa2e80f2",
       "sample_rate": 16000,
-      "duration_seconds": 4.05
+      "duration_seconds": 7.763
     },
     {
       "id": "a1-04",
       "tags": [
         "terms",
         "latin",
+        "numbers",
         "clean"
       ],
-      "text": "Обнови эндпоинт API и проверь JSON.",
-      "expected_normalized": "обнови эндпоинт api и проверь json",
+      "text": "Эндпоинт API вернул JSON с полем user_id и кодом ошибки 429.",
+      "expected_normalized": "эндпоинт api вернул json с полем user id и кодом ошибки четыреста двадцать девять",
       "wav": "a1-04.wav",
-      "sha256": "1c5ddb09d18466fab3fefd291505f53aa464902f377dc22d47f95f5a4739a99b",
+      "sha256": "15b28a9c66ba2c8a45cba6ee7153a15493932ffdaed5e2fe30ed6b6831e6c8cc",
       "sample_rate": 16000,
-      "duration_seconds": 3.365
+      "duration_seconds": 6.289
     },
     {
       "id": "a1-05",
@@ -75,27 +78,29 @@
       "id": "a1-06",
       "tags": [
         "noise",
-        "clean_text"
+        "clean_text",
+        "long"
       ],
-      "text": "Купи молоко и хлеб по дороге домой.",
-      "expected_normalized": "купи молоко и хлеб по дороге домой",
+      "text": "Купи молоко, хлеб и что-нибудь к чаю, если успеешь до закрытия магазина.",
+      "expected_normalized": "купи молоко хлеб и что нибудь к чаю если успеешь до закрытия магазина",
       "wav": "a1-06.wav",
-      "sha256": "9b838c3ec82d1a4ae7646142777a7c7f4cf702fbbcdf892414b0b4f3dd6518a7",
+      "sha256": "483bddb657af65d196a7da44ccb09b82c20043f44ed39386f719869abc914eaa",
       "sample_rate": 16000,
-      "duration_seconds": 2.633
+      "duration_seconds": 5.582
     },
     {
       "id": "a1-07",
       "tags": [
         "date",
+        "numbers",
         "clean"
       ],
-      "text": "Напомни двенадцатого ноября про собрание.",
-      "expected_normalized": "напомни двенадцатого ноября про собрание",
+      "text": "Напомни двенадцатого ноября в половине восьмого утра про собрание команды.",
+      "expected_normalized": "напомни двенадцатого ноября в половине восьмого утра про собрание команды",
       "wav": "a1-07.wav",
-      "sha256": "bf264b752190a7a4dd1666c7e2eba5f2ebe4f7453135ba48d6086aadfc658327",
+      "sha256": "6120f6be69f81c5a4e14ade98523beae5bc7c30a38ddfe648d6517289cf875e4",
       "sample_rate": 16000,
-      "duration_seconds": 3.144
+      "duration_seconds": 5.001
     },
     {
       "id": "a1-08",
@@ -104,12 +109,12 @@
         "currency",
         "clean"
       ],
-      "text": "Потратил две тысячи рублей на обед.",
-      "expected_normalized": "потратил две тысячи рублей на обед",
+      "text": "Потратил две тысячи триста пятьдесят рублей на обед и такси.",
+      "expected_normalized": "потратил две тысячи триста пятьдесят рублей на обед и такси",
       "wav": "a1-08.wav",
-      "sha256": "187b50aeaf27fabf0ebcb2e6c4687727b33addd0ab7d8eb7f0360828e57cc72b",
+      "sha256": "32cbbc9693f157980e878800360b36fa5bc132e5fbeef274f45b175c1d4f84bf",
       "sample_rate": 16000,
-      "duration_seconds": 2.67
+      "duration_seconds": 4.109
     },
     {
       "id": "a1-09",
@@ -117,12 +122,12 @@
         "long",
         "clean"
       ],
-      "text": "Сначала проверь журнал, потом перезапусти сервис и только после этого отправь отчёт.",
-      "expected_normalized": "сначала проверь журнал потом перезапусти сервис и только после этого отправь отчет",
+      "text": "Пожалуйста, перечитай последний абзац, исправь опечатки и только после этого отправь отчёт руководителю.",
+      "expected_normalized": "пожалуйста перечитай последний абзац исправь опечатки и только после этого отправь отчет руководителю",
       "wav": "a1-09.wav",
-      "sha256": "fe13ab91a51982adc5e56736159267f5db81a08ef16f01ebe7b39855ed022a2e",
+      "sha256": "c8f69dd4f030f754d567152d0fd6e23c0ecc003f5cf8359921e13fb65725f15b",
       "sample_rate": 16000,
-      "duration_seconds": 5.998
+      "duration_seconds": 7.409
     },
     {
       "id": "a1-10",
@@ -130,12 +135,12 @@
         "numbers",
         "clean"
       ],
-      "text": "Код доступа семь четыре ноль два.",
-      "expected_normalized": "код доступа семь четыре ноль два",
+      "text": "Код доступа семь четыре ноль два, повтори: семь четыре ноль два.",
+      "expected_normalized": "код доступа семь четыре ноль два повтори семь четыре ноль два",
       "wav": "a1-10.wav",
-      "sha256": "760d49a326943239d603d6b799d95a323685356424664fc408b0119a63239db6",
+      "sha256": "6fa0eee6aa5af0c51031a94609686c8ca37a70dae07459753b9c0b8a8797674a",
       "sample_rate": 16000,
-      "duration_seconds": 2.641
+      "duration_seconds": 4.847
     },
     {
       "id": "a1-11",
@@ -143,26 +148,27 @@
         "names",
         "clean"
       ],
-      "text": "Передай привет Анне и Михаилу.",
-      "expected_normalized": "передай привет анне и михаилу",
+      "text": "Передай Анне и Михаилу, что встреча переносится на пятницу.",
+      "expected_normalized": "передай анне и михаилу что встреча переносится на пятницу",
       "wav": "a1-11.wav",
-      "sha256": "987f4826cde79e72aa03bfd2ce9d0745f3b3b88a419adc748cf6893643f3412b",
+      "sha256": "64381ab6d44e87acc6e4b97838046fe0c14791ce34098d70d98fe48ba5fce509",
       "sample_rate": 16000,
-      "duration_seconds": 2.366
+      "duration_seconds": 4.479
     },
     {
       "id": "a1-12",
       "tags": [
         "question",
         "terms",
+        "long",
         "clean"
       ],
-      "text": "Какая загрузка процессора и памяти сейчас?",
-      "expected_normalized": "какая загрузка процессора и памяти сейчас",
+      "text": "Какая сейчас загрузка процессора, сколько свободной памяти и не перегревается ли ноутбук?",
+      "expected_normalized": "какая сейчас загрузка процессора сколько свободной памяти и не перегревается ли ноутбук",
       "wav": "a1-12.wav",
-      "sha256": "19317920e3ebed431008df7f42562686fb1bbd588e2c367e01dbaab06edcda7e",
+      "sha256": "81897b7c99a069565e3d462439260813cf24fc583bcdbf838752564d55c62be0",
       "sample_rate": 16000,
-      "duration_seconds": 3.385
+      "duration_seconds": 6.183
     },
     {
       "id": "a1-13",
@@ -170,38 +176,40 @@
         "command",
         "clean"
       ],
-      "text": "Удали временные файлы в папке загрузок.",
-      "expected_normalized": "удали временные файлы в папке загрузок",
+      "text": "Удали временные файлы в папке загрузок, но не трогай документы.",
+      "expected_normalized": "удали временные файлы в папке загрузок но не трогай документы",
       "wav": "a1-13.wav",
-      "sha256": "4f67d97896e38726bb7c0c1c4334cbb62b168ac10b29b1e3752f3fde49026d22",
+      "sha256": "425f863dd97e373cb1d9bd4b94fdf785e01bb038a263713fa691a591f74f4401",
       "sample_rate": 16000,
-      "duration_seconds": 2.924
+      "duration_seconds": 4.526
     },
     {
       "id": "a1-14",
       "tags": [
         "command",
+        "numbers",
         "clean"
       ],
-      "text": "Создай заметку с заголовком План на неделю.",
-      "expected_normalized": "создай заметку с заголовком план на неделю",
+      "text": "Создай заметку с заголовком План на неделю и добавь три пункта.",
+      "expected_normalized": "создай заметку с заголовком план на неделю и добавь три пункта",
       "wav": "a1-14.wav",
-      "sha256": "f2251d946f40b0da47508154f3d20c8831f6d0174d55d0c95d6915bbfaf34a96",
+      "sha256": "aa66b13764f9e10b767047004fe95c6129645767fbb7dfc3afc63a6eb9df134d",
       "sample_rate": 16000,
-      "duration_seconds": 3.352
+      "duration_seconds": 4.432
     },
     {
       "id": "a1-15",
       "tags": [
         "punctuation",
+        "long",
         "clean"
       ],
-      "text": "Во-первых, проверь бэкап; во-вторых, обнови схему.",
-      "expected_normalized": "во первых проверь бэкап во вторых обнови схему",
+      "text": "Во-первых, проверь бэкап; во-вторых, обнови схему; в-третьих, напиши мне.",
+      "expected_normalized": "во первых проверь бэкап во вторых обнови схему в третьих напиши мне",
       "wav": "a1-15.wav",
-      "sha256": "05423f5ae812554ecb72428ea7d75d61d1224aaa9bb2564d20c2d867f523ad79",
+      "sha256": "9d573f04e56284ed13c81506ddcf7e994eaa1106c623ec4fa32a54c420f64344",
       "sample_rate": 16000,
-      "duration_seconds": 4.479
+      "duration_seconds": 6.465
     },
     {
       "id": "a1-16",
@@ -210,12 +218,12 @@
         "terms",
         "clean"
       ],
-      "text": "Открой документацию по Swift Package Manager.",
-      "expected_normalized": "открой документацию по swift package manager",
+      "text": "Открой документацию по Swift Package Manager и найди раздел про плагины.",
+      "expected_normalized": "открой документацию по swift package manager и найди раздел про плагины",
       "wav": "a1-16.wav",
-      "sha256": "6773c72ac03e553db378818f8a68bff939b44c132e5ba3413845e02afed83e1b",
+      "sha256": "2094ed30269ca566e576c32d13de768740eecac7a72af1af0d74402cf0b972a2",
       "sample_rate": 16000,
-      "duration_seconds": 3.527
+      "duration_seconds": 4.932
     },
     {
       "id": "a1-17",
@@ -223,39 +231,41 @@
         "numbers",
         "clean"
       ],
-      "text": "В комнате двадцать три стула и четыре стола.",
-      "expected_normalized": "в комнате двадцать три стула и четыре стола",
+      "text": "В комнате двадцать три стула, четыре стола и одна доска.",
+      "expected_normalized": "в комнате двадцать три стула четыре стола и одна доска",
       "wav": "a1-17.wav",
-      "sha256": "658c307c78e029ac42cddde88ca80af5cc0382ed40c488fb0c310e46a4d45cba",
+      "sha256": "e15903a1059132cbed85140be97102d5dd4ee38e0dbc9eeac19927d6dfaae7f5",
       "sample_rate": 16000,
-      "duration_seconds": 3.229
+      "duration_seconds": 4.216
     },
     {
       "id": "a1-18",
       "tags": [
         "command",
+        "long",
         "clean"
       ],
-      "text": "Отправь письмо на почту и открой сайт примера.",
-      "expected_normalized": "отправь письмо на почту и открой сайт примера",
+      "text": "Отправь письмо на почту и открой сайт примера, но не переходи по ссылкам из письма.",
+      "expected_normalized": "отправь письмо на почту и открой сайт примера но не переходи по ссылкам из письма",
       "wav": "a1-18.wav",
-      "sha256": "4ff80e512907d4904b74ef140d14d1b737fdc5c789afa639e6a7c2e68ce8da35",
+      "sha256": "8caf18dc20115a6166b4866bf269770066deadf0df7869ea18d7f78652b6ad80",
       "sample_rate": 16000,
-      "duration_seconds": 3.411
+      "duration_seconds": 5.733
     },
     {
       "id": "a1-19",
       "tags": [
         "noise",
         "date",
+        "long",
         "clean_text"
       ],
-      "text": "Запиши, что завтра в десять утра созвон.",
-      "expected_normalized": "запиши что завтра в десять утра созвон",
+      "text": "Запиши, что завтра в десять утра созвон с клиентом, и подготовь короткий статус.",
+      "expected_normalized": "запиши что завтра в десять утра созвон с клиентом и подготовь короткий статус",
       "wav": "a1-19.wav",
-      "sha256": "06f2749fa9b9975a7ba4f88a7fa7e022e3507715c39611cc6bca7a46542a10ff",
+      "sha256": "50ebdd4e00f737d21ce24d4e52c6407fbd721c8ab23b5e478955523a29cbf810",
       "sample_rate": 16000,
-      "duration_seconds": 3.565
+      "duration_seconds": 6.049
     },
     {
       "id": "a1-20",

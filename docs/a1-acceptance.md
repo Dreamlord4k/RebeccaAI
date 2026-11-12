@@ -16,10 +16,10 @@ behavior).
 
 The corpus text is `tests/fixtures/voice/corpus.json`; generation is
 `scripts/voice-corpus.py`. It contains 20 Russian clips with numbers, terms,
-silence, deterministic noise, dates/currency and long sentences. The generated
-`manifest.lock.json` records `expected_normalized`, duration and SHA-256 before
-an engine is benchmarked. Synthetic clips are labelled separately from manual
-microphone tests.
+silence, deterministic noise, dates/currency, Latin/API terms and long
+subordinate constructions. The generated `manifest.lock.json` records
+`expected_normalized`, duration and SHA-256 before an engine is benchmarked.
+Synthetic clips are labelled separately from manual microphone tests.
 
 | Gate | Threshold | Result |
 |---|---|---|
@@ -35,7 +35,7 @@ microphone tests.
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
 | A1.01-C01 | `docs/voice-input.md` defines capture states, `TranscriptEvent`, draft edit policy, gesture/accessibility and safety invariants before code. | Section 3–7 of the contract. | docs | PASS 2026-11-12 |
-| A1.01-C02 | 20 fixed Russian clips with numbers/terms/silence/noise exist before engine answers; expected text is locked. | `tests/fixtures/voice/corpus.json`, `tests/fixtures/voice/manifest.lock.json` (SHA-256 `4b0eb791…`, 20 clips, 74.51 s total), `scripts/voice-corpus.py --verify`. | synthetic-audio | PASS 2026-11-12 — deterministic regeneration PASS |
+| A1.01-C02 | 20 fixed Russian clips with numbers/terms/silence/noise, deliberately harder than simple phrases (subordinate clauses, dates/times, numerals, Latin/API terms); expected text is locked. | `tests/fixtures/voice/corpus.json`, `tests/fixtures/voice/manifest.lock.json` (SHA-256 `06359c3d…`, 20 clips, 111.01 s total), `scripts/voice-corpus.py --verify`. | synthetic-audio | PASS 2026-11-12 — deterministic regeneration PASS |
 | A1.01-C03 | Actual Ollama backend is tested with the chosen chat model; file transcription and transport limits are documented. | 2026-11-12: `gemma4:e4b` WAV in `images` transcribed a 5.18 s clip correctly (warm 1.76 s and 0.65 s); `audio` field was ignored; no partial endpoint. | live-model | PASS for file fallback; NOT a streaming pass |
 | A1.01-C04 | A specialized local streaming ASR is measured on the same Russian clip: partial latency, WER, cold start, RAM. | macOS Speech on-device probe: `ru-RU` supported, on-device true, auth `notDetermined`; standalone harness `.build/a1-speech --check` PASS. No measurement because permission was not granted. whisper.cpp absent. | source | BLOCKED — permission required; harness ready |
 | A1.01-C05 | Engine is selected by the contract, with an explicit limitation if streaming is unsupported. | Not selected; section 10 of the contract asks the user. | docs | BLOCKED |
