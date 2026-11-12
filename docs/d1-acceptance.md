@@ -57,7 +57,7 @@ real local `gemma4:e4b` through the real Runner. Checkpoints after every answer:
   temporary vault.
 - Earlier prompt-date defects were fixed by clarifying current year/timezone and
   date-only handling; expected effects were not relaxed.
-- Full offline/release: `sh scripts/check.sh` exit 0 — 727 core, 37/37
+- Full offline/release: `sh scripts/check.sh` exit 0 — 728 core, 37/37
   deterministic, release `.build/RebeccAI.app`, UI checks.
 
 ## 5. Manual / NOT TESTED
