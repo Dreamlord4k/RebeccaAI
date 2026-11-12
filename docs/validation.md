@@ -1392,3 +1392,12 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - Selection: **bond005 q8_0 winner; coriollon q8_0 backup**, per user rule (both pass, lower clean WER wins). Evidence: `docs/a1-whisper-results.md`; checkpoints/artifacts `.build/a1-whisper/`.
 - Silence: raw models hallucinate (coriollon 10 tokens, bond005 3 on two silence clips). A mandatory energy/VAD gate skipped ASR and produced 0 insertions. This is a capture-layer requirement for A1.02/A1.03; it is not claimed as a model feature.
 - NOT TESTED/limitations: synthetic TTS corpus, not real microphone; phrase-level server partial, not incremental library streaming; one WER pass; RSS is process memory, not GPU wired; real noise/mic and 5-minute/bounded-queue tests remain A1.02–A1.05. No app code, no microphone capture and no settings/rights changes were made in A1.01. A1.02 is next; V1.01 and adjacent phases remain open.
+
+## A1.02 — один владелец микрофона (2026-11-12)
+
+- Core: `AudioCaptureSession` actor with `AudioCapturePort`/`CaptureClock`; states idle/requestingPermission/recording/locked/finalizing/error; one owner (dictation/lecture), requestID on every callback, monotonic deadline (4:45 warning, 5:00 stop), finalization timeout, reset after error, shutdown.
+- Adapter: `AudioCaptureAdapter` (AVAudioEngine input tap, level + transient PCM frames, `AVAudioEngineConfigurationChange` → interrupted); `NSMicrophoneUsageDescription` added to `resources/Info.plist`; mic permission is requested only on an explicit `start`.
+- Tests: `sh tests/A1VoiceCapture/run.sh` — **44 PASS, 0 FAIL**. Covers no-start-before-gesture, denied/notDetermined/revoked, one-owner conflict, lock/stop/final, cancel + late final ignored, interruption/unplug/exit, deadline warning/stop, finalization timeout, stale requestID. Fake port/clock only.
+- Audio logging: no print/NSLog/os_log/FileHandle in Core Voice or adapter; Core stores text events, not audio; PCM frames are transient and not persisted.
+- Build: `xcrun swift build --product RebeccAI` PASS (7.94 s) with new adapter and Info.plist; no shared UI wiring yet.
+- NOT TESTED/manual: real microphone permission prompt, headset/device change with hardware, actual audible capture; deferred to A1.05. A1.03 is next: recognition stream/queue/temp cleanup. A1.01 remains selected bond005; no settings/rights changes.

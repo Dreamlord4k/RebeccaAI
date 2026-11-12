@@ -1364,10 +1364,15 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   1.052 s / 1.138 GB, запасной. Оба проходят; сырая тишина галлюцинирует (10/3
   токена), energy-VAD gate — 0. A1.03 обязан не подавать тишину в ASR.
   Артефакты: `docs/a1-whisper-results.md`, `docs/a1-metric-v2.md`.
-- [ ] **A1.02 — Общий захват микрофона.** OS adapter + Core state, один owner,
+- [x] **A1.02 — Общий захват микрофона.** OS adapter + Core state, один owner,
   permission/device changes/interruption/deadline. **Готово:** denied/revoked/unplug/
   cancel/exit останавливают capture; requestID защищает от late callback; микрофон
   не включается до действия пользователя, аудио не логируется.
+  **Итог:** `AudioCaptureSession` + `AudioCapturePort`/`CaptureClock` + AVAudioEngine
+  adapter; `sh tests/A1VoiceCapture/run.sh` — 44 PASS (denied/revoked/unplug/
+  interruption/cancel/exit, late requestID, deadline 4:45/5:00, finalization timeout);
+  Info.plist mic usage added; app build PASS. Реальный mic/headset — NOT TESTED,
+  вынесен в A1.05.
 - [ ] **A1.03 — Поток распознавания.** Bounded chunks/VAD queue и partial revisions,
   finalization/cancel, временные файлы. **Готово:** partial заменяет сегмент, границы
   не дублируют слова, тишина не порождает команды; backlog bounded, остановка worker,

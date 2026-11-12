@@ -10,5 +10,6 @@
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>RebeccAI записывает микрофон только при удержании кнопки диктовки. Аудио не отправляется в сеть.</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
 </dict></plist>

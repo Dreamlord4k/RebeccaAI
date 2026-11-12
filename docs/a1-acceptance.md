@@ -53,22 +53,23 @@ currency/codes are canonicalized on both sides, so `23` and `двадцать
 **A1.01 overall: PASS 2026-11-12 for engine selection.** bond005 is the
 winner, coriollon the backup. The raw models hallucinate on silence, so the
 capture layer must apply an energy/VAD gate before ASR; A1.02/A1.03 must
-implement it and A1.05 must retest real noise and the microphone. A1.02–A1.05
-are not started. Full evidence: `docs/a1-whisper-results.md`.
+implement it and A1.05 must retest real noise and the microphone. A1.02 is
+implemented; A1.03–A1.05 are not started. Full evidence:
+`docs/a1-whisper-results.md`.
 
 ## 3. A1.02 — shared microphone capture
 
-Not started. The design is in `docs/voice-input.md` sections 3–4.
+Implemented 2026-11-12: Core `AudioCaptureSession` actor + `AudioCapturePort`/`CaptureClock` and `AudioCaptureAdapter` (AVAudioEngine). Tests: `sh tests/A1VoiceCapture/run.sh` — **44 PASS, 0 FAIL** on fake port/clock. Real microphone permission/headset checks remain manual for A1.05.
 
-| ID | Criterion | Planned test | Source | Status |
+| ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| A1.02-S01 | One owner: dictation vs lecture conflict is rejected without stopping the first capture. | Fake port + two starts; inspect state and events. | core | NOT STARTED |
-| A1.02-S02 | No capture before an explicit user action. | Fake permission port; assert zero starts before gesture. | core | NOT STARTED |
-| A1.02-S03 | Denied/revoked permission stops capture and keeps the draft. | Fake permission transitions. | fake-device | NOT STARTED |
-| A1.02-S04 | Unplug, audio interruption and app exit stop audio + worker. | Fake device/termination events; assert engine cancel and cleanup. | fake-device | NOT STARTED |
-| A1.02-S05 | Late callback from an old `requestID` cannot mutate the new session. | Feed stale partial/final; assert no event accepted. | core | NOT STARTED |
-| A1.02-S06 | Audio is not logged; temporary files are removed. | Temp directory inspection after finalize/cancel/error. | core | NOT STARTED |
-| A1.02-S07 | Real permission prompt, device unplug and headset change. | Manual app run with a real microphone. | manual | NOT TESTED |
+| A1.02-S01 | One owner: dictation vs lecture conflict is rejected without stopping the first capture. | `one-owner` test: second start rejected, first remains recording, one port start. | core | PASS 2026-11-12 |
+| A1.02-S02 | No capture before an explicit user action. | Idle test: zero port starts and no permission request before `start`. | core | PASS 2026-11-12 |
+| A1.02-S03 | Denied/revoked permission stops capture and keeps the draft. | Denied/notDetermined tests + port `.permissionRevoked`; no engine start, terminal error. | fake-device | PASS 2026-11-12 |
+| A1.02-S04 | Unplug, audio interruption and app exit stop audio + worker. | Fake `.interrupted`/`.deviceUnavailable` + `shutdown`; port cancel, idle, late final ignored. | fake-device | PASS 2026-11-12 |
+| A1.02-S05 | Late callback from an old `requestID` cannot mutate the new session. | Stale final ignored; matching final accepted. | core | PASS 2026-11-12 |
+| A1.02-S06 | Audio is not logged; temporary files are removed. | Core stores only request/text events and creates no file/log sink; adapter has no print/NSLog/os_log/FileHandle; audio frames are transient. Source check `grep` found none. | core/source | PASS 2026-11-12 |
+| A1.02-S07 | Real permission prompt, device unplug and headset change. | Manual app run with a real microphone. | manual | NOT TESTED — deferred to A1.05 |
 
 ## 4. A1.03 — recognition stream
 
