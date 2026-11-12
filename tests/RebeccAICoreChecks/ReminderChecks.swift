@@ -68,6 +68,12 @@ func reminderChecks() async -> [(String, Bool)] {
             ]
     })
 
+    results.append(await reminderCheck("seconds relative duration is accepted") {
+        let due = try ReminderDate.timed("30 seconds", timeZone: zone, now: now)
+        let dueRu = try ReminderDate.timed("через 30 секунд", timeZone: zone, now: now)
+        return due.timeIntervalSince(now) == 30 && dueRu.timeIntervalSince(now) == 30
+    })
+
     results.append(await reminderCheck("reminder plan skips past early notifications") {
         let due = now.addingTimeInterval(3 * 60)
         let plan = ReminderPlanner.plan(dueAt: due, isAllDay: false, timeZone: zone, now: now)

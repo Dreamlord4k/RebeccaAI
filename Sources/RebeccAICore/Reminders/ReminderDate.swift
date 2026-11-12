@@ -192,6 +192,7 @@ public enum ReminderDate {
 
     private static func relativeDuration(_ value: String) -> TimeInterval? {
         let patterns: [(String, TimeInterval)] = [
+            (#"(?:через|in)?\s*(\d+)\s*(?:секунд[аы]?|секунд|seconds?|сек)"#, 1),
             (#"(?:через|in)?\s*(\d+)\s*(?:минут[аы]?|минут|minutes?|мин)"#, 60),
             (#"(?:через|in)?\s*(\d+)\s*(?:час[аов]*|hours?|ч)"#, 3_600),
             (#"(?:через|in)?\s*(\d+)\s*(?:недел[юияь]*|weeks?)"#, 7 * 86_400),
