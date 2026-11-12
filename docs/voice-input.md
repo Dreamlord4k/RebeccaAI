@@ -35,15 +35,17 @@ label is not proof that the HTTP transport accepts audio.
 | same | The documented `ChatMessage` has `content`, `images`, `tool_calls`; it has no `audio` field. A base64 WAV in `audio` changed neither prompt token count nor the answer (22 tokens with and without audio; the model answered “Неизвестно”). | OpenAPI `ChatMessage`; two controlled requests. | The `audio` field is ignored. |
 | same | A base64 16 kHz mono WAV placed in `images` **is** transcribed. A 5.18 s synthesized Russian clip returned “Проверка связи. Встреча с командой в 9:30, код 1234.” | Warm requests: 1.76 s and 0.65 s, `prompt_eval_count=157`. | File transcription works; it is not streaming. |
 | same | There is no partial/streaming ASR endpoint and no transcript event in `/api/chat`. Each request needs a complete clip. | OpenAPI paths and streaming schema. | Cannot satisfy live partial text by itself. |
-| macOS Speech (`SFSpeechRecognizer`) | `ru-RU` is supported; `supportsOnDeviceRecognition == true`. Speech recognition is authorized (`auth=3`); microphone is still `notDetermined`. Buffer streaming over the fixed 20-clip corpus: clean WER 18.28% (34/186), noisy 15.38% (4/26), cold first partial 1.026 s, warm p95 1.228 s, silence insertions 0. | `spikes/a1-speech` real-time buffer feed, 2026-11-12; artifacts in `.build/voice-corpus/`. | Streaming works; **WER gate FAIL** (18.28% > 15%). Not accepted. |
-| macOS 26 `DictationTranscriber` | Russian assets installed; file-mode exploratory run on the same corpus: clean WER 22.04% (41/186), noisy 19.23%. No live partial timing (file processing, not dictation). | Exploratory harness, 2026-11-12; not the official gate. | Worse than the legacy recognizer; not selected. |
-| whisper.cpp | Not installed (`whisper-cli`, `whisper-cpp`, `whisper` absent); no Russian model present. | `which` and `/opt/homebrew/bin` inspection. | Requires install + model download approval. |
+| macOS Speech (`SFSpeechRecognizer`) | `ru-RU` is supported; `supportsOnDeviceRecognition == true`. Speech recognition is authorized (`auth=3`); microphone is still `notDetermined`. Buffer streaming over the fixed 20-clip corpus: v1 clean WER 18.28% (34/186), v2 post-hoc 13.86% (23/166), noisy v1 15.38% / v2 16.67%, cold first partial 1.026 s, warm p95 1.228 s, silence insertions 0. | `spikes/a1-speech` real-time buffer feed, 2026-11-12; artifacts in `.build/voice-corpus/`. | Streaming works; v1 FAIL. v2 was locked after the run, so v2 is diagnostic only; not accepted. |
+| macOS 26 `DictationTranscriber` | Russian assets installed; file-mode exploratory run on the same corpus: clean v1 WER 22.04% (41/186), noisy 19.23%. No live partial timing (file processing, not dictation). | Exploratory harness, 2026-11-12; not the official gate. | Worse than the legacy recognizer; not selected. |
+| whisper.cpp + coriollon/bond005 q8_0 | Installation and both q8_0 downloads approved 2026-11-12; comparison pending under `docs/a1-metric-v2.md`. | `docs/a1-metric-v2.md`; model SHA-256 is recorded before download. | Pending measurement; no claim. |
 
-Measured result: the latency and silence gates pass, but the locked clean-WER
-gate fails at 18.28% (34/186). The 1.76 s / 0.65 s Gemma figures are warm
-file-transcription times, not the streaming gate. The macOS Speech harness
-process maxRSS was about 17.5 MB; the Speech recognition service runs
-out-of-process, so total ASR RAM is **not measured**.
+Measured result: macOS Speech passed latency and silence, but failed the
+historical v1 clean-WER gate at 18.28% (34/186). The v2 gate was locked after
+that run, so macOS v2 13.86% is a diagnostic, not acceptance. The 1.76 s /
+0.65 s Gemma figures are warm file-transcription times, not the streaming gate.
+The macOS Speech harness process maxRSS was about 17.5 MB; the Speech
+recognition service runs out-of-process, so total ASR RAM is **not measured**.
+whisper.cpp will be measured next under the locked v2 gate.
 
 ### Why Gemma audio is not the A1 streaming engine
 
@@ -56,12 +58,24 @@ if the user accepts that limitation in writing.
 ### Measured engine decision
 
 macOS Speech on-device was tested first at the user's direction. It provides
-partial hypotheses and needs no model download, but it produced **18.28% clean
-WER** on the deliberately hard locked corpus, so it does not pass the 15% gate.
-It is not selected. The next options are: test whisper.cpp against the same
-locked corpus, accept a documented quality limitation without calling it a gate
-pass, or re-lock a new corpus/metric protocol by an explicit decision before a
-new run. The expected text is not tuned after this failure.
+partial hypotheses and needs no model download, but it failed the historical
+v1 gate at **18.28% clean WER**; its v2 post-hoc 13.86% is not acceptance
+because v2 was locked after that run. It is not selected.
+
+The user approved the next comparison: whisper.cpp 1.9.5 with two Russian
+fine-tunes, both q8_0 and measured under the locked v2 gate:
+
+- `coriollon/whisper-large-v3-turbo-russian` GGML conversion
+  (`baykart/whisper-large-v3-turbo-russian-q8_0-ggml`, 874,188,075 bytes,
+  SHA-256 `ad66043c…`);
+- `bond005/whisper-podlodka-turbo` GGML conversion
+  (`JoaoZaokk/whisper-podlodka-turbo-ggml`, 874,188,075 bytes,
+  SHA-256 `4f790d4b…`).
+
+Both are Apache-2.0 community GGML conversions. The winner must pass clean WER
+v2 ≤15%, warm p95 first partial ≤2 s and zero silence insertions. If both pass,
+the lower WER wins and the other is the backup. Expected text is not tuned after
+a failed run.
 
 ## 3. Core interfaces
 
@@ -233,14 +247,11 @@ locked expected text and hashes are in `tests/fixtures/voice/manifest.lock.json`
 generated by `scripts/voice-corpus.py`. Synthetic clips are a regression
 fixture, not a substitute for the manual real-microphone checks.
 
-## 10. Open decisions (blocking A1.01)
+## 10. Open decisions
 
-1. **Engine after the failed gate:** macOS Speech was measured first and failed
-   the locked clean-WER gate at 18.28% (latency and silence passed). Choose:
-   test whisper.cpp against the same locked corpus; accept a documented quality
-   limitation without calling it a gate pass; or re-lock a new corpus/metric
-   protocol by explicit decision before another run. Do not tune the expected
-   text after this result.
+1. **Engine:** decided to compare whisper.cpp coriollon q8_0 and bond005 q8_0
+   under the locked v2 metric (`docs/a1-metric-v2.md`). The winner is selected
+   only after WER/latency/silence pass; no engine is accepted before that.
 2. **Microphone permission:** Speech recognition is authorized, but the
    microphone is still `notDetermined`; the manual A1.02/A1.05 capture checks
    need the user to grant it in the app.

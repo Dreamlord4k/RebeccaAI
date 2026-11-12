@@ -22,15 +22,21 @@ subordinate constructions. The generated `manifest.lock.json` records
 `expected_normalized`, duration and SHA-256 before an engine is benchmarked.
 Synthetic clips are labelled separately from manual microphone tests.
 
+The gate metric is **entity-normalized WER v2**, locked in
+`docs/a1-metric-v2.md` before the whisper comparison: numbers/dates/times/
+currency/codes are canonicalized on both sides, so `23` and `двадцать
+третьего` compare equal. v1 word-WER remains a diagnostic, not a pass.
+
 | Gate | Threshold | Result |
 |---|---|---|
-| Clean WER on the fixed clean clips | ≤ 15% | **FAIL — 18.28% (34/186)** |
-| Noisy WER | reported separately, not merged with clean | 15.38% (4/26), separate |
-| p95 first partial after end of first speech phrase | ≤ 2 s on the warm chosen engine | **PASS — 1.228 s warm**; cold first clip 1.026 s |
-| Cold start | measured and shown separately | first clip cold first partial 1.026 s, final 5.94 s; engine load not separately isolated |
+| Clean WER v2 (gate) | ≤ 15% | **NOT TESTED for whisper**; macOS post-hoc 13.86% is diagnostic only, not acceptance |
+| Clean WER v1 (diagnostic) | reported, not gate | macOS 18.28% (34/186) |
+| Noisy WER | reported separately, not merged with clean | macOS v1 15.38% (4/26); v2 16.67% |
+| p95 first partial after end of first speech phrase | ≤ 2 s on the warm chosen engine | macOS **PASS — 1.228 s warm**; cold first clip 1.026 s |
+| Cold start | measured and shown separately | macOS first clip cold first partial 1.026 s, final 5.94 s; engine load not separately isolated |
 | Dictation length | 5 min with warning before stop | NOT TESTED |
 | ASR queue | bounded; visible “распознаю”, no unbounded RAM | NOT TESTED |
-| Silence | no insertions/commands | PASS — 0 insertions on two silence clips |
+| Silence | no insertions/commands | macOS PASS — 0 insertions on two silence clips; whisper pending |
 
 ## 2. A1.01 — ASR spike and contract
 
@@ -39,14 +45,15 @@ Synthetic clips are labelled separately from manual microphone tests.
 | A1.01-C01 | `docs/voice-input.md` defines capture states, `TranscriptEvent`, draft edit policy, gesture/accessibility and safety invariants before code. | Section 3–7 of the contract. | docs | PASS 2026-11-12 |
 | A1.01-C02 | 20 fixed Russian clips with numbers/terms/silence/noise, deliberately harder than simple phrases (subordinate clauses, dates/times, numerals, Latin/API terms); expected text is locked. | `tests/fixtures/voice/corpus.json`, `tests/fixtures/voice/manifest.lock.json` (SHA-256 `06359c3d…`, 20 clips, 111.01 s total), `scripts/voice-corpus.py --verify`. | synthetic-audio | PASS 2026-11-12 — deterministic regeneration PASS |
 | A1.01-C03 | Actual Ollama backend is tested with the chosen chat model; file transcription and transport limits are documented. | 2026-11-12: `gemma4:e4b` WAV in `images` transcribed a 5.18 s clip correctly (warm 1.76 s and 0.65 s); `audio` field was ignored; no partial endpoint. | live-model | PASS for file fallback; NOT a streaming pass |
-| A1.01-C04 | A specialized local streaming ASR is measured on the same Russian clips: partial latency, WER, cold start, RAM. | macOS Speech on-device buffer streaming, 2026-11-12, 20 clips: clean WER 18.28% (34/186), noisy 15.38% (4/26), cold first partial 1.026 s, warm p95 1.228 s, silence insertions 0. Harness maxRSS ~17.5 MB; Speech service RAM NOT MEASURED. | live-speech | **FAIL — WER gate 18.28% > 15%; latency PASS** |
-| A1.01-C05 | Engine is selected by the contract, with an explicit limitation if streaming is unsupported. | macOS Speech was tested first at the user's direction; it is not accepted because the locked WER gate failed. No engine is selected. | docs | **FAIL / decision required** |
+| A1.01-C04 | A specialized local streaming ASR is measured on the same Russian clips: partial latency, WER, cold start, RAM. | macOS Speech on-device buffer streaming, 2026-11-12, 20 clips: v1 clean WER 18.28% (34/186), v2 post-hoc 13.86%, noisy v1 15.38% / v2 16.67%, cold first partial 1.026 s, warm p95 1.228 s, silence insertions 0. Harness maxRSS ~17.5 MB; Speech service RAM NOT MEASURED. v2 was locked after this run, so it is diagnostic only. | live-speech | **v1 FAIL; v2 post-hoc diagnostic; not accepted** |
+| A1.01-C05 | Engine is selected by the contract, with an explicit limitation if streaming is unsupported. | macOS Speech is not accepted. The user directed a whisper.cpp comparison of coriollon q8_0 and bond005 q8_0 under the locked v2 gate; no engine is selected yet. | docs | **PENDING whisper comparison** |
 | A1.01-C06 | Concurrent chat policy is defined; no silent model unload. | macOS Speech does not use Ollama; Gemma fallback rule is documented. | docs | PASS for design; live contention NOT TESTED |
 
-**A1.01 overall: FAIL.** The measured macOS Speech result does not pass the
-locked clean-WER gate (18.28% > 15%). Latency and silence gates pass, but the
-engine is not accepted. A1.02–A1.05 remain not started. The options are in
-`docs/voice-input.md` section 10; the threshold is not changed after the run.
+**A1.01 overall: PENDING whisper comparison.** macOS Speech failed the
+historical v1 gate; its v2 post-hoc score is 13.86% but was not measured under
+the locked-v2 protocol, so it is not accepted. The v2 metric is now locked in
+`docs/a1-metric-v2.md`; whisper coriollon q8_0 and bond005 q8_0 will be the
+first locked-v2 comparison. A1.02–A1.05 remain not started.
 
 ## 3. A1.02 — shared microphone capture
 

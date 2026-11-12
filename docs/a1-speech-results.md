@@ -23,6 +23,14 @@ Status: measured FAIL on the locked clean-WER gate. This is evidence, not an acc
 | ASR RAM | measured | NOT MEASURED for the Speech service; harness maxRSS ≈ 17.5 MB only |
 | 5-minute limit / bounded queue | tested | NOT TESTED (A1.03) |
 
+## v2 post-hoc diagnostic (not acceptance)
+
+After this run the user approved entity-normalized WER v2, locked in
+`docs/a1-metric-v2.md` before the whisper comparison. Re-scoring these same
+macOS hypotheses is diagnostic only: clean v2 **13.86% (23/166)**, noisy v2
+16.67%. This does not turn the historical v1 run into a pass and is not used as
+the official macOS acceptance result.
+
 ## Per-clip result
 
 | ID | WER | First partial, s | Final, s | Reference | Hypothesis |

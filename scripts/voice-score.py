@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Score A1 speech hypotheses against the fixed corpus lock.
 
-WER is computed after the same normalize() used to build the lock. The first
-clip is reported as the cold observation; the p95 gate excludes it. First
-partial elapsed is measured from the start of the WAV, so it is a conservative
-upper bound that includes the 0.25 s leading padding.
+Two metrics are reported:
+  v1 — word-level normalization (historical; numbers as words are penalized).
+  v2 — entity-normalized (numbers/dates/times/currency/codes canonicalized).
+
+The gate uses v2, as fixed before the whisper comparison: numbers are expected
+to be digits, so formatting must not count as a recognition error. v1 stays
+visible as a diagnostic and is never renamed to a pass.
+
+The first clip is the cold observation; the p95 gate excludes it. First partial
+elapsed is measured from the start of the WAV, so it is a conservative upper
+bound that includes the 0.25 s leading padding.
 
 Usage:
   python3 scripts/voice-score.py --hypotheses .build/voice-corpus/hypotheses.json \
@@ -26,17 +33,18 @@ CLEAN_WER_GATE = 0.15
 FIRST_PARTIAL_GATE = 2.0
 
 
-def load_normalizer():
-    path = ROOT / "scripts" / "voice-corpus.py"
-    spec = importlib.util.spec_from_file_location("voice_corpus", path)
+def load_module(filename: str, module_name: str):
+    path = ROOT / "scripts" / filename
+    spec = importlib.util.spec_from_file_location(module_name, path)
     if spec is None or spec.loader is None:
         raise SystemExit(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.normalize
+    return module
 
 
-normalize = load_normalizer()
+normalize = load_module("voice-corpus.py", "voice_corpus").normalize
+canonicalize = load_module("voice-entities.py", "voice_entities").canonicalize
 
 
 def edit_distance(reference: list[str], hypothesis: list[str]) -> int:
@@ -56,6 +64,20 @@ def edit_distance(reference: list[str], hypothesis: list[str]) -> int:
     return previous[-1]
 
 
+def metric_score(reference: str, hypothesis: str) -> dict:
+    ref_words = reference.split()
+    hyp_words = hypothesis.split()
+    errors = edit_distance(ref_words, hyp_words)
+    return {
+        "reference": reference,
+        "hypothesis": hypothesis,
+        "errors": errors,
+        "reference_words": len(ref_words),
+        "wer": (errors / len(ref_words)) if ref_words else None,
+        "false_insertions": len(hyp_words) if not ref_words else 0,
+    }
+
+
 def p95(values: list[float]) -> float | None:
     if not values:
         return None
@@ -64,12 +86,33 @@ def p95(values: list[float]) -> float | None:
     return ordered[rank - 1]
 
 
+def aggregate(rows: list[dict], metric: str) -> dict:
+    clean = [row for row in rows if not row["silence"] and not row["noisy"]]
+    noisy = [row for row in rows if not row["silence"] and row["noisy"]]
+    silence = [row for row in rows if row["silence"]]
+    clean_errors = sum(row[metric]["errors"] for row in clean)
+    clean_words = sum(row[metric]["reference_words"] for row in clean)
+    noisy_errors = sum(row[metric]["errors"] for row in noisy)
+    noisy_words = sum(row[metric]["reference_words"] for row in noisy)
+    return {
+        f"clean_wer_{metric}": (clean_errors / clean_words) if clean_words else None,
+        f"clean_errors_{metric}": clean_errors,
+        f"clean_reference_words_{metric}": clean_words,
+        f"noisy_wer_{metric}": (noisy_errors / noisy_words) if noisy_words else None,
+        f"noisy_errors_{metric}": noisy_errors,
+        f"noisy_reference_words_{metric}": noisy_words,
+        f"silence_false_insertions_{metric}":
+            sum(row[metric]["false_insertions"] for row in silence),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--hypotheses", type=Path, required=True)
     parser.add_argument("--lock", type=Path, default=LOCK)
     parser.add_argument("--json-out", type=Path)
     parser.add_argument("--gate", action="store_true")
+    parser.add_argument("--gate-metric", choices=("v1", "v2"), default="v2")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
 
@@ -82,45 +125,29 @@ def main() -> int:
     rows = []
     for clip in lock["clips"]:
         item = by_id.get(clip["id"], {})
-        reference = normalize(clip.get("expected_normalized", ""))
+        expected = clip.get("expected_normalized", "")
         final = item.get("final")
-        hypothesis = normalize(final or "")
-        ref_words = reference.split()
-        hyp_words = hypothesis.split()
-        tags = clip.get("tags", [])
-        is_silence = not ref_words
-        errors = edit_distance(ref_words, hyp_words) if not is_silence else 0
-        wer = (errors / len(ref_words)) if ref_words else None
         error = item.get("error")
-        if is_silence and error and "no speech detected" in error.lower():
+        silence = not normalize(expected).split()
+        if silence and error and "no speech detected" in error.lower():
             error = None  # expected for a silent clip; no text was produced
+        v1 = metric_score(normalize(expected), normalize(final or ""))
+        v2 = metric_score(canonicalize(expected), canonicalize(final or ""))
         rows.append({
             "id": clip["id"],
-            "tags": tags,
-            "reference": reference,
-            "hypothesis": hypothesis,
+            "tags": clip.get("tags", []),
             "raw_final": final,
-            "wer": wer,
-            "errors": errors,
-            "reference_words": len(ref_words),
-            "false_insertions": len(hyp_words) if is_silence else 0,
             "first_partial_seconds": item.get("firstPartialSeconds"),
             "final_seconds": item.get("finalSeconds"),
             "error": error,
-            "silence": is_silence,
-            "noisy": "noise" in tags,
+            "silence": silence,
+            "noisy": "noise" in clip.get("tags", []),
+            "v1": v1,
+            "v2": v2,
         })
 
     missing = [clip["id"] for clip in lock["clips"] if clip["id"] not in by_id]
     errored = [row["id"] for row in rows if row["error"]]
-
-    clean = [row for row in rows if not row["silence"] and not row["noisy"]]
-    noisy = [row for row in rows if not row["silence"] and row["noisy"]]
-    silence = [row for row in rows if row["silence"]]
-    clean_errors = sum(row["errors"] for row in clean)
-    clean_words = sum(row["reference_words"] for row in clean)
-    noisy_errors = sum(row["errors"] for row in noisy)
-    noisy_words = sum(row["reference_words"] for row in noisy)
 
     first_partials = [row["first_partial_seconds"] for row in rows
                       if row["first_partial_seconds"] is not None and not row["silence"]]
@@ -129,46 +156,75 @@ def main() -> int:
     warm_p95 = p95(warm_partials)
     all_p95 = p95(first_partials)
 
-    summary = {
-        "clips": len(rows),
-        "missing": missing,
-        "errored": errored,
-        "clean_wer": (clean_errors / clean_words) if clean_words else None,
-        "clean_errors": clean_errors,
-        "clean_reference_words": clean_words,
-        "noisy_wer": (noisy_errors / noisy_words) if noisy_words else None,
-        "noisy_errors": noisy_errors,
-        "noisy_reference_words": noisy_words,
-        "cold_first_partial_seconds": cold,
-        "warm_p95_first_partial_seconds": warm_p95,
-        "all_p95_first_partial_seconds": all_p95,
-        "silence_false_insertions": sum(row["false_insertions"] for row in silence),
-        "gate": {
+    gate_metric = args.gate_metric
+    gates = {}
+    for metric in ("v1", "v2"):
+        values = aggregate(rows, metric)
+        clean_wer = values[f"clean_wer_{metric}"]
+        clean_words = values[f"clean_reference_words_{metric}"]
+        gates[metric] = {
             "clean_wer_max": CLEAN_WER_GATE,
             "first_partial_max_seconds": FIRST_PARTIAL_GATE,
             "passed": (
                 not missing
                 and not errored
                 and bool(clean_words)
-                and (clean_errors / clean_words) <= CLEAN_WER_GATE
+                and clean_wer is not None
+                and clean_wer <= CLEAN_WER_GATE
                 and warm_p95 is not None
                 and warm_p95 <= FIRST_PARTIAL_GATE
-                and sum(row["false_insertions"] for row in silence) == 0
+                and values[f"silence_false_insertions_{metric}"] == 0
             ),
+        }
+
+    v1_values = aggregate(rows, "v1")
+    v2_values = aggregate(rows, "v2")
+    summary = {
+        "clips": len(rows),
+        "missing": missing,
+        "errored": errored,
+        "metric_gate": gate_metric,
+        "clean_wer": v2_values["clean_wer_v2"],
+        "clean_errors": v2_values["clean_errors_v2"],
+        "clean_reference_words": v2_values["clean_reference_words_v2"],
+        "noisy_wer": v2_values["noisy_wer_v2"],
+        "noisy_errors": v2_values["noisy_errors_v2"],
+        "noisy_reference_words": v2_values["noisy_reference_words_v2"],
+        "cold_first_partial_seconds": cold,
+        "warm_p95_first_partial_seconds": warm_p95,
+        "all_p95_first_partial_seconds": all_p95,
+        "silence_false_insertions": v2_values["silence_false_insertions_v2"],
+        "gate": {
+            "metric": gate_metric,
+            "clean_wer_max": CLEAN_WER_GATE,
+            "first_partial_max_seconds": FIRST_PARTIAL_GATE,
+            "passed": gates[gate_metric]["passed"],
+            "v1": gates["v1"],
+            "v2": gates["v2"],
         },
     }
+    summary.update(v1_values)
+    summary.update(v2_values)
 
     for row in rows:
         if args.verbose or row["error"]:
-            print(f"{row['id']}: ref=“{row['reference']}” hyp=“{row['hypothesis']}” "
-                  f"wer={row['wer']} error={row['error']}")
+            print(f"{row['id']}: v1 {row['v1']['wer']} v2 {row['v2']['wer']} "
+                  f"ref={row['v2']['reference']!r} hyp={row['v2']['hypothesis']!r} "
+                  f"error={row['error']}")
     print(f"clips: {summary['clips']} missing={missing} errored={errored}")
-    print(f"clean WER: {summary['clean_wer']} ({clean_errors}/{clean_words})")
-    print(f"noisy WER: {summary['noisy_wer']} ({noisy_errors}/{noisy_words})")
+    print(f"clean WER v1: {summary['clean_wer_v1']} "
+          f"({summary['clean_errors_v1']}/{summary['clean_reference_words_v1']})")
+    print(f"clean WER v2: {summary['clean_wer_v2']} "
+          f"({summary['clean_errors_v2']}/{summary['clean_reference_words_v2']})")
+    print(f"noisy WER v1: {summary['noisy_wer_v1']} | "
+          f"v2: {summary['noisy_wer_v2']}")
     print(f"cold first partial: {cold}")
     print(f"warm p95 first partial: {warm_p95} (all p95 {all_p95})")
-    print(f"silence false insertions: {summary['silence_false_insertions']}")
-    print(f"gate: {'PASS' if summary['gate']['passed'] else 'FAIL'} "
+    print(f"silence false insertions: v1 "
+          f"{summary['silence_false_insertions_v1']} | v2 "
+          f"{summary['silence_false_insertions_v2']}")
+    print(f"gate ({gate_metric}): "
+          f"{'PASS' if summary['gate']['passed'] else 'FAIL'} "
           f"(clean <= {CLEAN_WER_GATE:.0%}, warm p95 <= {FIRST_PARTIAL_GATE}s, "
           f"silence insertions = 0)")
 
