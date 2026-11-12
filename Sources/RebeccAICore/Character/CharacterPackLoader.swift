@@ -17,7 +17,7 @@ public enum CharacterPackLoader {
         let phrases: PhraseBook
         do { phrases = try JSONDecoder().decode(PhraseBook.self, from: phraseData) }
         catch { throw CharacterPackError.invalidPhrases }
-        let events = Set(["idle", "tool_success", "tool_error", "stress_high", "greeting", "cpu_high", "battery_low", "disk_full"])
+        let events = Set(["idle", "tool_success", "tool_error", "stress_high", "greeting", "cpu_high", "battery_low", "disk_full", "fact"])
         let emotions = Set(["neutral", "pleased", "irritated"])
         let entries = phrases.values.flatMap { $0.values }.flatMap { $0 }
         guard phrases.keys.allSatisfy(events.contains),
@@ -25,7 +25,21 @@ public enum CharacterPackLoader {
               entries.count <= 200, entries.allSatisfy({ !$0.isEmpty && $0.count <= 300 }) else {
             throw CharacterPackError.invalidPhrases
         }
-        return CharacterPack(root: directory, manifest: manifest, phrases: phrases)
+        let facts: [AmbientFact]
+        let factsURL = directory.appendingPathComponent("facts.json")
+        if FileManager.default.fileExists(atPath: factsURL.path) {
+            let factsData = try readFile("facts.json", directory: directory, limit: 96 * 1024)
+            let file: AmbientFactCatalogFile
+            do { file = try JSONDecoder().decode(AmbientFactCatalogFile.self, from: factsData) }
+            catch { throw CharacterPackError.invalidFacts }
+            guard file.schemaVersion == 1 else { throw CharacterPackError.invalidFacts }
+            do { _ = try AmbientFactCatalog(facts: file.facts) }
+            catch { throw CharacterPackError.invalidFacts }
+            facts = file.facts
+        } else {
+            facts = []
+        }
+        return CharacterPack(root: directory, manifest: manifest, phrases: phrases, facts: facts)
     }
 
     public static func keepCurrentOnFailure(currentID: String?, preferredID: String?) -> Bool {

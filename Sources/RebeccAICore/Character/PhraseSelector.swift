@@ -5,6 +5,17 @@ public enum PhraseSelector {
         guard let templates = book[event]?[emotion], let phrase = templates.randomElement() else { return nil }
         return phrase.replacingOccurrences(of: "{name}", with: userName ?? "эй")
     }
+
+    /// Character-specific framing lives in phrases.json under `fact`; the
+    /// verified fact text itself comes from the neutral catalog.
+    public static func chooseFact(book: PhraseBook, fact: AmbientFact, userName: String? = nil) -> String {
+        let template = book["fact"]?["neutral"]?.randomElement()
+            ?? book["fact"]?["pleased"]?.randomElement()
+            ?? "{fact}"
+        return template
+            .replacingOccurrences(of: "{fact}", with: fact.text)
+            .replacingOccurrences(of: "{name}", with: userName ?? "эй")
+    }
 }
 
 public struct InitiativePolicy: Sendable {

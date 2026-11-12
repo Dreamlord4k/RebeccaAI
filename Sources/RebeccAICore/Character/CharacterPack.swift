@@ -69,6 +69,8 @@ public struct CharacterPack: Sendable {
     public let root: URL
     public let manifest: CharacterManifest
     public let phrases: PhraseBook
+    /// Optional verified ambient facts. A pack without facts.json keeps working.
+    public let facts: [AmbientFact]
 
     public func spriteURL(for pose: CharacterPose) -> URL? {
         guard let sprite = manifest.sprites[pose.rawValue] else { return nil }
@@ -82,11 +84,12 @@ public struct CharacterPack: Sendable {
 }
 
 public enum CharacterPackError: Error, LocalizedError, Sendable {
-    case invalidManifest, invalidPhrases, invalidPath, fileTooLarge
+    case invalidManifest, invalidPhrases, invalidFacts, invalidPath, fileTooLarge
     public var errorDescription: String? {
         switch self {
         case .invalidManifest: "Некорректный manifest пака персонажа."
         case .invalidPhrases: "Некорректный файл фраз персонажа."
+        case .invalidFacts: "Некорректный файл фактов персонажа."
         case .invalidPath: "Недопустимый путь к файлу пака."
         case .fileTooLarge: "Файл пака превышает допустимый размер."
         }

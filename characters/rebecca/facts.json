@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "facts": [
+    {
+      "id": "space-venus-day",
+      "text": "День на Венере длится 243 земных суток — дольше, чем венерианский год (225 суток).",
+      "source": "NASA Science — Venus Facts",
+      "sourceURL": "https://science.nasa.gov/venus/facts/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "space-mars-sol",
+      "text": "Сутки на Марсе длятся 24,6 часа; марсианский год — около 687 земных суток.",
+      "source": "NASA Science — Mars Facts",
+      "sourceURL": "https://science.nasa.gov/mars/facts/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "space-jupiter-day",
+      "text": "Юпитер делает один оборот вокруг оси примерно за 9,9 часа — это самый короткий день среди планет Солнечной системы.",
+      "source": "NASA Science — Jupiter Facts",
+      "sourceURL": "https://science.nasa.gov/jupiter/facts/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "space-saturn-density",
+      "text": "Средняя плотность Сатурна меньше плотности воды: планета условно могла бы плавать в гигантской ванне.",
+      "source": "NASA Science — Saturn Facts",
+      "sourceURL": "https://science.nasa.gov/saturn/facts/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "space-mercury-year",
+      "text": "Меркурий обходит Солнце за 88 земных суток — быстрее любой другой планеты.",
+      "source": "NASA Science — Mercury Facts",
+      "sourceURL": "https://science.nasa.gov/mercury/facts/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "space-neptune-math",
+      "text": "Нептун нашли в 1846 году после того, как его положение предсказали по возмущениям орбиты Урана.",
+      "source": "NASA Science — Neptune Facts",
+      "sourceURL": "https://science.nasa.gov/neptune/facts/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "space-moon-drift",
+      "text": "Луна удаляется от Земли примерно на 3,8 сантиметра в год; это измеряют лазерами по отражателям, оставленным Apollo.",
+      "source": "NASA JPL — Apollo 11 Experiment Continues to Return Valuable Data",
+      "sourceURL": "https://www.jpl.nasa.gov/news/apollo-11-experiment-continues-to-return-valuable-data/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "space-voyager-farthest",
+      "text": "Voyager 1 — самый далёкий созданный человеком объект; в 2012 году он вышел в межзвёздное пространство.",
+      "source": "NASA Science — Voyager 1",
+      "sourceURL": "https://science.nasa.gov/mission/voyager/voyager-1/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "space-iss-orbit",
+      "text": "МКС облетает Землю примерно за 90 минут, поэтому экипаж видит 16 восходов и закатов в сутки.",
+      "source": "NASA — International Space Station Facts and Figures",
+      "sourceURL": "https://www.nasa.gov/international-space-station/space-station-facts-and-figures/",
+      "checked": "2026-11-13",
+      "topic": "space"
+    },
+    {
+      "id": "earth-challenger-deep",
+      "text": "Глубочайшая известная точка океана — Challenger Deep в Марианской впадине, около 10 935 метров.",
+      "source": "NOAA Ocean Exploration — How deep is the ocean?",
+      "sourceURL": "https://oceanexplorer.noaa.gov/ocean-fact/ocean-depth/",
+      "checked": "2026-11-13",
+      "topic": "earth"
+    },
+    {
+      "id": "earth-pacific-size",
+      "text": "Тихий океан по площади больше всей суши Земли вместе взятой.",
+      "source": "NOAA Ocean Exploration — How big is the Pacific Ocean?",
+      "sourceURL": "https://oceanexplorer.noaa.gov/ocean-fact/pacific-size/",
+      "checked": "2026-11-13",
+      "topic": "earth"
+    },
+    {
+      "id": "earth-antarctica-desert",
+      "text": "Антарктида — полярная пустыня: осадков там очень мало, хотя почти весь материк покрыт льдом.",
+      "source": "Britannica — Antarctica",
+      "sourceURL": "https://kids.britannica.com/scholars/article/Antarctica/109381",
+      "checked": "2026-11-13",
+      "topic": "earth"
+    },
+    {
+      "id": "earth-baikal-water",
+      "text": "Байкал содержит около 20% мировых запасов незамёрзшей пресной воды.",
+      "source": "UNESCO World Heritage Centre — Lake Baikal",
+      "sourceURL": "https://whc.unesco.org/en/list/754/",
+      "checked": "2026-11-13",
+      "topic": "earth"
+    },
+    {
+      "id": "earth-angel-falls",
+      "text": "Высота водопада Анхель — 979 метров; это самый высокий известный водопад.",
+      "source": "Britannica — Angel Falls",
+      "sourceURL": "https://kids.britannica.com/scholars/article/Angel-Falls/7543",
+      "checked": "2026-11-13",
+      "topic": "earth"
+    },
+    {
+      "id": "life-octopus-hearts",
+      "text": "У осьминога три сердца: два гонят кровь через жабры, третье — по остальному телу.",
+      "source": "NOAA — 5 facts about marine creatures",
+      "sourceURL": "https://www.noaa.gov/stories/love-is-in-air-and-sea-5-facts-about-affections-of-marine-creatures",
+      "checked": "2026-11-13",
+      "topic": "life"
+    },
+    {
+      "id": "life-octopus-blue-blood",
+      "text": "Кровь осьминога голубая: кислород в ней переносит медьсодержащий гемоцианин, а не гемоглобин.",
+      "source": "Natural History Museum — Octopuses keep surprising us",
+      "sourceURL": "https://www.nhm.ac.uk/discover/octopuses-keep-surprising-us-here-are-eight-examples-how.html",
+      "checked": "2026-11-13",
+      "topic": "life"
+    },
+    {
+      "id": "life-bamboo-grass",
+      "text": "Бамбук — не дерево, а группа древовидных злаков; некоторые виды растут на десятки сантиметров в сутки.",
+      "source": "Kew — Things you should know about bamboo",
+      "sourceURL": "https://www.kew.org/read-and-watch/bamboo-kew-pandas",
+      "checked": "2026-11-13",
+      "topic": "life"
+    },
+    {
+      "id": "life-blue-whale-size",
+      "text": "Синий кит — крупнейшее известное животное за всю историю Земли; он может вырастать длиннее баскетбольной площадки.",
+      "source": "NOAA Fisheries — The Big-Hearted Blue Whale",
+      "sourceURL": "https://www.fisheries.noaa.gov/feature-story/big-hearted-blue-whale",
+      "checked": "2026-11-13",
+      "topic": "life"
+    },
+    {
+      "id": "life-bee-waggle",
+      "text": "Пчёлы передают направление и расстояние до еды «танцем»; за расшифровку Карл фон Фриш получил Нобелевскую премию.",
+      "source": "Nobel Prize — The Nobel Prize in Physiology or Medicine 1973",
+      "sourceURL": "https://www.nobelprize.org/prizes/medicine/1973/press-release/",
+      "checked": "2026-11-13",
+      "topic": "life"
+    },
+    {
+      "id": "life-bristlecone-age",
+      "text": "Самое старое известное живое дерево — сосна остистая из Большого Бассейна; возраст отдельных экземпляров превышает 4 800 лет.",
+      "source": "NPS — Bristlecone Pines",
+      "sourceURL": "https://www.nps.gov/grba/planyourvisit/identifying-bristlecone-pines.htm",
+      "checked": "2026-11-13",
+      "topic": "life"
+    },
+    {
+      "id": "life-general-sherman",
+      "text": "Дерево Генерал Шерман — крупнейшее по объёму ствола живое дерево; его ствол весит около 1 400 тонн.",
+      "source": "NPS — The General Sherman Tree",
+      "sourceURL": "https://www.nps.gov/seki/learn/nature/sherman.htm",
+      "checked": "2026-11-13",
+      "topic": "life"
+    },
+    {
+      "id": "tech-ada-lovelace",
+      "text": "В 1843 году Ада Лавлейс опубликовала пошаговый алгоритм для Аналитической машины Бэббиджа — один из первых опубликованных примеров программы.",
+      "source": "Computer History Museum — Ada Lovelace",
+      "sourceURL": "https://www.computerhistory.org/babbage/adalovelace/",
+      "checked": "2026-11-13",
+      "topic": "technology"
+    },
+    {
+      "id": "tech-first-website",
+      "text": "Первый веб-сайт и сервер заработали в CERN к Рождеству 1990 года; в 1991-м Тим Бернерс-Ли открыл доступ к WWW.",
+      "source": "CERN — A short history of the Web",
+      "sourceURL": "https://home.cern/science/computing/the-birth-of-the-web/short-history-web/",
+      "checked": "2026-11-13",
+      "topic": "technology"
+    },
+    {
+      "id": "tech-robot-word",
+      "text": "Слово «робот» придумал Карел Чапек для пьесы R.U.R.; оно происходит от чешского «robota» — подневольный труд.",
+      "source": "Britannica — R.U.R.",
+      "sourceURL": "https://kids.britannica.com/scholars/article/RUR/486334",
+      "checked": "2026-11-13",
+      "topic": "technology"
+    },
+    {
+      "id": "tech-eiffel-temporary",
+      "text": "Эйфелеву башню строили как временное сооружение к выставке 1889 года; спасли её радиоантенны и научные эксперименты.",
+      "source": "The Eiffel Tower — Key figures",
+      "sourceURL": "https://www.toureiffel.paris/en/the-monument/key-figures",
+      "checked": "2026-11-13",
+      "topic": "technology"
+    },
+    {
+      "id": "tech-eiffel-sun",
+      "text": "От нагрева солнцем верх Эйфелевой башни описывает за день дугу диаметром около 15 сантиметров.",
+      "source": "The Eiffel Tower — Why does the Eiffel Tower change size?",
+      "sourceURL": "https://www.toureiffel.paris/en/news/history-and-culture/why-does-eiffel-tower-change-size",
+      "checked": "2026-11-13",
+      "topic": "technology"
+    },
+    {
+      "id": "tech-statue-liberty",
+      "text": "Статую Свободы подарила США Франция; её открыли 28 октября 1886 года.",
+      "source": "NPS — Statue of Liberty Facts",
+      "sourceURL": "https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm",
+      "checked": "2026-11-13",
+      "topic": "history"
+    },
+    {
+      "id": "tech-first-photograph",
+      "text": "Самый ранний сохранившийся снимок, сделанный камерой-обскурой, создал Жозеф Ньепс в 1827 году.",
+      "source": "Harry Ransom Center — The Niépce Heliograph",
+      "sourceURL": "https://www.hrc.utexas.edu/niepce-heliograph/",
+      "checked": "2026-11-13",
+      "topic": "technology"
+    },
+    {
+      "id": "tech-first-balloon",
+      "text": "Первый свободный полёт людей на воздушном шаре совершили Пилатр де Розье и маркиз д'Арланд 21 ноября 1783 года.",
+      "source": "Smithsonian National Air and Space Museum — Launching the Balloon Era",
+      "sourceURL": "https://airandspace.si.edu/stories/editorial/launching-balloon-era",
+      "checked": "2026-11-13",
+      "topic": "technology"
+    },
+    {
+      "id": "history-shortest-war",
+      "text": "Англо-занзибарская война 1896 года длилась около 38–40 минут — это самая короткая известная война.",
+      "source": "Britannica — Anglo-Zanzibar War",
+      "sourceURL": "https://kids.britannica.com/scholars/article/Anglo-Zanzibar-War/624791",
+      "checked": "2026-11-13",
+      "topic": "history"
+    },
+    {
+      "id": "history-great-fire",
+      "text": "Великий пожар Лондона начался 2 сентября 1666 года в пекарне на Пудинг-лейн и бушевал четыре дня.",
+      "source": "London Museum — The Great Fire of London",
+      "sourceURL": "https://www.londonmuseum.org.uk/collections/london-stories/great-fire-of-london/",
+      "checked": "2026-11-13",
+      "topic": "history"
+    },
+    {
+      "id": "history-first-olympics",
+      "text": "Первые Олимпийские игры современности прошли в Афинах в 1896 году; в них участвовал 241 спортсмен из 14 стран.",
+      "source": "Olympics — Athens 1896",
+      "sourceURL": "https://www.olympics.com/en/olympic-games/athens-1896",
+      "checked": "2026-11-13",
+      "topic": "history"
+    }
+  ]
+}
