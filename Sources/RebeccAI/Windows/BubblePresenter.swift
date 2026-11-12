@@ -11,6 +11,7 @@ final class BubblePresenter {
     var onOpenChat: (() -> Void)?
     var onOpenTask: ((String) -> Void)?
     var onReminderAction: (@MainActor (BubbleEvent, BubbleAction) async throws -> Void)?
+    var onReminderAcknowledge: (@MainActor (BubbleEvent) async -> Void)?
     var onReminderPresented: (@MainActor (BubbleEvent) async -> Void)?
     var obstacles: (() -> [CGRect])? {
         didSet { panel.obstacles = obstacles }
@@ -157,6 +158,7 @@ final class BubblePresenter {
         content.detail = event.detail
         content.busy = event.busy
         content.canOpen = event.canOpen
+        content.dismissOnOpen = event.kind != .reminder
         content.isTranslation = event.kind == .translation
         content.actions = orderedActions(event.actions)
         content.autoDismissSeconds = event.autoDismissSeconds
@@ -174,14 +176,14 @@ final class BubblePresenter {
     private func size(for event: BubbleEvent) -> NSSize {
         switch event.kind {
         case .translation, .error: NSSize(width: 360, height: 132)
-        case .reminder: NSSize(width: 380, height: 158)
+        case .reminder: NSSize(width: 320, height: 112)
         case .requestedResult, .activeOperation: NSSize(width: 360, height: 132)
         case .fact, .idle: NSSize(width: 280, height: 64)
         }
     }
 
     private func orderedActions(_ actions: Set<BubbleAction>) -> [SpeechBubbleAction] {
-        [BubbleAction.done, .snooze, .openChat, .dismiss].compactMap { action in
+        [BubbleAction.done, .snooze, .openChat, .dismiss, .acknowledge].compactMap { action in
             guard actions.contains(action) else { return nil }
             return SpeechBubbleAction(rawValue: action.rawValue)
         }
@@ -199,6 +201,17 @@ final class BubblePresenter {
     private func handle(_ action: SpeechBubbleAction) {
         guard let event = current else { return }
         switch action {
+        case .acknowledge:
+            guard let callback = onReminderAcknowledge else { return }
+            actionTask?.cancel()
+            actionTask = Task { [weak self] in
+                guard let self else { return }
+                await callback(event)
+                queue.acknowledge(event.id)
+                panel.dismiss(notify: false)
+                current = nil
+                presentNext()
+            }
         case .done, .snooze:
             guard let callback = onReminderAction else { return }
             actionTask?.cancel()

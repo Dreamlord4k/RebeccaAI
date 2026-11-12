@@ -177,6 +177,7 @@ struct SettingsForm: View {
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 error("planning.hours", "Часы должны быть от 0 до 23.")
                 error("planning.order", "Утренний список должен быть раньше вечерней проверки.")
+                Toggle("Звук напоминаний", isOn: $model.draft.planning.soundEnabled)
                 Text("Только строго ограниченные команды ls, ps, df и mdfind; остальные требуют подтверждения.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 Divider()

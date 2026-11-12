@@ -33,6 +33,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private let obsidianSettings = ObsidianSettingsBox()
     private let planningHours = PlanningHoursBox()
     private var reminderGroupOccurrences: [String: [UUID]] = [:]
+    private var reminderGroupKinds: [String: ReminderOccurrenceKind] = [:]
+    private var reminderEventKinds: [String: ReminderOccurrenceKind] = [:]
+    private var playedReminderSounds = Set<String>()
+    private let reminderSound = ReminderSoundPlayer()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let control = WindowFactory.control(model: settings, tools: tools, chat: chat)
@@ -134,10 +138,36 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         }
         bubbles.onReminderPresented = { [weak self] event in
             guard let self else { return }
-            if let ids = reminderGroupOccurrences.removeValue(forKey: event.id) {
+            if let ids = reminderGroupOccurrences[event.id] {
                 for id in ids { _ = try? await tools.reminders.markDisplayed(occurrenceID: id) }
+                if reminderGroupKinds[event.id] == .due {
+                    playReminderSoundIfNeeded(eventID: event.id)
+                }
             } else if let id = UUID(uuidString: event.id) {
                 _ = try? await tools.reminders.markDisplayed(occurrenceID: id)
+                if reminderEventKinds[event.id] == .due {
+                    playReminderSoundIfNeeded(eventID: event.id)
+                }
+            }
+        }
+        bubbles.onReminderAcknowledge = { [weak self] event in
+            guard let self else { return }
+            if let ids = reminderGroupOccurrences.removeValue(forKey: event.id) {
+                reminderGroupKinds.removeValue(forKey: event.id)
+                for id in ids {
+                    do { _ = try await tools.reminders.markAcknowledged(occurrenceID: id) }
+                    catch {
+                        _ = try? await tools.reminders.markDisplayed(occurrenceID: id)
+                        _ = try? await tools.reminders.markAcknowledged(occurrenceID: id)
+                    }
+                }
+            } else if let id = UUID(uuidString: event.id) {
+                reminderEventKinds.removeValue(forKey: event.id)
+                do { _ = try await tools.reminders.markAcknowledged(occurrenceID: id) }
+                catch {
+                    _ = try? await tools.reminders.markDisplayed(occurrenceID: id)
+                    _ = try? await tools.reminders.markAcknowledged(occurrenceID: id)
+                }
             }
         }
         bubbles.bind(mascot: mascot, palette: characterPack?.manifest.palette)
@@ -392,17 +422,17 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private func enqueueReminderEvents(_ occurrences: [ReminderOccurrence]) async {
         var seen = Set<UUID>()
         for occurrence in occurrences {
-            guard seen.insert(occurrence.itemID).inserted,
+            guard seen.insert(occurrence.id).inserted,
                   let item = try? await tools.reminders.item(itemID: occurrence.itemID) else { continue }
             let urgency = ReminderPlanner.urgency(dueAt: item.dueAt, isAllDay: item.isAllDay, now: Date())
+            reminderEventKinds[occurrence.id.uuidString] = occurrence.kind
             let event = BubbleEvent(
                 id: occurrence.id.uuidString, kind: .reminder,
-                title: occurrence.kind == .due ? "Срок" : "Напоминание",
-                text: item.title, detail: reminderDueText(item),
-                canOpen: true, actions: [], groupKey: "reminders",
+                title: "Напоминание", text: item.title, detail: "",
+                canOpen: true, actions: [.acknowledge], groupKey: "reminders",
                 contextID: item.id.uuidString, revision: item.revision,
                 priority: occurrence.kind == .due ? urgency.priority : max(60, urgency.priority - 2),
-                autoDismissSeconds: 9
+                autoDismissSeconds: nil
             )
             bubbles.enqueue(event)
         }
@@ -418,13 +448,12 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         guard !items.isEmpty else { return }
         let id = "reminder-group:\(UUID().uuidString)"
         reminderGroupOccurrences[id] = wake.pending.map(\.id)
-        var lines = items.prefix(3).map { "\($0.title) — \(reminderDueText($0))" }
-        if items.count > 3 { lines.append("…и ещё \(items.count - 3)") }
+        reminderGroupKinds[id] = wake.pending.contains { $0.kind == .due } ? .due : .early
         let event = BubbleEvent(
             id: id, kind: .reminder, title: "Пропущенные напоминания",
-            text: "Напоминаний: \(items.count)", detail: lines.joined(separator: "\n"),
-            canOpen: true, actions: [], groupKey: "reminders",
-            priority: 68, autoDismissSeconds: 10
+            text: "\(items.count)", detail: "",
+            canOpen: true, actions: [.acknowledge], groupKey: "reminders",
+            priority: 68, autoDismissSeconds: nil
         )
         bubbles.enqueue(event)
     }
@@ -444,6 +473,13 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             priority: 80, autoDismissSeconds: 10
         )
         bubbles.enqueue(event)
+    }
+
+    private func playReminderSoundIfNeeded(eventID: String) {
+        guard !playedReminderSounds.contains(eventID),
+              tools.settings?.planning.soundEnabled ?? true else { return }
+        playedReminderSounds.insert(eventID)
+        reminderSound.play()
     }
 
     private func reminderDueText(_ item: ReminderItem) -> String {

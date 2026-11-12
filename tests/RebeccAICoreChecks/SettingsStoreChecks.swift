@@ -35,6 +35,7 @@ func settingsStoreChecks() async -> [(String, Bool)] {
             legacyOK = settings.historyRetention == nil
                 && settings.planning.morningHour == 12
                 && settings.planning.reviewHour == 23
+                && settings.planning.soundEnabled
         }
 
         // A new retention value survives save/load.

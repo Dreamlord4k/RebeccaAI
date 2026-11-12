@@ -3,7 +3,7 @@ import RebeccAICore
 import SwiftUI
 
 enum SpeechBubbleAction: String, Equatable {
-    case done, snooze, dismiss, openChat
+    case done, snooze, dismiss, openChat, acknowledge
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum SpeechBubbleAction: String, Equatable {
         case .snooze: "Отложить"
         case .dismiss: "Свернуть"
         case .openChat: "В чат"
+        case .acknowledge: "✓"
         }
     }
 }
@@ -21,6 +22,7 @@ struct SpeechBubbleContent {
     var detail = ""
     var busy = false
     var canOpen = true
+    var dismissOnOpen = true
     var isTranslation = false
     var actions: [SpeechBubbleAction] = []
     var autoDismissSeconds: Double? = 7
@@ -47,6 +49,7 @@ final class PhrasePanel: NSObject {
     private var translationMode = false
     private var panelSize = NSSize(width: 280, height: 64)
     private var canOpen = true
+    private var dismissOnOpen = true
     private var actionHandler: ((SpeechBubbleAction) -> Void)?
 
     var isShowingTranslation: Bool { translationMode && panel != nil }
@@ -108,6 +111,7 @@ final class PhrasePanel: NSObject {
 
     private func update(_ content: SpeechBubbleContent) {
         canOpen = content.canOpen
+        dismissOnOpen = content.dismissOnOpen
         panelSize = content.size
         model?.title = content.title
         model?.text = content.text
@@ -139,6 +143,7 @@ final class PhrasePanel: NSObject {
                          palette: CharacterPalette?) {
         dismiss(notify: false)
         self.canOpen = content.canOpen
+        dismissOnOpen = content.dismissOnOpen
         translationMode = content.isTranslation
         panelSize = content.size
         self.mascot = mascot
@@ -188,7 +193,7 @@ final class PhrasePanel: NSObject {
     private func openBubble() {
         guard canOpen else { return }
         if translationMode { onOpenTranslation?() } else { onOpen?(fullPhrase) }
-        dismiss()
+        if dismissOnOpen { dismiss() }
     }
 
     private func startTyping(_ visible: String) {
@@ -260,6 +265,7 @@ final class PhrasePanel: NSObject {
         mascot = nil; model = nil; hovered = false
         translationMode = false
         canOpen = false
+        dismissOnOpen = true
         actionHandler = nil
         if wasVisible && notify { onDismiss?() }
     }

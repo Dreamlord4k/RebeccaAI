@@ -11,12 +11,14 @@ runner / live-model / manual / source.
 | D1-R01 | План: ≤10 мин — только due; 10 мин–1 ч — 5 мин + due; 1–24 ч — 15 мин + due; >24 ч — день в 12:00 + due; date-only — 12:00, 23:45, 23:59. | `ReminderPlanner` checks. | core | PASS 2026-11-12 |
 | D1-R02 | Прошедшие early-моменты не создаются; due всегда будущий. | Planner + service past-date checks. | core | PASS 2026-11-12 |
 | D1-R03 | Нет `event`, completed/overdue-статусов и кнопки «Готово» у reminder. | Model/tool schema + tests. | core+source | PASS 2026-11-12 |
-| D1-R04 | Облачко reminder без действий, авто-скрытие, клик открывает чат. | Event construction + presenter source; manual visual NOT TESTED. | source+manual | PASS logic; visual NOT TESTED |
+| D1-R04 | Облачко reminder: только «Напоминание» + текст, одна галочка, без auto-hide; клик открывает чат, но не закрывает; галочка = acknowledgment. | Event construction + presenter source; manual visual NOT TESTED. | source+manual | PASS logic; visual NOT TESTED |
 | D1-R05 | После restart показанное не дублируется; внутреннее delivery state. | Store/service reconcile tests. | core | PASS 2026-11-12 |
 | D1-R06 | Snooze только nearest occurrence, срок не меняется. | Service test. | core | PASS 2026-11-12 |
 | D1-R07 | После срока reminder исчезает из ближайших. | List past filter test. | core | PASS 2026-11-12 |
 | D1-R08 | Пропущенное после launch/wake — одна сводка. | Wake grouping + store tests; manual wake NOT TESTED. | core+manual | PASS logic; manual NOT TESTED |
 | D1-R09 | Срочность влияет на priority, но не выше S7/ошибок. | BubbleQueue priority tests/source. | core | PASS 2026-11-12 |
+| D1-R10 | Звук только для due, один раз; настройка включена; quiet не подавляет. | Source + bundled asset check; audio audible manual NOT TESTED. | source+manual | PASS logic; audible NOT TESTED |
+| D1-R11 | Групповая сводка: только заголовок + количество + галочка, без дат/списка. | Event construction + source. | source | PASS logic |
 
 ## 2. Task
 
@@ -62,7 +64,7 @@ real local `gemma4:e4b` through the real Runner. Checkpoints after every answer:
 
 ## 5. Manual / NOT TESTED
 
-- Visual reminder bubble (no buttons, auto-hide, click-to-chat) and task-card
+- Visual reminder bubble (single checkmark, no auto-hide, click-to-chat) and task-card
   checkbox click-through were not performed because another RebeccAI app copy
   was already running; a second copy was not started.
 - Manual wake/sleep delivery, real Obsidian vault UI, and the physical task card

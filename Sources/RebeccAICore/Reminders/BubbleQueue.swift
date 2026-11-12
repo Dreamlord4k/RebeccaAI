@@ -17,7 +17,7 @@ public enum BubbleKind: String, Codable, Sendable, CaseIterable {
 }
 
 public enum BubbleAction: String, Codable, Sendable, CaseIterable {
-    case done, snooze, dismiss, openChat
+    case done, snooze, dismiss, openChat, acknowledge
 }
 
 public struct BubbleEvent: Identifiable, Equatable, Sendable {

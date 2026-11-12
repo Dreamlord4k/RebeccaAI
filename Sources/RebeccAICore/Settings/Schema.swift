@@ -19,6 +19,9 @@ public struct Settings: Codable, Equatable, Sendable {
     public var browserHistoryEnabled: Bool? = nil
     /// nil means "forever"; old settings files without this key stay readable.
     public var historyRetention: RetentionPeriod? = nil
+    /// One-time bump from the old 8192 default to 16384; optional so old files
+    /// and explicit 8192 choices remain readable.
+    public var contextDefaultMigratedTo16k: Bool? = nil
     public var characterId: String? = nil
     public var userNames: [String]? = nil
     public var siteAliases: [SiteAlias]? = nil
@@ -168,7 +171,7 @@ public struct ModelSettings: Codable, Equatable, Sendable {
     public var temperature = 0.4
     public var chatTemperature = 0.7
     public var actionTemperature = 0.1
-    public var contextTokens = 8192
+    public var contextTokens = 16384
     public var idleSeconds = 300
     public var requestTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
     public var toolTimeoutSeconds = AgentLimits.defaultTimeoutSeconds
@@ -260,17 +263,20 @@ public struct HotkeySettings: Codable, Equatable, Sendable {
 public struct PlanningSettings: Codable, Equatable, Sendable {
     public var morningHour = 12
     public var reviewHour = 23
+    public var soundEnabled = true
     public init() {}
-    private enum CodingKeys: String, CodingKey { case morningHour, reviewHour }
+    private enum CodingKeys: String, CodingKey { case morningHour, reviewHour, soundEnabled }
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         morningHour = try values.decodeIfPresent(Int.self, forKey: .morningHour) ?? 12
         reviewHour = try values.decodeIfPresent(Int.self, forKey: .reviewHour) ?? 23
+        soundEnabled = try values.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true
     }
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(morningHour, forKey: .morningHour)
         try values.encode(reviewHour, forKey: .reviewHour)
+        try values.encode(soundEnabled, forKey: .soundEnabled)
     }
 }
 
