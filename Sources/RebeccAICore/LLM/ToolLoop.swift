@@ -995,6 +995,13 @@ public struct ToolLoop: Sendable {
             if allowed.contains("write_text") {
                 extra += "\nFor an append request, include the desired newline in text; write_text appends exactly and does not add one. Preserve quoted content exactly."
             }
+            if allowed.contains("reminders_manage") {
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                formatter.timeZone = .current
+                formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+                extra += "\nFor reminders, dueAt should be an absolute ISO 8601 value in the local zone or a simple relative value like tomorrow 15:00 / завтра 15:00, which the app resolves. Local now is \(formatter.string(from: Date())); local timezone is \(TimeZone.current.identifier). If the user names a city/timezone, pass its IANA id in timeZone and keep the named local clock time; do not attach a different zone offset. If no zone is named, use the local timezone. If the year is missing, use the current year from the local date above; never ask for the year for a near date. If the user says \"встреча\", set kind=event; for a task/deadline use kind=task. For an all-day deadline use dueDate YYYY-MM-DD and reminderTime HH:mm. Ask only if the month, date or reminder hour is genuinely missing."
+            }
             if let dailyPath, allowed.contains("obsidian_open") {
                 extra += "\nRelative daily target inside the vault: \(dailyPath.debugDescription)."
             }

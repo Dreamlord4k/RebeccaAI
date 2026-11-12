@@ -229,8 +229,28 @@ public struct ReminderService: Sendable {
         return snapshot.item(id: itemID).map(ReminderTarget.init(item:))
     }
 
+    public func item(itemID: UUID) async throws -> ReminderItem? {
+        try await store.load().item(id: itemID)
+    }
+
+    /// Explicit archive deletion. It is not offered to the model in D1; the
+    /// center list calls it only after a user confirmation.
+    public func delete(itemID: UUID, revision: Int) async throws {
+        try await store.delete(itemID: itemID, expectedRevision: revision)
+    }
+
     public func reconcile(at timestamp: Date = Date()) async throws -> ReminderReconcileOutcome {
         try await store.reconcile(now: timestamp)
+    }
+
+    @discardableResult
+    public func markDisplayed(occurrenceID: UUID) async throws -> ReminderOccurrence {
+        try await store.markDelivery(occurrenceID: occurrenceID, delivery: .displayed)
+    }
+
+    @discardableResult
+    public func markAcknowledged(occurrenceID: UUID) async throws -> ReminderOccurrence {
+        try await store.markDelivery(occurrenceID: occurrenceID, delivery: .acknowledged)
     }
 
     /// Earliest future reason to wake: a pending reminder fire time or an
@@ -274,7 +294,7 @@ public struct ReminderService: Sendable {
                                isAllDay: current.isAllDay, allDayDate: current.allDayDate)
         }
         if let dueAt = draft.dueAt, hasTimed {
-            let due = try ReminderDate.timed(dueAt, timeZone: timeZone)
+            let due = try ReminderDate.timed(dueAt, timeZone: timeZone, now: timestamp)
             guard due > timestamp else { throw ReminderDateError.pastDue }
             let offset = draft.reminderOffsetMinutes ?? 0
             guard (0...10_080).contains(offset) else { throw ReminderServiceError.invalidReminderOffset }

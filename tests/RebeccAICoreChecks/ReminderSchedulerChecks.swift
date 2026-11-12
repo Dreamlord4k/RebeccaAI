@@ -242,6 +242,24 @@ func reminderSchedulerChecks() async -> [(String, Bool)] {
             && events[0].overdue.count == 1
     })
 
+    results.append(await reminderScheduleCheck("scheduler one-shot timer fires for a near deadline") {
+        let root = try reminderScheduleRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = reminderScheduleStore(root)
+        let service = ReminderService(store: store)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let due = Date().addingTimeInterval(0.8)
+        let draft = ReminderDraft(title: "Таймер", dueAt: formatter.string(from: due), timeZone: "UTC")
+        _ = try await service.create(draft)
+        let box = ReminderWakeBox()
+        let scheduler = ReminderScheduler(service: service, onWake: { wake in await box.append(wake) })
+        await scheduler.start()
+        try? await Task.sleep(for: .seconds(2.5))
+        await scheduler.stop()
+        let events = await box.snapshot()
+        return events.contains { $0.pending.count == 1 }
+    })
+
     results.append(await reminderScheduleCheck("timezone travel keeps stored dueAt absolute") {
         let root = try reminderScheduleRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let clock = ReminderScheduleClock(t0)

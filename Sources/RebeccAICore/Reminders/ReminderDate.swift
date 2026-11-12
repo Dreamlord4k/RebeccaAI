@@ -38,7 +38,7 @@ public enum ReminderDate {
     /// Timed deadline. An explicit offset is accepted as-is; a local value is
     /// resolved in `timeZone` and rejected when DST makes it ambiguous or
     /// nonexistent.
-    public static func timed(_ raw: String, timeZone: TimeZone) throws -> Date {
+    public static func timed(_ raw: String, timeZone: TimeZone, now: Date = Date()) throws -> Date {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { throw ReminderDateError.invalidDate(raw) }
         if value.range(of: #"(?i)(Z|[+-]\d{2}:?\d{2})$"#, options: .regularExpression) != nil {
@@ -49,7 +49,13 @@ public enum ReminderDate {
             if let date = formatter.date(from: value) { return date }
             throw ReminderDateError.invalidDate(raw)
         }
-        return try localTimed(value, timeZone: timeZone, raw: raw)
+        if let iso = isoLocal(value), iso != value {
+            return try localTimed(iso, timeZone: timeZone, raw: raw)
+        }
+        if isoLocal(value) != nil {
+            return try localTimed(value, timeZone: timeZone, raw: raw)
+        }
+        return try relativeTimed(value, timeZone: timeZone, now: now, raw: raw)
     }
 
     /// All-day deadline plus the separately requested reminder hour.
@@ -122,6 +128,77 @@ public enum ReminderDate {
         let formatter = dayFormatter(timeZone: TimeZone(secondsFromGMT: 0) ?? .current)
         guard let date = formatter.date(from: value) else { return false }
         return formatter.string(from: date) == value
+    }
+
+    private static func isoLocal(_ value: String) -> String? {
+        guard value.range(of: #"^\d{4}-\d{2}-\d{2}[T ]\d{1,2}:\d{2}(?::\d{2})?$"#,
+                          options: .regularExpression) != nil else { return nil }
+        return value.replacingOccurrences(of: " ", with: "T")
+    }
+
+    private static func relativeTimed(_ value: String, timeZone: TimeZone, now: Date,
+                                      raw: String) throws -> Date {
+        let lower = value.lowercased().replacingOccurrences(of: " at ", with: " ")
+        guard let clock = relativeClock(lower) else { throw ReminderDateError.invalidDate(raw) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let day: Date
+        if let dateRange = lower.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression) {
+            let dateText = String(lower[dateRange])
+            guard validDay(dateText), let parsed = dayFormatter(timeZone: timeZone).date(from: dateText) else {
+                throw ReminderDateError.invalidDate(raw)
+            }
+            day = parsed
+        } else if lower.contains("послезавтра") || lower.contains("after tomorrow") {
+            guard let value = calendar.date(byAdding: .day, value: 2,
+                                            to: calendar.startOfDay(for: now)) else {
+                throw ReminderDateError.invalidDate(raw)
+            }
+            day = value
+        } else if lower.contains("завтра") || lower.contains("tomorrow") {
+            guard let value = calendar.date(byAdding: .day, value: 1,
+                                            to: calendar.startOfDay(for: now)) else {
+                throw ReminderDateError.invalidDate(raw)
+            }
+            day = value
+        } else if lower.contains("сегодня") || lower.contains("today") {
+            day = calendar.startOfDay(for: now)
+        } else if let offset = relativeDayOffset(lower) {
+            guard let value = calendar.date(byAdding: .day, value: offset,
+                                            to: calendar.startOfDay(for: now)) else {
+                throw ReminderDateError.invalidDate(raw)
+            }
+            day = value
+        } else {
+            throw ReminderDateError.invalidDate(raw)
+        }
+        let dayText = localDate(day, timeZone: timeZone)
+        return try localTimed("\(dayText)T\(clock):00", timeZone: timeZone, raw: raw)
+    }
+
+    private static func relativeClock(_ value: String) -> String? {
+        guard let match = value.range(of: #"(?<!\d)(\d{1,2}):(\d{2})(?!\d)"#,
+                                      options: .regularExpression) else { return nil }
+        let text = String(value[match])
+        let parts = text.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2, (0...23).contains(parts[0]), (0...59).contains(parts[1]) else {
+            return nil
+        }
+        return String(format: "%02d:%02d", parts[0], parts[1])
+    }
+
+    private static func relativeDayOffset(_ value: String) -> Int? {
+        let patterns = [
+            #"через\s+(\d+)\s+(?:день|дня|дней)"#,
+            #"in\s+(\d+)\s+days?"#,
+        ]
+        for pattern in patterns {
+            guard let match = value.range(of: pattern, options: .regularExpression) else { continue }
+            let text = String(value[match])
+            let number = text.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }.first
+            return number
+        }
+        return nil
     }
 
     private static func localTimed(_ value: String, timeZone: TimeZone, raw: String) throws -> Date {

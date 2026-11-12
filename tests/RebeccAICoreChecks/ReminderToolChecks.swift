@@ -324,6 +324,28 @@ func reminderToolChecks() async -> [(String, Bool)] {
             && !ActionClaimPolicy.claimsPerformed("Не удалось создать напоминание.")
     })
 
+    results.append(await reminderToolCheck("relative reminder dates use the local calendar") {
+        let zone = TimeZone(identifier: "Asia/Yekaterinburg")!
+        let now = reminderToolDate("2026-11-12T10:00:00+05:00")
+        let tomorrow = try ReminderDate.timed("tomorrow 15:00", timeZone: zone, now: now)
+        let local = try ReminderDate.timed("2026-11-13 15:00", timeZone: zone, now: now)
+        return tomorrow == local
+            && ReminderDate.localDateTime(tomorrow, timeZone: zone) == "2026-11-13 15:00"
+    })
+
+    results.append(await reminderToolCheck("reminder routing selects the reminders group") {
+        let root = try reminderToolRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let service = ReminderService(store: ReminderStore(file: root.appendingPathComponent("reminders.json")))
+        let context = ToolContext(reminders: service)
+        let text = "Напомни завтра в 15:00 созвониться с врачом."
+        let legacy = ToolPlan.names(for: text, registry: .builtins)
+        let names = ToolSelector.names(mode: .groups, registry: .builtins, context: context,
+                                       route: RequestIntent.classify(text), text: text, legacyPlan: legacy)
+        return RequestIntent.classify(text) == .action
+            && names.contains("reminders_manage") && names.contains("reminders_list")
+            && !names.contains("write_text")
+    })
+
     results.append(await reminderToolCheck("reminder intent does not treat how-to or quotes as action") {
         ReminderIntent.parse("Напомни завтра в 15:00 созвониться.").contains(.create)
             && !ReminderIntent.parse("Как поставить напоминание на завтра?").contains(.create)

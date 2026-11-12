@@ -11,6 +11,9 @@ public enum RequestIntent: Sendable, Equatable {
         // not for an action. They still use the conversational profile without tools.
         if CommandVerb.isHowTo(input) { return .question }
         if CommandVerb.startsNegatedAction(input) { return .conversation }
+        if !ReminderIntent.parse(input).isEmpty || ReminderIntent.hasAnyActionVerb(input) {
+            return .action
+        }
         if CommandVerb.startsAction(input) { return .action }
         let afterRoleExit = input.replacingOccurrences(of: #"^(хватит игры|выходим из роли|вернёмся к делу)[\s,;.!:]+"#, with: "", options: .regularExpression)
         if afterRoleExit != input && CommandVerb.startsAction(afterRoleExit) { return .action }

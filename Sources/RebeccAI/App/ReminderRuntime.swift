@@ -22,13 +22,22 @@ final class ReminderRuntime {
                                                object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.handle(.wake) }
         })
-        for name in ["NSSystemClockDidChangeNotification", "NSSystemTimeZoneDidChangeNotification"] {
+        let clockEvents: [(String, ReminderWakeReason)] = [
+            ("NSSystemClockDidChangeNotification", .clockChange),
+            ("NSSystemTimeZoneDidChangeNotification", .timeZoneChange),
+        ]
+        for (name, reason) in clockEvents {
             observers.append(NotificationCenter.default.addObserver(
                 forName: Notification.Name(name), object: nil, queue: .main
             ) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.handle(.clockChange) }
+                Task { @MainActor [weak self] in self?.handle(reason) }
             })
         }
+        observers.append(NotificationCenter.default.addObserver(
+            forName: .reminderStoreChanged, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.handle(.manual) }
+        })
         Task { await scheduler.start() }
     }
 

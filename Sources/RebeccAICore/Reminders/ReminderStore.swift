@@ -1,6 +1,10 @@
 import Darwin
 import Foundation
 
+public extension Notification.Name {
+    static let reminderStoreChanged = Notification.Name("RebeccAI.ReminderStoreChanged")
+}
+
 /// Durable local repository for D1. It owns persistence, snapshot/item
 /// revisions, stable occurrence IDs and operation-idempotency records.
 /// Authorization and date semantics belong to `ReminderService`/Runner.
@@ -439,6 +443,7 @@ public actor ReminderStore {
         guard rename(temporary.path, file.path) == 0 else {
             throw ReminderStoreError.unavailable(String(cString: strerror(errno)))
         }
+        NotificationCenter.default.post(name: .reminderStoreChanged, object: nil)
     }
 
     private func locked<T>(_ body: () throws -> T) throws -> T {

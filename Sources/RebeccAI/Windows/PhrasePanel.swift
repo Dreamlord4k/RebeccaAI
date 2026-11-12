@@ -2,10 +2,37 @@ import AppKit
 import RebeccAICore
 import SwiftUI
 
+enum SpeechBubbleAction: String, Equatable {
+    case done, snooze, dismiss, openChat
+
+    var title: String {
+        switch self {
+        case .done: "Готово"
+        case .snooze: "Отложить"
+        case .dismiss: "Свернуть"
+        case .openChat: "В чат"
+        }
+    }
+}
+
+struct SpeechBubbleContent {
+    var title = ""
+    var text = ""
+    var detail = ""
+    var busy = false
+    var canOpen = true
+    var isTranslation = false
+    var actions: [SpeechBubbleAction] = []
+    var autoDismissSeconds: Double? = 7
+    var typing = false
+    var size = NSSize(width: 280, height: 64)
+}
+
 @MainActor
 final class PhrasePanel: NSObject {
     var onOpen: ((String) -> Void)?
     var onOpenTranslation: (() -> Void)?
+    var onDismiss: (() -> Void)?
     var obstacles: (() -> [CGRect])?
 
     private var panel: NSPanel?
@@ -20,63 +47,79 @@ final class PhrasePanel: NSObject {
     private var translationMode = false
     private var panelSize = NSSize(width: 280, height: 64)
     private var canOpen = true
+    private var actionHandler: ((SpeechBubbleAction) -> Void)?
 
     var isShowingTranslation: Bool { translationMode && panel != nil }
     var isVisible: Bool { panel != nil }
 
     /// Short character phrases keep the original 7-second bubble.
     func show(_ text: String, beside mascot: NSPanel, palette: CharacterPalette?) {
-        guard !isShowingTranslation else { return }
-        fullPhrase = text
-        canOpen = true
-        let visible = String(text.prefix(140)) + (text.count > 140 ? "…" : "")
-        present(size: NSSize(width: 280, height: 64), text: "", detail: "",
-                busy: false, isTranslation: false, canOpen: true, beside: mascot, palette: palette)
-        startTyping(visible)
-        startTimer(seconds: 7)
+        show(content: SpeechBubbleContent(text: text, typing: true, size: NSSize(width: 280, height: 64)),
+             beside: mascot, palette: palette)
     }
 
     func showTranslationWaiting(beside mascot: NSPanel, palette: CharacterPalette?) {
-        fullPhrase = ""
-        canOpen = false
-        present(size: NSSize(width: 360, height: 132), text: "Перевожу…",
-                detail: "Выделение получено", busy: true, isTranslation: true,
-                canOpen: false, beside: mascot, palette: palette)
-        startTimer(seconds: 65)
+        show(content: SpeechBubbleContent(
+            title: "Перевод", text: "Перевожу…", detail: "Выделение получено",
+            busy: true, canOpen: false, isTranslation: true,
+            autoDismissSeconds: 65, size: NSSize(width: 360, height: 132)
+        ), beside: mascot, palette: palette)
     }
 
     func showTranslation(_ result: SelectionTranslation, beside mascot: NSPanel, palette: CharacterPalette?) {
-        canOpen = true
         let visible = SelectionBubbleFormat.preview(result.text)
-        let detail = SelectionBubbleFormat.detail(for: result)
-        if panel != nil, translationMode {
-            model?.text = visible
-            model?.detail = detail
-            model?.busy = false
-            model?.canOpen = true
-            reposition()
-        } else {
-            present(size: NSSize(width: 360, height: 132), text: visible, detail: detail,
-                    busy: false, isTranslation: true, canOpen: true, beside: mascot, palette: palette)
-        }
-        let seconds = SelectionBubbleFormat.timerSeconds(for: result.text)
-        startTimer(seconds: testSeconds(seconds))
+        let content = SpeechBubbleContent(
+            title: "Перевод", text: visible, detail: SelectionBubbleFormat.detail(for: result),
+            isTranslation: true, autoDismissSeconds: testSeconds(SelectionBubbleFormat.timerSeconds(for: result.text)),
+            size: NSSize(width: 360, height: 132)
+        )
+        show(content: content, beside: mascot, palette: palette)
     }
 
     func showTranslationError(_ message: String, beside mascot: NSPanel, palette: CharacterPalette?) {
-        canOpen = false
-        if panel != nil, translationMode {
-            model?.text = message
-            model?.detail = "Клик — закрыть"
-            model?.busy = false
-            model?.canOpen = false
-            reposition()
+        show(content: SpeechBubbleContent(
+            title: "Перевод", text: message, detail: "Клик — закрыть", canOpen: false,
+            isTranslation: true, autoDismissSeconds: testSeconds(8),
+            size: NSSize(width: 360, height: 132)
+        ), beside: mascot, palette: palette)
+    }
+
+    func show(content: SpeechBubbleContent, beside mascot: NSPanel, palette: CharacterPalette?,
+              onAction: ((SpeechBubbleAction) -> Void)? = nil) {
+        fullPhrase = content.text
+        if panel != nil, translationMode, content.isTranslation {
+            update(content)
         } else {
-            present(size: NSSize(width: 360, height: 132), text: message,
-                    detail: "Клик — закрыть", busy: false, isTranslation: true,
-                    canOpen: false, beside: mascot, palette: palette)
+            present(content: content, beside: mascot, palette: palette)
         }
-        startTimer(seconds: testSeconds(8))
+        actionHandler = onAction
+        if content.typing {
+            startTyping(content.text)
+        } else {
+            typingTask?.cancel(); typingTask = nil
+            model?.text = content.text
+        }
+        if let seconds = content.autoDismissSeconds {
+            startTimer(seconds: seconds)
+        } else {
+            timerTask?.cancel(); timerTask = nil
+        }
+    }
+
+    private func update(_ content: SpeechBubbleContent) {
+        canOpen = content.canOpen
+        panelSize = content.size
+        model?.title = content.title
+        model?.text = content.text
+        model?.detail = content.detail
+        model?.busy = content.busy
+        model?.canOpen = content.canOpen
+        model?.actions = content.actions
+        if let panel {
+            panel.setContentSize(content.size)
+        }
+        reposition()
+        updateHover()
     }
 
     /// Test-only override; production uses the length-derived timer.
@@ -92,22 +135,23 @@ final class PhrasePanel: NSObject {
         if translationMode { dismiss() }
     }
 
-    private func present(size: NSSize, text: String, detail: String, busy: Bool,
-                         isTranslation: Bool, canOpen: Bool, beside mascot: NSPanel,
+    private func present(content: SpeechBubbleContent, beside mascot: NSPanel,
                          palette: CharacterPalette?) {
-        dismiss()
-        self.canOpen = canOpen
-        translationMode = isTranslation
-        panelSize = size
+        dismiss(notify: false)
+        self.canOpen = content.canOpen
+        translationMode = content.isTranslation
+        panelSize = content.size
         self.mascot = mascot
         let bubble = SpeechBubbleModel()
-        bubble.text = text
-        bubble.detail = detail
-        bubble.busy = busy
-        bubble.isTranslation = isTranslation
-        bubble.canOpen = canOpen
+        bubble.title = content.title
+        bubble.text = content.text
+        bubble.detail = content.detail
+        bubble.busy = content.busy
+        bubble.isTranslation = content.isTranslation
+        bubble.canOpen = content.canOpen
+        bubble.actions = content.actions
         model = bubble
-        let window = NSPanel(contentRect: NSRect(origin: .zero, size: size),
+        let window = NSPanel(contentRect: NSRect(origin: .zero, size: content.size),
                              styleMask: [.borderless, .nonactivatingPanel],
                              backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -119,7 +163,8 @@ final class PhrasePanel: NSObject {
         window.contentView = NSHostingView(rootView: SpeechBubbleView(
             model: bubble,
             theme: InterfaceTheme(palette: palette),
-            open: { [weak self] in self?.openBubble() }
+            open: { [weak self] in self?.openBubble() },
+            action: { [weak self] action in self?.actionHandler?(action) }
         ))
         panel = window
         NotificationCenter.default.addObserver(self, selector: #selector(windowChanged(_:)),
@@ -141,7 +186,7 @@ final class PhrasePanel: NSObject {
     }
 
     private func openBubble() {
-        guard canOpen else { dismiss(); return }
+        guard canOpen else { return }
         if translationMode { onOpenTranslation?() } else { onOpen?(fullPhrase) }
         dismiss()
     }
@@ -153,6 +198,7 @@ final class PhrasePanel: NSObject {
             if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 bubble.text = visible
             } else {
+                bubble.text = ""
                 for character in visible {
                     guard !Task.isCancelled else { return }
                     bubble.text.append(character)
@@ -202,7 +248,8 @@ final class PhrasePanel: NSObject {
         panel.ignoresMouseEvents = !hovered
     }
 
-    func dismiss() {
+    func dismiss(notify: Bool = true) {
+        let wasVisible = panel != nil
         typingTask?.cancel(); typingTask = nil
         timerTask?.cancel(); timerTask = nil
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
@@ -213,71 +260,93 @@ final class PhrasePanel: NSObject {
         mascot = nil; model = nil; hovered = false
         translationMode = false
         canOpen = false
+        actionHandler = nil
+        if wasVisible && notify { onDismiss?() }
     }
 }
 
 @MainActor
 private final class SpeechBubbleModel: ObservableObject {
+    @Published var title = ""
     @Published var text = ""
     @Published var detail = ""
     @Published var busy = false
     @Published var isTranslation = false
     @Published var canOpen = true
+    @Published var actions: [SpeechBubbleAction] = []
 }
 
 private struct SpeechBubbleView: View {
     @ObservedObject var model: SpeechBubbleModel
     let theme: InterfaceTheme
     let open: () -> Void
+    let action: (SpeechBubbleAction) -> Void
 
     var body: some View {
-        Button(action: open) {
-            Group {
-                if model.isTranslation {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 6) {
-                            Text("Перевод")
-                                .font(InterfaceTypography.shared.body(11))
-                                .foregroundStyle(theme.primary)
-                            if model.busy {
-                                ProgressView().controlSize(.small).tint(theme.primary)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        Text(model.text.isEmpty ? " " : model.text)
-                            .font(InterfaceTypography.shared.body(14))
-                            .foregroundStyle(.white)
-                            .lineLimit(5)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if !model.detail.isEmpty {
-                            Text(model.detail)
-                                .font(InterfaceTypography.shared.body(11))
-                                .foregroundStyle(theme.secondaryText)
-                                .lineLimit(1)
-                        }
-                    }
-                    .padding(12)
-                } else {
-                    Text(model.text.isEmpty ? " " : model.text)
-                        .font(InterfaceTypography.shared.body(14))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
+        Group {
+            if model.actions.isEmpty {
+                Button(action: open) { content }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(accessibilityLabel)
+            } else {
+                content
+            }
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if !model.title.isEmpty {
+                HStack(spacing: 6) {
+                    Text(model.title)
+                        .font(InterfaceTypography.shared.body(11))
+                        .foregroundStyle(theme.primary)
+                    if model.busy { ProgressView().controlSize(.small).tint(theme.primary) }
+                    Spacer(minLength: 0)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(theme.background, in: CutCornerShape())
-            .overlay(CutCornerShape().stroke(theme.primary.opacity(0.7), lineWidth: 1))
+            Text(model.text.isEmpty ? " " : model.text)
+                .font(InterfaceTypography.shared.body(14))
+                .foregroundStyle(.white)
+                .lineLimit(model.isTranslation ? 5 : 4)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { if model.canOpen { open() } }
+            if !model.detail.isEmpty {
+                Text(model.detail)
+                    .font(InterfaceTypography.shared.body(11))
+                    .foregroundStyle(theme.secondaryText)
+                    .lineLimit(2)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if model.canOpen { open() } }
+            }
+            if !model.actions.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(model.actions, id: \.rawValue) { item in
+                        Button(item.title) { action(item) }
+                            .buttonStyle(.plain)
+                            .font(InterfaceTypography.shared.body(12, weight: 500))
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(theme.primary.opacity(0.16), in: RoundedRectangle(cornerRadius: 5))
+                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.primary.opacity(0.45), lineWidth: 1))
+                            .accessibilityLabel(item.title)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(accessibilityLabel)
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(theme.background, in: CutCornerShape())
+        .overlay(CutCornerShape().stroke(theme.primary.opacity(0.7), lineWidth: 1))
     }
 
     private var accessibilityLabel: String {
-        guard model.isTranslation else { return "Открыть реплику в чате" }
-        let content = String(model.text.prefix(240))
-        return "Перевод: \(content). \(model.detail)"
+        if model.isTranslation {
+            let content = String(model.text.prefix(240))
+            return "Перевод: \(content). \(model.detail)"
+        }
+        return "Открыть реплику в чате"
     }
 }

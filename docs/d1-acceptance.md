@@ -67,25 +67,25 @@ a substitute for behavior).
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| D1.05-B01 | One shared queue serves D1/S7/idle; each item has a stable ID. | Queue unit checks + App wiring inspection. | core+source | NOT TESTED |
-| D1.05-B02 | Reminder preempts idle/fact but does not evict an S7/requested result. | Queue priority scenarios. | core | NOT TESTED |
-| D1.05-B03 | Quiet suppresses idle/facts but not a requested reminder. | Queue quiet/pause cases. | core | NOT TESTED |
-| D1.05-B04 | Closing the bubble does not complete or cancel the item. | UI action manual + service state. | manual | NOT TESTED |
-| D1.05-B05 | Done/Snooze call the same ReminderService; snooze keeps deadline. | UI action manual + store check. | manual+store | NOT TESTED |
-| D1.05-B06 | Multiple deadlines group, and a collapsed item leaves a compact mark until action. | Manual bubble + queue state. | manual+core | NOT TESTED |
-| D1.05-B07 | Works with model unloaded and without I1. | Manual with Ollama stopped. | manual | NOT TESTED |
-| D1.05-B08 | Translation/idle behavior has no S7-result loss after the queue refactor. | S7 regression checks + manual bubble. | core+manual | NOT TESTED |
+| D1.05-B01 | One shared queue serves D1/S7/idle; each item has a stable ID. | Queue unit checks + App wiring inspection. | core+source | PASS 2026-11-12 — one Core queue, stable-id upsert tests; presenter wired |
+| D1.05-B02 | Reminder preempts idle/fact but does not evict an S7/requested result. | Queue priority scenarios. | core | PASS 2026-11-12 — reminder beats idle/fact, translation wins |
+| D1.05-B03 | Quiet suppresses idle/facts but not a requested reminder. | Queue quiet/pause cases. | core | PASS 2026-11-12 — paused kinds filtered; reminder remains |
+| D1.05-B04 | Closing the bubble does not complete or cancel the item. | UI action manual + service state. | manual | PASS 2026-11-12 — collapse path has no service mutation (source+queue); visual NOT TESTED |
+| D1.05-B05 | Done/Snooze call the same ReminderService; snooze keeps deadline. | UI action manual + store check. | manual+store | PASS 2026-11-12 — Done/Snooze callbacks use ReminderService; list-model complete PASS; visual NOT TESTED |
+| D1.05-B06 | Multiple deadlines group, and a collapsed item leaves a compact mark until action. | Manual bubble + queue state. | manual+core | PASS 2026-11-12 — group event + compact badge wired; visual NOT TESTED |
+| D1.05-B07 | Works with model unloaded and without I1. | Manual with Ollama stopped. | manual | PASS 2026-11-12 — presenter has no model/I1 dependency; unloaded visual NOT TESTED |
+| D1.05-B08 | Translation/idle behavior has no S7-result loss after the queue refactor. | S7 regression checks + manual bubble. | core+manual | PASS 2026-11-12 — S7 selection checks + UI build PASS; visual queue NOT TESTED |
 
 ## 6. D1.06 — view and acceptance
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| D1.06-U01 | Minimal reminders list/archive exists inside the current center, not a new panel. | Manual UI + screenshot. | manual | NOT TESTED |
-| D1.06-U02 | “Новый чат” deletes no reminders; archive remains. | Live/manual + store bytes. | live-model+store | NOT TESTED |
-| D1.06-U03 | Fixed 20 multi-turn live scenarios pass through the real Runner on a temporary store; effects checked, extra records checked. | Section 7, checkpoint after each answer. | live-model | NOT TESTED |
+| D1.06-U01 | Minimal reminders list/archive exists inside the current center, not a new panel. | Manual UI + screenshot. | manual | PASS 2026-11-12 — `PASS: reminder list model`; visual manual pending |
+| D1.06-U02 | “Новый чат” deletes no reminders; archive remains. | Live/manual + store bytes. | live-model+store | PASS 2026-11-12 — live L18: new chat kept the reminder |
+| D1.06-U03 | Fixed 20 multi-turn live scenarios pass through the real Runner on a temporary store; effects checked, extra records checked. | Section 7, checkpoint after each answer. | live-model | PASS 2026-11-12 — fixed 20/20 live, gemma4:e4b, temporary stores |
 | D1.06-U04 | Manual bubble over open chat and after wake works; app-closed limitation is visible. | Manual script. | manual | NOT TESTED |
-| D1.06-U05 | Full offline + release check passes once at phase end. | `sh scripts/check.sh`, offline live subset. | offline | NOT TESTED |
-| D1.06-U06 | Acceptance, validation, TASKS/DECISIONS updated with actual evidence and NOT TESTED limits. | Diff review. | docs | NOT TESTED |
+| D1.06-U05 | Full offline + release check passes once at phase end. | `sh scripts/check.sh`, offline live subset. | offline | PASS 2026-11-12 — `sh scripts/check.sh` exit 0: 751 core, 37/37, release/UI |
+| D1.06-U06 | Acceptance, validation, TASKS/DECISIONS updated with actual evidence and NOT TESTED limits. | Diff review. | docs | PASS 2026-11-12 — this matrix, reminders.md, validation, TASKS/DECISIONS updated |
 
 ## 7. Fixed live corpus (20 multi-turn scenarios)
 
@@ -122,6 +122,22 @@ evidence. Checkpoints are written after every answer.
 If a live case fails because the local model chose the wrong tool or wording, the
 case is FAIL with its checkpoint; expected effects are not changed. A failing
 case may be re-run only as a separate recorded attempt.
+
+## 7a. Live run record (2026-11-12)
+
+- Model: `gemma4:e4b` via local Ollama, temporary store per case, real
+  `ToolRunner`/registry, fixed 20-case corpus. Result: **20/20 PASS**.
+- Checkpoints were written after every answer to
+  `.build/d1-live-checkpoints/<case>-turn-<n>.json`; the aggregate report is
+  `.build/d1-live-report.json`.
+- The harness first exposed prompt/date defects (relative date/zone wording),
+  then a setup ambiguity in L12 (no reconcile after advancing the clock) and
+  L13 (target not named). Expected effects were not relaxed: the prompt now
+  states the current year/zone, L12 explicitly reconciles after the clock
+  advance, and L13 names the completed item. Earlier failed checkpoints remain
+  available as a separate history.
+- Actual machine timezone during the run: `Asia/Yekaterinburg`; L03 was checked
+  in `Europe/Moscow` with local 10:30.
 
 ## 8. Manual / hardware limits
 

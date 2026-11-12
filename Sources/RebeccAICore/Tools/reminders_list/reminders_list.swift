@@ -16,7 +16,7 @@ public enum RemindersListTool: Tool {
                       required: false, minimum: 1, maximum: 50),
         ],
         risk: .read, selectionGroup: .reminders,
-        routingKeywords: ["напомин", "дедлайн", "срок", "встреч", "событи", "календар", "архив", "просроч"],
+        routingKeywords: ["напомн", "напомин", "дедлайн", "срок", "встреч", "событи", "календар", "архив", "просроч"],
         routingTargetNouns: ["напомин", "дедлайн"],
         ui: ToolUI(title: "Список напоминаний", fieldLabels: [
             "scope": "Область", "from": "С даты", "to": "По дату", "limit": "Лимит",

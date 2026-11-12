@@ -8,7 +8,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var mascotInteraction: MascotInteraction?
     private var mascotMotion: MascotMotionController?
     private var resources: ResourceSampler?
-    private let phrasePanel = PhrasePanel()
+    private let bubbles = BubblePresenter()
     private var characterPack: CharacterPack?
     private var initiative = InitiativePolicy()
     private var lastDeviceSample: TimeInterval = -.infinity
@@ -29,6 +29,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private let positionStore = WindowPositionStore()
     private var lastPosition: MascotPosition?
     private var reminderRuntime: ReminderRuntime?
+    private var reminderGroupOccurrences: [String: [UUID]] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let control = WindowFactory.control(model: settings, tools: tools, chat: chat)
@@ -36,9 +37,8 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         self.control = control
         let resources = ResourceSampler()
         self.resources = resources
-        let reminderRuntime = ReminderRuntime(service: tools.reminders) { wake in
-            NSLog("RebeccAI reminders: %d pending, %d overdue, reason=%@",
-                  wake.pending.count, wake.overdue.count, wake.reason.rawValue)
+        let reminderRuntime = ReminderRuntime(service: tools.reminders) { [weak self] wake in
+            await MainActor.run { self?.presentReminderWake(wake) }
         }
         self.reminderRuntime = reminderRuntime
         reminderRuntime.start()
@@ -78,7 +78,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         }
         chat.onNewChat = { [weak self] in
             self?.selectionTranslation?.clear()
-            self?.phrasePanel.dismissTranslation()
+            self?.bubbles.dismissTranslation()
         }
         NSLog("RebeccAI accessibility: %@", AXSelectionReader.isTrusted() ? "trusted" : "not trusted")
         chat.saveSiteAlias = { [weak self] name, url in
@@ -98,16 +98,42 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascotMenu = MascotMenuController(mascot: mascot, services: tools, chat: chat, resources: resources,
                                           openCenter: { [weak self] in self?.openControl() })
         mascotMenu?.onChatOpened = { [weak self] in self?.consumeSelectionTranslation() }
-        phrasePanel.obstacles = { [weak self] in self?.mascotMenu?.visibleFrames ?? [] }
-        mascotMenu?.onPanelsChanged = { [weak self] in self?.phrasePanel.reposition() }
+        bubbles.obstacles = { [weak self] in self?.mascotMenu?.visibleFrames ?? [] }
+        mascotMenu?.onPanelsChanged = { [weak self] in self?.bubbles.reposition() }
         tools.previewPhrase = { [weak self] in self?.previewPhrase() }
-        phrasePanel.onOpen = { [weak self] phrase in
+        bubbles.onOpenPhrase = { [weak self] phrase in
             self?.chat.announcement = phrase
             self?.mascotMenu?.show()
         }
-        phrasePanel.onOpenTranslation = { [weak self] in
+        bubbles.onOpenTranslation = { [weak self] in
             self?.mascotMenu?.show()
         }
+        bubbles.onOpenChat = { [weak self] in
+            self?.mascotMenu?.show()
+        }
+        bubbles.onReminderPresented = { [weak self] event in
+            guard let self else { return }
+            if let ids = reminderGroupOccurrences.removeValue(forKey: event.id) {
+                for id in ids { _ = try? await tools.reminders.markDisplayed(occurrenceID: id) }
+            } else if let id = UUID(uuidString: event.id) {
+                _ = try? await tools.reminders.markDisplayed(occurrenceID: id)
+            }
+        }
+        bubbles.onReminderAction = { [weak self] event, action in
+            guard let self else { return }
+            guard let rawID = event.contextID, let itemID = UUID(uuidString: rawID) else {
+                throw ReminderServiceError.missingItem
+            }
+            switch action {
+            case .done:
+                _ = try await tools.reminders.complete(itemID: itemID, revision: event.revision)
+            case .snooze:
+                _ = try await tools.reminders.snooze(itemID: itemID, minutes: 10)
+            default:
+                break
+            }
+        }
+        bubbles.bind(mascot: mascot, palette: characterPack?.manifest.palette)
         if let view = mascot.contentView as? MascotView {
             view.onClick = { [weak self] in self?.mascotMenu?.toggle() }
             mascotInteraction = MascotInteraction(panel: mascot, view: view)
@@ -119,8 +145,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 if self.tools.interfaceGlitch != offset { self.tools.interfaceGlitch = offset }
             }
             mascotMotion?.onQuietChange = { [weak self] quiet in
-                guard quiet, let self, !self.phrasePanel.isShowingTranslation else { return }
-                self.phrasePanel.dismiss()
+                self?.bubbles.setQuiet(quiet)
             }
             mascotMotion?.onQuietStatusChange = { [weak self] status in self?.tools.quietStatus = status }
             resources.onStressUpdate = { [weak self, weak view] state, input, onBattery in
@@ -216,7 +241,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         mascotMotion?.stop()
         resources?.stop()
         reminderRuntime?.stop()
-        phrasePanel.dismiss()
+        bubbles.dismissAll()
         poseReset?.cancel()
     }
 
@@ -251,33 +276,27 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private func renderSelectionState(_ state: SelectionTranslationSession.State) {
         switch state {
         case .idle:
-            phrasePanel.dismissTranslation()
+            bubbles.dismissTranslation()
         case .capturing:
-            phrasePanel.dismissTranslation()
+            bubbles.dismissTranslation()
             NSLog("S7 state: capturing")
         case .translating:
             NSLog("S7 state: translating")
-            if let mascot {
-                phrasePanel.showTranslationWaiting(beside: mascot, palette: tools.characterPalette)
-            }
+            bubbles.showTranslationWaiting()
         case .ready(let result):
             NSLog("S7 selection ready: target=%@ chars=%d",
                   result.target.shortCode, result.text.count)
-            if let mascot {
-                phrasePanel.showTranslation(result, beside: mascot, palette: tools.characterPalette)
-            }
+            bubbles.showTranslation(result)
         case .failed(let failure):
             NSLog("S7 selection failed: %@", failure.message)
-            if let mascot {
-                phrasePanel.showTranslationError(failure.message, beside: mascot, palette: tools.characterPalette)
-            }
+            bubbles.showTranslationError(failure.message)
         }
     }
 
     private func consumeSelectionTranslation() {
         guard let result = selectionTranslation?.consumePending() else { return }
         chat.appendSelectionTranslation(result)
-        phrasePanel.dismissTranslation()
+        bubbles.dismissTranslation()
     }
 
     private func applyWindowSettings(_ settings: Settings) {        guard let mascot else { return }
@@ -287,6 +306,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             if let pack {
                 characterPack = pack
                 tools.characterPalette = pack.manifest.palette
+                bubbles.setPalette(pack.manifest.palette)
                 tools.approvals.palette = pack.manifest.palette
                 tools.characterIdentity = pack.manifest.identity
                 tools.speechStyle = pack.manifest.speechStyle
@@ -296,6 +316,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             } else if !CharacterPackLoader.keepCurrentOnFailure(currentID: characterPack?.manifest.id, preferredID: settings.characterId) {
                 characterPack = nil
                 tools.characterPalette = nil
+                bubbles.setPalette(nil)
                 tools.approvals.palette = nil
                 tools.characterIdentity = nil
                 tools.speechStyle = nil
@@ -313,19 +334,19 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     private func previewPhrase() {
-        guard let mascot, let pack = characterPack else { return }
-        Task { [weak self, weak mascot] in
-            guard let self, let mascot else { return }
+        guard let pack = characterPack else { return }
+        Task { [weak self] in
+            guard let self else { return }
             let name = await tools.resolvedAddress()
             let phrase = PhraseSelector.choose(book: pack.phrases, event: "idle", emotion: "neutral", userName: name)
                 ?? "Я на месте."
-            phrasePanel.show(phrase, beside: mascot, palette: pack.manifest.palette)
+            bubbles.showIdle(phrase)
         }
     }
 
     private func considerPhrase(cpu: Double?) {
-        guard !phrasePanel.isShowingTranslation else { return }
-        guard let mascot, let pack = characterPack, let settings = tools.settings else { return }
+        guard !bubbles.isShowingTranslation else { return }
+        guard let pack = characterPack, let settings = tools.settings else { return }
         let quiet = mascotMotion?.quiet ?? true
         let now = ProcessInfo.processInfo.systemUptime
         if now - lastDeviceSample >= 60 {
@@ -339,14 +360,69 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         }
         guard let event = initiative.event(cpu: cpu, battery: batterySample.0, onBattery: batterySample.1,
                                           diskUsed: diskUsed, quiet: quiet, liveliness: settings.liveliness, now: now) else { return }
-        Task { [weak self, weak mascot] in
-            guard let self, let mascot else { return }
+        Task { [weak self] in
+            guard let self else { return }
             let name = await tools.resolvedAddress()
             guard let phrase = PhraseSelector.choose(book: pack.phrases, event: event,
                                                       emotion: event == "cpu_high" ? "irritated" : "neutral",
                                                       userName: name) else { return }
-            phrasePanel.show(phrase, beside: mascot, palette: pack.manifest.palette)
+            bubbles.showIdle(phrase)
         }
+    }
+
+    private func presentReminderWake(_ wake: ReminderWake) {
+        if (wake.reason == .launch || wake.reason == .wake),
+           wake.pending.count > 1, wake.overdue.count == wake.pending.count {
+            Task { [weak self] in await self?.enqueueReminderGroup(wake) }
+        } else {
+            Task { [weak self] in await self?.enqueueReminderEvents(wake.pending) }
+        }
+    }
+
+    private func enqueueReminderEvents(_ occurrences: [ReminderOccurrence]) async {
+        var seen = Set<UUID>()
+        for occurrence in occurrences {
+            guard seen.insert(occurrence.itemID).inserted,
+                  let item = try? await tools.reminders.item(itemID: occurrence.itemID) else { continue }
+            let event = BubbleEvent(
+                id: occurrence.id.uuidString, kind: .reminder,
+                title: item.status == .overdue ? "Просрочено" : "Напоминание",
+                text: item.title, detail: reminderDueText(item),
+                canOpen: false, actions: [.done, .snooze, .openChat, .dismiss],
+                groupKey: "reminders", contextID: item.id.uuidString,
+                revision: item.revision, autoDismissSeconds: nil
+            )
+            bubbles.enqueue(event)
+        }
+    }
+
+    private func enqueueReminderGroup(_ wake: ReminderWake) async {
+        var items: [ReminderItem] = []
+        for occurrence in wake.pending {
+            guard let item = try? await tools.reminders.item(itemID: occurrence.itemID),
+                  !items.contains(where: { $0.id == item.id }) else { continue }
+            items.append(item)
+        }
+        guard !items.isEmpty else { return }
+        let id = "reminder-group:\(UUID().uuidString)"
+        reminderGroupOccurrences[id] = wake.pending.map(\.id)
+        var lines = items.prefix(3).map { "\($0.title) — \(reminderDueText($0))" }
+        if items.count > 3 { lines.append("…и ещё \(items.count - 3)") }
+        let event = BubbleEvent(
+            id: id, kind: .reminder, title: "Пропущено",
+            text: "Дедлайнов: \(items.count)", detail: lines.joined(separator: "\n"),
+            canOpen: false, actions: [.openChat, .dismiss], groupKey: "reminders",
+            autoDismissSeconds: nil
+        )
+        bubbles.enqueue(event)
+    }
+
+    private func reminderDueText(_ item: ReminderItem) -> String {
+        let zone = TimeZone(identifier: item.timeZoneID) ?? .current
+        if item.isAllDay, let date = item.allDayDate {
+            return "\(date), \(item.timeZoneID)"
+        }
+        return "\(ReminderDate.localDateTime(item.dueAt, timeZone: zone)), \(item.timeZoneID)"
     }
 
     private func displayAreas() -> [DisplayArea] {

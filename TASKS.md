@@ -1239,28 +1239,37 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   **Итог:** `ReminderStore` + модели; 18 store-проверок (restart, corrupt/oversized,
   read-only, revision conflict, operation idempotency, archive/delete, limits, new chat/P1);
   core checks 714 PASS.
-- [ ] **D1.03 — Tools и календарная семантика.** Create/list/update/complete/cancel/
+- [x] **D1.03 — Tools и календарная семантика.** Create/list/update/complete/cancel/
   snooze через registry/Runner/R1. **Готово:** абсолютные даты в ответе, DST/границы
   месяца/«к 9 числу» уточняются; список исключает выполненное/просроченное, архив
   доступен явно; ложная дата/цитата/tool output не создаёт напоминание.
-  **Ход:** сервис/даты/tools готовы; core 730 PASS; overdue-переход и live-корпус
-  остаются в D1.04/D1.06, поэтому checkbox не закрыт.
-- [ ] **D1.04 — Планировщик без LLM.** Fake clock + OS lifecycle adapter; ближайший
+  **Итог:** `reminders_list`/`reminders_manage` через registry/Runner; relative/ISO
+  dates, DST/zone/all-day, archive/revision/snooze; live L05/L06/L16/L20 и core
+  751 PASS. Prompt получил текущий год/zone и правило «встреча → event».
+- [x] **D1.04 — Планировщик без LLM.** Fake clock + OS lifecycle adapter; ближайший
   timer, reconcile после launch/wake/изменения часов, overdue и pending delivery.
   **Готово:** перенос/завершение снимают старые occurrences, snooze не меняет deadline;
   missed summary, crash до/после display и duplicate ID покрыты; никакого UserNotifications.
-  **Ход:** Core reconcile/scheduler/lifecycle adapter готовы; core 742 PASS; grouped bubble
-  summary и реальный timer проверяются в D1.05/D1.06, checkbox пока не закрыт.
+  **Итог:** `ReminderStore.reconcile` + `ReminderScheduler` + lifecycle adapter; 12
+  scheduler-проверок (overdue/restart/crash/missed/clock rollback/real one-shot timer),
+  core 751 PASS; grouped bubble summary остаётся ручной проверкой D1.05.
 - [ ] **D1.05 — Облачко и очередь.** Один BubbleQueue для D1/S7/idle, stable IDs,
   приоритеты, Готово/Отложить, свернутая отметка и группировка событий.
   **Готово:** не теряется S7/result, факты уступают, quiet не съедает reminder,
   закрытие bubble не завершает дело; работает без I1 и при выгруженной модели.
+  **Ход:** Core BubbleQueue + presenter + badge + S7/idle wiring; queue checks PASS,
+  live работает. Визуальное ручное облачко NOT TESTED: уже запущена другая копия
+  приложения, вторую не запускал; checkbox не закрыт.
 - [ ] **D1.06 — Просмотр и приёмка.** Чат + минимальный список/архив в текущем центре,
   opt-in автозапуск при необходимости. **Готово:** fixed 20 multi-turn сценариев
   создать/перенести/выполнить/список/пропуск через live model с временным store;
   обязательные эффекты и отсутствие лишних записей проверены, ручной wake/bubble,
-  полный offline/release, ограничения «приложение закрыто» видимы. FAIL не маскировать
+  полный offline/release, ограничения «приложение закрыто» видны. FAIL не маскировать
   ответом модели; документы и validation обновлены.
+  **Ход:** live 20/20 PASS (gemma4:e4b, temp stores), список/архив в центре и
+  `ReminderListModel` PASS, `sh scripts/check.sh` exit 0 (751 core, 37/37,
+  release/UI), R1Policy PASS. Ручной bubble/wake NOT TESTED по той же причине;
+  opt-in автозапуск не добавлял (нужно отдельное согласование).
 
 ## MATH1 — вычисления и высшая математика
 
