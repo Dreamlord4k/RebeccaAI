@@ -244,7 +244,8 @@ extension ChatViewModel {
         let complete = bundle.session.turns.filter(\.complete)
         let already = min(max(0, bundle.session.summarizedTurnCount), complete.count)
         let alreadyIDs = Array(complete.prefix(already).map(\.id))
-        let plan = ContextCompactor.plan(session: bundle.session, budget: budget, fixedTokens: fixed)
+        let plan = ContextCompactor.plan(session: bundle.session, budget: budget, fixedTokens: fixed,
+                                        summaryCap: effectiveSummaryCap)
         guard plan.needsCompaction, !plan.turnsToSummarize.isEmpty else { return false }
 
         var settings = services.settings?.model ?? ModelSettings()

@@ -23,10 +23,11 @@ public struct ContextCompactionPlan: Equatable, Sendable {
 
 public enum ContextCompactor {
     public static func plan(session: ConversationSessionRecord, budget: ContextBudget,
-                            fixedTokens: Int) -> ContextCompactionPlan {
+                            fixedTokens: Int, summaryCap: Int? = nil) -> ContextCompactionPlan {
         let complete = session.turns.filter(\.complete)
         let already = min(max(0, session.summarizedTurnCount), complete.count)
-        let targetRecent = max(0, budget.availableInput - fixedTokens - budget.summaryCap - 128)
+        let cap = min(budget.summaryCap, max(0, summaryCap ?? budget.summaryCap))
+        let targetRecent = max(0, budget.availableInput - fixedTokens - cap - 128)
         var keep = 0
         var used = 0
         for turn in complete.reversed() {
