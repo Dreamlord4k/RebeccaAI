@@ -112,15 +112,22 @@ disabled with an honest tooltip.
 
 ## 6. A1.05 — phase acceptance and L1 port
 
-Not started.
+Automated evidence is complete; manual microphone/hardware and a clean full
+`check.sh` remain open. A1.05 is **not accepted yet**.
 
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| A1.05-S01 | 20 clips and all gates from section 1 are run with cold/warm results separated. | `spikes/a1-speech` + `scripts/voice-score.py`; live chosen engine; fixed corpus; log per clip. | live | NOT TESTED |
-| A1.05-S02 | Manual mic hold/lock/stop/cancel, permission changes and headset changes. | Real app + real microphone. | manual | NOT TESTED |
-| A1.05-S03 | Chat + dictation load test; memory bounded; no silent model unload. | Real app under load; sampler evidence. | manual/live | NOT TESTED |
-| A1.05-S04 | Full offline/release check passes; capture contract is stable and documented for L1. | `sh scripts/check.sh`; `docs/voice-input.md` handoff. | build | NOT TESTED |
-| A1.05-S05 | Limitations are explicit: no claim of “streaming” for a file-only backend. | Acceptance doc review. | docs | PASS for wording only |
+| A1.05-S01 | 20 clips and all gates from section 1 are run with cold/warm results separated. | Production pipeline (VAD + whisper adapter) on all 20 clips: clean WER v2 3.61% (6/166), noisy 8.33%, silence 0. A1.01 warm p95 1.110 s, cold 1.065 s. `tests/A1VoiceWhisper --pipeline`; artifacts `.build/a1-whisper/pipeline/`. | live | PASS 2026-11-12 |
+| A1.05-S02 | Manual mic hold/lock/stop/cancel, permission changes and headset changes. | Real app + real microphone. | manual | NOT TESTED — needs user/hardware |
+| A1.05-S03 | Chat + dictation load test; memory bounded; no silent model unload. | bond005 during real `gemma4:e4b` generation: p95 1.319 s, 18/18 samples, max RSS 1.133 GB, no unload. | manual/live | PASS 2026-11-12 (automated load) |
+| A1.05-S04 | Full offline/release check passes; capture contract is stable and documented for L1. | Release `.app` build PASS with bundled whisper runtime/model (836 MB Resources); bundled `whisper-server` transcribes a1-01; `check.sh` reached 726 core PASS + 37 fixtures, then failed in foreign uncommitted `ChatViewModel.services.tasks` (other agent's D1/C2 work), not A1. | build | PARTIAL — A1 release PASS; full check blocked by foreign work |
+| A1.05-S05 | Limitations are explicit: no claim of “streaming” for a file-only backend. | A1.03 uses phrase/growing-segment recognition, not a file-only claim; limitations documented. | docs | PASS for wording only |
+
+**A1.05 overall: NOT ACCEPTED.** Automated WER/latency/RAM/silence and release
+packaging pass; real hold/lock/stop/cancel, permission/headset changes, and a
+clean full `check.sh` after the other agent's commit remain. L1 receives the
+stable `AudioCaptureSession` port (`owner: .lecture`) and must not create a
+second capture service.
 
 ## 7. Evidence log
 

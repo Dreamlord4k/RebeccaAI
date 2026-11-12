@@ -1395,6 +1395,12 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   **Готово:** WER/latency с cold/warm раздельно, память bounded, full offline/release;
   capture contract стабилен и документирован. Ограничения согласованы, без обещания
   «streaming» для backend, возвращающего лишь готовый файл.
+  **Ход:** production pipeline 20 clips — WER v2 3.61% clean / 8.33% noisy,
+  silence 0; A1.01 warm p95 1.110 s / cold 1.065 s; concurrent chat 1.319 s;
+  release `.app` с bundled whisper runtime 836 MB PASS, bundled server smoke PASS.
+  Full `check.sh`: 726 core + 37 fixtures PASS, затем FAIL в чужом
+  `ChatViewModel.services.tasks`; реальный mic hold/lock/stop и headset — NOT TESTED.
+  Checkbox не закрыт.
 
 ## L1 — надёжная запись лекций
 

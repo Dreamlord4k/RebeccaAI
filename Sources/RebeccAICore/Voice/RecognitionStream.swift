@@ -89,7 +89,7 @@ public actor RecognitionStream: AudioRecognitionSink {
                                  to: targetSampleRate)
         guard !converted.isEmpty else { return }
         let rms = rootMeanSquare(converted)
-        let threshold = max(300, noiseFloor * 3.5)
+        let threshold = max(700, noiseFloor * 3.5)
         if !speaking {
             if rms <= threshold {
                 noiseFloor = noiseFloor * 0.9 + rms * 0.1

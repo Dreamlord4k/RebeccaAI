@@ -41,4 +41,37 @@ elif [ "${REBECCAI_REQUIRE_MATH_RUNTIME:-0}" = "1" ]; then
 else
   echo "warning: math runtime is missing or invalid; run scripts/fetch-math-runtime.sh for a working math tool" >&2
 fi
+WHISPER_SERVER="/opt/homebrew/bin/whisper-server"
+WHISPER_LIB="/opt/homebrew/opt/whisper.cpp/lib"
+GGML_LIB="/opt/homebrew/opt/ggml/lib"
+WHISPER_MODEL="$ROOT/.build/whisper-models/bond005-q8_0.bin"
+if [ -x "$WHISPER_SERVER" ] && [ -f "$WHISPER_MODEL" ] && \
+   [ -f "$WHISPER_LIB/libwhisper.1.dylib" ] && \
+   [ -f "$GGML_LIB/libggml.0.dylib" ] && [ -f "$GGML_LIB/libggml-base.0.dylib" ]; then
+  WHISPER_DIR="$APP/Contents/Resources/whisper"
+  mkdir -p "$WHISPER_DIR/lib"
+  cp "$WHISPER_SERVER" "$WHISPER_DIR/whisper-server"
+  cp "$WHISPER_LIB/libwhisper.1.dylib" "$WHISPER_DIR/lib/libwhisper.1.dylib"
+  cp "$GGML_LIB/libggml.0.dylib" "$WHISPER_DIR/lib/libggml.0.dylib"
+  cp "$GGML_LIB/libggml-base.0.dylib" "$WHISPER_DIR/lib/libggml-base.0.dylib"
+  cp "$WHISPER_MODEL" "$WHISPER_DIR/ggml-whisper-podlodka-turbo-q8_0.bin"
+  cp "$ROOT/resources/whisper/THIRD_PARTY_LICENSES.md" "$WHISPER_DIR/THIRD_PARTY_LICENSES.md"
+  install_name_tool -change "@rpath/libwhisper.1.dylib" \
+    "@executable_path/lib/libwhisper.1.dylib" "$WHISPER_DIR/whisper-server"
+  install_name_tool -change "/opt/homebrew/opt/ggml/lib/libggml.0.dylib" \
+    "@executable_path/lib/libggml.0.dylib" "$WHISPER_DIR/whisper-server"
+  install_name_tool -change "/opt/homebrew/opt/ggml/lib/libggml-base.0.dylib" \
+    "@executable_path/lib/libggml-base.0.dylib" "$WHISPER_DIR/whisper-server"
+  install_name_tool -change "/opt/homebrew/opt/ggml/lib/libggml.0.dylib" \
+    "@loader_path/libggml.0.dylib" "$WHISPER_DIR/lib/libwhisper.1.dylib"
+  install_name_tool -change "/opt/homebrew/opt/ggml/lib/libggml-base.0.dylib" \
+    "@loader_path/libggml-base.0.dylib" "$WHISPER_DIR/lib/libwhisper.1.dylib"
+  codesign --force --sign - "$WHISPER_DIR/lib/libwhisper.1.dylib" >/dev/null
+  codesign --force --sign - "$WHISPER_DIR/lib/libggml.0.dylib" >/dev/null
+  codesign --force --sign - "$WHISPER_DIR/lib/libggml-base.0.dylib" >/dev/null
+  codesign --force --sign - "$WHISPER_DIR/whisper-server" >/dev/null
+  echo "bundled local whisper runtime and q8_0 model"
+else
+  echo "warning: whisper runtime/model missing; dictation will report unavailable (run the A1.01 setup)" >&2
+fi
 printf '%s\n' "$APP"

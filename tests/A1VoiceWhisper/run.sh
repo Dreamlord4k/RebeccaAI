@@ -18,4 +18,4 @@ xcrun swiftc -O -parse-as-library -I "$CORE_BUILD" \
   "$CORE_BUILD/libRebeccAICore.a" \
   -framework AVFoundation -framework CoreAudio -o "$OUT"
 cd "$ROOT"
-"$OUT"
+"$OUT" "$@"

@@ -1,4 +1,5 @@
 import Foundation
+import RebeccAICore
 
 func readWAV(_ path: URL) throws -> ([Int16], Int) {
     let data = try Data(contentsOf: path)
@@ -46,9 +47,29 @@ func hasAudioFiles(_ root: URL) -> Bool {
     return false
 }
 
+struct PipelineClip: Decodable {
+    let id: String
+    let wav: String
+    let text: String
+}
+
+struct PipelineLock: Decodable {
+    let clips: [PipelineClip]
+}
+
+struct PipelineRow: Codable {
+    let id: String
+    let final: String?
+    let error: String?
+}
+
 @main
 struct A1WhisperAdapterCheck {
     static func main() async {
+        if CommandLine.arguments.contains("--pipeline") {
+            await runPipeline()
+            return
+        }
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         let server = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
         let model = root.appendingPathComponent(".build/whisper-models/bond005-q8_0.bin")
@@ -80,5 +101,58 @@ struct A1WhisperAdapterCheck {
             print("FAIL whisper adapter: \(error)")
             exit(1)
         }
+    }
+
+    static func runPipeline() async {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let lockURL = root.appendingPathComponent("tests/fixtures/voice/manifest.lock.json")
+        let audioDir = root.appendingPathComponent(".build/voice-corpus")
+        let outDir = root.appendingPathComponent(".build/a1-whisper/pipeline")
+        let temp = root.appendingPathComponent(".build/a1-whisper/pipeline-temp")
+        let model = root.appendingPathComponent(".build/whisper-models/bond005-q8_0.bin")
+        let server = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
+        guard FileManager.default.fileExists(atPath: model.path),
+              let lockData = try? Data(contentsOf: lockURL),
+              let lock = try? JSONDecoder().decode(PipelineLock.self, from: lockData) else {
+            print("SKIP pipeline: model/lock missing")
+            exit(0)
+        }
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        let recognizer = WhisperServerSegmentRecognizer(
+            serverURL: server, modelURL: model, port: 18091, tempRoot: temp)
+        let stream = RecognitionStream(recognizer: recognizer,
+                                       partialInterval: 1.0,
+                                       silenceEnd: 0.6,
+                                       minSpeech: 0.15)
+        var rows: [PipelineRow] = []
+        do {
+            for clip in lock.clips {
+                let (samples, rate) = try readWAV(audioDir.appendingPathComponent(clip.wav))
+                let requestID = UUID()
+                await stream.begin(requestID: requestID)
+                var offset = 0
+                while offset < samples.count {
+                    let end = min(offset + 1600, samples.count)
+                    let frame = AudioFrame(samples: Array(samples[offset..<end]),
+                                           sampleRate: rate, timestamp: 0)
+                    await stream.accept(frame, requestID: requestID)
+                    offset = end
+                }
+                let text = await stream.finish(requestID: requestID)
+                rows.append(PipelineRow(id: clip.id, final: text, error: nil))
+                print(clip.id, text ?? "<empty>")
+            }
+        } catch {
+            print("FAIL pipeline: \(error)")
+            await recognizer.shutdown()
+            exit(1)
+        }
+        let data = try? JSONEncoder().encode(rows)
+        try? data?.write(to: outDir.appendingPathComponent("hypotheses.json"))
+        let tempFiles = hasAudioFiles(temp)
+        await recognizer.shutdown()
+        print("pipeline temp files after run:", tempFiles)
+        print("pipeline hypotheses:", outDir.appendingPathComponent("hypotheses.json").path)
+        exit(tempFiles ? 1 : 0)
     }
 }

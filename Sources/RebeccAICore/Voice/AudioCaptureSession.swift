@@ -87,7 +87,7 @@ public actor AudioCaptureSession {
     public private(set) var state: AudioCaptureState = .idle
     public private(set) var activeRequestID: UUID?
     public private(set) var activeOwner: CaptureOwner?
-    public let events: AsyncStream<AudioCaptureEvent>
+    public nonisolated let events: AsyncStream<AudioCaptureEvent>
 
     private let port: any AudioCapturePort
     private let recognition: (any AudioRecognitionSink)?
