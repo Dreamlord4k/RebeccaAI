@@ -74,6 +74,8 @@ core contrast "$ROOT/tests/Contrast/main.swift" "$ROOT/Sources/RebeccAI/Views/In
 core stream "$ROOT/tests/OllamaStream/main.swift"
 core modelprocess "$ROOT/tests/ModelProcess/main.swift" "$ROOT/Sources/RebeccAI/Adapters/ModelProcessSampler.swift"
 core spritecache "$ROOT/tests/SpriteCache/main.swift" "$ROOT/Sources/RebeccAI/Views/MascotSprite.swift"
+xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" "$ROOT/tests/SpritePack/main.swift" "$ROOT/Sources/RebeccAI/Views/MascotSprite.swift" "$OBJECTS"/*.o -o "$OUT/spritepack"
+"$OUT/spritepack" "$ROOT/.build/RebeccAI.app/Contents/Resources/characters"
 core reported "$ROOT/tests/ReportedRunner/main.swift" "$ROOT/Sources/RebeccAI/App/ReportedToolRunner.swift" "$ROOT/Sources/RebeccAI/App/ToolPresentation.swift" "$ROOT/Sources/RebeccAI/Views/ToolResultText.swift"
 core textediting "$ROOT/tests/TextEditing/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatInput.swift" "$ROOT/Sources/RebeccAI/Views/ChatInputSizing.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/App/ApplicationMenu.swift"
 core settingsviewmodel "$ROOT/tests/SettingsViewModel/main.swift" "$ROOT/Sources/RebeccAI/Views/SettingsViewModel.swift" "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/Sources/RebeccAI/Adapters/FullscreenAccess.swift"
