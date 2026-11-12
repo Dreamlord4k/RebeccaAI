@@ -98,6 +98,7 @@ final class VoiceChatController: ObservableObject {
         let lower = max(0, min(selected.location, length))
         let upper = max(lower, min(selected.location + selected.length, length))
         guard let requestID = await session.start(owner: .dictation) else { return }
+        Task { await runtime?.prewarm() }
         draft = VoiceDraftSession(requestID: requestID, chatID: currentChat,
                                   baseText: text.wrappedValue,
                                   selection: lower..<upper)
@@ -218,6 +219,8 @@ final class VoiceChatController: ObservableObject {
             notice = "До остановки диктовки \(Int(seconds)) с."
         case .deadlineReached:
             notice = "Лимит диктовки 5 минут: завершаю."
+        case .overflow(let dropped):
+            notice = "Не успело распознаться \(dropped) кадров."
         case .cancelled:
             if var draft {
                 let sameChat = draft.chatID == chatID?()

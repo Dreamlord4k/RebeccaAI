@@ -46,6 +46,7 @@ public enum AudioCaptureEvent: Sendable, Equatable {
     case deadlineWarning(secondsRemaining: TimeInterval)
     case deadlineReached
     case cancelled
+    case overflow(droppedFrames: Int)
 }
 
 public enum AudioInputEvent: Sendable, Equatable {
@@ -67,6 +68,11 @@ public protocol AudioCapturePort: Sendable {
     func stop(requestID: UUID) async
     func cancel(requestID: UUID) async
     func events() -> AsyncStream<AudioInputEvent>
+    var droppedFrames: Int { get }
+}
+
+public extension AudioCapturePort {
+    var droppedFrames: Int { 0 }
 }
 
 public protocol CaptureClock: Sendable {
@@ -101,6 +107,7 @@ public actor AudioCaptureSession {
     private var deadlineTask: Task<Void, Never>?
     private var finalizationTask: Task<Void, Never>?
     private var cancelled = false
+    private var lastDroppedFrames = 0
 
     public init(port: any AudioCapturePort,
                 recognition: (any AudioRecognitionSink)? = nil,
@@ -140,6 +147,7 @@ public actor AudioCaptureSession {
         activeRequestID = requestID
         activeOwner = owner
         cancelled = false
+        lastDroppedFrames = 0
         startEventTaskIfNeeded()
         setState(.requestingPermission)
 
@@ -237,6 +245,11 @@ public actor AudioCaptureSession {
 
     private func handle(_ event: AudioInputEvent) async {
         guard !cancelled, let requestID = activeRequestID else { return }
+        let dropped = port.droppedFrames
+        if dropped > lastDroppedFrames {
+            lastDroppedFrames = dropped
+            emit(.overflow(droppedFrames: dropped))
+        }
         switch event {
         case .level(let value):
             emit(.level(value))

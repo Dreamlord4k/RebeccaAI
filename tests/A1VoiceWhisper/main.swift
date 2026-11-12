@@ -47,6 +47,23 @@ func hasAudioFiles(_ root: URL) -> Bool {
     return false
 }
 
+final class PartialLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [(UUID, Double, String)] = []
+    func add(requestID: UUID, elapsed: Double, text: String) {
+        lock.lock(); defer { lock.unlock() }
+        values.append((requestID, elapsed, text))
+    }
+    func snapshot() -> [(Double, String)] {
+        lock.lock(); defer { lock.unlock() }
+        return values.map { ($0.1, $0.2) }
+    }
+    func first(requestID: UUID) -> Double? {
+        lock.lock(); defer { lock.unlock() }
+        return values.first { $0.0 == requestID }?.1
+    }
+}
+
 struct PipelineClip: Decodable {
     let id: String
     let wav: String
@@ -76,6 +93,14 @@ struct A1WhisperAdapterCheck {
         }
         if CommandLine.arguments.contains("--lifecycle") {
             await runLifecycle()
+            return
+        }
+        if CommandLine.arguments.contains("--latency") {
+            await runLatency()
+            return
+        }
+        if CommandLine.arguments.contains("--latency20") {
+            await runLatency20()
             return
         }
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -183,6 +208,130 @@ struct A1WhisperAdapterCheck {
         }
     }
 
+    static func runLatency() async {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let model = root.appendingPathComponent(".build/whisper-models/bond005-q8_0.bin")
+        let temp = root.appendingPathComponent(".build/a1-whisper/latency-temp")
+        let server = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
+        guard FileManager.default.fileExists(atPath: model.path) else {
+            print("SKIP latency: model missing"); exit(0)
+        }
+        try? FileManager.default.removeItem(at: temp)
+        do {
+            let (one, rate) = try readWAV(root.appendingPathComponent(".build/voice-corpus/a1-01.wav"))
+            let long = Array(repeating: one, count: 5).flatMap { $0 }
+            let recognizer = WhisperServerSegmentRecognizer(
+                serverURL: server, modelURL: model, port: 18094, tempRoot: temp)
+            let stream = RecognitionStream(recognizer: recognizer,
+                                           partialInterval: 1.0,
+                                           silenceEnd: 0.6,
+                                           minSpeech: 0.15)
+            let started = Date()
+            let requestID = UUID()
+            await stream.begin(requestID: requestID)
+            let partialLog = PartialLog()
+            let collector = Task {
+                for await event in stream.events {
+                    if case .partial(let transcript) = event {
+                        partialLog.add(requestID: transcript.requestID,
+                                       elapsed: Date().timeIntervalSince(started),
+                                       text: transcript.text)
+                    }
+                }
+            }
+            var offset = 0
+            while offset < long.count {
+                let end = min(offset + 1600, long.count)
+                let frame = AudioFrame(samples: Array(long[offset..<end]),
+                                       sampleRate: rate, timestamp: 0)
+                await stream.accept(frame, requestID: requestID)
+                offset = end
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            let text = await stream.finish(requestID: requestID)
+            collector.cancel()
+            let partials = partialLog.snapshot()
+            let first = partials.first?.0
+            let last = partials.last?.0
+            let ok = first != nil && last != nil && !(text ?? "").isEmpty && !hasAudioFiles(temp)
+            await recognizer.shutdown()
+            print(String(format: "first partial %.3fs; last partial %.3fs; "
+                         + "partials %d; text chars %d", first ?? -1,
+                         last ?? -1, partials.count, text?.count ?? 0))
+            print(ok ? "PASS whisper real latency" : "FAIL whisper real latency")
+            exit(ok ? 0 : 1)
+        } catch {
+            print("FAIL whisper real latency: \(error)")
+            exit(1)
+        }
+    }
+
+    static func runLatency20() async {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let model = root.appendingPathComponent(".build/whisper-models/bond005-q8_0.bin")
+        let temp = root.appendingPathComponent(".build/a1-whisper/latency20-temp")
+        let server = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
+        let lockURL = root.appendingPathComponent("tests/fixtures/voice/manifest.lock.json")
+        guard FileManager.default.fileExists(atPath: model.path),
+              let lockData = try? Data(contentsOf: lockURL),
+              let lock = try? JSONDecoder().decode(PipelineLock.self, from: lockData) else {
+            print("SKIP latency20: model/lock missing"); exit(0)
+        }
+        try? FileManager.default.removeItem(at: temp)
+        do {
+            let recognizer = WhisperServerSegmentRecognizer(
+                serverURL: server, modelURL: model, port: 18095, tempRoot: temp)
+            await recognizer.prewarm()
+            let stream = RecognitionStream(recognizer: recognizer,
+                                           partialInterval: 1.0,
+                                           silenceEnd: 0.6,
+                                           minSpeech: 0.15)
+            let log = PartialLog()
+            let collector = Task {
+                for await event in stream.events {
+                    if case .partial(let transcript) = event {
+                        log.add(requestID: transcript.requestID,
+                                elapsed: Date().timeIntervalSince1970,
+                                text: transcript.text)
+                    }
+                }
+            }
+            var rows: [[String: Any]] = []
+            for clip in lock.clips where !clip.text.trimmingCharacters(in: .whitespaces).isEmpty {
+                let (samples, rate) = try readWAV(root.appendingPathComponent(".build/voice-corpus/\(clip.wav)"))
+                let requestID = UUID()
+                let started = Date().timeIntervalSince1970
+                await stream.begin(requestID: requestID)
+                var offset = 0
+                while offset < samples.count {
+                    let end = min(offset + 1600, samples.count)
+                    let frame = AudioFrame(samples: Array(samples[offset..<end]),
+                                           sampleRate: rate, timestamp: 0)
+                    await stream.accept(frame, requestID: requestID)
+                    offset = end
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+                _ = await stream.finish(requestID: requestID)
+                let first = log.first(requestID: requestID).map { $0 - started }
+                rows.append(["id": clip.id, "firstPartialSeconds": first as Any])
+                print(clip.id, first.map { String(format: "%.3f", $0) } ?? "—")
+            }
+            collector.cancel()
+            let out = root.appendingPathComponent(".build/a1-whisper/latency20.json")
+            let data = try JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: out)
+            await recognizer.shutdown()
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            let tempOK = !hasAudioFiles(temp)
+            print("temp files:", tempOK)
+            print("latency20:", out.path)
+            exit(tempOK ? 0 : 1)
+        } catch {
+            print("FAIL latency20: \(error)")
+            exit(1)
+        }
+    }
+
     static func runPipeline() async {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         let lockURL = root.appendingPathComponent("tests/fixtures/voice/manifest.lock.json")
@@ -209,6 +358,7 @@ struct A1WhisperAdapterCheck {
             for clip in lock.clips {
                 let (samples, rate) = try readWAV(audioDir.appendingPathComponent(clip.wav))
                 let requestID = UUID()
+                let started = Date().timeIntervalSince1970
                 await stream.begin(requestID: requestID)
                 var offset = 0
                 while offset < samples.count {

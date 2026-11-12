@@ -13,13 +13,15 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
     private let engine = AVAudioEngine()
     private let stateLock = NSLock()
     private var running = false
+    private var activeRequestID: UUID?
+    private var dropped = 0
     private var observer: NSObjectProtocol?
     private let stream: AsyncStream<AudioInputEvent>
     private let continuation: AsyncStream<AudioInputEvent>.Continuation
 
     init() {
         let pair = AsyncStream.makeStream(of: AudioInputEvent.self,
-                                          bufferingPolicy: .bufferingNewest(256))
+                                          bufferingPolicy: .bufferingNewest(1024))
         stream = pair.stream
         continuation = pair.continuation
     }
@@ -42,6 +44,8 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
         guard stateLock.withLock({
             if running { return false }
             running = true
+            activeRequestID = requestID
+            dropped = 0
             return true
         }) else {
             throw AudioCaptureAdapterError.alreadyRunning
@@ -73,14 +77,18 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
     }
 
     func stop(requestID: UUID) async {
-        stopEngine()
+        stopEngine(expectedRequestID: requestID)
     }
 
     func cancel(requestID: UUID) async {
-        stopEngine()
+        stopEngine(expectedRequestID: requestID)
     }
 
     func events() -> AsyncStream<AudioInputEvent> { stream }
+
+    var droppedFrames: Int {
+        stateLock.withLock { dropped }
+    }
 
     func shutdown() {
         stopEngine()
@@ -106,15 +114,23 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
         for index in 0..<count {
             pcm[index] = Int16(max(-1, min(1, samples[index])) * 32767)
         }
-        emit(.frame(AudioFrame(samples: pcm,
-                               sampleRate: Int(buffer.format.sampleRate),
-                               timestamp: ProcessInfo.processInfo.systemUptime)))
+        let result = continuation.yield(.frame(AudioFrame(
+            samples: pcm,
+            sampleRate: Int(buffer.format.sampleRate),
+            timestamp: ProcessInfo.processInfo.systemUptime)))
+        if case .dropped = result {
+            stateLock.withLock { dropped += 1 }
+        }
     }
 
-    private func stopEngine() {
+    private func stopEngine(expectedRequestID: UUID? = nil) {
         let wasRunning = stateLock.withLock { () -> Bool in
+            if let expectedRequestID, activeRequestID != expectedRequestID {
+                return false
+            }
             let previous = running
             running = false
+            activeRequestID = nil
             return previous
         }
         if let observer {

@@ -89,6 +89,10 @@ public actor WhisperServerSegmentRecognizer: SegmentRecognizer {
         return try await task.value
     }
 
+    public func prewarm() async {
+        try? await ensureServer()
+    }
+
     public func cancel() async {
         cancelGeneration &+= 1
         let active = inFlight
@@ -147,11 +151,7 @@ public actor WhisperServerSegmentRecognizer: SegmentRecognizer {
     }
 
     deinit {
-        processLock.lock()
-        let running = process
-        process = nil
-        processLock.unlock()
-        running?.terminate()
+        terminateNow()
     }
 
     private func ensureServer() async throws {
@@ -293,6 +293,10 @@ final class VoiceRuntime {
         self.recognizer = recognizer
         self.session = AudioCaptureSession(port: adapter, recognition: recognition,
                                            finalizationTimeout: 30)
+    }
+
+    func prewarm() async {
+        await recognizer.prewarm()
     }
 
     func shutdown() async {

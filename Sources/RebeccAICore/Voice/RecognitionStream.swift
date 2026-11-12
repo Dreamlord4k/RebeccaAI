@@ -24,7 +24,7 @@ public protocol AudioRecognitionSink: Sendable {
 /// Core VAD/segment pipeline. A growing segment is re-recognized periodically;
 /// the UI replaces that segment by revision, so words are never appended twice.
 public actor RecognitionStream: AudioRecognitionSink {
-    public let events: AsyncStream<RecognitionEvent>
+    public nonisolated let events: AsyncStream<RecognitionEvent>
 
     private let recognizer: any SegmentRecognizer
     private let targetSampleRate: Int
@@ -191,12 +191,16 @@ public actor RecognitionStream: AudioRecognitionSink {
         finalizeTask = Task { [weak self] in
             guard let self else { return }
             await self.finalizeSegment(generation: generation)
-            await self.completeFinalizeTask()
+            await self.completeFinalizeTask(generation: generation)
         }
     }
 
-    private func completeFinalizeTask() {
+    private func completeFinalizeTask(generation: UInt64) {
         finalizeTask = nil
+        guard generation == segmentGeneration else {
+            finalizingSegment = false
+            return
+        }
         finalizingSegment = false
         if !finishing {
             mergeDeferredIfSpeech()
@@ -244,17 +248,22 @@ public actor RecognitionStream: AudioRecognitionSink {
                 let text = try await recognizer.recognize(
                     samples: samples, sampleRate: targetSampleRate,
                     requestID: requestID, segmentID: segmentID)
+                guard self.requestID == requestID,
+                      self.segmentGeneration == generation else { return }
                 appendFinished(text)
             } catch {
+                guard self.requestID == requestID,
+                      self.segmentGeneration == generation else { return }
                 continuation.yield(.failure(.engineUnavailable))
             }
         }
+        guard self.requestID == requestID,
+              self.segmentGeneration == generation else { return }
         lastPartialSample = sampleClock
         if !finishedText.isEmpty {
             emitPartial(finishedText, segmentID: segmentID)
         }
         self.segmentID = nil
-        _ = generation
     }
 
     private func schedulePartial() {
