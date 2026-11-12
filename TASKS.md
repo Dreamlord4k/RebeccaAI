@@ -1381,11 +1381,15 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   recognition 20 PASS (VAD, revisions, idempotent finish, silence, slow queue,
   20k text intact); real adapter smoke PASS, temp WAV cleaned. UI-индикатор и
   вставка — A1.04; упаковка runtime/модели — A1.05.
-- [ ] **A1.04 — Жест и черновик.** Микрофон ChatInput: hold/drag-up lock/release/stop/
+- [x] **A1.04 — Жест и черновик.** Микрофон ChatInput: hold/drag-up lock/release/stop/
   cancel, доступный keyboard toggle, persistent mic indicator.
   **Готово:** текст виден во время записи, release оставляет черновик, автоотправки нет;
   существующий draft/ручная правка не теряются, cancel восстанавливает draft;
   focus/window change и поздний final не вставляют текст в другой чат.
+  **Итог:** `VoiceDraftSession`/`MicGesturePolicy` + `VoiceChatController` +
+  `MicHoldButton`/status; draft 19 PASS (selection, manual edit, cancel, UTF-16,
+  wrong chat/request, 40 pt); app build PASS. Реальный hold/lock/stop и GUI —
+  NOT TESTED, в A1.05.
 - [ ] **A1.05 — Приёмка и экспорт порта для L1.** 20 clips/gates контракта, ручной
   mic hold/lock/stop, permissions и headset changes, load совместно с чатом.
   **Готово:** WER/latency с cold/warm раздельно, память bounded, full offline/release;

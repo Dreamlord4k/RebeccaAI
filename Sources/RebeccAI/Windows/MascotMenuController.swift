@@ -21,6 +21,7 @@ final class MascotMenuController: NSObject {
     private let services: ToolServices
     private let chat: ChatViewModel
     private let resources: ResourceSampler
+    private let voice = VoiceChatController()
     var onPanelsChanged: (() -> Void)?
     var onChatOpened: (() -> Void)?
     var isVisible: Bool { panel?.isVisible == true || hud?.isVisible == true }
@@ -65,7 +66,7 @@ final class MascotMenuController: NSObject {
         let metrics = MenuMetricsModel(sampler: resources)
         self.metrics = metrics
         let hosting = NSHostingView(rootView: MascotMenuView(
-            dismiss: { [weak self] in self?.dismiss() }, services: services, approvals: services.approvals, chat: chat, windowState: chatWindowState))
+            dismiss: { [weak self] in self?.dismiss() }, services: services, approvals: services.approvals, chat: chat, windowState: chatWindowState, voice: voice))
         hosting.sizingOptions = []
         window.contentView = hosting
         panel = window

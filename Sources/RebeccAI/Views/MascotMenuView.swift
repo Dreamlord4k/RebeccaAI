@@ -7,6 +7,7 @@ struct MascotMenuView: View {
     @ObservedObject var approvals: ApprovalCoordinator
     @ObservedObject var chat: ChatViewModel
     @ObservedObject var windowState: ChatWindowState
+    @ObservedObject var voice: VoiceChatController
     @ObservedObject private var accessibility = InterfaceAccessibility.shared
 
     var body: some View {
@@ -53,6 +54,12 @@ struct MascotMenuView: View {
             }
             if chat.canRetry { Button("Повторить запрос") { chat.retry() }.font(typography.body(13)) }
             ChatAttachmentStrip(chat: chat, theme: theme)
+            if voice.isActive || voice.notice != nil {
+                VoiceCaptureStatusView(controller: voice, theme: theme)
+            }
+            if let notice = voice.notice, !voice.isActive {
+                Text(notice).font(typography.body(12)).foregroundStyle(theme.secondaryText)
+            }
             HStack(spacing: 8) {
                 Text("Режим")
                     .font(typography.body(12))
@@ -78,9 +85,11 @@ struct MascotMenuView: View {
             HStack(alignment: .bottom) {
                 Button { chat.chooseAttachments() } label: { Image(systemName: "paperclip") }
                     .buttonStyle(.plain).accessibilityLabel("Приложить файл")
+                MicHoldButton(controller: voice, theme: theme)
                 ChatInput(text: $chat.input, submit: { chat.send() }, escape: dismiss, accent: theme.primary,
                           onFiles: { chat.addAttachments(urls: $0) },
-                          onImageData: { chat.addAttachment(data: $0, name: $1) })
+                          onImageData: { chat.addAttachment(data: $0, name: $1) },
+                          onSelectionChange: { voice.inputSelection = $0 })
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(6).background(theme.primary.opacity(0.1), in: CutCornerShape(cut: 6))
                 if chat.busy { Button("Стоп") { chat.cancel() }.buttonStyle(InterfaceButtonStyle(color: theme.danger)) }
@@ -103,6 +112,16 @@ struct MascotMenuView: View {
         .overlay(InterfaceBorder(color: theme.stressAccent(services.stressLevel), secondary: theme.secondary, glitch: services.interfaceGlitch))
         .foregroundStyle(theme.text)
         .tint(theme.primary)
-        .onExitCommand(perform: dismiss)
+        .onAppear {
+            voice.bind(text: $chat.input,
+                       chatID: { chat.sessionID })
+        }
+        .onChange(of: chat.input) { _, newValue in
+            voice.noteManualEdit(newValue)
+        }
+        .onExitCommand {
+            if !voice.handleEscape() { dismiss() }
+        }
+        .onDisappear { voice.cancelIfActive() }
     }
 }

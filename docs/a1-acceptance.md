@@ -93,16 +93,22 @@ unavailable if missing. A1.05 must test the packaged path.
 
 ## 5. A1.04 — gesture and draft
 
-Not started. Shared UI ownership must be agreed first.
+Implemented 2026-11-12: `VoiceDraftSession`/`MicGesturePolicy`, `VoiceChatController`, `MicHoldButton`/status view, ChatInput selection callback, MascotMenuView wiring. Draft tests: `sh tests/A1VoiceDraft/run.sh` — **19 PASS**. App build: `swift build --product RebeccAI` PASS. Real gesture/mic needs hardware and A1.05.
 
-| ID | Criterion | Planned test | Source | Status |
+| ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
-| A1.04-S01 | Text is visible during recording; release leaves a draft and never sends. | ChatViewModel/input test with fake capture; assert `send` not called. | core/UI | NOT STARTED |
-| A1.04-S02 | Existing draft and manual edit survive partial/final updates. | Seed draft, edit during capture, compare text. | core/UI | NOT STARTED |
-| A1.04-S03 | Cancel restores the original draft, not history; manual edits are not overwritten. | Cancel scenarios from section 6 of the contract. | core/UI | NOT STARTED |
-| A1.04-S04 | Focus/window/chat change and late final do not insert into another chat. | Change `chatSessionID` and deliver final; assert no insertion. | core/UI | NOT STARTED |
-| A1.04-S05 | Hold, 40 pt drag-up lock, release, Stop, Esc and keyboard/VoiceOver toggle work. | Manual gesture test + accessibility labels. | manual | NOT TESTED |
-| A1.04-S06 | Persistent mic indicator shows state/time and is not hidden by other panes. | Manual app run. | manual | NOT TESTED |
+| A1.04-S01 | Text is visible during recording; release leaves a draft and never sends. | Controller writes partial/final to the existing text binding; no `send()` call exists in the voice path; draft tests cover partial/final; app build PASS. Manual live text NOT TESTED. | core/UI | PASS logic; manual NOT TESTED |
+| A1.04-S02 | Existing draft and manual edit survive partial/final updates. | Draft tests: partial replacement, final replacement, manual edit blocks overwrite, final appends after edit. | core/UI | PASS 2026-11-12 |
+| A1.04-S03 | Cancel restores the original draft, not history; manual edits are not overwritten. | Draft tests: selection restore, emoji/UTF-16, cancel keeps manual edit, late final after cancel ignored. | core/UI | PASS 2026-11-12 |
+| A1.04-S04 | Focus/window/chat change and late final do not insert into another chat. | `VoiceDraftSession` rejects wrong request/chat IDs; controller drops final when `chat.sessionID` changed and shows notice; chat close cancels via `onDisappear`. Live window switch NOT TESTED. | core/UI | PASS policy; live NOT TESTED |
+| A1.04-S05 | Hold, 40 pt drag-up lock, release, Stop, Esc and keyboard/VoiceOver toggle work. | `MicGesturePolicy` 39/40/41 tests; `MicHoldButton` has drag, Space/Return, accessibility actions, Stop/Cancel; Esc cancels via `handleEscape`. Manual gesture NOT TESTED. | manual | NOT TESTED — A1.05 |
+| A1.04-S06 | Persistent mic indicator shows state/time and is not hidden by other panes. | `VoiceCaptureStatusView` shows state, elapsed, level, Stop/Cancel while active. Manual visual check NOT TESTED. | manual | NOT TESTED — A1.05 |
+
+**A1.04 overall: PASS for draft logic and UI wiring; hardware gesture/mic
+NOT TESTED.** A1.05 runs the real hold/lock/stop/cancel and permission/headset
+checks. The runtime must be available via bundle or
+`REBECCAI_WHISPER_SERVER`/`REBECCAI_WHISPER_MODEL`; otherwise the mic control is
+disabled with an honest tooltip.
 
 ## 6. A1.05 — phase acceptance and L1 port
 

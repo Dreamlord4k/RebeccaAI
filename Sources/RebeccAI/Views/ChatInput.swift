@@ -9,6 +9,7 @@ struct ChatInput: NSViewRepresentable {
     var accent: Color = .mint
     var onFiles: ([URL]) -> Void = { _ in }
     var onImageData: (Data, String) -> Void = { _, _ in }
+    var onSelectionChange: (NSRange) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -38,6 +39,7 @@ struct ChatInput: NSViewRepresentable {
         view.setAccessibilityLabel("Напишите сообщение")
         view.onFiles = onFiles
         view.onImageData = onImageData
+        view.onSelectionChange = onSelectionChange
         view.registerForDraggedTypes([.fileURL, .png, .tiff])
         let scroll = InputScrollView()
         scroll.drawsBackground = false
@@ -59,6 +61,7 @@ struct ChatInput: NSViewRepresentable {
         view.escape = escape
         view.onFiles = onFiles
         view.onImageData = onImageData
+        view.onSelectionChange = onSelectionChange
         guard view.string != text, !view.hasMarkedText() else { return }
         let previous = view.string
         let selection = view.selectedRange()
@@ -79,6 +82,12 @@ struct ChatInput: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             if let view = notification.object as? NSTextView { parent.text = view.string }
         }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            if let view = notification.object as? NSTextView {
+                parent.onSelectionChange(view.selectedRange())
+            }
+        }
     }
 }
 
@@ -98,6 +107,7 @@ final class InputTextView: NSTextView {
     var escape: (() -> Void)?
     var onFiles: (([URL]) -> Void)?
     var onImageData: ((Data, String) -> Void)?
+    var onSelectionChange: ((NSRange) -> Void)?
 
     override func keyDown(with event: NSEvent) {
         let flags = event.modifierFlags
