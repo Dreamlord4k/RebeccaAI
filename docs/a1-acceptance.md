@@ -116,7 +116,7 @@ microphone/hardware remains open. A1.05 is **not accepted yet**.
 | ID | Criterion | Test / evidence | Source | Status |
 |---|---|---|---|---|
 | A1.05-S01 | 20 clips and all gates from section 1 are run with cold/warm results separated. | Production pipeline (VAD + whisper adapter) on all 20 clips after concurrency fixes: clean WER v3 3.61% (6/166), noisy 8.33%, silence 0. Real `RecognitionStream` latency p95 after phrase end 1.419 s; 30 s segment last partial 29.682 s. `tests/A1VoiceWhisper --pipeline/--latency20`; artifacts `.build/a1-whisper/`. | live | PASS 2026-11-13; 5-min real session NOT TESTED |
-| A1.05-S02 | Manual mic hold/lock/stop/cancel, permission changes and headset changes. | Real app + real microphone. | manual | NOT TESTED — needs user/hardware |
+| A1.05-S02 | Manual mic hold/lock/stop/cancel, permission changes and headset changes. | Real app + real microphone; checklist `docs/a1-manual.md`. | manual | NOT TESTED — needs user/hardware |
 | A1.05-S03 | Chat + dictation load test; memory bounded; no silent model unload. | bond005 during real `gemma4:e4b` generation: p95 1.319 s, 18/18 samples, max RSS 1.133 GB, no unload. | manual/live | PASS 2026-11-13 (automated load) |
 | A1.05-S04 | Full offline/release check passes; capture contract is stable and documented for L1. | `sh scripts/check.sh` **PASS**: 752 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release `.app` 1.0 GB with bundled runtime/model. | build | PASS 2026-11-13 |
 | A1.05-S05 | Limitations are explicit: no claim of “streaming” for a file-only backend. | A1.03 uses phrase/growing-segment recognition, not a file-only claim; limitations documented. | docs | PASS for wording only |
