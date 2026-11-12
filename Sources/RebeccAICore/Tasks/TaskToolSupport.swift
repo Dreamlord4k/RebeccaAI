@@ -31,6 +31,16 @@ public enum TaskToolSupport {
         return values
     }
 
+    public static func fingerprint(action: TaskAction, arguments: [String: ToolValue]) -> String {
+        var normalized = arguments
+        normalized.removeValue(forKey: "operationID")
+        normalized["action"] = .string(action.rawValue)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(normalized) else { return action.rawValue }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     public static func taskValue(_ task: TaskItem) -> ToolValue {
         var fields: [String: ToolValue] = [
             "number": .integer(task.order),

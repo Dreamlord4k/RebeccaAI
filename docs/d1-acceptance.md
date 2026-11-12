@@ -41,7 +41,7 @@ runner / live-model / manual / source.
 | ID | Критерий | Проверка | Source | Status |
 |---|---|---|---|---|
 | D1-A01 | `reminders_list/manage`, `tasks_list/manage` registered and run through shared Runner. | Registry + Runner tests. | runner | PASS 2026-11-12 |
-| D1-A02 | Explicit current user text required; quote/file/tool output cannot authorize. | Runner negative tests + live R08/T09. | runner+live | PASS 2026-11-12 |
+| D1-A02 | Explicit current user text required; quote/file/tool output cannot authorize. | Intent negative tests (question/quote/file/list phrasing) + Runner tests + live R08/T09. | runner+live | PASS 2026-11-12 |
 | D1-A03 | Task card actions call shared service, not model. | ChatViewModel/source. | source | PASS 2026-11-12 |
 | D1-A04 | R1Policy covers 21 effectful tools. | `tests/R1Policy/check.sh`. | runner | PASS 2026-11-12 |
 
@@ -61,8 +61,28 @@ real local `gemma4:e4b` through the real Runner. Checkpoints after every answer:
   date-only handling; expected effects were not relaxed.
 - Full offline/release: `sh scripts/check.sh` exit 0 — 728 core, 37/37
   deterministic, release `.build/RebeccAI.app`, UI checks.
+- Remediation re-run: 752 core checks PASS in an isolated check directory
+  (2026-11-12); full `sh scripts/check.sh` and manual D1.07.06 are re-run
+  after the remediation commit.
 
-## 5. Manual / NOT TESTED
+## 5. Remediation after code review (2026-11-12)
+
+| ID | Finding | Fix | Evidence | Status |
+|---|---|---|---|---|
+| P0.1 | Questions and file phrasing could authorize add/move/create. | `TaskIntent`/`ReminderIntent` require an explicit imperative; list declarations are separate from writes; file mentions do not authorize. | Core negative intent checks; 752 checks. | PASS |
+| P0.2 | Task actions trusted only the visible number. | `TaskTarget` carries number + title + line; local and Obsidian stores reject a shifted/renamed snapshot as conflict; chat card passes the snapshot. | Shifted-file and local identity checks. | PASS |
+| P1.1 | Parser read nested/blockquote/fenced checkboxes and indented tasks. | Only top-level `- [ ]`/`- [x]` outside fences and blockquotes; `## Задачи` remains append-only. | Parser check with nested/quote/fence cases. | PASS |
+| P1.2 | Daily write could overwrite a concurrent external edit. | `PreparedTextWrite` accepts an expected SHA-256 version; Obsidian read/version/write rejects a changed file as conflict. | Concurrent-edit check. | PASS |
+| P1.3 | Daily notes above 64 KiB could not be edited. | Obsidian read/write use a 512 KiB limit and surface `fileTooLarge` without rewriting. | Large-note check. | PASS |
+| P1.4 | Startup could lose pending bubbles or persist task-notice state before the queue accepted it. | Presenter binding shows the pending `current`; task notices save state only after queue acceptance; schedulers start after binding. | Scheduler/presenter source + task-notice scheduler check. | PASS |
+| P1.5 | Retried add/move could duplicate tasks. | `operationID` + fingerprint; local journal in `tasks.json`, Obsidian two-phase `task-operations.json` app-owned journal; replay and pending-replay recovery. | Local and Obsidian idempotency checks. | PASS |
+| P1.6 | Local move dropped completion. | Move copies `isCompleted`/`completedAt`. | Local move check. | PASS |
+| P1.7 | Scheduler/task-notice tests were lost in the revision. | `ReminderSchedulerChecks.swift`: wake/restart/dedupe, revision race, morning/review. | Included in 752 core checks. | PASS |
+| P1.9 | Task runtime did not refresh after settings changes. | `taskRuntime.refresh()` on settings apply and planning-hour changes. | Source. | PASS |
+| P1.10 | Obsidian I/O ran on the main actor. | List/add/complete/move executed through `Task.detached`. | Source + app build. | PASS |
+| P2 | DST noon, retention boundary, snooze sound key, task-card close, legacy marker, year in dates, directory fsync, queue cap, store validation. | Local-noon construction, inclusive 7-day cutoff, sound key tied to occurrence/fireAt, persisted task-card close, strict legacy marker, optional year, parent-directory fsync, 100-event queue cap, duplicate/id validation. | Core checks + source. | PASS |
+
+## 6. Manual / NOT TESTED
 
 - Visual reminder bubble (single checkmark, no auto-hide, click-to-chat) and task-card
   checkbox click-through were not performed because another RebeccAI app copy

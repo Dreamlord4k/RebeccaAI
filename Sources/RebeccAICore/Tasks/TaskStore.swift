@@ -29,12 +29,14 @@ public struct TaskSnapshot: Codable, Equatable, Sendable {
     public var schemaVersion: Int
     public var revision: Int
     public var tasks: [LocalTaskRecord]
+    public var operations: [TaskOperationRecord]?
 
     public init(schemaVersion: Int = Self.currentVersion, revision: Int = 0,
-                tasks: [LocalTaskRecord] = []) {
+                tasks: [LocalTaskRecord] = [], operations: [TaskOperationRecord]? = []) {
         self.schemaVersion = schemaVersion
         self.revision = revision
         self.tasks = tasks
+        self.operations = operations
     }
 }
 
@@ -89,29 +91,39 @@ public actor TaskStore {
     }
 
     @discardableResult
-    public func add(title: String, date: String) throws -> [TaskItem] {
+    public func add(title: String, date: String, operationID: String? = nil,
+                    fingerprint: String = "") throws -> [TaskItem] {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw TaskStoreError.corrupt }
         guard TaskDate.valid(date) else { throw TaskStoreError.corrupt }
         return try locked {
             var snapshot = try read()
             _ = cleanupRecords(in: &snapshot, now: now())
+            if try isReplay(snapshot: snapshot, operationID: operationID,
+                            fingerprint: fingerprint, action: "add", date: date,
+                            targetDate: nil) {
+                return items(in: snapshot, date: date)
+            }
             guard snapshot.tasks.count < Self.maxTasks else { throw TaskStoreError.limitExceeded }
             let order = (snapshot.tasks.filter { $0.date == date }.map(\.order).max() ?? 0) + 1
             let timestamp = now()
             snapshot.tasks.append(LocalTaskRecord(title: trimmed, date: date, order: order,
                                                  createdAt: timestamp))
+            recordOperation(operationID: operationID, fingerprint: fingerprint, action: "add",
+                            date: date, targetDate: nil, snapshot: &snapshot)
             try commit(&snapshot)
             return items(in: snapshot, date: date)
         }
     }
 
     @discardableResult
-    public func setCompleted(date: String, numbers: [Int], completed: Bool) throws -> [TaskItem] {
+    public func setCompleted(date: String, numbers: [Int], completed: Bool,
+                             expectedTargets: [TaskTarget] = []) throws -> [TaskItem] {
         return try locked {
             var snapshot = try read()
             _ = cleanupRecords(in: &snapshot, now: now())
-            let selected = try select(numbers: numbers, date: date, in: snapshot)
+            let selected = try select(numbers: numbers, date: date, in: snapshot,
+                                      expectedTargets: expectedTargets)
             let timestamp = now()
             for index in snapshot.tasks.indices where selected.contains(snapshot.tasks[index].id) {
                 snapshot.tasks[index].isCompleted = completed
@@ -124,23 +136,36 @@ public actor TaskStore {
     }
 
     @discardableResult
-    public func move(numbers: [Int], from: String, to: String) throws -> (from: [TaskItem], to: [TaskItem]) {
+    public func move(numbers: [Int], from: String, to: String,
+                     expectedTargets: [TaskTarget] = [], operationID: String? = nil,
+                     fingerprint: String = "") throws -> (from: [TaskItem], to: [TaskItem]) {
         guard from != to, TaskDate.valid(from), TaskDate.valid(to) else {
             throw TaskStoreError.corrupt
         }
         return try locked {
             var snapshot = try read()
             _ = cleanupRecords(in: &snapshot, now: now())
-            let selected = try select(numbers: numbers, date: from, in: snapshot)
+            if try isReplay(snapshot: snapshot, operationID: operationID,
+                            fingerprint: fingerprint, action: "move", date: from,
+                            targetDate: to) {
+                return (items(in: snapshot, date: from), items(in: snapshot, date: to))
+            }
+            let selected = try select(numbers: numbers, date: from, in: snapshot,
+                                      expectedTargets: expectedTargets)
             let timestamp = now()
             let movedRecords = snapshot.tasks.filter { selected.contains($0.id) }
             snapshot.tasks.removeAll { selected.contains($0.id) }
             var nextOrder = (snapshot.tasks.filter { $0.date == to }.map(\.order).max() ?? 0) + 1
             for record in movedRecords {
-                snapshot.tasks.append(LocalTaskRecord(title: record.title, date: to, order: nextOrder,
-                                                     createdAt: record.createdAt, updatedAt: timestamp))
+                snapshot.tasks.append(LocalTaskRecord(
+                    title: record.title, date: to, isCompleted: record.isCompleted,
+                    order: nextOrder, createdAt: record.createdAt, updatedAt: timestamp,
+                    completedAt: record.completedAt
+                ))
                 nextOrder += 1
             }
+            recordOperation(operationID: operationID, fingerprint: fingerprint, action: "move",
+                            date: from, targetDate: to, snapshot: &snapshot)
             try commit(&snapshot)
             return (items(in: snapshot, date: from), items(in: snapshot, date: to))
         }
@@ -155,15 +180,45 @@ public actor TaskStore {
         }
     }
 
-    private func select(numbers: [Int], date: String, in snapshot: TaskSnapshot) throws -> Set<UUID> {
+    private func isReplay(snapshot: TaskSnapshot, operationID: String?, fingerprint: String,
+                          action: String, date: String, targetDate: String?) throws -> Bool {
+        guard let operationID, !operationID.isEmpty else { return false }
+        guard let existing = snapshot.operations?.first(where: { $0.operationID == operationID }) else {
+            return false
+        }
+        guard existing.fingerprint == fingerprint, existing.action == action,
+              existing.date == date, existing.targetDate == targetDate else {
+            throw TaskStoreError.conflict
+        }
+        return true
+    }
+
+    private func recordOperation(operationID: String?, fingerprint: String, action: String,
+                                 date: String, targetDate: String?,
+                                 snapshot: inout TaskSnapshot) {
+        guard let operationID, !operationID.isEmpty, !fingerprint.isEmpty else { return }
+        var operations = snapshot.operations ?? []
+        operations.append(TaskOperationRecord(operationID: operationID, fingerprint: fingerprint,
+                                              action: action, date: date, targetDate: targetDate))
+        if operations.count > 256 { operations.removeFirst(operations.count - 256) }
+        snapshot.operations = operations
+    }
+
+    private func select(numbers: [Int], date: String, in snapshot: TaskSnapshot,
+                        expectedTargets: [TaskTarget]) throws -> Set<UUID> {
         guard !numbers.isEmpty, numbers.allSatisfy({ $0 > 0 }) else {
             throw TaskStoreError.notFound
         }
         let tasks = items(in: snapshot, date: date)
         var selected = Set<UUID>()
-        for number in numbers {
+        for number in Set(numbers) {
             guard number <= tasks.count else { throw TaskStoreError.notFound }
-            guard let uuid = UUID(uuidString: tasks[number - 1].id) else { throw TaskStoreError.notFound }
+            let task = tasks[number - 1]
+            if let expected = expectedTargets.first(where: { $0.number == number }),
+               expected.title != task.title {
+                throw TaskStoreError.conflict
+            }
+            guard let uuid = UUID(uuidString: task.id) else { throw TaskStoreError.notFound }
             selected.insert(uuid)
         }
         return selected
@@ -188,7 +243,7 @@ public actor TaskStore {
                 return (record.completedAt ?? record.updatedAt) < cutoff
             }
             guard let start = TaskDate.startOfDay(record.date, timeZone: .current) else { return false }
-            return start.addingTimeInterval(86_400) < cutoff
+            return start <= cutoff
         }
         return snapshot.tasks.count != before
     }
@@ -212,8 +267,11 @@ public actor TaskStore {
                 throw TaskStoreError.corrupt
             }
             guard snapshot.revision >= 0, snapshot.tasks.count <= Self.maxTasks,
+                  Set(snapshot.tasks.map(\.id)).count == snapshot.tasks.count,
+                  Set(snapshot.tasks.map { "\($0.date)#\($0.order)" }).count == snapshot.tasks.count,
                   snapshot.tasks.allSatisfy({ TaskDate.valid($0.date) && $0.order > 0
-                      && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+                      && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                      && !$0.title.contains(where: \.isNewline) }) else {
                 throw TaskStoreError.corrupt
             }
             return snapshot
@@ -254,6 +312,11 @@ public actor TaskStore {
         guard fsync(fd) == 0 else { throw TaskStoreError.unavailable(String(cString: strerror(errno))) }
         guard rename(temporary.path, file.path) == 0 else {
             throw TaskStoreError.unavailable(String(cString: strerror(errno)))
+        }
+        let dirfd = open(file.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        if dirfd >= 0 {
+            _ = fsync(dirfd)
+            _ = close(dirfd)
         }
     }
 

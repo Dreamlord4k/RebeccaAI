@@ -1298,6 +1298,16 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   reminder исчезает; R1Policy 21.
   **Готово:** `sh scripts/check.sh` — exit 0, 728 core, 37/37, release/UI;
   live 20/20.
+- [x] **D1.R — Ремедиация code review (P0/P1/P2).** Authority без вопросов и
+  файловых формулировок; task identity по номеру+тексту+строке; top-level
+  parser; expected-version запись daily и лимит 512 КБ; pending старт;
+  operationID + fingerprint + app-owned journal (`tasks.json`,
+  `task-operations.json`); completion при local move; scheduler/task-notice
+  checks; `taskRuntime.refresh()`; Obsidian I/O вне main actor. P2: DST-полдень,
+  retention boundary, звук после snooze, закрытие task card, строгий legacy
+  marker, год в дате, directory fsync, cap очереди, валидация store.
+  **Готово:** 752 core checks PASS в изолированной директории; полный
+  `check.sh` и ручная D1.07.06 — после коммита.
 - [ ] **D1.07.06 — Ручная приёмка облачка/task card/wake.** Визуально
   проверить пузырь с одной галочкой, без auto-hide, звук due, task card и wake
   на живом приложении с временным store. **Не закрыто:** запущена другая копия

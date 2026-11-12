@@ -56,7 +56,10 @@ final class ToolServices: ObservableObject {
         self.reminders = ReminderService(
             store: ReminderStore(file: AppStoragePaths.file("reminders.json"))
         )
-        self.tasks = TaskService(store: TaskStore(file: AppStoragePaths.file("tasks.json")))
+        self.tasks = TaskService(
+            store: TaskStore(file: AppStoragePaths.file("tasks.json")),
+            journal: TaskOperationJournal(file: AppStoragePaths.file("task-operations.json"))
+        )
         let registry = ToolRegistry.builtins
         registryDiagnostics = registry.diagnostics
         runner = ToolRunner(registry: registry, approver: approvals, audit: MemoryAudit(downstream: log),

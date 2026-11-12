@@ -61,6 +61,7 @@ public struct BubbleEvent: Identifiable, Equatable, Sendable {
 /// One shared bubble queue for D1, S7, idle and later F1. It never grants
 /// permissions and never calls a service; the presenter decides what to show.
 public struct BubbleQueue: Sendable {
+    public static let maxEvents = 100
     public private(set) var events: [BubbleEvent] = []
     private var pausedKinds: Set<BubbleKind> = []
 
@@ -77,6 +78,13 @@ public struct BubbleQueue: Sendable {
                 createdAt: old.createdAt, autoDismissSeconds: event.autoDismissSeconds
             )
         } else {
+            if events.count >= Self.maxEvents {
+                if let index = events.firstIndex(where: { $0.kind == .idle || $0.kind == .fact }) {
+                    events.remove(at: index)
+                } else {
+                    events.removeFirst()
+                }
+            }
             events.append(event)
         }
     }

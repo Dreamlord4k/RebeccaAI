@@ -18,6 +18,8 @@ public enum TasksManageTool: Tool {
                       type: .string, required: false, maxLength: 40),
             ToolField(name: "toDate", description: "Target date for move.", type: .string,
                       required: false, maxLength: 40),
+            ToolField(name: "operationID", description: "Stable id for safe retry of add/move.",
+                      type: .string, required: false, maxLength: 80),
         ],
         risk: .write, selectionGroup: .tasks,
         routingKeywords: ["задач", "to-do", "todo", "список задач", "галочк"],
@@ -26,12 +28,13 @@ public enum TasksManageTool: Tool {
         ui: ToolUI(title: "Задачи", fieldLabels: [
             "action": "Действие", "date": "Дата", "title": "Название",
             "numbers": "Номера", "fromDate": "С даты", "toDate": "На дату",
+            "operationID": "ID операции",
         ])
     )
 
     public static func normalize(arguments: [String: ToolValue]) -> [String: ToolValue] {
         var values = arguments
-        for key in ["action", "date", "title", "numbers", "fromDate", "toDate"] {
+        for key in ["action", "date", "title", "numbers", "fromDate", "toDate", "operationID"] {
             if case let .string(raw)? = values[key] {
                 let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
                 values[key] = trimmed.isEmpty ? nil : .string(trimmed)
@@ -70,13 +73,16 @@ public enum TasksManageTool: Tool {
             throw TaskToolError.invalidField("action")
         }
         let date = TaskToolSupport.string(arguments, "date")
+        let operationID = TaskToolSupport.string(arguments, "operationID")
+        let fingerprint = TaskToolSupport.fingerprint(action: action, arguments: arguments.values)
         let result: TaskMutationResult
         switch action {
         case .add:
             guard let title = TaskToolSupport.string(arguments, "title") else {
                 throw TaskToolError.invalidField("title")
             }
-            result = try await service.add(title: title, date: date, obsidian: context.obsidian)
+            result = try await service.add(title: title, date: date, obsidian: context.obsidian,
+                                           operationID: operationID, fingerprint: fingerprint)
         case .complete:
             result = try await service.setCompleted(date: date,
                                                     numbers: try TaskToolSupport.numbers(arguments),
@@ -91,7 +97,8 @@ public enum TasksManageTool: Tool {
                 throw TaskToolError.invalidField("toDate")
             }
             result = try await service.move(numbers: try TaskToolSupport.numbers(arguments),
-                                            from: from, to: to, obsidian: context.obsidian)
+                                            from: from, to: to, obsidian: context.obsidian,
+                                            operationID: operationID, fingerprint: fingerprint)
         case .list:
             throw TaskToolError.invalidField("action")
         }

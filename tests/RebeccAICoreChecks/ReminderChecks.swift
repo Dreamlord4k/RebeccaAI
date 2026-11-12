@@ -68,6 +68,52 @@ func reminderChecks() async -> [(String, Bool)] {
             ]
     })
 
+    results.append(await reminderCheck("DST day uses local noon, not start plus 12 hours") {
+        let berlin = TimeZone(identifier: "Europe/Berlin")!
+        let base = reminderCheckDate("2026-03-27T10:00:00+01:00")
+        let due = reminderCheckDate("2026-03-30T15:00:00+02:00")
+        let plan = ReminderPlanner.plan(dueAt: due, isAllDay: false, timeZone: berlin, now: base)
+        guard let early = plan.first(where: { $0.kind == .early }) else { return false }
+        return ReminderDate.localDateTime(early.fireAt, timeZone: berlin) == "2026-03-29 12:00"
+    })
+
+    results.append(await reminderCheck("task retention boundary is seven calendar days") {
+        let root = try reminderCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("tasks.json")
+        let clock = ReminderCheckClock(now)
+        let store = TaskStore(file: file, now: { clock.now })
+        _ = try await store.add(title: "Шесть", date: "2026-11-06")
+        _ = try await store.add(title: "Семь", date: "2026-11-05")
+        _ = try await store.add(title: "Восемь", date: "2026-11-04")
+        let six = try await store.list(date: "2026-11-06")
+        let seven = try await store.list(date: "2026-11-05")
+        let eight = try await store.list(date: "2026-11-04")
+        return six.count == 1 && seven.isEmpty && eight.isEmpty
+    })
+
+    results.append(await reminderCheck("task notice planner accepts custom hours") {
+        let task = TaskItem(id: "1", title: "A", date: "2026-11-12", isCompleted: false,
+                            order: 1, source: .local)
+        let morning = TaskNoticePlanner.plan(
+            now: reminderCheckDate("2026-11-12T09:01:00+05:00"), timeZone: zone,
+            tasksByDate: ["2026-11-12": [task]], state: TaskNoticeState(),
+            morningHour: 9, reviewHour: 18
+        )
+        let review = TaskNoticePlanner.plan(
+            now: reminderCheckDate("2026-11-12T18:01:00+05:00"), timeZone: zone,
+            tasksByDate: ["2026-11-12": [task]], state: TaskNoticeState(),
+            morningHour: 9, reviewHour: 18
+        )
+        return morning.notices.contains { $0.kind == .morning }
+            && review.notices.contains { $0.kind == .review }
+    })
+
+    results.append(await reminderCheck("reminder intent does not authorize a question") {
+        ReminderIntent.parse("Ты напомнила мне?").isEmpty
+            && ReminderIntent.parse("Напомни завтра в 9").contains(.create)
+            && ReminderIntent.parse("Создай напоминание на завтра").contains(.create)
+    })
+
     results.append(await reminderCheck("seconds relative duration is accepted") {
         let due = try ReminderDate.timed("30 seconds", timeZone: zone, now: now)
         let dueRu = try ReminderDate.timed("через 30 секунд", timeZone: zone, now: now)

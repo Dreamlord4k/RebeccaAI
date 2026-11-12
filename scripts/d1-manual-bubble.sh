@@ -20,7 +20,6 @@ item = {
     "dueAt": due,
     "id": item_id,
     "isAllDay": False,
-    "kind": "task",
     "revision": 1,
     "status": "active",
     "timeZoneID": "Asia/Yekaterinburg",
@@ -42,7 +41,8 @@ with open(sys.argv[1], "w", encoding="utf-8") as f:
     json.dump(snapshot, f, ensure_ascii=False)
 PY
 echo "Temporary D1 store: $DIR"
-echo "A reminder appears in about 12 seconds. It has no buttons, auto-hides in 8-10 seconds,"
-echo "and a click opens chat. Quiet does not hide an explicitly requested reminder."
+echo "A reminder appears in about 12 seconds with one checkmark and no auto-hide."
+echo "The body click opens chat without closing the bubble; the checkmark acknowledges it."
+echo "The due reminder plays the bundled sound once; quiet mode does not suppress it."
 REBECCAI_GALLERY_DIR="$DIR" "$APP" >/dev/null 2>&1 &
 echo "App started. Close it from the menu bar when done; the temporary store is disposable."

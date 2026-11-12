@@ -94,7 +94,7 @@ func taskChecks() async -> [(String, Bool)] {
         clock.now = now.addingTimeInterval(7 * 86_400)
         let oldDate = try await store.list(date: "2026-11-01")
         let today = try await store.list(date: "2026-11-12")
-        return oldDate.isEmpty && today.map(\.title) == ["Новая"]
+        return oldDate.isEmpty && today.isEmpty
     })
 
     results.append(await taskCheck("obsidian add creates daily note and appends under tasks heading") {
@@ -140,6 +140,123 @@ func taskChecks() async -> [(String, Bool)] {
             && after.contains("Внешний текст") && after.contains("- [x] Задача")
     })
 
+    results.append(await taskCheck("local task add/move operation ids are idempotent") {
+        let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let clock = TaskCheckClock(now)
+        let service = TaskService(store: TaskStore(file: root.appendingPathComponent("tasks.json"),
+                                                   now: { clock.now }),
+                                  now: { clock.now }, timeZone: { zone })
+        _ = try await service.add(title: "Повтор", date: "2026-11-12",
+                                  operationID: "add-1", fingerprint: "same")
+        _ = try await service.add(title: "Повтор", date: "2026-11-12",
+                                  operationID: "add-1", fingerprint: "same")
+        let first = try await service.list(date: "2026-11-12", obsidian: nil)
+        _ = try await service.move(numbers: [1], from: "2026-11-12", to: "2026-11-13",
+                                   operationID: "move-1", fingerprint: "same")
+        _ = try await service.move(numbers: [1], from: "2026-11-12", to: "2026-11-13",
+                                   operationID: "move-1", fingerprint: "same")
+        let old = try await service.list(date: "2026-11-12", obsidian: nil)
+        let new = try await service.list(date: "2026-11-13", obsidian: nil)
+        return first.tasks.count == 1 && old.tasks.isEmpty && new.tasks.count == 1
+    })
+
+    results.append(await taskCheck("obsidian task add is idempotent through its journal") {
+        let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let settings = taskObsidian(root)
+        let clock = TaskCheckClock(now)
+        let service = TaskService(
+            store: TaskStore(file: root.appendingPathComponent("tasks.json"), now: { clock.now }),
+            journal: TaskOperationJournal(file: root.appendingPathComponent("task-operations.json")),
+            now: { clock.now }, timeZone: { zone }
+        )
+        _ = try await service.add(title: "Повтор", date: "2026-11-12", obsidian: settings,
+                                  operationID: "obs-add", fingerprint: "same")
+        _ = try await service.add(title: "Повтор", date: "2026-11-12", obsidian: settings,
+                                  operationID: "obs-add", fingerprint: "same")
+        let tasks = try ObsidianTaskStore.list(date: "2026-11-12", settings: settings, timeZone: zone)
+        return tasks.count == 1
+    })
+
+    results.append(await taskCheck("obsidian parser ignores nested code and blockquote checkboxes") {
+        let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let settings = taskObsidian(root)
+        let url = root.appendingPathComponent("vault/Daily/2026-11-12.md")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let content = """
+        ## Задачи
+        - [ ] Верхняя
+          - [ ] Вложенная
+        > - [ ] Цитата
+        ```
+        - [ ] Код
+        ```
+        - [x] Готовая
+        """
+        try content.write(to: url, atomically: true, encoding: .utf8)
+        let tasks = try ObsidianTaskStore.list(date: "2026-11-12", settings: settings, timeZone: zone)
+        return tasks.map(\.title) == ["Верхняя", "Готовая"]
+    })
+
+    results.append(await taskCheck("obsidian writes daily notes larger than 64 KiB") {
+        let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let settings = taskObsidian(root)
+        let url = root.appendingPathComponent("vault/Daily/2026-11-12.md")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let padding = String(repeating: "x", count: 70_000)
+        let content = "## Задачи\n- [ ] Большая\n\n" + padding + "\n"
+        try content.write(to: url, atomically: true, encoding: .utf8)
+        let tasks = try ObsidianTaskStore.setCompleted(date: "2026-11-12", numbers: [1],
+                                                       completed: true, settings: settings, timeZone: zone)
+        return tasks.count == 1 && tasks[0].isCompleted
+    })
+
+    results.append(await taskCheck("expected file version rejects a concurrent external edit") {
+        let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("daily.md")
+        try Data("- [ ] A\n".utf8).write(to: file)
+        let version = try PreparedTextWrite.version(of: Data(contentsOf: file))
+        try Data("- [ ] A\nexternal\n".utf8).write(to: file)
+        var changed = false
+        do {
+            _ = try PreparedTextWrite.prepare(path: file.path, text: "- [x] A\nexternal\n",
+                                              overwrite: true, allowOtherText: true,
+                                              expectedVersion: version)
+        } catch WriteTextError.changed { changed = true }
+        return changed
+    })
+
+    results.append(await taskCheck("obsidian task action refuses a shifted snapshot") {
+        let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let settings = taskObsidian(root)
+        _ = try ObsidianTaskStore.add(title: "Первая", date: "2026-11-12", settings: settings, timeZone: zone)
+        _ = try ObsidianTaskStore.add(title: "Вторая", date: "2026-11-12", settings: settings, timeZone: zone)
+        let before = try ObsidianTaskStore.list(date: "2026-11-12", settings: settings, timeZone: zone)
+        guard let target = before.first(where: { $0.title == "Вторая" }) else { return false }
+        let url = root.appendingPathComponent("vault/Daily/2026-11-12.md")
+        var content = try String(contentsOf: url, encoding: .utf8)
+        content = content.replacingOccurrences(of: "- [ ] Первая", with: "- [ ] Вставка\n- [ ] Первая")
+        try content.write(to: url, atomically: true, encoding: .utf8)
+        var conflicted = false
+        do {
+            _ = try ObsidianTaskStore.setCompleted(
+                date: "2026-11-12", numbers: [target.order], completed: true,
+                settings: settings, timeZone: zone, expectedTargets: [TaskTarget(task: target)]
+            )
+        } catch TaskServiceError.conflictingTask { conflicted = true }
+        let after = try ObsidianTaskStore.list(date: "2026-11-12", settings: settings, timeZone: zone)
+        return conflicted && after.first(where: { $0.title == "Вторая" })?.isCompleted == false
+    })
+
+    results.append(await taskCheck("local move preserves completion") {
+        let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let clock = TaskCheckClock(now)
+        let store = TaskStore(file: root.appendingPathComponent("tasks.json"), now: { clock.now })
+        _ = try await store.add(title: "Готово", date: "2026-11-12")
+        _ = try await store.setCompleted(date: "2026-11-12", numbers: [1], completed: true)
+        let moved = try await store.move(numbers: [1], from: "2026-11-12", to: "2026-11-13")
+        return moved.to.count == 1 && moved.to[0].isCompleted
+    })
+
     results.append(await taskCheck("obsidian move marks old line and adds new copy") {
         let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let settings = taskObsidian(root)
@@ -165,6 +282,17 @@ func taskChecks() async -> [(String, Bool)] {
         let added = try await service.add(title: "Локальная", date: "2026-11-12", obsidian: nil)
         let list = try await service.list(date: "2026-11-12", obsidian: nil)
         return added.source == .local && list.tasks.map(\.title) == ["Локальная"]
+    })
+
+    results.append(await taskCheck("task intent does not authorize list or file phrasing") {
+        let listOnly = TaskIntent.parse("Покажи список задач на завтра")
+        let fileWrite = TaskIntent.parse("Запиши список задач в файл")
+        let moveFile = TaskIntent.parse("Перенеси список задач в файл")
+        let declaration = TaskIntent.parse("Вот список задач на завтра: 1) купить хлеб")
+        return listOnly.contains(.list) && !listOnly.contains(.add)
+            && !fileWrite.contains(.add)
+            && !moveFile.contains(.move)
+            && declaration.contains(.add)
     })
 
     results.append(await taskCheck("task tools use the shared Runner and authority") {

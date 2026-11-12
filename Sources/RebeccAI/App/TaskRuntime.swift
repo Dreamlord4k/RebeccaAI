@@ -11,7 +11,7 @@ final class TaskRuntime {
          obsidian: @escaping @Sendable () -> ObsidianSettings?,
          hours: @escaping @Sendable () -> (morning: Int, review: Int),
          stateFile: URL,
-         onNotice: @escaping @Sendable (TaskNotice) async -> Void) {
+         onNotice: @escaping @Sendable (TaskNotice) async -> Bool) {
         scheduler = TaskNoticeScheduler(
             service: service,
             obsidian: obsidian,

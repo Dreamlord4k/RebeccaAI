@@ -34,6 +34,39 @@ public struct TaskItem: Identifiable, Equatable, Sendable, Codable {
     }
 }
 
+public struct TaskTarget: Equatable, Sendable {
+    public let number: Int
+    public let title: String
+    public let lineNumber: Int?
+
+    public init(number: Int, title: String, lineNumber: Int? = nil) {
+        self.number = number
+        self.title = title
+        self.lineNumber = lineNumber
+    }
+
+    public init(task: TaskItem) {
+        self.init(number: task.order, title: task.title, lineNumber: task.lineNumber)
+    }
+}
+
+public struct TaskOperationRecord: Codable, Equatable, Sendable {
+    public let operationID: String
+    public let fingerprint: String
+    public let action: String
+    public let date: String
+    public let targetDate: String?
+
+    public init(operationID: String, fingerprint: String, action: String,
+                date: String, targetDate: String? = nil) {
+        self.operationID = operationID
+        self.fingerprint = fingerprint
+        self.action = action
+        self.date = date
+        self.targetDate = targetDate
+    }
+}
+
 public struct TaskListResult: Sendable {
     public let date: String
     public let tasks: [TaskItem]
@@ -71,6 +104,7 @@ public enum TaskServiceError: Error, LocalizedError, Equatable {
     case conflictingTask
     case unavailable
     case obsidianUnavailable(String)
+    case fileTooLarge
 
     public var errorDescription: String? {
         switch self {
@@ -82,6 +116,7 @@ public enum TaskServiceError: Error, LocalizedError, Equatable {
         case .conflictingTask: "Задача уже изменена; обнови список."
         case .unavailable: "Хранилище задач недоступно."
         case .obsidianUnavailable(let reason): "Obsidian недоступен: \(reason)"
+        case .fileTooLarge: "Daily-заметка слишком большая для изменения."
         }
     }
 }
@@ -135,10 +170,15 @@ public enum TaskDate {
             }
         }
         let parts = value.split(separator: " ")
-        if parts.count == 2, let day = Int(parts[0]), let month = monthNames[String(parts[1])] {
+        if (parts.count == 2 || parts.count == 3), let day = Int(parts[0]),
+           let month = monthNames[String(parts[1])] {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = timeZone
             var components = calendar.dateComponents([.year], from: now)
+            if parts.count == 3 {
+                guard let year = Int(parts[2]), (1900...2200).contains(year) else { return nil }
+                components.year = year
+            }
             components.month = month
             components.day = day
             if let date = calendar.date(from: components) {

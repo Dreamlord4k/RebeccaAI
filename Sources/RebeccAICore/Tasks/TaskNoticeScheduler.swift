@@ -35,7 +35,7 @@ public actor TaskNoticeScheduler {
     private let now: @Sendable () -> Date
     private let timeZone: @Sendable () -> TimeZone
     private let stateStore: TaskNoticeStateStore
-    private let onNotice: @Sendable (TaskNotice) async -> Void
+    private let onNotice: @Sendable (TaskNotice) async -> Bool
     private var timer: Task<Void, Never>?
     private var started = false
 
@@ -45,7 +45,7 @@ public actor TaskNoticeScheduler {
                 hours: @escaping @Sendable () -> (morning: Int, review: Int),
                 now: @escaping @Sendable () -> Date = { Date() },
                 timeZone: @escaping @Sendable () -> TimeZone = { .current },
-                onNotice: @escaping @Sendable (TaskNotice) async -> Void) {
+                onNotice: @escaping @Sendable (TaskNotice) async -> Bool) {
         self.service = service
         self.obsidian = obsidian
         self.stateStore = stateStore
@@ -103,11 +103,13 @@ public actor TaskNoticeScheduler {
                                           tasksByDate: tasksByDate, state: state,
                                           morningHour: configured.morning,
                                           reviewHour: configured.review)
-        if plan.state != state {
-            try? await stateStore.save(plan.state)
-        }
+        var delivered = true
         for notice in plan.notices {
-            await onNotice(notice)
+            let accepted = await onNotice(notice)
+            delivered = delivered && accepted
+        }
+        if delivered, plan.state != state {
+            try? await stateStore.save(plan.state)
         }
         schedule(plan.next)
     }

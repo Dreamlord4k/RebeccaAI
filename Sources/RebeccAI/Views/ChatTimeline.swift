@@ -105,7 +105,7 @@ struct ChatTimeline: View {
                         .font(InterfaceTypography.shared.body(10))
                         .foregroundStyle(theme.secondaryText)
                     Spacer(minLength: 0)
-                    Button { chat.taskCard = nil } label: { Image(systemName: "xmark") }
+                    Button { Task { await chat.closeTaskCard() } } label: { Image(systemName: "xmark") }
                         .buttonStyle(.plain).accessibilityLabel("Закрыть задачи")
                 }
                 if card.tasks.isEmpty {

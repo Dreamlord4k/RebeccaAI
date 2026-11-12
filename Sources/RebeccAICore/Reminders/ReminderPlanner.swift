@@ -82,7 +82,10 @@ public enum ReminderPlanner {
 
     private static func localNoon(dayOffset: Int, from date: Date, calendar: Calendar) -> Date {
         let start = calendar.startOfDay(for: date)
-        guard let day = calendar.date(byAdding: .day, value: dayOffset, to: start) else { return date }
-        return day.addingTimeInterval(12 * 60 * 60)
+        guard let day = calendar.date(byAdding: .day, value: dayOffset, to: start),
+              let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) else {
+            return date
+        }
+        return noon
     }
 }

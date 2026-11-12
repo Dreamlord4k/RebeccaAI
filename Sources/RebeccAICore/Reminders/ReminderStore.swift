@@ -384,7 +384,8 @@ public actor ReminderStore {
             guard version.schemaVersion == ReminderSnapshot.currentVersion else {
                 throw ReminderStoreError.unsupportedVersion(version.schemaVersion)
             }
-            let hasLegacyKind = data.range(of: Data("\"kind\"".utf8)) != nil
+            let hasLegacyKind = data.range(of: Data("\"kind\":\"task\"".utf8)) != nil
+                || data.range(of: Data("\"kind\":\"event\"".utf8)) != nil
             let snapshot: ReminderSnapshot
             if hasLegacyKind, let migrated = try migrateLegacy(data) {
                 snapshot = migrated
@@ -467,6 +468,11 @@ public actor ReminderStore {
             throw ReminderStoreError.unavailable(String(cString: strerror(errno)))
         }
         NotificationCenter.default.post(name: .reminderStoreChanged, object: nil)
+        let dirfd = open(file.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        if dirfd >= 0 {
+            _ = fsync(dirfd)
+            _ = close(dirfd)
+        }
     }
 
     private func locked<T>(_ body: () throws -> T) throws -> T {

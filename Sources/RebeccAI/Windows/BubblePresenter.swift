@@ -44,7 +44,11 @@ final class BubblePresenter {
         self.mascot = mascot
         self.palette = palette
         panel.obstacles = obstacles
-        presentNext()
+        if let current {
+            show(current)
+        } else {
+            presentNext()
+        }
     }
 
     func setPalette(_ palette: CharacterPalette?) {
@@ -120,23 +124,25 @@ final class BubblePresenter {
                     autoDismissSeconds: seconds)
     }
 
-    func enqueue(_ event: BubbleEvent) {
-        if (event.kind == .idle || event.kind == .fact), quiet { return }
+    @discardableResult
+    func enqueue(_ event: BubbleEvent) -> Bool {
+        if (event.kind == .idle || event.kind == .fact), quiet { return false }
         queue.enqueue(event)
         if current?.id == event.id {
             current = event
             show(event)
-            return
+            return true
         }
         if current == nil {
             presentNext()
-        } else if let current, event.kind.priority > current.kind.priority {
+        } else if let current, event.priority > current.priority {
             panel.dismiss(notify: false)
             self.current = nil
             presentNext()
         } else {
             updateBadge()
         }
+        return true
     }
 
     private func presentNext() {

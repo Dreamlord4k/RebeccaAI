@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 
@@ -38,7 +39,8 @@ public struct PreparedTextWrite: Sendable {
     private let bytes: Data
     public let preview: String
 
-    public static func prepare(path: String, text: String, overwrite: Bool, allowOtherText: Bool = false) throws -> PreparedTextWrite {
+    public static func prepare(path: String, text: String, overwrite: Bool, allowOtherText: Bool = false,
+                               expectedVersion: String? = nil, maxBytes: Int = 65_536) throws -> PreparedTextWrite {
         guard path.hasPrefix("/"), !path.utf8.contains(0), path.utf8.count <= 4096,
               (path.lowercased().hasSuffix(".txt") || allowOtherText) else { throw WriteTextError.invalidPath }
         let url = URL(fileURLWithPath: path)
@@ -49,16 +51,33 @@ public struct PreparedTextWrite: Sendable {
         catch { throw WriteTextError.invalidPath }
         guard parent.isDirectory else { throw WriteTextError.invalidPath }
         let data = Data(text.utf8)
-        guard data.count <= 65_536 else { throw WriteTextError.tooLarge }
+        guard data.count <= maxBytes else { throw WriteTextError.tooLarge }
         let fd = open(parent.resolvedPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard fd >= 0 else { throw WriteTextError.io(errno) }
         defer { close(fd) }
         let current = try fingerprint(fd: fd, name: name)
         if current != nil && !overwrite { throw WriteTextError.exists }
+        if let expectedVersion {
+            let url = URL(fileURLWithPath: parent.resolvedPath).appendingPathComponent(name)
+            if expectedVersion.isEmpty {
+                guard current == nil, !FileManager.default.fileExists(atPath: url.path) else {
+                    throw WriteTextError.changed
+                }
+            } else {
+                guard let existingData = try? Data(contentsOf: url),
+                      Self.version(of: existingData) == expectedVersion else {
+                    throw WriteTextError.changed
+                }
+            }
+        }
         let resolved = URL(fileURLWithPath: parent.resolvedPath).appendingPathComponent(name).path
         let description = current.map { "Перезаписать файл (\($0.size) байт, mtime \($0.modifiedSec).\($0.modifiedNsec))" } ?? "Создать файл"
         return PreparedTextWrite(parent: parent, name: name, originalPath: path, existing: current,
                                  bytes: data, preview: "\(description):\n\(resolved)\nНовый размер: \(data.count) байт")
+    }
+
+    public static func version(of data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     public func write() throws -> Int {

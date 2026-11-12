@@ -413,6 +413,23 @@ final class ChatViewModel: ObservableObject {
         }
     }
 
+    func closeTaskCard() async {
+        guard let store = conversationStore, currentTurnID == nil else {
+            taskCard = nil
+            return
+        }
+        taskCard = nil
+        do {
+            let session = try await store.setTaskCardDate(
+                sessionID: sessionID, date: nil, expectedRevision: conversationRevision
+            )
+            conversationRevision = session.revision
+            await refreshConversationList()
+        } catch {
+            conversationError = "Карточка задач не закрыта: \(error.localizedDescription)"
+        }
+    }
+
     func refreshTaskCard() async {
         guard let card = taskCard else { return }
         await showTaskCard(date: card.date, persist: false)
@@ -423,7 +440,8 @@ final class ChatViewModel: ObservableObject {
         do {
             _ = try await services.tasks.setCompleted(
                 date: card.date, numbers: [number], completed: !task.isCompleted,
-                obsidian: services.settings?.obsidian
+                obsidian: services.settings?.obsidian,
+                expectedTargets: [TaskTarget(task: task)]
             )
             await showTaskCard(date: card.date, persist: false)
         } catch {
