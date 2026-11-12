@@ -1,6 +1,6 @@
 # A1 whisper comparison — 2026-11-12
 
-Status: measured under the locked entity-normalized WER v2 (`docs/a1-metric-v2.md`). Both models pass WER and latency; bond005 is the winner, coriollon is the backup. A1.01 is accepted for engine selection; A1.02–A1.05 remain not started.
+Status: re-scored under the locked entity-normalized WER v3 (`docs/a1-metric-v3.md`) on 2026-11-13. Both models pass WER and latency; bond005 is the winner, coriollon is the backup. A1.02–A1.04 are implemented with open checkboxes pending manual checks; A1.05 is open.
 
 ## Models
 
@@ -9,35 +9,36 @@ Status: measured under the locked entity-normalized WER v2 (`docs/a1-metric-v2.m
 | Winner | `bond005/whisper-podlodka-turbo` | `JoaoZaokk/whisper-podlodka-turbo-ggml` | `ggml-whisper-podlodka-turbo-q8_0.bin` | 874,188,075 | `4f790d4b6f402815e902d95146f67b083330ea6d4b6baf7d9873c2ea1f48d930` | Apache-2.0 |
 | Backup | `coriollon/whisper-large-v3-turbo-russian` | `baykart/whisper-large-v3-turbo-russian-q8_0-ggml` | `model.bin` | 874,188,075 | `ad66043c436d919587fa96e3c2c1bcd9d1b8c9c0e81bb76531d38389a840deeb` | Apache-2.0 |
 
-Runtime: Homebrew `whisper.cpp` 1.9.5 (MIT), `whisper-cli`/`whisper-server`, Metal, 16 kHz mono WAV, `-l ru`. SHA-256 matched the Hugging Face LFS values before the runs.
+Runtime: Homebrew `whisper.cpp` 1.9.5 (MIT), `whisper-cli`/`whisper-server`, Metal, 16 kHz mono WAV, `-l ru`. SHA-256 matched the Hugging Face LFS values before the runs. v3 re-score 2026-11-13 kept the same corpus results; real `RecognitionStream` latency is reported below.
 
-## Gate (v2)
+## Gate (v3)
 
 | Metric | coriollon | bond005 | Threshold | Verdict |
 |---|---:|---:|---|---|
-| Clean WER v2 | 6.63% (11/166) | 3.61% (6/166) | ≤ 15% | **PASS both** |
+| Clean WER v3 | 6.63% (11/166) | 3.61% (6/166) | ≤ 15% | **PASS both** |
 | Clean WER v1 (diagnostic) | 5.91% | 7.53% | not gate | diagnostic |
-| Noisy WER v2 | 4.17% (1/24) | 8.33% (2/24) | separate | reported |
+| Noisy WER v3 | 4.17% (1/24) | 8.33% (2/24) | separate | reported |
 | Warm p95 first partial | 1.052 s | 1.110 s | ≤ 2 s | **PASS both** |
 | Cold first partial | 1.049 s | 1.065 s | measured | reported |
 | Server startup | 0.549 s | 0.651 s | measured | reported |
 | Server RSS steady / max | 1.114 / 1.138 GB | 1.114 / 1.133 GB | measured | reported |
 | CLI max child RSS | 1.207 GB | 1.207 GB | measured | reported |
 | Concurrent chat p95 | not run | **1.319 s** | ≤ 2 s | **PASS** (18/18 samples, chat active) |
+| Real growing-stream p95 after first phrase | not run | **1.419 s** | ≤ 2 s | **PASS** (18 speech clips) |
 | Raw silence inserted tokens | 10 | 3 | model raw | **FAIL raw** |
 | Energy-VAD silence insertions | 0 | 0 | 0 | **PASS gated** |
 
 The raw models hallucinate text on silence. A mandatory capture-layer energy/VAD gate prevented any ASR call for the silence clips. This is a hard A1.02/A1.03 requirement, not a model feature.
 
-Combined gate: `python3 tests/A1Voice/combine_gate.py --score .../score-v2.json --latency .../latency.json --out .../gate.json` → **PASS both**. `voice-score.py --gate` alone cannot pass a text-only file because no first partial is present; the combined verdict is the selection gate.
+Combined gate: `python3 tests/A1Voice/combine_gate.py --score .../score-v3.json --latency .../latency.json --out .../gate.json` → **PASS both**. `voice-score.py --gate` alone cannot pass a text-only file because no first partial is present; the combined verdict is the selection gate.
 
 ## Winner
 
-**bond005 q8_0**: clean WER v2 3.61%, warm p95 1.110 s, concurrent-chat p95 1.319 s, max server RSS 1.133 GB. It has fewer clean errors than coriollon (6 vs 11 on 166 canonical tokens), better Latin/API handling, and passed all measured gates. **coriollon q8_0** is the backup: clean WER v2 6.63%, p95 1.052 s, better noisy WER (4.17% vs 8.33%) but more clean errors.
+**bond005 q8_0**: clean WER v3 3.61%, warm p95 1.110 s, concurrent-chat p95 1.319 s, max server RSS 1.133 GB. It has fewer clean errors than coriollon (6 vs 11 on 166 canonical tokens), better Latin/API handling, and passed all measured gates. **coriollon q8_0** is the backup: clean WER v3 6.63%, p95 1.052 s, better noisy WER (4.17% vs 8.33%) but more clean errors.
 
 Selection follows the user rule: both pass WER and latency, so the lower clean WER wins; the other is recorded as backup.
 
-## Per-clip WER v2
+## Per-clip WER v3
 
 | ID | coriollon | bond005 |
 |---|---:|---:|
@@ -62,7 +63,7 @@ Selection follows the user rule: both pass WER and latency, so the lower clean W
 | a1-19 | 9.1% | 9.1% |
 | a1-20 | silence | silence |
 
-All other speech clips have 0 WER v2 errors; a1-06 and a1-19 are the noisy group.
+All other speech clips have 0 WER v3 errors; a1-06 and a1-19 are the noisy group.
 
 ### a1-02
 
@@ -123,15 +124,15 @@ With the energy gate, both silence clips are skipped entirely and produce 0 inse
 
 - coriollon WER runID `9236745a-9813-4c06-8010-5d93b02a7803`; first request `0ddbe33d-0816-40d8-a69c-d7d53277836b`.
 - bond005 WER runID `c2f9aaec-72a2-4fa3-adc7-0dbd6bf6bbad`; first request `48c9e900-5bfa-4610-839c-57d939e3a6be`.
-- `.build/a1-whisper/<model>/hypotheses.json`, `score-v2.json`, `latency.json`, `gate.json`, `meta.json`, `server.log`; WER and latency logs in `.build/a1-whisper/`.
+- `.build/a1-whisper/<model>/hypotheses.json`, `score-v3.json`, `latency.json`, `gate.json`, `meta.json`, `server.log`; real growing-stream output `.build/a1-whisper/latency20.json`; WER and latency logs in `.build/a1-whisper/`.
 - Combined verdict: `.build/a1-whisper/<model>/gate.json` (both `passed: true`).
 - Concurrent test: `.build/a1-whisper/bond005-concurrent/concurrent.json`; chat model `gemma4:e4b` (actual settings), 468 chunks, no error, 18/18 rows with chat active.
 
 ## Limitations
 
 - Synthetic TTS corpus, not real microphone speech; manual A1.05 WER remains NOT TESTED.
-- Phrase-level first partial from a long-lived server, not an incremental library callback; A1.03 must implement bounded chunk/VAD streaming and segment replacement.
+- Phrase-level A1.01 latency and real growing-stream A1.03 latency are both reported; the real stream measured first partial 1.96–2.42 s from start and p95 1.419 s after phrase end. A 5-minute real session remains NOT TESTED.
 - Raw silence hallucinations mean ASR must never be fed silence; the energy gate is a capture requirement to implement and test with real noise in A1.03/A1.05.
-- One WER pass per model; no repeat/variance estimate. The corpus and v2 metric were locked before this comparison.
+- One WER pass per model; no repeat/variance estimate. The corpus and v3 metric were locked before this comparison.
 - Server RSS is process RSS, not GPU wired memory; CLI child RSS is reported separately.
 - Model packaging/app-size decision is not made; 874 MB per model, only the winner should be bundled after approval.

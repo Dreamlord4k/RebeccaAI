@@ -1412,47 +1412,47 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   Сравнить Gemma audio фактического backend со специализированным локальным ASR;
   согласовать установку. **Готово:** partial latency/WER/cold start/RAM и concurrent
   chat policy измерены, выбран движок по контракту; неподдержанный streaming — blocker.
-  **Итог:** v2 WER/порог зафиксированы до whisper; bond005 q8_0 — 3.61% clean,
+  **Итог:** v3 WER/порог зафиксированы до re-score; bond005 q8_0 — 3.61% clean,
   p95 1.110 s, RSS 1.133 GB, concurrent chat 1.319 s; coriollon q8_0 — 6.63% /
   1.052 s / 1.138 GB, запасной. Оба проходят; сырая тишина галлюцинирует (10/3
   токена), energy-VAD gate — 0. A1.03 обязан не подавать тишину в ASR.
-  Артефакты: `docs/a1-whisper-results.md`, `docs/a1-metric-v2.md`.
-- [x] **A1.02 — Общий захват микрофона.** OS adapter + Core state, один owner,
+  Артефакты: `docs/a1-whisper-results.md`, `docs/a1-metric-v3.md`.
+- [ ] **A1.02 — Общий захват микрофона.** OS adapter + Core state, один owner,
   permission/device changes/interruption/deadline. **Готово:** denied/revoked/unplug/
   cancel/exit останавливают capture; requestID защищает от late callback; микрофон
   не включается до действия пользователя, аудио не логируется.
   **Итог:** `AudioCaptureSession` + `AudioCapturePort`/`CaptureClock` + AVAudioEngine
-  adapter; `sh tests/A1VoiceCapture/run.sh` — 44 PASS (denied/revoked/unplug/
+  adapter; `sh tests/A1VoiceCapture/run.sh` — 48 PASS (denied/revoked/unplug/
   interruption/cancel/exit, late requestID, deadline 4:45/5:00, finalization timeout);
   Info.plist mic usage added; app build PASS. Реальный mic/headset — NOT TESTED,
   вынесен в A1.05.
-- [x] **A1.03 — Поток распознавания.** Bounded chunks/VAD queue и partial revisions,
+- [ ] **A1.03 — Поток распознавания.** Bounded chunks/VAD queue и partial revisions,
   finalization/cancel, временные файлы. **Готово:** partial заменяет сегмент, границы
   не дублируют слова, тишина не порождает команды; backlog bounded, остановка worker,
   cleanup и 5-minute limit проверены, нет скрытого усечения текста.
   **Итог:** `RecognitionStream` + `WhisperServerSegmentRecognizer`/`VoiceRuntime`;
-  recognition 20 PASS (VAD, revisions, idempotent finish, silence, slow queue,
-  20k text intact); real adapter smoke PASS, temp WAV cleaned. UI-индикатор и
-  вставка — A1.04; упаковка runtime/модели — A1.05.
-- [x] **A1.04 — Жест и черновик.** Микрофон ChatInput: hold/drag-up lock/release/stop/
+  recognition 21 PASS (VAD, generation-guarded revisions, idempotent finish,
+  silence, slow queue, slow partial/final no duplicate, 20k text intact); real adapter smoke PASS, temp WAV cleaned. UI-индикатор и
+  вставка — A1.04; runtime/модель упакованы в release `.app`.
+- [ ] **A1.04 — Жест и черновик.** Микрофон ChatInput: hold/drag-up lock/release/stop/
   cancel, доступный keyboard toggle, persistent mic indicator.
   **Готово:** текст виден во время записи, release оставляет черновик, автоотправки нет;
   существующий draft/ручная правка не теряются, cancel восстанавливает draft;
   focus/window change и поздний final не вставляют текст в другой чат.
   **Итог:** `VoiceDraftSession`/`MicGesturePolicy` + `VoiceChatController` +
-  `MicHoldButton`/status; draft 19 PASS (selection, manual edit, cancel, UTF-16,
-  wrong chat/request, 40 pt); app build PASS. Реальный hold/lock/stop и GUI —
+  `MicHoldButton`/status; draft/lock 24 PASS (selection, manual edit, cancel, UTF-16, wrong
+  chat/request, 40 pt, locked release); app build PASS. Реальный hold/lock/stop и GUI —
   NOT TESTED, в A1.05.
 - [ ] **A1.05 — Приёмка и экспорт порта для L1.** 20 clips/gates контракта, ручной
   mic hold/lock/stop, permissions и headset changes, load совместно с чатом.
   **Готово:** WER/latency с cold/warm раздельно, память bounded, full offline/release;
   capture contract стабилен и документирован. Ограничения согласованы, без обещания
   «streaming» для backend, возвращающего лишь готовый файл.
-  **Ход:** production pipeline 20 clips — WER v2 3.61% clean / 8.33% noisy,
-  silence 0; A1.01 warm p95 1.110 s / cold 1.065 s; concurrent chat 1.319 s;
+  **Ход:** production pipeline 20 clips — WER v3 3.61% clean / 8.33% noisy,
+  silence 0; real stream p95 after phrase end 1.419 s; A1.01 warm p95 1.110 s / cold 1.065 s; concurrent chat 1.319 s;
   release `.app` с bundled whisper runtime 836 MB PASS, bundled server smoke PASS.
-  Full `check.sh`: 726 core + 37 fixtures PASS, затем FAIL в чужом
-  `ChatViewModel.services.tasks`; реальный mic hold/lock/stop и headset — NOT TESTED.
+  Full `check.sh`: **752 core + 37 fixtures + A1 48/21/24 + adapter PASS**, release
+  `.app` 1.0 GB с runtime/model. Реальный mic hold/lock/stop и headset — NOT TESTED.
   Checkbox не закрыт.
 
 ## L1 — надёжная запись лекций

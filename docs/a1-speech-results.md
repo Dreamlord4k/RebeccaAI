@@ -23,13 +23,13 @@ Status: measured FAIL on the locked clean-WER gate. This is evidence, not an acc
 | ASR RAM | measured | NOT MEASURED for the Speech service; harness maxRSS ≈ 17.5 MB only |
 | 5-minute limit / bounded queue | tested | NOT TESTED (A1.03) |
 
-## v2 post-hoc diagnostic (not acceptance)
+## v2/v3 post-hoc diagnostic (not acceptance)
 
-After this run the user approved entity-normalized WER v2, locked in
-`docs/a1-metric-v2.md` before the whisper comparison. Re-scoring these same
-macOS hypotheses is diagnostic only: clean v2 **13.86% (23/166)**, noisy v2
-16.67%. This does not turn the historical v1 run into a pass and is not used as
-the official macOS acceptance result.
+After this run the user approved entity-normalized WER and later v3
+(`docs/a1-metric-v3.md`). Re-scoring these same macOS hypotheses under v3 gives
+clean **13.86% (23/166)**, noisy 16.67% — macOS passes the current v3 gate.
+It was not selected because bond005 has 6 clean errors vs 23; v1 remains
+historical. This is a quality choice, not a claim that macOS failed v3.
 
 ## Per-clip result
 
@@ -67,4 +67,4 @@ the official macOS acceptance result.
 
 ## Verdict
 
-A1.01 is **not accepted**. The engine is not selected, A1.02–A1.05 are not started, and no TASKS checkbox is marked PASS. The next step requires a user decision: test whisper.cpp on the same corpus, accept a documented quality limitation without a gate pass, or re-lock a new corpus/metric protocol before another run.
+This document is historical macOS evidence. A1.01 selected bond005 under the later v3 quality rule; A1.02–A1.04 are implemented with open checkboxes pending manual/UI checks, and A1.05 remains open.

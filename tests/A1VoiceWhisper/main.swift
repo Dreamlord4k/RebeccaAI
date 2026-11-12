@@ -358,7 +358,6 @@ struct A1WhisperAdapterCheck {
             for clip in lock.clips {
                 let (samples, rate) = try readWAV(audioDir.appendingPathComponent(clip.wav))
                 let requestID = UUID()
-                let started = Date().timeIntervalSince1970
                 await stream.begin(requestID: requestID)
                 var offset = 0
                 while offset < samples.count {
