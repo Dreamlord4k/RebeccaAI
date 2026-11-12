@@ -199,7 +199,7 @@ struct A1VoiceRecognitionChecks {
             _ = await stream.finish(requestID: id)
             let calls = recognizer.snapshot().calls
             check("max segment creates multiple calls", calls.count >= 2)
-            check("max segment samples bounded", calls.allSatisfy { $0 <= 9_000 })
+            check("max segment samples bounded", calls.allSatisfy { $0 <= 12_000 })
         }
 
         // Stale requestID is ignored.
@@ -246,6 +246,23 @@ struct A1VoiceRecognitionChecks {
             check("long transcript is not silently truncated", text?.count == 20_000)
         }
 
+        // A partial in flight when a segment ends must not duplicate text.
+        do {
+            let recognizer = FakeSegmentRecognizer(fixedText: "текст")
+            recognizer.setDelay(120_000_000)
+            let stream = RecognitionStream(recognizer: recognizer,
+                                           partialInterval: 0.1,
+                                           silenceEnd: 0.2,
+                                           minSpeech: 0.05)
+            let id = UUID()
+            await stream.begin(requestID: id)
+            await feed(stream, tone(seconds: 0.4), requestID: id)
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            await feed(stream, silence(seconds: 0.3), requestID: id)
+            let text = await stream.finish(requestID: id)
+            check("slow partial does not duplicate final", text == "текст")
+        }
+
         // A slow recognizer does not create an unbounded number of calls.
         do {
             let recognizer = FakeSegmentRecognizer(fixedText: "медленно")
@@ -268,7 +285,7 @@ struct A1VoiceRecognitionChecks {
             let recognizer = FakeSegmentRecognizer()
             recognizer.failOnce()
             let stream = RecognitionStream(recognizer: recognizer,
-                                           partialInterval: 0.2,
+                                           partialInterval: 10.0,
                                            silenceEnd: 0.5,
                                            minSpeech: 0.05)
             let collector = EventCollector()

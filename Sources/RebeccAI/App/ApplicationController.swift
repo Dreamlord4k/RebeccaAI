@@ -275,6 +275,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        mascotMenu?.shutdownNow()
         selectionTranslation?.clear()
         hotkeys.stop()
         mascotInteraction?.stop()

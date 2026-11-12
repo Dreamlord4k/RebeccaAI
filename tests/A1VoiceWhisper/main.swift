@@ -70,6 +70,14 @@ struct A1WhisperAdapterCheck {
             await runPipeline()
             return
         }
+        if CommandLine.arguments.contains("--concurrency") {
+            await runConcurrent()
+            return
+        }
+        if CommandLine.arguments.contains("--lifecycle") {
+            await runLifecycle()
+            return
+        }
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         let server = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
         let model = root.appendingPathComponent(".build/whisper-models/bond005-q8_0.bin")
@@ -99,6 +107,78 @@ struct A1WhisperAdapterCheck {
             exit(1)
         } catch {
             print("FAIL whisper adapter: \(error)")
+            exit(1)
+        }
+    }
+
+    static func serverRunning(port: Int) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        process.arguments = ["-f", "whisper-server.*--port \(port)"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+        process.waitUntilExit()
+        return process.terminationStatus == 0
+    }
+
+    static func runConcurrent() async {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let model = root.appendingPathComponent(".build/whisper-models/bond005-q8_0.bin")
+        let temp = root.appendingPathComponent(".build/a1-whisper/concurrent-temp")
+        let server = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
+        guard FileManager.default.fileExists(atPath: model.path) else {
+            print("SKIP concurrency: model missing"); exit(0)
+        }
+        try? FileManager.default.removeItem(at: temp)
+        do {
+            let (first, rateA) = try readWAV(root.appendingPathComponent(".build/voice-corpus/a1-01.wav"))
+            let (second, rateB) = try readWAV(root.appendingPathComponent(".build/voice-corpus/a1-04.wav"))
+            let recognizer = WhisperServerSegmentRecognizer(
+                serverURL: server, modelURL: model, port: 18092, tempRoot: temp)
+            async let a = recognizer.recognize(samples: first, sampleRate: rateA,
+                                               requestID: UUID(), segmentID: UUID())
+            async let b = recognizer.recognize(samples: second, sampleRate: rateB,
+                                               requestID: UUID(), segmentID: UUID())
+            let (textA, textB) = try await (a, b)
+            let ok = !textA.isEmpty && !textB.isEmpty && textA != textB &&
+                !hasAudioFiles(temp)
+            await recognizer.shutdown()
+            print("concurrent A:", textA)
+            print("concurrent B:", textB)
+            print(ok ? "PASS whisper concurrency" : "FAIL whisper concurrency")
+            exit(ok ? 0 : 1)
+        } catch {
+            print("FAIL whisper concurrency: \(error)")
+            exit(1)
+        }
+    }
+
+    static func runLifecycle() async {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let model = root.appendingPathComponent(".build/whisper-models/bond005-q8_0.bin")
+        let temp = root.appendingPathComponent(".build/a1-whisper/lifecycle-temp")
+        let server = URL(fileURLWithPath: "/opt/homebrew/bin/whisper-server")
+        guard FileManager.default.fileExists(atPath: model.path) else {
+            print("SKIP lifecycle: model missing"); exit(0)
+        }
+        try? FileManager.default.removeItem(at: temp)
+        do {
+            let (samples, rate) = try readWAV(root.appendingPathComponent(".build/voice-corpus/a1-01.wav"))
+            let recognizer = WhisperServerSegmentRecognizer(
+                serverURL: server, modelURL: model, port: 18093, tempRoot: temp)
+            _ = try await recognizer.recognize(samples: samples, sampleRate: rate,
+                                               requestID: UUID(), segmentID: UUID())
+            let before = serverRunning(port: 18093)
+            recognizer.terminateNow()
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            let after = serverRunning(port: 18093)
+            let ok = before && !after && !hasAudioFiles(temp)
+            print("server before:", before, "after:", after, "temp files:", hasAudioFiles(temp))
+            print(ok ? "PASS whisper lifecycle" : "FAIL whisper lifecycle")
+            exit(ok ? 0 : 1)
+        } catch {
+            print("FAIL whisper lifecycle: \(error)")
             exit(1)
         }
     }

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import RebeccAICore
 
@@ -7,13 +8,22 @@ import RebeccAICore
 public actor WhisperServerSegmentRecognizer: SegmentRecognizer {
     private let serverURL: URL
     private let modelURL: URL
-    private let port: Int
+    nonisolated(unsafe) private var port: Int
     private let tempRoot: URL
-    private var process: Process?
-    private var currentTask: Task<(Data, URLResponse), any Error>?
-    private var currentDirectory: URL?
+    private struct InFlight {
+        let token: UUID
+        let task: Task<String, any Error>
+    }
 
-    public init(serverURL: URL, modelURL: URL, port: Int = 18090,
+    nonisolated(unsafe) private var process: Process?
+    private let processLock = NSLock()
+    private var inFlight: InFlight?
+    private var cancelGeneration: UInt64 = 0
+    private var tempDirectories: Set<URL> = []
+    private var busy = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    public init(serverURL: URL, modelURL: URL, port: Int = 0,
                 tempRoot: URL? = nil) {
         self.serverURL = serverURL
         self.modelURL = modelURL
@@ -25,16 +35,18 @@ public actor WhisperServerSegmentRecognizer: SegmentRecognizer {
     public func recognize(samples: [Int16], sampleRate: Int,
                           requestID: UUID, segmentID: UUID) async throws -> String {
         try await ensureServer()
-        let directory = tempRoot.appendingPathComponent(requestID.uuidString,
-                                                        isDirectory: true)
+        await acquire()
+        defer { release() }
+        let generation = cancelGeneration
+        guard generation == cancelGeneration else { throw CancellationError() }
+        let callID = UUID()
+        let directory = tempRoot
+            .appendingPathComponent(requestID.uuidString, isDirectory: true)
+            .appendingPathComponent(callID.uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory,
                                                 withIntermediateDirectories: true)
-        currentDirectory = directory
-        defer {
-            try? FileManager.default.removeItem(at: directory)
-            currentDirectory = nil
-        }
-        let file = directory.appendingPathComponent("\(segmentID.uuidString).wav")
+        tempDirectories.insert(directory)
+        let file = directory.appendingPathComponent("segment.wav")
         try wavData(samples: samples, sampleRate: sampleRate).write(to: file,
                                                                    options: .atomic)
         let boundary = "----RebeccAI-\(UUID().uuidString)"
@@ -56,41 +68,115 @@ public actor WhisperServerSegmentRecognizer: SegmentRecognizer {
         request.setValue("multipart/form-data; boundary=\(boundary)",
                          forHTTPHeaderField: "Content-Type")
         request.httpBody = body
-        let task = Task { try await URLSession.shared.data(for: request) }
-        currentTask = task
-        let (data, response) = try await task.value
-        currentTask = nil
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw NSError(domain: "RebeccAI.Whisper", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "whisper-server rejected the segment"])
+        let task = Task<String, any Error> {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  http.statusCode == 200 else {
+                throw NSError(domain: "RebeccAI.Whisper", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: "whisper-server rejected the segment"])
+            }
+            let object = try JSONSerialization.jsonObject(with: data)
+            let text = (object as? [String: Any])?["text"] as? String ?? ""
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let object = try JSONSerialization.jsonObject(with: data)
-        let text = (object as? [String: Any])?["text"] as? String ?? ""
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = UUID()
+        inFlight = InFlight(token: token, task: task)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            tempDirectories.remove(directory)
+            if inFlight?.token == token { inFlight = nil }
+        }
+        return try await task.value
     }
 
     public func cancel() async {
-        currentTask?.cancel()
-        currentTask = nil
-        if let currentDirectory {
-            try? FileManager.default.removeItem(at: currentDirectory)
-            self.currentDirectory = nil
+        cancelGeneration &+= 1
+        let active = inFlight
+        inFlight = nil
+        active?.task.cancel()
+        if let active {
+            _ = try? await active.task.value
+        }
+        for directory in tempDirectories {
+            try? FileManager.default.removeItem(at: directory)
+        }
+        tempDirectories.removeAll()
+    }
+
+    private func acquire() async {
+        if !busy {
+            busy = true
+            return
+        }
+        await withCheckedContinuation { continuation in
+            waiters.append(continuation)
+        }
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            busy = false
+        } else {
+            waiters.removeFirst().resume()
         }
     }
 
     public func shutdown() async {
         await cancel()
-        process?.terminate()
+        terminateNow()
+    }
+
+    /// Synchronous safety net for application termination: stop the child
+    /// process even if the async shutdown path cannot be awaited.
+    nonisolated func terminateNow() {
+        processLock.lock()
+        let running = process
         process = nil
+        processLock.unlock()
+        running?.terminate()
+        if port > 0 {
+            let killer = Process()
+            killer.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+            killer.arguments = ["-f", "whisper-server.*--port \(port)"]
+            killer.standardOutput = FileHandle.nullDevice
+            killer.standardError = FileHandle.nullDevice
+            try? killer.run()
+            killer.waitUntilExit()
+        }
+        try? FileManager.default.removeItem(at: tempRoot)
+    }
+
+    deinit {
+        processLock.lock()
+        let running = process
+        process = nil
+        processLock.unlock()
+        running?.terminate()
     }
 
     private func ensureServer() async throws {
-        if let process, process.isRunning { return }
+        let existing = processLock.withLock { process }
+        if existing == nil, port > 0, await ready() {
+            throw NSError(domain: "RebeccAI.Whisper", code: 5,
+                          userInfo: [NSLocalizedDescriptionKey: "whisper port is already in use"])
+        }
+        if let existing, existing.isRunning {
+            if await waitUntilReady(existing) { return }
+            existing.terminate()
+            processLock.withLock {
+                if self.process === existing { self.process = nil }
+            }
+        }
+        if port > 0, await ready() {
+            throw NSError(domain: "RebeccAI.Whisper", code: 5,
+                          userInfo: [NSLocalizedDescriptionKey: "whisper port is already in use"])
+        }
         guard FileManager.default.fileExists(atPath: serverURL.path),
               FileManager.default.fileExists(atPath: modelURL.path) else {
             throw NSError(domain: "RebeccAI.Whisper", code: 2,
                           userInfo: [NSLocalizedDescriptionKey: "whisper runtime is missing"])
         }
+        if port == 0 { port = Self.freePort() }
         let process = Process()
         process.executableURL = serverURL
         process.arguments = ["-m", modelURL.path, "-l", "ru", "-nt",
@@ -98,33 +184,63 @@ public actor WhisperServerSegmentRecognizer: SegmentRecognizer {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
-        self.process = process
-        let deadline = Date().addingTimeInterval(20)
-        while Date() < deadline {
-            if !process.isRunning {
-                self.process = nil
-                throw NSError(domain: "RebeccAI.Whisper", code: 3,
-                              userInfo: [NSLocalizedDescriptionKey: "whisper-server exited"])
-            }
-            if await ready() { return }
-            try? await Task.sleep(nanoseconds: 150_000_000)
-        }
+        processLock.withLock { self.process = process }
+        if await waitUntilReady(process) { return }
         process.terminate()
-        self.process = nil
+        processLock.withLock {
+            if self.process === process { self.process = nil }
+        }
         throw NSError(domain: "RebeccAI.Whisper", code: 4,
                       userInfo: [NSLocalizedDescriptionKey: "whisper-server did not start"])
     }
 
+    private func waitUntilReady(_ process: Process) async -> Bool {
+        let deadline = Date().addingTimeInterval(20)
+        while Date() < deadline {
+            if !process.isRunning { return false }
+            if await ready() { return true }
+            try? await Task.sleep(nanoseconds: 150_000_000)
+        }
+        return false
+    }
+
     private func ready() async -> Bool {
-        guard let url = URL(string: "http://127.0.0.1:\(port)/") else { return false }
+        guard port > 0,
+              let url = URL(string: "http://127.0.0.1:\(port)/") else { return false }
         var request = URLRequest(url: url)
         request.timeoutInterval = 1
         do {
-            _ = try await URLSession.shared.data(for: request)
-            return true
+            let (_, response) = try await URLSession.shared.data(for: request)
+            return (response as? HTTPURLResponse)?.statusCode == 200
         } catch {
             return false
         }
+    }
+
+    private static func freePort() -> Int {
+        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { return 0 }
+        defer { close(descriptor) }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = 0
+        let size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(descriptor, $0, size)
+            }
+        }
+        guard bound == 0 else { return 0 }
+        var result = sockaddr_in()
+        var resultSize = size
+        let named = withUnsafeMutablePointer(to: &result) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getsockname(descriptor, $0, &resultSize)
+            }
+        }
+        guard named == 0 else { return 0 }
+        return Int(UInt16(bigEndian: result.sin_port))
     }
 
     private func wavData(samples: [Int16], sampleRate: Int) -> Data {
@@ -183,5 +299,10 @@ final class VoiceRuntime {
         await session.shutdown()
         await recognizer.shutdown()
         adapter.shutdown()
+    }
+
+    nonisolated func terminateNow() {
+        adapter.shutdown()
+        recognizer.terminateNow()
     }
 }

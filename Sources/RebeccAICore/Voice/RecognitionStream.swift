@@ -36,16 +36,20 @@ public actor RecognitionStream: AudioRecognitionSink {
 
     private var requestID: UUID?
     private var segmentID: UUID?
+    private var segmentGeneration: UInt64 = 0
     private var revision: UInt64 = 0
     private var buffer: [Int16] = []
+    private var deferred: [Int16] = []
     private var finishedText = ""
     private var speaking = false
     private var finishing = false
+    private var finalizingSegment = false
     private var noiseFloor: Double = 0
     private var silenceSamples = 0
     private var lastPartialSample = 0
     private var sampleClock = 0
     private var partialTask: Task<Void, Never>?
+    private var finalizeTask: Task<Void, Never>?
 
     public init(recognizer: any SegmentRecognizer,
                 targetSampleRate: Int = 16_000,
@@ -69,14 +73,19 @@ public actor RecognitionStream: AudioRecognitionSink {
 
     public func begin(requestID: UUID) async {
         partialTask?.cancel()
+        finalizeTask?.cancel()
         partialTask = nil
+        finalizeTask = nil
         self.requestID = requestID
         segmentID = nil
+        segmentGeneration &+= 1
         revision = 0
         buffer.removeAll(keepingCapacity: true)
+        deferred.removeAll(keepingCapacity: true)
         finishedText = ""
         speaking = false
         finishing = false
+        finalizingSegment = false
         noiseFloor = 0
         silenceSamples = 0
         lastPartialSample = 0
@@ -88,6 +97,13 @@ public actor RecognitionStream: AudioRecognitionSink {
         let converted = resample(frame.samples, from: frame.sampleRate,
                                  to: targetSampleRate)
         guard !converted.isEmpty else { return }
+        sampleClock += converted.count
+        if finalizingSegment {
+            // Keep audio that arrives while the previous segment is being
+            // recognized; it becomes the next segment instead of being dropped.
+            deferred.append(contentsOf: converted)
+            return
+        }
         let rms = rootMeanSquare(converted)
         let threshold = max(700, noiseFloor * 3.5)
         if !speaking {
@@ -103,20 +119,17 @@ public actor RecognitionStream: AudioRecognitionSink {
             lastPartialSample = sampleClock
         }
         buffer.append(contentsOf: converted)
-        sampleClock += converted.count
         if rms <= threshold {
             silenceSamples += converted.count
         } else {
             silenceSamples = 0
         }
         if silenceSamples >= Int(silenceEnd * Double(targetSampleRate)) {
-            await finalizeSegment()
-            speaking = false
+            startFinalize()
             return
         }
         if buffer.count >= Int(maxSegment * Double(targetSampleRate)) {
-            await finalizeSegment()
-            speaking = false
+            startFinalize()
             return
         }
         if sampleClock - lastPartialSample >=
@@ -132,13 +145,21 @@ public actor RecognitionStream: AudioRecognitionSink {
             _ = await partialTask.value
             self.partialTask = nil
         }
+        if let finalizeTask {
+            _ = await finalizeTask.value
+            self.finalizeTask = nil
+        }
+        mergeDeferredIfSpeech()
         if speaking || !buffer.isEmpty {
-            await finalizeSegment()
+            if segmentID == nil { segmentID = UUID() }
+            segmentGeneration &+= 1
+            await finalizeSegment(generation: segmentGeneration)
         }
         let text = finishedText.trimmingCharacters(in: .whitespacesAndNewlines)
         self.requestID = nil
         segmentID = nil
         buffer.removeAll(keepingCapacity: true)
+        deferred.removeAll(keepingCapacity: true)
         finishedText = ""
         speaking = false
         return text.isEmpty ? nil : text
@@ -148,20 +169,76 @@ public actor RecognitionStream: AudioRecognitionSink {
         guard self.requestID == requestID else { return }
         finishing = true
         partialTask?.cancel()
+        finalizeTask?.cancel()
         partialTask = nil
+        finalizeTask = nil
         await recognizer.cancel()
         self.requestID = nil
         segmentID = nil
+        segmentGeneration &+= 1
         buffer.removeAll(keepingCapacity: true)
+        deferred.removeAll(keepingCapacity: true)
         finishedText = ""
         speaking = false
+        finalizingSegment = false
     }
 
-    private func finalizeSegment() async {
+    private func startFinalize() {
+        guard finalizeTask == nil, !finalizingSegment else { return }
+        finalizingSegment = true
+        segmentGeneration &+= 1
+        let generation = segmentGeneration
+        finalizeTask = Task { [weak self] in
+            guard let self else { return }
+            await self.finalizeSegment(generation: generation)
+            await self.completeFinalizeTask()
+        }
+    }
+
+    private func completeFinalizeTask() {
+        finalizeTask = nil
+        finalizingSegment = false
+        if !finishing {
+            mergeDeferredIfSpeech()
+        }
+    }
+
+    /// Audio that arrived during finalization is only a new segment if it
+    /// actually contains speech; otherwise it is discarded instead of being
+    /// recognized as a hallucinated final segment.
+    private func mergeDeferredIfSpeech() {
+        guard !deferred.isEmpty else { return }
+        let threshold = max(700, noiseFloor * 3.5)
+        var containsSpeech = false
+        let frame = max(1, targetSampleRate / 50)
+        var index = 0
+        while index < deferred.count {
+            let end = min(index + frame, deferred.count)
+            if rootMeanSquare(Array(deferred[index..<end])) > threshold {
+                containsSpeech = true
+                break
+            }
+            index = end
+        }
+        if containsSpeech {
+            buffer.append(contentsOf: deferred)
+            speaking = true
+            segmentID = UUID()
+            silenceSamples = 0
+            lastPartialSample = sampleClock
+        }
+        deferred.removeAll(keepingCapacity: true)
+    }
+
+    private func finalizeSegment(generation: UInt64) async {
         guard let requestID, let segmentID, !buffer.isEmpty else { return }
         let samples = buffer
         let duration = Double(samples.count) / Double(targetSampleRate)
         buffer.removeAll(keepingCapacity: true)
+        if let partialTask {
+            _ = await partialTask.value
+            self.partialTask = nil
+        }
         if duration >= minSpeech {
             do {
                 let text = try await recognizer.recognize(
@@ -176,15 +253,19 @@ public actor RecognitionStream: AudioRecognitionSink {
         if !finishedText.isEmpty {
             emitPartial(finishedText, segmentID: segmentID)
         }
+        self.segmentID = nil
+        _ = generation
     }
 
     private func schedulePartial() {
-        guard partialTask == nil, let requestID, let segmentID else { return }
+        guard partialTask == nil, !finalizingSegment, !finishing,
+              let requestID, let segmentID else { return }
         let snapshot = buffer
         guard !snapshot.isEmpty else { return }
         lastPartialSample = sampleClock
         let recognizer = self.recognizer
         let targetRate = self.targetSampleRate
+        let generation = segmentGeneration
         partialTask = Task { [weak self] in
             guard let self else { return }
             var text: String?
@@ -193,22 +274,27 @@ public actor RecognitionStream: AudioRecognitionSink {
                     samples: snapshot, sampleRate: targetRate,
                     requestID: requestID, segmentID: segmentID)
             } catch {
-                await self.failPartial()
+                await self.failPartial(generation: generation)
                 return
             }
-            await self.completePartial(text: text, segmentID: segmentID)
+            await self.completePartial(text: text, segmentID: segmentID,
+                                       generation: generation)
         }
     }
 
-    private func completePartial(text: String?, segmentID: UUID) {
+    private func completePartial(text: String?, segmentID: UUID,
+                                 generation: UInt64) {
         partialTask = nil
-        guard self.segmentID == segmentID, !finishing else { return }
+        guard generation == segmentGeneration,
+              self.segmentID == segmentID,
+              speaking, !finishing else { return }
         guard let text, !text.isEmpty else { return }
         emitPartial(join(finishedText, text), segmentID: segmentID)
     }
 
-    private func failPartial() {
+    private func failPartial(generation: UInt64) {
         partialTask = nil
+        guard generation == segmentGeneration, !finishing else { return }
         continuation.yield(.failure(.engineUnavailable))
     }
 

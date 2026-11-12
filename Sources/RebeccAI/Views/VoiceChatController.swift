@@ -10,6 +10,7 @@ final class VoiceChatController: ObservableObject {
     @Published private(set) var notice: String?
     @Published private(set) var available = false
 
+    private let runtime: VoiceRuntime?
     private let session: AudioCaptureSession?
     private var text: Binding<String>?
     private var chatID: (() -> UUID)?
@@ -24,6 +25,7 @@ final class VoiceChatController: ObservableObject {
 
     init(runtime: VoiceRuntime? = VoiceRuntime()) {
         self.available = runtime != nil
+        self.runtime = runtime
         self.session = runtime?.session
         if let session {
             eventTask = Task { [weak self] in
@@ -117,9 +119,14 @@ final class VoiceChatController: ObservableObject {
 
     func cancel() async {
         if var draft {
+            let sameChat = draft.chatID == chatID?()
             let restored = draft.cancel()
             self.draft = nil
-            write(restored)
+            if sameChat {
+                write(restored)
+            } else {
+                notice = "Черновик не изменён: чат сменился."
+            }
         }
         self.draft = nil
         timerTask?.cancel()
@@ -143,6 +150,23 @@ final class VoiceChatController: ObservableObject {
     func cancelIfActive() {
         guard isActive else { return }
         Task { await cancel() }
+    }
+
+    func shutdown() async {
+        timerTask?.cancel()
+        timerTask = nil
+        eventTask?.cancel()
+        eventTask = nil
+        await runtime?.shutdown()
+    }
+
+    /// Synchronous app-termination path: stop audio and kill the child server.
+    func shutdownNow() {
+        timerTask?.cancel()
+        timerTask = nil
+        eventTask?.cancel()
+        eventTask = nil
+        runtime?.terminateNow()
     }
 
     private func handle(_ event: AudioCaptureEvent) async {
@@ -172,14 +196,17 @@ final class VoiceChatController: ObservableObject {
                 self.draft = nil
                 return
             }
-            if let updated = draft.apply(text: transcript.text,
-                                         requestID: transcript.requestID,
-                                         chatID: draft.chatID, isFinal: true) {
+            let updated = draft.apply(text: transcript.text,
+                                      requestID: transcript.requestID,
+                                      chatID: draft.chatID, isFinal: true)
+            if let updated {
                 self.draft = draft
                 write(updated)
+                notice = "Диктовка вставлена в черновик."
+            } else {
+                notice = "Не удалось вставить диктовку: черновик изменён."
             }
             self.draft = nil
-            notice = "Диктовка вставлена в черновик."
         case .failure(let failure):
             notice = Self.message(for: failure)
             draft = nil
@@ -193,9 +220,14 @@ final class VoiceChatController: ObservableObject {
             notice = "Лимит диктовки 5 минут: завершаю."
         case .cancelled:
             if var draft {
+                let sameChat = draft.chatID == chatID?()
                 let restored = draft.cancel()
                 self.draft = nil
-                write(restored)
+                if sameChat {
+                    write(restored)
+                } else {
+                    notice = "Черновик не изменён: чат сменился."
+                }
             }
             self.draft = nil
             notice = nil

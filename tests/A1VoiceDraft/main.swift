@@ -46,14 +46,25 @@ struct A1VoiceDraftChecks {
             _ = draft.apply(text: "голос", requestID: rid, chatID: chat)
             draft.noteManualEdit("Начало голос вручную")
             _ = draft.apply(text: "голос второй", requestID: rid, chatID: chat)
-            check("manual edit blocks partial overwrite",
-                  draft.currentText == "Начало голос вручную")
+            check("partial replaces intact voice region and keeps manual suffix",
+                  draft.currentText == "Начало голос второй вручную")
             _ = draft.apply(text: "голос второй", requestID: rid, chatID: chat,
                             isFinal: true)
-            check("final appends after manual edit",
-                  draft.currentText == "Начало голос вручную голос второй")
+            check("final does not duplicate the kept manual edit",
+                  draft.currentText == "Начало голос второй вручную")
             let cancelled = draft.cancel()
             check("cancel keeps manual edit", cancelled.contains("вручную"))
+        }
+
+        // Editing the voice region itself preserves it and appends only the new suffix.
+        do {
+            var draft = VoiceDraftSession(requestID: rid, chatID: chat, baseText: "")
+            _ = draft.apply(text: "голос", requestID: rid, chatID: chat)
+            draft.noteManualEdit("голос2")
+            _ = draft.apply(text: "голос второй", requestID: rid, chatID: chat,
+                            isFinal: true)
+            check("edited voice region is preserved without duplicate",
+                  draft.currentText == "голос2 второй")
         }
 
         // Wrong request/chat cannot insert.

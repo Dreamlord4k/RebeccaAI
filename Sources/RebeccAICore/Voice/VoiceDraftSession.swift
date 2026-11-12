@@ -39,9 +39,8 @@ public struct VoiceDraftSession: Sendable, Equatable {
             }
             return nil
         }
-        guard !manualEditDetected else {
-            return isFinal ? appendFinal(text) : nil
-        }
+        // A manual edit outside the voice region must not block replacement of
+        // the still-intact voice region by the final revision.
         currentText = replace(range, with: text)
         voiceRange = range.lowerBound..<(range.lowerBound + (text as NSString).length)
         lastVoiceText = text
@@ -53,9 +52,17 @@ public struct VoiceDraftSession: Sendable, Equatable {
         guard newText != currentText else { return }
         manualEditDetected = true
         if !lastVoiceText.isEmpty {
-            let range = (newText as NSString).range(of: lastVoiceText)
+            let source = newText as NSString
+            let range = source.range(of: lastVoiceText)
             if range.location != NSNotFound {
-                voiceRange = range.location..<NSMaxRange(range)
+                let before = range.location == 0 ? nil : source.character(at: range.location - 1)
+                let after = NSMaxRange(range) >= source.length
+                    ? nil : source.character(at: NSMaxRange(range))
+                let whitespace = CharacterSet.whitespacesAndNewlines
+                let beforeOK = before.map { CharacterSet(charactersIn: String(UnicodeScalar($0)!)).isSubset(of: whitespace) } ?? true
+                let afterOK = after.map { CharacterSet(charactersIn: String(UnicodeScalar($0)!)).isSubset(of: whitespace) } ?? true
+                voiceRange = beforeOK && afterOK
+                    ? range.location..<NSMaxRange(range) : nil
             } else {
                 voiceRange = nil
             }
@@ -81,9 +88,17 @@ public struct VoiceDraftSession: Sendable, Equatable {
     /// the user's manual edit.
     private mutating func appendFinal(_ text: String) -> String {
         guard !text.isEmpty else { return currentText }
+        var addition = text
+        // A growing segment's final normally starts with the last partial.
+        // Do not append that prefix twice after a manual edit inside the region.
+        if !lastVoiceText.isEmpty, text.hasPrefix(lastVoiceText) {
+            addition = String(text.dropFirst(lastVoiceText.count))
+                .trimmingCharacters(in: .whitespaces)
+        }
+        guard !addition.isEmpty else { return currentText }
         let separator = currentText.isEmpty || currentText.hasSuffix(" ") ||
-            text.hasPrefix(" ") ? "" : " "
-        let appended = separator + text
+            addition.hasPrefix(" ") ? "" : " "
+        let appended = separator + addition
         let start = (currentText as NSString).length
         currentText += appended
         voiceRange = start..<(start + (appended as NSString).length)

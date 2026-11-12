@@ -98,6 +98,10 @@ final class MascotMenuController: NSObject {
         onChatOpened?()
     }
 
+    func shutdownNow() {
+        voice.shutdownNow()
+    }
+
     func show() {
         if let panel {
             panel.makeKeyAndOrderFront(nil)
