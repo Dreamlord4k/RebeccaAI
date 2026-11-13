@@ -1395,3 +1395,43 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - v3 metric: strict time context and `%`/`₽`/`$`/`€` symbols; `tests/A1Voice/test_voice_entities.py` 26 equivalences + 9 negatives PASS. v2 results preserved; v3 corpus scores unchanged because the corpus has no v2 false-positive phrases. macOS passes v3 at 13.86%; bond005 selected by quality margin, not because macOS failed the current gate.
 
 - 2026-11-13 P0/P1 fixes: lock release policy test, generation-guarded partial/final, serialized adapter with unique temp dirs, ephemeral port/health, app-termination shutdown, v3 metric. Final `sh scripts/check.sh` **PASS (exit 0)**: 752 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release `.app` 1.0 GB with whisper runtime. Log `.build/a1-final-check.log`. Real `RecognitionStream` latency20: first partial 1.96–2.42 s from start, p95 after first phrase end 1.419 s, 30 s continuous last partial 29.682 s. 5-minute real session and manual mic/headset remain NOT TESTED.
+
+## F1 — ambient facts (2026-11-13)
+
+- Contract/acceptance: `docs/f1-acceptance.md`, content review `docs/ambient-facts.md`.
+  `characters/rebecca/facts.json` has 32 facts; each has stable ID, topic,
+  source, HTTPS source URL and check date 2026-11-13. `CharacterPackLoader`
+  validates the catalog; a pack without `facts.json` still loads. Core contains
+  no character name or character-specific fact text.
+- Policy: `AmbientFactPolicy` uses 90/60/40/25 minute base intervals for
+  liveliness 1/2/3/4, ±10% deterministic jitter, a 20-ID recent window, and
+  explicit `didWake`/gap reset. Liveliness 0, opt-out, quiet, input, response,
+  A1 voice activity and pending/visible reminders suppress the fact; a
+  suppressed due event is rescheduled and not replayed. History is a small
+  atomic JSON file (`AmbientFactHistoryStore`); corrupt/missing history reads as
+  empty without overwriting the file.
+- UI: `.fact` uses the existing `BubbleQueue`/`BubblePresenter` (15 s bubble,
+  source in detail, hover pause from the existing timer, 300×92 placement
+  avoiding chat/HUD). Click calls `ChatViewModel.showAmbientFact`, which appends
+  one display-only `Факт` line with full text/source/URL/date, does not append
+  model history, archive, memory or a D1 record, and ignores a repeated click.
+  No LLM/network path was added; `REBECCAI_FACT_SECONDS` is a manual-check-only
+  interval seam like the existing bubble timer override.
+- Deterministic checks: `AmbientFactChecks` (catalog/date/URL/style, optional
+  pack, liveliness 0, all intervals, 100 jitter samples, recent/exhaustion,
+  suppression, sleep/wake, queue priority, chat idempotency, settings
+  migration, history corruption) and `tests/SpeechBubble` (fact timer/geometry).
+  `tests/ChatViewModel` adds one sourced fact line and verifies 0 model
+  invocations and unchanged history.
+- Full offline/release: `sh scripts/check.sh` **PASS exit 0** — 767 core
+  checks, 37/37 deterministic, A1 48/21/24, adapter, release
+  `.build/RebeccAI.app`, UI checks. Logs: `.build/f1-full-check-2.log`,
+  `.build/f1-ui-check.log`.
+- NOT TESTED: real bubble display/hover/click and live LLM consumption were not
+  observed because another `RebeccAI.app` copy was already running. Battery
+  behavior and the physical quiet transition were not manually observed.
+  L1 lecture recording does not exist yet; F1 suppresses the existing A1 voice
+  session only, and the same activity flag is the integration point for L1.
+- F1 does not close V1.01, D1.05/D1.06, L1 or I1. No new dependency, ASR
+  runtime, cloud API, notification permission or screen/microphone permission
+  was added.

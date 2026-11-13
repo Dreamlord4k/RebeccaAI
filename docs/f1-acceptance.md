@@ -30,20 +30,20 @@ source / manual / live-app.
 | ID | Критерий | Проверка | Source | Status |
 |---|---|---|---|---|
 | F1-B01 | Факт идёт через существующий `BubbleQueue` как `.fact`; reminder/translation/result/error его вытесняют, S7 не теряется. | BubbleQueue tests + presenter source. | core+source | PASS 2026-11-13 |
-| F1-B02 | Короткий факт в облачке, источник в detail; hover останавливает auto-dismiss; geometry не перекрывает чат/меню. | `SpeechBubbleTimer` checks + manual window check. | core+manual | PENDING |
-| F1-B03 | Клик открывает текущий чат с полным текстом и источником ровно один раз. | `AmbientFactChatLog` checks + manual click. | core+manual | PENDING |
+| F1-B02 | Короткий факт в облачке, источник в detail; hover останавливает auto-dismiss; geometry не перекрывает чат/меню. | `SpeechBubbleTimer` checks + manual window check. | core+manual | PASS core 2026-11-13; manual NOT TESTED |
+| F1-B03 | Клик открывает текущий чат с полным текстом и источником ровно один раз. | `AmbientFactChatLog` checks + manual click. | core+manual | PASS core 2026-11-13; manual NOT TESTED |
 | F1-B04 | Повторный клик не создаёт вторую строку и не отправляет скрытый запрос модели. | Chat log idempotency check + viewmodel source review. | core+source | PASS 2026-11-13 |
-| F1-B05 | Факт не исчезает бесследно при сворачивании: остаётся compact badge до acknowledge/dismiss по существующей политике. | Presenter/source review + manual. | source+manual | PENDING |
-| F1-B06 | Quiet удаляет уже показанный/ожидающий факт, но не reminder и не S7. | BubbleQueue + presenter source/manual. | core+manual | PENDING |
+| F1-B05 | Факт не исчезает бесследно при сворачивании: остаётся compact badge до acknowledge/dismiss по существующей политике. | Presenter/source review + manual. | source+manual | PASS source; manual NOT TESTED |
+| F1-B06 | Quiet удаляет уже показанный/ожидающий факт, но не reminder и не S7. | BubbleQueue + presenter source/manual. | core+manual | PASS core/source; manual NOT TESTED |
 
 ## 4. Acceptance
 
 | ID | Критерий | Проверка | Source | Status |
 |---|---|---|---|---|
-| F1-A01 | Релевантные core/UI проверки PASS; полный offline/release один раз в конце. | `sh scripts/check.sh`; logs saved. | core+app | PENDING |
-| F1-A02 | Реальный показ факта, hover, клик в чат и отсутствие расходов LLM. | Manual app run with temporary settings/history; observe no Ollama request. | manual | PENDING |
-| F1-A03 | quiet/liveliness/battery не ломают показ и не включают развлечение в quiet. | Fake clock + manual/quiet checks. | core+manual | PENDING |
-| F1-A04 | Документы `docs/ambient-facts.md`, `docs/validation.md`, TASKS/DECISIONS обновлены по фактам. | Review. | docs | PENDING |
+| F1-A01 | Релевантные core/UI проверки PASS; полный offline/release один раз в конце. | `sh scripts/check.sh`; logs saved. | core+app | PASS 2026-11-13 |
+| F1-A02 | Реальный показ факта, hover, клик в чат и отсутствие расходов LLM. | Manual app run with temporary settings/history; observe no Ollama request. | manual | NOT TESTED — another RebeccAI copy is running |
+| F1-A03 | quiet/liveliness/battery не ломают показ и не включают развлечение в quiet. | Fake clock + manual/quiet checks. | core+manual | PASS fake clock; battery/manual NOT TESTED |
+| F1-A04 | Документы `docs/ambient-facts.md`, `docs/validation.md`, TASKS/DECISIONS обновлены по фактам. | Review. | docs | PASS 2026-11-13 |
 
 ## Boundaries
 

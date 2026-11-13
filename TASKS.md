@@ -1481,22 +1481,36 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 
 ## F1 — интересные факты и живость облачка
 
-- [ ] **F1.01 — Проверенный набор.** Пак персонажа + `docs/ambient-facts.md`;
+- [x] **F1.01 — Проверенный набор.** Пак персонажа + `docs/ambient-facts.md`;
   минимум 30 коротких фактов с ID/источником/датой проверки, style только в паке.
   **Готово:** источники проверены, нет длинных заимствований/новостей/скрытых утверждений
   о пользователе; набор не зависит от конкретного персонажа в Core.
-- [ ] **F1.02 — Политика показа.** Через D1 BubbleQueue: liveliness/quiet/activity,
+  **Итог:** 32 факта в `characters/rebecca/facts.json`, `docs/ambient-facts.md`,
+  loader валидирует ID/текст/источник/дату; факты опциональны для другого пака.
+  Коммит `385d1f5`.
+- [x] **F1.02 — Политика показа.** Через D1 BubbleQueue: liveliness/quiet/activity,
   bounded jitter, recent 20 IDs, no catch-up после сна.
   **Готово:** fake clock на сутки, все уровни живости, исчерпание набора и приоритет
   reminder/S7/recording/input; никаких запусков модели/сети в основном режиме.
+  **Итог:** `AmbientFactPolicy` (90/60/40/25 мин, jitter ±10%, recent 20, wake reset),
+  `AmbientFactHistoryStore`, `AmbientFactContext`, settings opt-out; 767 core PASS.
+  Коммит `b5212a6`.
 - [ ] **F1.03 — Облачко и просмотр.** Краткий факт, hover pause, click в текущий чат
   с полным текстом/источником один раз, existing bubble geometry.
   **Готово:** источник доступен без новой панели, не перекрывает чат/меню, не теряет
   reminder; повтор click не плодит сообщения и не отправляет скрытый запрос модели.
+  **Ход:** `.fact` идёт через `BubblePresenter`/`BubbleQueue`, hover pause и geometry
+  покрыты `tests/SpeechBubble`; клик добавляет одну sourced-строку в `ChatViewModel`
+  без history/модели (`f1-ui-check.log`). Ручной клик NOT TESTED: уже запущена
+  другая копия приложения, вторую не запускал. Чекбокс не закрыт.
 - [ ] **F1.04 — Приёмка.** Реальный показ, quiet/motion/battery и deterministic tests,
   полный offline/release. **Готово:** docs/validation, источники/повторы/потребление
   проверены. LLM-перефразирование не включать без отдельного согласования и проверки
   сохранения фактов; его отсутствие не блокирует первую версию.
+  **Ход:** `sh scripts/check.sh` exit 0 — 767 core, 37/37, release/UI
+  (`.build/f1-full-check-2.log`); fake clock/quiet/priority/repeat PASS.
+  Реальный показ и потребление LLM в живом окне NOT TESTED по той же причине;
+  docs обновлены. Чекбокс не закрыт.
 
 ## I1 — Dynamic Cyberpunk Island
 
