@@ -135,7 +135,7 @@ func ambientFactChecks() -> [(String, Bool)] {
                 recent = Set(policy.recent)
             }
         }
-        guard noRecent else { return false }
+        guard noRecent, policy.shown.count == 25 else { return false }
 
         guard let tiny = try? AmbientFactCatalog(facts: (0..<3).map(fact)) else { return false }
         var exhausted = AmbientFactPolicy()
@@ -237,12 +237,13 @@ func ambientFactChecks() -> [(String, Bool)] {
         let file = root.appendingPathComponent("ambient-facts.json")
         let store = AmbientFactHistoryStore(file: file)
         let ids = (0..<30).map { "fact-\($0)" }
-        guard (try? store.save(ids + ["fact-29"])) != nil else { return false }
+        guard (try? store.save(recentIDs: ids + ["fact-29"], shownIDs: ids)) != nil else { return false }
         let loaded = store.load()
-        guard loaded.count == 20, loaded.last == "fact-29", Set(loaded).count == 20 else { return false }
+        guard loaded.recentIDs.count == 20, loaded.recentIDs.last == "fact-29",
+              Set(loaded.recentIDs).count == 20, loaded.shownIDs.count == 30 else { return false }
         let corrupt = Data("not-json".utf8)
         try? corrupt.write(to: file)
-        guard store.load().isEmpty else { return false }
+        guard store.load() == .empty else { return false }
         let after = try? Data(contentsOf: file)
         return after == corrupt
     }()))

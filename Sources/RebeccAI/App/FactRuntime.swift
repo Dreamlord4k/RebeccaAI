@@ -19,7 +19,12 @@ final class FactRuntime {
          present: @escaping @MainActor (AmbientFact) -> Bool) {
         self.catalog = catalog
         self.history = AmbientFactHistoryStore(file: historyFile)
-        self.policy = AmbientFactPolicy(recentIDs: history.load(), intervals: Self.manualIntervals())
+        let saved = history.load()
+        self.policy = AmbientFactPolicy(
+            recentIDs: saved.recentIDs,
+            shownIDs: saved.shownIDs,
+            intervals: Self.manualIntervals()
+        )
         self.context = context
         self.present = present
     }
@@ -61,7 +66,7 @@ final class FactRuntime {
 
     func recordPresented(_ id: String) {
         policy.recordShown(id)
-        try? history.save(policy.recent)
+        try? history.save(recentIDs: policy.recent, shownIDs: Array(policy.shown))
     }
 
     private func tick() {

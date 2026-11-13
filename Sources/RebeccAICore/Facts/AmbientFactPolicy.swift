@@ -42,6 +42,7 @@ public struct AmbientFactPolicy: Sendable {
     public static let sleepGap: TimeInterval = 5 * 60
 
     private var recentIDs: [String]
+    private var shownIDs: Set<String>
     private var nextDue: TimeInterval?
     private var lastTick: TimeInterval?
     private var lastLiveliness: Int?
@@ -50,12 +51,15 @@ public struct AmbientFactPolicy: Sendable {
 
     /// `intervals` is a manual-check seam (REBECCAI_FACT_SECONDS); production
     /// and tests use the fixed table above.
-    public init(recentIDs: [String] = [], intervals: [Int: TimeInterval]? = nil) {
+    public init(recentIDs: [String] = [], shownIDs: [String] = [],
+                intervals: [Int: TimeInterval]? = nil) {
         self.recentIDs = Self.sanitize(recentIDs)
+        self.shownIDs = Set(shownIDs.filter(AmbientFact.validID))
         self.intervals = intervals ?? Self.baseIntervals
     }
 
     public var recent: [String] { recentIDs }
+    public var shown: Set<String> { shownIDs }
     public var nextDueAt: TimeInterval? { nextDue }
 
     /// Returns at most one fact and always schedules one future event. Due
@@ -89,7 +93,8 @@ public struct AmbientFactPolicy: Sendable {
             return nil
         }
         let seed = Self.hash("\(context.liveliness):\(intervalCounter):\(recentIDs.joined(separator: ","))")
-        guard let fact = catalog.select(excluding: Set(recentIDs), seed: seed) else {
+        let excluded = Set(recentIDs).union(shownIDs)
+        guard let fact = catalog.select(excluding: excluded, seed: seed) else {
             self.nextDue = now + interval(context.liveliness)
             return nil
         }
@@ -100,6 +105,7 @@ public struct AmbientFactPolicy: Sendable {
 
     public mutating func recordShown(_ id: String) {
         guard AmbientFact.validID(id) else { return }
+        shownIDs.insert(id)
         recentIDs.removeAll { $0 == id }
         recentIDs.append(id)
         recentIDs = Array(recentIDs.suffix(Self.recentLimit))
