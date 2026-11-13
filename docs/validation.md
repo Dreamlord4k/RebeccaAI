@@ -1425,7 +1425,7 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   invocations and unchanged history.
 - Full offline/release: `sh scripts/check.sh` **PASS exit 0** — 767 core
   checks, 37/37 deterministic, A1 48/21/24, adapter, release
-  `.build/RebeccAI.app`, UI checks. Logs: `.build/f1-full-check-2.log`,
+  `.build/RebeccAI.app`, UI checks. Logs: `.build/f1-final-check.log`,
   `.build/f1-ui-check.log`.
 - NOT TESTED: real bubble display/hover/click and live LLM consumption were not
   observed because another `RebeccAI.app` copy was already running. Battery

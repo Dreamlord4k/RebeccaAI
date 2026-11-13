@@ -1508,7 +1508,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   проверены. LLM-перефразирование не включать без отдельного согласования и проверки
   сохранения фактов; его отсутствие не блокирует первую версию.
   **Ход:** `sh scripts/check.sh` exit 0 — 767 core, 37/37, release/UI
-  (`.build/f1-full-check-2.log`); fake clock/quiet/priority/repeat PASS.
+  (`.build/f1-final-check.log`); fake clock/quiet/priority/repeat PASS.
   Реальный показ и потребление LLM в живом окне NOT TESTED по той же причине;
   docs обновлены. Чекбокс не закрыт.
 
