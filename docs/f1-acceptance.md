@@ -19,7 +19,7 @@ source / manual / live-app.
 |---|---|---|---|---|
 | F1-S01 | Liveliness 0 — факты выключены; 1/2/3/4 — базовые интервалы 90/60/40/25 минут. | Fake clock over 24 h for all levels. | core | PASS 2026-11-13 |
 | F1-S02 | Jitter ограничен и не выходит за 0.9–1.1 базового интервала. | 100 deterministic intervals. | core | PASS 2026-11-13 |
-| F1-S03 | Recent IDs: последние 20 не повторяются; при исчерпании кандидатов — молчание. | Fake clock + synthetic catalog. | core | PASS 2026-11-13 |
+| F1-S03 | Recent IDs: последние 20 не повторяются; показанные ID не повторяются; при исчерпании кандидатов — молчание. | Fake clock + synthetic catalog. | core | PASS 2026-11-13 |
 | F1-S04 | После sleep/wake нет накопленной очереди: wake сдвигает следующий срок, а не показывает пропущенные. | Fake clock + explicit `didWake`. | core | PASS 2026-11-13 |
 | F1-S05 | quiet / ввод / ответ модели / A1-capture / pending reminder подавляют показ; факт не копится в очереди. | Policy checks with suppression flags + BubbleQueue checks. | core | PASS 2026-11-13 |
 | F1-S06 | Основной режим не запускает LLM, сеть, tools, P1/D1 записи и не выдаёт прав. | Dependency/source review + core checks. | source | PASS 2026-11-13 |

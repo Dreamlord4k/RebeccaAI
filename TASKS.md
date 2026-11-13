@@ -1492,7 +1492,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   bounded jitter, recent 20 IDs, no catch-up после сна.
   **Готово:** fake clock на сутки, все уровни живости, исчерпание набора и приоритет
   reminder/S7/recording/input; никаких запусков модели/сети в основном режиме.
-  **Итог:** `AmbientFactPolicy` (90/60/40/25 мин, jitter ±10%, recent 20, wake reset),
+  **Итог:** `AmbientFactPolicy` (90/60/40/25 мин, jitter ±10%, recent 20 + shown set, wake reset),
   `AmbientFactHistoryStore`, `AmbientFactContext`, settings opt-out; 767 core PASS.
   Коммит `b5212a6`.
 - [ ] **F1.03 — Облачко и просмотр.** Краткий факт, hover pause, click в текущий чат

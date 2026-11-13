@@ -1404,12 +1404,10 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   validates the catalog; a pack without `facts.json` still loads. Core contains
   no character name or character-specific fact text.
 - Policy: `AmbientFactPolicy` uses 90/60/40/25 minute base intervals for
-  liveliness 1/2/3/4, ±10% deterministic jitter, a 20-ID recent window, and
-  explicit `didWake`/gap reset. Liveliness 0, opt-out, quiet, input, response,
+  liveliness 1/2/3/4, ±10% deterministic jitter, a 20-ID recent window plus a persisted shown-ID set, and
+  explicit `didWake`/gap reset. After all facts are shown the policy stays silent. Liveliness 0, opt-out, quiet, input, response,
   A1 voice activity and pending/visible reminders suppress the fact; a
-  suppressed due event is rescheduled and not replayed. History is a small
-  atomic JSON file (`AmbientFactHistoryStore`); corrupt/missing history reads as
-  empty without overwriting the file.
+  suppressed due event is rescheduled and not replayed. History is a small atomic JSON file (`AmbientFactHistoryStore`); corrupt/missing history reads as empty without overwriting the file.
 - UI: `.fact` uses the existing `BubbleQueue`/`BubblePresenter` (15 s bubble,
   source in detail, hover pause from the existing timer, 300×92 placement
   avoiding chat/HUD). Click calls `ChatViewModel.showAmbientFact`, which appends
