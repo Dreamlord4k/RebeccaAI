@@ -681,5 +681,16 @@ actor AttachmentGate {
         print("PASS: selected-result history, partial stream, cancellation, attachments and safe retry")
         print("PASS: per-message thinking override is passed once and reset")
         print("PASS: late old request cannot clear a new override")
+        let factServices = ToolServices()
+        let factChat = ChatViewModel(services: factServices)
+        let fact = AmbientFact(id: "chat-fact", text: "Короткий проверенный факт.",
+                               source: "Fixture source", sourceURL: "https://example.com/fact",
+                               checked: "2026-11-13", topic: "test")
+        factChat.showAmbientFact(fact)
+        factChat.showAmbientFact(fact)
+        precondition(factChat.lines.count == 1 && factChat.lines[0].role == "Факт")
+        precondition(factChat.lines[0].text.contains(fact.text) && factChat.lines[0].text.contains(fact.source))
+        precondition(factChat.history.turns.isEmpty && factServices.invocations == 0)
+        print("PASS: fact click appends one sourced line without model history or request")
     }
 }
