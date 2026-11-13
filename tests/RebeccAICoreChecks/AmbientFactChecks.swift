@@ -40,7 +40,9 @@ func ambientFactChecks() -> [(String, Bool)] {
             try Data("{\"greeting\":{\"neutral\":[\"Привет\"]}}".utf8)
                 .write(to: folder.appendingPathComponent("phrases.json"))
             let pack = try CharacterPackLoader.load(root: root, id: "other")
-            return pack.facts.isEmpty
+            try Data("{not-facts".utf8).write(to: folder.appendingPathComponent("facts.json"))
+            let invalid = (try? CharacterPackLoader.load(root: root, id: "other")) == nil
+            return pack.facts.isEmpty && invalid
         } catch { return false }
     }()))
 
