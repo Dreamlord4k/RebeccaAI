@@ -45,6 +45,24 @@ source / manual / live-app.
 | F1-A03 | quiet/liveliness/battery не ломают показ и не включают развлечение в quiet. | Fake clock + manual/quiet checks. | core+manual | PASS fake clock; battery/manual NOT TESTED |
 | F1-A04 | Документы `docs/ambient-facts.md`, `docs/validation.md`, TASKS/DECISIONS обновлены по фактам. | Review. | docs | PASS 2026-11-13 |
 
+## Manual check (NOT TESTED 2026-11-13)
+
+Остановить уже запущенную копию `RebeccAI.app` и запустить одну новую с
+временным хранилищем и коротким интервалом только для проверки:
+
+```sh
+REBECCAI_GALLERY_DIR=/private/tmp/rebeccai-f1-manual \
+REBECCAI_FACT_SECONDS=5 \
+.build/RebeccAI.app/Contents/MacOS/RebeccAI
+```
+
+Проверить: облачко «Факт» с источником; наведение мыши останавливает
+15-секундный таймер; клик открывает чат и добавляет ровно одну строку «Факт»
+с полным текстом, URL и датой; повторный клик не добавляет вторую строку;
+в истории модели/архиве нового хода нет; при `Живость 0`, quiet, наборе
+текста в поле и при активном напоминании новый факт не появляется; после
+сна факт не появляется сразу. Скриншот/лог — в `.build/f1-manual-evidence/`.
+
 ## Boundaries
 
 - Не новый scheduler: используется `BubbleQueue` D1 и один timer в app adapter.
