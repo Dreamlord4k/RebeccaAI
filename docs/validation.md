@@ -1435,3 +1435,5 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   was added.
 
 - 2026-11-14 audio-route fix: `AVAudioEngine` is now created only on explicit capture start and set to nil after removeTap/stop/reset; `AudioCaptureAdapter` deinit also releases it. This targets Bluetooth headsets staying in HFP (muffled output) after dictation. App launch alone did not change device rates in the probe. Manual route check with music PASS 2026-11-14 (user confirmation: sound returns to normal without quitting).
+
+- 2026-11-15 intermittent-start fix: `AudioCaptureAdapter.start` retries engine setup up to 3 times after Bluetooth/route changes, always cleaning each failed engine; `MicHoldButton` no longer cancels a release during `.requestingPermission` — it lets startup finish and then finalizes. Manual 10-cycle check added to `docs/a1-manual.md`; no audio/route settings changed globally.
