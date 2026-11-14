@@ -14,6 +14,7 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
     private var engine: AVAudioEngine?
     private let stateLock = NSLock()
     private var running = false
+    private var startedAtUptime: TimeInterval = 0
     private var tapInstalled = false
     private var activeRequestID: UUID?
     private var dropped = 0
@@ -82,13 +83,26 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
                 stateLock.withLock {
                     self.engine = engine
                     tapInstalled = true
+                    startedAtUptime = ProcessInfo.processInfo.systemUptime
                 }
                 observer = NotificationCenter.default.addObserver(
                     forName: .AVAudioEngineConfigurationChange,
                     object: engine,
                     queue: .main
                 ) { [weak self] _ in
-                    guard let self, self.stateLock.withLock({ self.running }) else { return }
+                    guard let self else { return }
+                    let snapshot = self.stateLock.withLock {
+                        (self.running, self.startedAtUptime)
+                    }
+                    guard snapshot.0 else { return }
+                    // Starting an input on a Bluetooth headset commonly emits
+                    // a configuration change while the route settles. Ignore
+                    // the first two seconds; only a stopped engine is a real
+                    // interruption after that.
+                    if ProcessInfo.processInfo.systemUptime - snapshot.1 < 2.0 {
+                        return
+                    }
+                    guard !engine.isRunning else { return }
                     self.emit(.interrupted)
                 }
                 return

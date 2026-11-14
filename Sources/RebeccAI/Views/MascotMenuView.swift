@@ -62,11 +62,8 @@ struct MascotMenuView: View {
             }
             if chat.canRetry { Button("Повторить запрос") { chat.retry() }.font(typography.body(13)) }
             ChatAttachmentStrip(chat: chat, theme: theme)
-            if voice.isActive || voice.notice != nil {
+            if voice.isActive {
                 VoiceCaptureStatusView(controller: voice, theme: theme)
-            }
-            if let notice = voice.notice, !voice.isActive {
-                Text(notice).font(typography.body(12)).foregroundStyle(theme.secondaryText)
             }
             HStack(spacing: 8) {
                 Text("Режим")
