@@ -164,6 +164,7 @@ public actor AudioCaptureSession {
             return nil
         }
 
+        await recognition?.begin(requestID: requestID)
         do {
             try await port.start(requestID: requestID, owner: owner)
         } catch {
@@ -174,7 +175,6 @@ public actor AudioCaptureSession {
             await port.cancel(requestID: requestID)
             return nil
         }
-        await recognition?.begin(requestID: requestID)
         setState(.recording)
         emit(.requestStarted(requestID))
         startDeadline(for: requestID)

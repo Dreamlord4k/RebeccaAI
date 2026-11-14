@@ -45,6 +45,7 @@ public actor RecognitionStream: AudioRecognitionSink {
     private var finishing = false
     private var finalizingSegment = false
     private var noiseFloor: Double = 0
+    private var calibrationSamples = 0
     private var silenceSamples = 0
     private var lastPartialSample = 0
     private var sampleClock = 0
@@ -87,6 +88,7 @@ public actor RecognitionStream: AudioRecognitionSink {
         finishing = false
         finalizingSegment = false
         noiseFloor = 0
+        calibrationSamples = Int(0.3 * Double(targetSampleRate))
         silenceSamples = 0
         lastPartialSample = 0
         sampleClock = 0
@@ -105,9 +107,20 @@ public actor RecognitionStream: AudioRecognitionSink {
             return
         }
         let rms = rootMeanSquare(converted)
-        let threshold = max(700, noiseFloor * 3.5)
+        let zcr = zeroCrossingRate(converted)
+        if calibrationSamples > 0 {
+            let calibrationThreshold = max(180, noiseFloor * 1.8)
+            if speechLike(rms: rms, zcr: zcr, threshold: calibrationThreshold) {
+                calibrationSamples = 0
+            } else {
+                noiseFloor = noiseFloor == 0 ? rms : min(noiseFloor, rms)
+                calibrationSamples = max(0, calibrationSamples - converted.count)
+                return
+            }
+        }
+        let threshold = max(180, noiseFloor * 1.8)
         if !speaking {
-            if rms <= threshold {
+            if !speechLike(rms: rms, zcr: zcr, threshold: threshold) {
                 noiseFloor = noiseFloor * 0.9 + rms * 0.1
                 return
             }
@@ -341,6 +354,24 @@ public actor RecognitionStream: AudioRecognitionSink {
         guard !samples.isEmpty else { return 0 }
         let sum = samples.reduce(0.0) { $0 + Double($1) * Double($1) }
         return sqrt(sum / Double(samples.count))
+    }
+
+    private func zeroCrossingRate(_ samples: [Int16]) -> Double {
+        guard samples.count > 1 else { return 0 }
+        var crossings = 0
+        for index in 1..<samples.count {
+            if (samples[index - 1] < 0) != (samples[index] < 0) {
+                crossings += 1
+            }
+        }
+        return Double(crossings) / Double(samples.count - 1)
+    }
+
+    /// Energy alone confuses white noise with quiet speech. Voiced speech has
+    /// a low zero-crossing rate; noise is broadband. Loud energy may still pass.
+    private func speechLike(rms: Double, zcr: Double, threshold: Double) -> Bool {
+        guard rms > threshold else { return false }
+        return zcr < 0.30 || rms > threshold * 2.5
     }
 
     private func resample(_ samples: [Int16], from source: Int, to target: Int) -> [Int16] {
