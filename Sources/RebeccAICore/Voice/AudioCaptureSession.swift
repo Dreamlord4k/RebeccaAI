@@ -23,6 +23,7 @@ public enum CaptureFailure: String, Sendable, Equatable {
     case deadlineExceeded
     case finalizationTimedOut
     case engineUnavailable
+    case microphoneUnavailable
     case cancelled
 }
 
@@ -166,7 +167,7 @@ public actor AudioCaptureSession {
         do {
             try await port.start(requestID: requestID, owner: owner)
         } catch {
-            fail(.engineUnavailable)
+            fail(.microphoneUnavailable)
             return nil
         }
         guard activeRequestID == requestID, !cancelled else {

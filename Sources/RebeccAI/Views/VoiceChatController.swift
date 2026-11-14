@@ -85,9 +85,12 @@ final class VoiceChatController: ObservableObject {
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
+    func beginStart() {
+        releasePending = false
+    }
+
     func start() async {
         guard let session, let text else { return }
-        releasePending = false
         if case .error = state {
             await session.reset()
             state = .idle
@@ -277,6 +280,7 @@ final class VoiceChatController: ObservableObject {
         case .deadlineExceeded: return "Лимит диктовки 5 минут."
         case .finalizationTimedOut: return "Не удалось завершить распознавание."
         case .engineUnavailable: return "Локальный ASR недоступен."
+        case .microphoneUnavailable: return "Не удалось открыть микрофон. Попробуй ещё раз."
         case .cancelled: return "Диктовка отменена."
         }
     }
