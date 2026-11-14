@@ -29,6 +29,9 @@ under `Contents/Resources/whisper`.
 - [ ] VoiceOver: focus the mic button, use Space/Return to start/stop; labels
       «Начать/Остановить/Зафиксировать/Отменить диктовку» are present.
 - [ ] Persistent indicator shows state and elapsed time while recording/locked.
+- [ ] Repeat hold/release 10 times without restarting the app. At least 9/10
+      starts must enter «Запись»; no stuck «Готовлю микрофон…» longer than ~3 s.
+      A release during startup must not cancel silently: it starts, then finalizes.
 - [x] Audio route: play music in the Bluetooth headphones, remember the normal
       output quality/rate. Start and stop a short dictation. Music must return to
       normal **without quitting RebeccAI**; no low-rate/HFP hiss or muffled sound.
