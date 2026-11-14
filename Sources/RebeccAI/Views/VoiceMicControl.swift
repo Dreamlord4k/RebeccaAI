@@ -54,7 +54,7 @@ struct MicHoldButton: View {
     }
 
     private var isDisabled: Bool {
-        !controller.available || controller.state == .finalizing
+        !controller.available
     }
 
     private var helpText: String {
@@ -69,6 +69,7 @@ struct MicHoldButton: View {
                 if !controller.pressing {
                     controller.pressing = true
                     controller.didLock = false
+                    controller.beginStart()
                     Task { await controller.start() }
                 }
                 if shouldLock(translation: value.translation.height) {
@@ -84,6 +85,7 @@ struct MicHoldButton: View {
                     didLock: controller.didLock) {
                     Task { await controller.stop() }
                 } else if controller.state == .requestingPermission ||
+                            controller.state == .finalizing ||
                             controller.state == .idle {
                     controller.releaseWhileStarting()
                 }

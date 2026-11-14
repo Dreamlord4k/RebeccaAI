@@ -20,6 +20,7 @@ final class VoiceChatController: ObservableObject {
     private var draft: VoiceDraftSession?
     private var baseChatID: UUID?
     private var releasePending = false
+    private var startAfterFinalize = false
     private var startedAt: Date?
     private var timerTask: Task<Void, Never>?
     private var eventTask: Task<Void, Never>?
@@ -87,10 +88,16 @@ final class VoiceChatController: ObservableObject {
 
     func beginStart() {
         releasePending = false
+        startAfterFinalize = false
     }
 
     func start() async {
         guard let session, let text else { return }
+        if case .finalizing = state {
+            startAfterFinalize = true
+            notice = "Завершаю предыдущую запись…"
+            return
+        }
         if case .error = state {
             await session.reset()
             state = .idle
@@ -135,6 +142,7 @@ final class VoiceChatController: ObservableObject {
 
     func cancel() async {
         releasePending = false
+        startAfterFinalize = false
         if var draft {
             let sameChat = draft.chatID == chatID?()
             let restored = draft.cancel()
@@ -193,6 +201,10 @@ final class VoiceChatController: ObservableObject {
             if case .idle = newState {
                 timerTask?.cancel()
                 timerTask = nil
+                if startAfterFinalize {
+                    startAfterFinalize = false
+                    Task { await self.start() }
+                }
             }
         case .requestStarted:
             break
