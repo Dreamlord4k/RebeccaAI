@@ -149,6 +149,7 @@ second capture service.
 | 2026-11-13 | P0 fixes: lock release policy, generation-guarded partials, serialized/unique-temp adapter, lifecycle/port health; A1 tests 48/21/24 and adapter concurrency/lifecycle PASS. | P0 closed |
 | 2026-11-13 | Full `check.sh` after D1 commit | **PASS — 767 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release 1.0 GB** |
 | 2026-11-13 | Real `RecognitionStream` latency20: first partial 1.96–2.42 s from start; p95 after first phrase end 1.419 s; 30 s last partial 29.682 s. | latency PASS; 5-min live NOT TESTED |
+| 2026-11-14 | Manual audio-route check after releasing AVAudioEngine: Bluetooth music returns to normal without quitting the app. | **PASS — user confirmation** |
 | 2026-11-14 | Final `sh scripts/check.sh` after audio-route fix | **PASS — 767 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release 1.0 GB**; log `.build/a1-audio-route-check.log` |
 
 ## 8. Blockers

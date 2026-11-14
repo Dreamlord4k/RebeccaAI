@@ -1456,7 +1456,8 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   Checkbox не закрыт. Ручной чек-лист: `docs/a1-manual.md`; собранный app
   `.build/RebeccAI.app`. Дополнительно 2026-11-14: `AVAudioEngine` освобождается
   после stop/cancel; ручная проверка возврата Bluetooth-наушников в A2DP — в
-  `docs/a1-manual.md`.
+  `docs/a1-manual.md`; audio-route PASS 2026-11-14 подтверждён пользователем,
+  остальные manual-пункты A1.05 ещё не отмечены.
 
 ## L1 — надёжная запись лекций
 
