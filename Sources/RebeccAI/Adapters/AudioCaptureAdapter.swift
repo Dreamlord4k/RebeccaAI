@@ -7,12 +7,14 @@ enum AudioCaptureAdapterError: Error {
     case engineUnavailable
 }
 
-/// One AVAudioEngine adapter for the Core AudioCaptureSession. It emits level
-/// and PCM frames only while a request is running; recognition lives in A1.03.
+/// One AVAudioEngine adapter for the Core AudioCaptureSession. The engine exists
+/// only while a capture is active: on stop/cancel it is stopped and released so
+/// Bluetooth headsets can leave HFP and return to normal output quality.
 final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
-    private let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?
     private let stateLock = NSLock()
     private var running = false
+    private var tapInstalled = false
     private var activeRequestID: UUID?
     private var dropped = 0
     private var observer: NSObjectProtocol?
@@ -24,6 +26,10 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
                                           bufferingPolicy: .bufferingNewest(1024))
         stream = pair.stream
         continuation = pair.continuation
+    }
+
+    deinit {
+        stopEngine()
     }
 
     func authorization() async -> MicrophoneAuthorization {
@@ -41,11 +47,14 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
     }
 
     func start(requestID: UUID, owner: CaptureOwner) async throws {
+        let engine = AVAudioEngine()
         guard stateLock.withLock({
             if running { return false }
             running = true
+            tapInstalled = false
             activeRequestID = requestID
             dropped = 0
+            self.engine = engine
             return true
         }) else {
             throw AudioCaptureAdapterError.alreadyRunning
@@ -53,12 +62,13 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
         let input = engine.inputNode
         let format = input.inputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
-            stateLock.withLock { running = false }
+            stopEngine(expectedRequestID: requestID)
             throw AudioCaptureAdapterError.engineUnavailable
         }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             self?.consume(buffer)
         }
+        stateLock.withLock { tapInstalled = true }
         observer = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange,
             object: engine,
@@ -71,7 +81,7 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
         do {
             try engine.start()
         } catch {
-            stopEngine()
+            stopEngine(expectedRequestID: requestID)
             throw AudioCaptureAdapterError.engineUnavailable
         }
     }
@@ -124,23 +134,29 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
     }
 
     private func stopEngine(expectedRequestID: UUID? = nil) {
-        let wasRunning = stateLock.withLock { () -> Bool in
+        var engineToStop: AVAudioEngine?
+        var shouldRemoveTap = false
+        stateLock.withLock {
             if let expectedRequestID, activeRequestID != expectedRequestID {
-                return false
+                return
             }
-            let previous = running
+            engineToStop = engine
+            engine = nil
+            shouldRemoveTap = tapInstalled
+            tapInstalled = false
             running = false
             activeRequestID = nil
-            return previous
         }
         if let observer {
             NotificationCenter.default.removeObserver(observer)
             self.observer = nil
         }
-        guard wasRunning else { return }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        engine.reset()
+        guard let engineToStop else { return }
+        if shouldRemoveTap {
+            engineToStop.inputNode.removeTap(onBus: 0)
+        }
+        engineToStop.stop()
+        engineToStop.reset()
     }
 
     private func map(_ status: AVAuthorizationStatus) -> MicrophoneAuthorization {

@@ -1454,7 +1454,9 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   Full `check.sh`: **752 core + 37 fixtures + A1 48/21/24 + adapter PASS**, release
   `.app` 1.0 GB с runtime/model. Реальный mic hold/lock/stop и headset — NOT TESTED.
   Checkbox не закрыт. Ручной чек-лист: `docs/a1-manual.md`; собранный app
-  `.build/RebeccAI.app`.
+  `.build/RebeccAI.app`. Дополнительно 2026-11-14: `AVAudioEngine` освобождается
+  после stop/cancel; ручная проверка возврата Bluetooth-наушников в A2DP — в
+  `docs/a1-manual.md`.
 
 ## L1 — надёжная запись лекций
 

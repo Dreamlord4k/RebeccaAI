@@ -29,6 +29,11 @@ under `Contents/Resources/whisper`.
 - [ ] VoiceOver: focus the mic button, use Space/Return to start/stop; labels
       «Начать/Остановить/Зафиксировать/Отменить диктовку» are present.
 - [ ] Persistent indicator shows state and elapsed time while recording/locked.
+- [ ] Audio route: play music in the Bluetooth headphones, remember the normal
+      output quality/rate. Start and stop a short dictation. Music must return to
+      normal **without quitting RebeccAI**; no low-rate/HFP hiss or muffled sound.
+      Check `system_profiler SPAudioDataType` before/after: output should stay
+      high-quality (e.g. 44.1 kHz), and the input should not remain running.
 - [ ] Optional: speak a short Russian phrase with a number/date; verify the
       draft uses digits and remains editable.
 

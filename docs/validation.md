@@ -1433,3 +1433,5 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - F1 does not close V1.01, D1.05/D1.06, L1 or I1. No new dependency, ASR
   runtime, cloud API, notification permission or screen/microphone permission
   was added.
+
+- 2026-11-14 audio-route fix: `AVAudioEngine` is now created only on explicit capture start and set to nil after removeTap/stop/reset; `AudioCaptureAdapter` deinit also releases it. This targets Bluetooth headsets staying in HFP (muffled output) after dictation. App launch alone did not change device rates in the probe. Manual route check with music is required.
