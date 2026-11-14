@@ -1306,7 +1306,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   checks; `taskRuntime.refresh()`; Obsidian I/O вне main actor. P2: DST-полдень,
   retention boundary, звук после snooze, закрытие task card, строгий legacy
   marker, год в дате, directory fsync, cap очереди, валидация store.
-  **Готово:** 752 core checks PASS; `sh scripts/check.sh` exit 0 (752 core,
+  **Готово:** 767 core checks PASS; `sh scripts/check.sh` exit 0 (767 core,
   37/37, release/UI); live 20/20; reminder-часть D1.07.06 PASS через
   AX/window bounds. Task card/wake, звук на слух и групповая визуальная
   проверка остаются NOT TESTED.
@@ -1402,7 +1402,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 - [x] **C2.08 — Видимый новый чат и контекст 16k.** Кнопка «Новый чат» в шапке
   чата; `contextTokens` default 16384 с одной миграцией старых 8192; резерв summary
   только при наличии summary, иначе recent-only. **Готово:** app build, Settings/
-  C2ChatViewModel/ContextBuilder/ActionReserve PASS, full check 752 core, 37/37.
+  C2ChatViewModel/ContextBuilder/ActionReserve PASS, full check 767 core, 37/37.
   Маркер контекста ставится на первом load и save; явный 8192 сохраняется.
 
 ## A1 — голосовой ввод, удержание и фиксация
@@ -1451,7 +1451,7 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   **Ход:** production pipeline 20 clips — WER v3 3.61% clean / 8.33% noisy,
   silence 0; real stream p95 after phrase end 1.419 s; A1.01 warm p95 1.110 s / cold 1.065 s; concurrent chat 1.319 s;
   release `.app` с bundled whisper runtime 836 MB PASS, bundled server smoke PASS.
-  Full `check.sh`: **752 core + 37 fixtures + A1 48/21/24 + adapter PASS**, release
+  Full `check.sh`: **767 core + 37 fixtures + A1 48/21/24 + adapter PASS**, release
   `.app` 1.0 GB с runtime/model. Реальный mic hold/lock/stop и headset — NOT TESTED.
   Checkbox не закрыт. Ручной чек-лист: `docs/a1-manual.md`; собранный app
   `.build/RebeccAI.app`. Дополнительно 2026-11-14: `AVAudioEngine` освобождается

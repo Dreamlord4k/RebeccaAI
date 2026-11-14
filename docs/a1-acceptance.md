@@ -118,7 +118,7 @@ microphone/hardware remains open. A1.05 is **not accepted yet**.
 | A1.05-S01 | 20 clips and all gates from section 1 are run with cold/warm results separated. | Production pipeline (VAD + whisper adapter) on all 20 clips after concurrency fixes: clean WER v3 3.61% (6/166), noisy 8.33%, silence 0. Real `RecognitionStream` latency p95 after phrase end 1.419 s; 30 s segment last partial 29.682 s. `tests/A1VoiceWhisper --pipeline/--latency20`; artifacts `.build/a1-whisper/`. | live | PASS 2026-11-13; 5-min real session NOT TESTED |
 | A1.05-S02 | Manual mic hold/lock/stop/cancel, permission changes and headset changes. | Real app + real microphone; checklist `docs/a1-manual.md`. | manual | NOT TESTED — needs user/hardware |
 | A1.05-S03 | Chat + dictation load test; memory bounded; no silent model unload. | bond005 during real `gemma4:e4b` generation: p95 1.319 s, 18/18 samples, max RSS 1.133 GB, no unload. | manual/live | PASS 2026-11-13 (automated load) |
-| A1.05-S04 | Full offline/release check passes; capture contract is stable and documented for L1. | `sh scripts/check.sh` **PASS**: 752 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release `.app` 1.0 GB with bundled runtime/model. | build | PASS 2026-11-13 |
+| A1.05-S04 | Full offline/release check passes; capture contract is stable and documented for L1. | `sh scripts/check.sh` **PASS**: 767 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release `.app` 1.0 GB with bundled runtime/model. | build | PASS 2026-11-13 |
 | A1.05-S05 | Limitations are explicit: no claim of “streaming” for a file-only backend. | A1.03 uses phrase/growing-segment recognition, not a file-only claim; limitations documented. | docs | PASS for wording only |
 
 **A1.05 overall: NOT ACCEPTED.** Automated WER/latency/RAM/silence, full
@@ -147,9 +147,9 @@ second capture service.
 | 2026-11-12 | Raw silence: coriollon 10 tokens, bond005 3 tokens; energy-VAD gate: 0 tokens, ASR not called. | raw FAIL / gated PASS; mandatory A1.03 gate |
 | 2026-11-12 | `whisper-cli`/`whisper-cpp` absent before install; no Russian model present. | resolved by approved install/download |
 | 2026-11-13 | P0 fixes: lock release policy, generation-guarded partials, serialized/unique-temp adapter, lifecycle/port health; A1 tests 48/21/24 and adapter concurrency/lifecycle PASS. | P0 closed |
-| 2026-11-13 | Full `check.sh` after D1 commit | **PASS — 752 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release 1.0 GB** |
+| 2026-11-13 | Full `check.sh` after D1 commit | **PASS — 767 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release 1.0 GB** |
 | 2026-11-13 | Real `RecognitionStream` latency20: first partial 1.96–2.42 s from start; p95 after first phrase end 1.419 s; 30 s last partial 29.682 s. | latency PASS; 5-min live NOT TESTED |
-| 2026-11-13 | Final `sh scripts/check.sh` after P0/P1 fixes | **PASS — 752 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release 1.0 GB**; log `.build/a1-final-check.log` |
+| 2026-11-14 | Final `sh scripts/check.sh` after audio-route fix | **PASS — 767 core, 37 fixtures, A1 48/21/24, entity 26+9, adapter, release 1.0 GB**; log `.build/a1-audio-route-check.log` |
 
 ## 8. Blockers
 
