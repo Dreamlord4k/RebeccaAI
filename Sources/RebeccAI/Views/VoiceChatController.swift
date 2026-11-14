@@ -19,6 +19,7 @@ final class VoiceChatController: ObservableObject {
     var didLock = false
     private var draft: VoiceDraftSession?
     private var baseChatID: UUID?
+    private var releasePending = false
     private var startedAt: Date?
     private var timerTask: Task<Void, Never>?
     private var eventTask: Task<Void, Never>?
@@ -71,7 +72,7 @@ final class VoiceChatController: ObservableObject {
     var statusText: String {
         switch state {
         case .idle: return available ? "Диктовка" : "Диктовка недоступна"
-        case .requestingPermission: return "Запрашиваю доступ к микрофону…"
+        case .requestingPermission: return "Готовлю микрофон…"
         case .recording: return "Запись"
         case .locked: return "Зафиксировано"
         case .finalizing: return "Распознаю…"
@@ -86,6 +87,7 @@ final class VoiceChatController: ObservableObject {
 
     func start() async {
         guard let session, let text else { return }
+        releasePending = false
         if case .error = state {
             await session.reset()
             state = .idle
@@ -106,6 +108,16 @@ final class VoiceChatController: ObservableObject {
         startedAt = Date()
         elapsed = 0
         startTimer()
+        if releasePending {
+            releasePending = false
+            await session.stop()
+        }
+    }
+
+    /// The user released the mic while permission/engine startup was still in
+    /// progress. Do not cancel silently: let startup finish, then finalize.
+    func releaseWhileStarting() {
+        releasePending = true
     }
 
     func lock() async {
@@ -119,6 +131,7 @@ final class VoiceChatController: ObservableObject {
     }
 
     func cancel() async {
+        releasePending = false
         if var draft {
             let sameChat = draft.chatID == chatID?()
             let restored = draft.cancel()

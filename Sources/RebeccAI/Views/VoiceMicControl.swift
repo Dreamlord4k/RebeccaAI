@@ -84,7 +84,7 @@ struct MicHoldButton: View {
                     didLock: controller.didLock) {
                     Task { await controller.stop() }
                 } else if controller.state == .requestingPermission {
-                    Task { await controller.cancel() }
+                    controller.releaseWhileStarting()
                 }
                 controller.didLock = false
             }

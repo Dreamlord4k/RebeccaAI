@@ -47,43 +47,95 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
     }
 
     func start(requestID: UUID, owner: CaptureOwner) async throws {
-        let engine = AVAudioEngine()
         guard stateLock.withLock({
             if running { return false }
             running = true
             tapInstalled = false
             activeRequestID = requestID
             dropped = 0
-            self.engine = engine
+            engine = nil
             return true
         }) else {
             throw AudioCaptureAdapterError.alreadyRunning
         }
+
+        var lastFailure: String?
+        for attempt in 0..<3 {
+            if attempt > 0 {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+            }
+            guard stateLock.withLock({
+                running && activeRequestID == requestID
+            }) else {
+                throw CancellationError()
+            }
+            let engine = AVAudioEngine()
+            var tapWasInstalled = false
+            do {
+                try configureAndStart(engine, tapWasInstalled: &tapWasInstalled)
+                guard stateLock.withLock({
+                    running && activeRequestID == requestID
+                }) else {
+                    cleanup(engine, removeTap: tapWasInstalled)
+                    throw CancellationError()
+                }
+                stateLock.withLock {
+                    self.engine = engine
+                    tapInstalled = true
+                }
+                observer = NotificationCenter.default.addObserver(
+                    forName: .AVAudioEngineConfigurationChange,
+                    object: engine,
+                    queue: .main
+                ) { [weak self] _ in
+                    guard let self, self.stateLock.withLock({ self.running }) else { return }
+                    self.emit(.interrupted)
+                }
+                return
+            } catch is CancellationError {
+                cleanup(engine, removeTap: tapWasInstalled)
+                throw CancellationError()
+            } catch {
+                lastFailure = String(describing: error)
+                cleanup(engine, removeTap: tapWasInstalled)
+            }
+        }
+
+        stateLock.withLock {
+            running = false
+            activeRequestID = nil
+            engine = nil
+            tapInstalled = false
+        }
+        _ = lastFailure
+        throw AudioCaptureAdapterError.engineUnavailable
+    }
+
+    private func configureAndStart(_ engine: AVAudioEngine,
+                                  tapWasInstalled: inout Bool) throws {
         let input = engine.inputNode
         let format = input.inputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
-            stopEngine(expectedRequestID: requestID)
             throw AudioCaptureAdapterError.engineUnavailable
         }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             self?.consume(buffer)
         }
-        stateLock.withLock { tapInstalled = true }
-        observer = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange,
-            object: engine,
-            queue: .main
-        ) { [weak self] _ in
-            guard let self, self.stateLock.withLock({ self.running }) else { return }
-            self.emit(.interrupted)
-        }
+        tapWasInstalled = true
         engine.prepare()
-        do {
-            try engine.start()
-        } catch {
-            stopEngine(expectedRequestID: requestID)
-            throw AudioCaptureAdapterError.engineUnavailable
+        try engine.start()
+    }
+
+    private func cleanup(_ engine: AVAudioEngine, removeTap: Bool) {
+        if let observer {
+            NotificationCenter.default.removeObserver(observer)
+            self.observer = nil
         }
+        if removeTap {
+            engine.inputNode.removeTap(onBus: 0)
+        }
+        engine.stop()
+        engine.reset()
     }
 
     func stop(requestID: UUID) async {
