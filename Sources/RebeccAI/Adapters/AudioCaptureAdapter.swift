@@ -16,6 +16,8 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
     private var running = false
     private var startedAtUptime: TimeInterval = 0
     private var tapInstalled = false
+    private var frameCount = 0
+    private var activeGeneration: UInt64 = 0
     private var activeRequestID: UUID?
     private var dropped = 0
     private var observer: NSObjectProtocol?
@@ -54,6 +56,7 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
             tapInstalled = false
             activeRequestID = requestID
             dropped = 0
+            frameCount = 0
             engine = nil
             return true
         }) else {
@@ -61,7 +64,10 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
         }
 
         var lastFailure: String?
-        for attempt in 0..<3 {
+        // A Bluetooth route may take several seconds to expose a usable input
+        // after the previous capture released it. Wait for real frames instead
+        // of asking the user to pause manually.
+        for attempt in 0..<10 {
             if attempt > 0 {
                 try? await Task.sleep(nanoseconds: 150_000_000)
             }
@@ -70,10 +76,23 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
             }) else {
                 throw CancellationError()
             }
+            let generation = stateLock.withLock { () -> UInt64 in
+                activeGeneration &+= 1
+                frameCount = 0
+                return activeGeneration
+            }
             let engine = AVAudioEngine()
             var tapWasInstalled = false
             do {
-                try configureAndStart(engine, tapWasInstalled: &tapWasInstalled)
+                try configureAndStart(engine, tapWasInstalled: &tapWasInstalled,
+                                      generation: generation)
+                let gotFrames = await waitForFrames(generation: generation,
+                                                    timeout: 1.0)
+                guard gotFrames else {
+                    cleanup(engine, removeTap: tapWasInstalled)
+                    lastFailure = "no audio frames"
+                    continue
+                }
                 guard stateLock.withLock({
                     running && activeRequestID == requestID
                 }) else {
@@ -125,15 +144,29 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
         throw AudioCaptureAdapterError.engineUnavailable
     }
 
+    private func waitForFrames(generation: UInt64, timeout: TimeInterval) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let state = stateLock.withLock {
+                (running, activeGeneration, frameCount)
+            }
+            if state.0 && state.1 == generation && state.2 > 0 { return true }
+            if !state.0 || state.1 != generation { return false }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        return false
+    }
+
     private func configureAndStart(_ engine: AVAudioEngine,
-                                  tapWasInstalled: inout Bool) throws {
+                                  tapWasInstalled: inout Bool,
+                                  generation: UInt64) throws {
         let input = engine.inputNode
         let format = input.inputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
             throw AudioCaptureAdapterError.engineUnavailable
         }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            self?.consume(buffer)
+            self?.consume(buffer, generation: generation)
         }
         tapWasInstalled = true
         engine.prepare()
@@ -171,11 +204,14 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
         continuation.finish()
     }
 
-    private func consume(_ buffer: AVAudioPCMBuffer) {
-        guard stateLock.withLock({ running }),
+    private func consume(_ buffer: AVAudioPCMBuffer, generation: UInt64) {
+        guard stateLock.withLock({
+            running && generation == activeGeneration
+        }),
               let channels = buffer.floatChannelData, buffer.format.channelCount > 0 else {
             return
         }
+        stateLock.withLock { frameCount += 1 }
         let count = Int(buffer.frameLength)
         guard count > 0 else { return }
         let samples = channels[0]
@@ -212,6 +248,7 @@ final class AudioCaptureAdapter: AudioCapturePort, @unchecked Sendable {
             tapInstalled = false
             running = false
             activeRequestID = nil
+            activeGeneration &+= 1
         }
         if let observer {
             NotificationCenter.default.removeObserver(observer)
