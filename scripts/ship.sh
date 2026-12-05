@@ -72,7 +72,7 @@ STAGED=$(git diff --cached --name-only)
 [ -n "$STAGED" ] || { echo "Nothing staged." >&2; exit 1; }
 
 BAD=$(printf '%s\n' "$STAGED" | grep -E \
-  '(^|/)(\.env($|\..*)|[^/]*\.(log|pem|key)|id_rsa|[^/]*\.DS_Store|s5-acceptance\.txt)$|^\.build/|^characters/[^/]+/sprites/|(^|/)[^/]*\.app/' \
+  '(^|/)(\.env($|\..*)|[^/]*\.(log|pem|key)|id_rsa|[^/]*\.DS_Store|s5-acceptance\.txt)$|^\.build/|(^|/)[^/]*\.app/' \
   || true)
 if [ -n "$BAD" ]; then
   echo "Refusing to commit sensitive/generated paths:" >&2

@@ -2,7 +2,10 @@
 
 Активный порядок: S0–S6 → S8/S8a–d → U1–U7 → U7.1 → U7.2 → M → M.T → U8 → P1 → S7 → V1 (2026-11-08).
 S8d и исходная U закрыты; U7, U7.1 и U7.2 приняты с ограничениями ручной проверки.
-Следующая фаза — M. Исходные задачи
+Историческая запись о следующей фазе — M. U10 (редизайн интерфейса) идёт по
+решению пользователя 2026-11-21 как UI-only ветка: спецификация —
+`docs/ui-redesign.md`, Core/tools не меняются, новые позы не добавляются.
+Исходные задачи
 Electron сохранены в [архиве](docs/archive/TASKS-electron.md) и Git. Чекбокс
 ставится только после проверки; затем запись в docs/validation.md и отдельный
 conventional commit. Делать по одной задаче в порядке ниже. Перед новым этапом
@@ -343,8 +346,8 @@ conventional commit. Делать по одной задаче в порядке
   app `Views/` (общие элементы), при необходимости `Character/CharacterPack.swift`
   только для совместимых ролей палитры. Superdesign: локальный init нужного UI,
   макеты компактного/развёрнутого чата, HUD, облачка, подтверждения/ошибки и
-  переработанного центра управления; без
-  публикации персонажа. Срезы, цвета, шрифты и размеры по PLAN.md.
+  переработанного центра управления; без публикации персонажа на этапе U1
+  (ограничение отменено решением S209 от 2026-12-06). Срезы, цвета, шрифты и размеры по PLAN.md.
   **Готово:** пользователь принял макеты; кириллица/Ё/ё/цифры во всех выбранных
   начертаниях проверены, текст читаем при обычном/критическом акценте и без blur;
   fallback другого пака проверен. Новые шрифты/спрайты не обязательны.
@@ -1539,3 +1542,63 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
   **Готово:** один источник состояния, нет повторов reminders/effects, стабильное
   размещение; manual NOT TESTED явно отмечены и приняты пользователем, docs/validation.
   Pomodoro и новые интеграции не добавлять вместо выполнения текущих критериев.
+
+## U10 — Редизайн интерфейса и design handoff
+
+Спецификация: [`docs/ui-redesign.md`](docs/ui-redesign.md). Источник значений —
+`rebeccai.tokens.json` v7; `.pen` — визуальный источник. UI-only: Core, tools,
+Runner, память, напоминания и голосовой capture не меняются. Новые позы и
+спрайты не добавляются; используются текущие 6 поз.
+
+- [ ] **U10.01 — Design freeze и handoff.** Зафиксировать tokens v7, убрать
+  контентные расхождения, собрать `design/` и reference-экспорты.
+  **Готово:** `design/tokens/rebeccai.tokens.json`, `design/exports/` со всеми
+  UI-фреймами (старые 4 PNG удалены), `design/README.md` с mapping frame → view,
+  Golos Text/JetBrains Mono + OFL в `Resources/fonts` или явный fallback,
+  4 состояния `mark`, исправлены `IAjsf` («РЕБЕККА /» в meta) и
+  `gemma4:e4b` в menu/expanded. Экспорты совпадают с live-фреймами.
+  **Ход:** design v7 готов; live chat/menu/telemetry/control center проверены.
+  Остаются IAjsf meta, model label, `design/`, шрифты и mark states.
+
+- [ ] **U10.02 — Токены и примитивы.** `DesignTokens.swift`,
+  `InterfaceTheme`/`InterfaceTypography` из tokens, `PanelSurface`, `Hairline`,
+  `PixelMark`, `BubbleShape`, кнопки, composer shell, `--ui-gallery --redesign`.
+  **Готово:** старый UI собирается; токены не берут цвета из `characterPalette`;
+  fallback шрифтов не меняет размеры; contrast/минимумы и `FontCoverage` проходят;
+  component gallery показывает все состояния примитивов.
+
+- [ ] **U10.03 — Чат 420×720.** Header 52, thread 562, composer 88, foot 18;
+  bubbles, tool rows, empty/loading/offline/permission/voice, long text.
+  **Готово:** все состояния из mapping доступны на static fixtures; окно
+  клампится по `visibleFrame`; нет автоотправки, потери черновика и регрессий
+  `ChatViewModel`; VoiceOver читает роль/состояние, а не только декор.
+
+- [ ] **U10.04 — Menu, telemetry, expanded.** Menu 320×420, telemetry 320×543
+  (normal/high load), expanded 960×720 с sidebar 268 / main 692.
+  **Готово:** строки и размеры совпадают с tokens; модель в menu/expanded
+  совпадает с выбранной; история, поиск, новый чат и status strip работают;
+  окна не перекрывают bubble/маскота, multi-monitor clamping проверен.
+
+- [ ] **U10.05 — Control center 860×620.** Nav 236, 9 страниц, формы и footer;
+  Модель 860×860; «Сохранить/Отмена» и ошибки.
+  **Готово:** все страницы доступны, навигация и один заголовок страницы;
+  формы сохраняют прежние значения и миграции; контент не обрезается; клавиатура,
+  VoiceOver и Reduce Transparency проверены.
+
+- [ ] **U10.06 — Modal, approval, cards, toasts.** Approval modal, task/reminder
+  cards, toasts, empty/error states по component sheet.
+  **Готово:** approval показывает точную команду/цель и не скрывает safety;
+  task/reminder карточки используют существующие сервисы; toasts не перекрывают
+  composer; ошибки читаемы и не выдают ложный успех.
+
+- [ ] **U10.07 — Шрифты, mark и доступность.** Golos Text/JetBrains Mono,
+  OFL, `FontCoverage`, 4 состояния `mark`, Reduce Motion/Transparency.
+  **Готово:** кириллица/Ё/№/—/° проверены; Golos italic решён; mark не использует
+  spinner/точки/«…»; motion отключается; contrast ≥ 4.5:1; VoiceOver labels/values
+  для чата, menu, telemetry и центра.
+
+- [ ] **U10.08 — Визуальная приёмка и очистка.** Сверка с `design/exports` на
+  1x/2x, snapshot gallery, ручные сценарии, полный `check.sh` и release `.app`.
+  **Готово:** все окна/состояния совпадают с макетами; старый UI удалён только
+  после приёмки; `docs/validation.md` и `docs/ui-redesign.md` обновлены;
+  известные ручные ограничения перечислены явно.

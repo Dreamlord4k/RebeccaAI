@@ -37,6 +37,3 @@ spikes/*/.build/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
-
-# Private character art (never force-add)
-characters/*/sprites/
