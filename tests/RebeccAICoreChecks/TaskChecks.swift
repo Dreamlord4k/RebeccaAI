@@ -77,10 +77,11 @@ func taskChecks() async -> [(String, Bool)] {
     results.append(await taskCheck("local task store survives restart and sorts by order") {
         let root = try taskCheckRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("tasks.json")
-        let first = TaskStore(file: file)
+        let clock = TaskCheckClock(now)
+        let first = TaskStore(file: file, now: { clock.now })
         _ = try await first.add(title: "A", date: "2026-11-12")
         _ = try await first.add(title: "B", date: "2026-11-12")
-        let reopened = TaskStore(file: file)
+        let reopened = TaskStore(file: file, now: { clock.now })
         let tasks = try await reopened.list(date: "2026-11-12")
         return tasks.map(\.title) == ["A", "B"] && tasks.map(\.order) == [1, 2]
     })
