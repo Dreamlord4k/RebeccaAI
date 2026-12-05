@@ -824,16 +824,16 @@ math по проверенному контракту, lecture на готово
 Runner, память, напоминания и голосовой capture остаются прежними.
 
 Спецификация: [`docs/ui-redesign.md`](docs/ui-redesign.md). Источник значений —
-`rebeccai.tokens.json` v7 и `.pen`-фреймы; если код расходится с токенами, правится
+`design/tokens/rebeccai.tokens.json` v8 и `.pen`-фреймы; если код расходится с токенами, правится
 код. Старый `docs/design-system.md` (U7.2) остаётся историческим.
 
-Целевые окна: chat 420×720, expanded 960×720, menu 320×420, telemetry 320×543,
+Целевые окна: chat 420×720, expanded 960×720, menu 320×420, telemetry 320×448,
 modal 360×auto, control center 860×620 (Модель 860×860). На маленьких экранах
 размер клампится по `visibleFrame`, контент не обрезается.
 
-Типографика: Golos Text для сообщений/имени, JetBrains Mono для технического;
-минимум 10 pt для текста, 8 pt — только для знака. Шрифты пока не в сборке:
-до установки используется fallback SF Pro Text / SF Mono без изменения вёрстки.
+Типографика: Golos Text для сообщений, JetBrains Mono для заголовков и технического;
+минимум 10 pt для текста, 8 pt — только для знака. Шрифты и OFL добавлены в resources/fonts; подключение — U10.02/U10.07.
+Fallback SF Pro Text / SF Mono сохраняет токены размеров; переносы проверяются отдельно.
 
 U10 выполняется стадиями: `U10.01` design freeze/handoff; `U10.02` токены и
 примитивы; `U10.03` чат 420; `U10.04` menu/telemetry/expanded; `U10.05` control
@@ -848,3 +848,8 @@ center; `U10.06` modal/approval/task/reminder/toasts; `U10.07` шрифты, mar
 `design/exports` на 1x/2x; контраст ≥ 4.5:1; VoiceOver, Reduce Motion/Transparency;
 нет регрессий core/tool tests; полный `check.sh` и release `.app` в конце.
 Старый UI удаляется только после `U10.08`.
+
+Handoff U10.01: согласованы последние live-макеты и tokens v8; expanded без
+statusStrip/foot, телеметрия 448, заголовки Mono 10.5. Все 30 фреймов имеют
+1x/2x экспорты; пять листов V4 — только архив. Полный mapping и обязательные
+состояния без отдельного макета — design/README.md.

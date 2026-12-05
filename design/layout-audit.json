@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-06",
+  "source": "Pencil live document after v8 corrections",
+  "sourceSHA256": "caad96ecfab66d712f4dae5978fe718903be2678fc6efe03aa53adf56e1fa7d0",
+  "liveFrames": 25,
+  "archivalFrames": 5,
+  "inspectedTextNodes": 567,
+  "minimumTextSize": 10,
+  "reportedTextClipping": [],
+  "leftPlaceholderFrames": [],
+  "fontCoverage": "CoreText: both variable font files cover Cyrillic, Ё/ё, Latin, numbers, №, —, °, punctuation and URL characters without fallback",
+  "visualReview": [
+    "chat",
+    "menu",
+    "telemetry normal",
+    "expanded",
+    "loading",
+    "transcription",
+    "model settings",
+    "thought specimens",
+    "format specimens"
+  ],
+  "boundary": "Pencil layout inspection and asset checks only. Native rendering, window clamping, VoiceOver and motion/transparency acceptance are U10.02-U10.08."
+}

@@ -1,0 +1,731 @@
+{
+  "$schema": "rebeccai.tokens.v8",
+  "meta": {
+    "product": "Ребекка — локальный ассистент в плавающем окне macOS",
+    "direction": "Диалоговое окно в духе игровых интерфейсов: угловатые плашки, бирюза, коралловый акцент, пиксельный знак",
+    "rule": "The frozen v8 tokens govern implementation. Change tokens and references together after approval.",
+    "measured": "2026-12-06",
+    "sourceOfTruth": "design/tokens/rebeccai.tokens.json; approved live frames and v8 corrections",
+    "variables": {
+      "note": "имена переменных .pen → токены",
+      "map": {
+        "bg": "color.surface.case",
+        "surface": "color.surface.composer",
+        "surface-solid": "color.surface.composer",
+        "raise": "color.surface.raised",
+        "line": "color.line.mid",
+        "accent": "color.accent.teal",
+        "accent-2": "color.accent.teal-bright",
+        "text": "color.text.primary",
+        "text-muted": "color.text.secondary",
+        "text-dim": "color.text.dim",
+        "error": "color.semantic.error",
+        "hairline": "color.line.hairline",
+        "font-body": "type.message.family",
+        "font-mono": "type.technical.family",
+        "font-display": "type.windowTitle.family"
+      }
+    },
+    "version": 8,
+    "previousVersion": 7,
+    "units": "points at 1x; PNG exports multiply dimensions by scale; layout does not scale with backingScaleFactor",
+    "archivalFrames": [
+      "JGs6k",
+      "Q2cxL",
+      "Rr8ra",
+      "uW6Dc",
+      "nrbWV"
+    ]
+  },
+  "windows": {
+    "rule": "это четыре разных окна, а не одно. Размеры и строки не взаимозаменяемы",
+    "chat": {
+      "size": [
+        420,
+        720
+      ],
+      "rows": [
+        {
+          "name": "header",
+          "h": 52,
+          "note": "20 pt mark in 24 pt badge + underline; no name, chevron or OS chrome"
+        },
+        {
+          "name": "thread",
+          "h": 562
+        },
+        {
+          "name": "composer",
+          "h": 88
+        },
+        {
+          "name": "foot",
+          "h": 18
+        }
+      ],
+      "header": {
+        "h": 52,
+        "content": "20 pt mark in 24 pt badge + underline",
+        "underline": {
+          "teal": "#4FD1C5 150×3",
+          "thin": "#2F8F88 1 px flex",
+          "coral": "удалён"
+        }
+      }
+    },
+    "expanded": {
+      "size": [
+        960,
+        720
+      ],
+      "rows": [
+        {
+          "name": "titleBar",
+          "h": 34
+        },
+        {
+          "name": "columns",
+          "h": 686,
+          "sidebar": 268,
+          "main": 692
+        },
+        {
+          "name": "main.thread",
+          "h": 600
+        },
+        {
+          "name": "main.composer",
+          "h": 86
+        }
+      ],
+      "removed": [
+        "statusStrip",
+        "foot"
+      ]
+    },
+    "menu": {
+      "size": [
+        320,
+        420
+      ],
+      "rows": [
+        {
+          "name": "titleBar",
+          "h": 32
+        },
+        {
+          "name": "statusStrip",
+          "h": 24
+        },
+        {
+          "name": "body",
+          "h": 364
+        }
+      ],
+      "note": "подвала нет: версия живёт последней строкой body",
+      "removed": [
+        "Version"
+      ]
+    },
+    "telemetry": {
+      "size": [
+        320,
+        448
+      ],
+      "rows": [
+        {
+          "name": "titleBar",
+          "h": 34
+        },
+        {
+          "name": "body",
+          "h": 366
+        },
+        {
+          "name": "foot",
+          "h": 48
+        }
+      ],
+      "note": "No status strip; titleBar + body + foot = 448. Long diagnostics scroll in body, not over footer.",
+      "sections": "No section headings; CPU/RAM/GPU/DISK refer to the whole Mac."
+    },
+    "modal": {
+      "size": [
+        360,
+        "auto"
+      ],
+      "rows": [
+        {
+          "name": "bar",
+          "h": 28
+        },
+        {
+          "name": "body",
+          "h": "auto"
+        }
+      ]
+    },
+    "thought": {
+      "size": [
+        232,
+        "auto"
+      ],
+      "note": "облачко мыслей, живёт отдельно от окон"
+    },
+    "controlCenter": {
+      "size": [
+        860,
+        620
+      ],
+      "rows": [
+        {
+          "name": "titleBar",
+          "h": 34
+        },
+        {
+          "name": "nav",
+          "h": 312,
+          "w": 236,
+          "item": 32,
+          "gap": 1
+        },
+        {
+          "name": "body",
+          "h": "fill",
+          "padding": [
+            16,
+            24
+          ]
+        },
+        {
+          "name": "foot",
+          "h": 54,
+          "note": "прижат к низу окна"
+        }
+      ],
+      "pages": [
+        "Персонаж",
+        "Чаты",
+        "Память",
+        "Модель",
+        "Сайты",
+        "Тихий режим",
+        "Obsidian",
+        "Система",
+        "Журнал"
+      ],
+      "accent": {
+        "navActiveBar": "#E08573",
+        "toggleOn": "#4FD1C5",
+        "primary": "#E08573",
+        "danger": "#E08573 outline"
+      },
+      "note": "тот же корпус и срез, что у чата: 16 px по TL и BR",
+      "heightRule": "height = max(620, 34 + max(312, body + 54)); Model page: body 772 -> 860. Clamp window to visibleFrame and scroll body.",
+      "measuredHeights": {
+        "Память": 620,
+        "Сайты": 620,
+        "Obsidian": 620,
+        "Персонаж": 620,
+        "Журнал": 620,
+        "Тихий режим": 620,
+        "Система": 620,
+        "Чаты": 620,
+        "Модель": 860
+      },
+      "aspect": "860×620 (1.39). Модель выше — 860×860, потому что строк больше; ниже 620 окно не опускается"
+    }
+  },
+  "color": {
+    "surface": {
+      "case": "#0B0B0D",
+      "chatHeader": "#0C1414",
+      "statusStrip": "#101014",
+      "thread": "#0A0A0C",
+      "composer": "#141418",
+      "foot": "#0D0D10",
+      "well": "#0B0B0E",
+      "menu": "#0C0C0F",
+      "sidebar": "#0E0E12",
+      "raised": "#17171A"
+    },
+    "line": {
+      "hair": "#1C1C21",
+      "mid": "#26262C",
+      "strong": "#33333A",
+      "edge": "#2E2E33",
+      "hairline": "#FFFFFF12"
+    },
+    "accent": {
+      "teal": "#4FD1C5",
+      "teal-line": "#2F8F88",
+      "teal-bright": "#5FE0D2",
+      "teal-mint": "#7FC9B6",
+      "teal-deep": "#2B7B72",
+      "coral": "#E08573",
+      "coral-deep": "#B96A5A",
+      "on-accent": "#08100F"
+    },
+    "text": {
+      "primary": "#EDEDED",
+      "message": "#BFEDE8",
+      "secondary": "#9A9AA0",
+      "muted": "#7A7A80",
+      "dim": "#7A7A80",
+      "faint": "#3F3F45",
+      "decorative": {
+        "value": "#5F5F66",
+        "rule": "только не-текст: волосяные линии, засечки, выключенные иконки. Для текста запрещён"
+      }
+    },
+    "semantic": {
+      "error": "#C9605A",
+      "errorBg": "#15100F",
+      "errorLine": "#3A2320"
+    },
+    "gradients": "нет ни одного",
+    "contrast": {
+      "text.dim #7A7A80 / case #0B0B0D": 4.61,
+      "actions.state #8A8A90 / #0A0A0C": 5.76,
+      "actions.arg #6E9A94 / #0A0A0C": 6.32,
+      "meta teal #6FB3A9 / bubble #0D1919": 7.43,
+      "teal #4FD1C5 / case": 10.54,
+      "coral #E08573 / case": 7.28,
+      "decorative #5F5F66 / case (NOT text)": 3.1
+    }
+  },
+  "type": {
+    "message": {
+      "family": "Golos Text",
+      "size": 15,
+      "lineHeight": 1.45,
+      "weight": 600,
+      "note": "14–15 pt; ниже 14 для реплик не опускаемся"
+    },
+    "messageMeta": {
+      "family": "Golos Text",
+      "size": 10,
+      "tracking": 0.2,
+      "note": "время и мета — 10 pt; 8 pt остаётся только у картинки знака"
+    },
+    "technical": {
+      "family": "JetBrains Mono",
+      "sizes": [
+        10,
+        11,
+        12
+      ],
+      "minimum": 10,
+      "note": "технический кегль не ниже 10 pt — иначе страдает VoiceOver"
+    },
+    "rule": "Golos Text — диалог и подписи к нему. Всё техническое — моно",
+    "minimums": {
+      "message": 15,
+      "meta": 10,
+      "technical": 10,
+      "mark": 8,
+      "note": "All rendered text >= 10 pt; mark is an image, not 8 pt typography."
+    },
+    "windowTitle": {
+      "family": "JetBrains Mono",
+      "size": 10.5,
+      "weight": 500,
+      "italic": false,
+      "tracking": 2.6,
+      "use": "menu/telemetry title only; no name in chat"
+    },
+    "input": {
+      "family": "Golos Text",
+      "size": 15,
+      "lineHeight": 1.45,
+      "weight": 600
+    }
+  },
+  "mark": {
+    "asset": "ui/mark.png",
+    "source": "Optional asset relative to selected character pack; current source: characters/rebecca/ui/mark.png (482x462). No new mascot poses.",
+    "sizes": {
+      "header": 20,
+      "menu": 14,
+      "modal": 12,
+      "popover": 10,
+      "messageMeta": 8,
+      "thought": 8,
+      "empty": 44,
+      "loading": 22
+    },
+    "backing": "нет. знак прозрачный, без светлой плашки",
+    "states": {
+      "idle": "полный спрайт",
+      "thinking": "пропадает пиксель, справа появляется тёмный хвост",
+      "writing": "над стойкой появляется мятный пиксель",
+      "busy": "правая колонка и перекладина гаснут"
+    },
+    "forbidden": [
+      "спиннеры ProgressView",
+      "пульсирующие точки",
+      "«…» как индикатор",
+      "текст «Печатает…»"
+    ],
+    "rule": "состояние меняется только пикселями знака или курсором в тексте",
+    "note": "Sizes are image boxes in points. Aspect fit, preserve alpha. Header badge is 24, its image is 20. Empty state image is 44.",
+    "stateSpecification": "design/tokens/mark-states.json"
+  },
+  "status": {
+    "presence": "удалён из интерфейса. Никаких «здесь / пишет / думает / занята», ни в шапке, ни в меню, ни в телеметрии",
+    "whatReplacesIt": {
+      "writing": "курсор ▍ в конце текста последней реплики",
+      "thinking": "знак в состоянии thinking в метке реплики",
+      "loading": "знак + детерминированная линия 2 px и подпись «ЗАГРУЗКА» (см. loading)"
+    },
+    "dataIndicators": "в меню и телеметрии — только числа: память, нагрузка, время. Это данные, не статус"
+  },
+  "messages": {
+    "voice": {
+      "owner": "Ребекка",
+      "width": 340,
+      "fill": "#0D1919",
+      "stroke": "#2F8F88",
+      "cuts": [
+        12,
+        0,
+        12,
+        0
+      ],
+      "padding": [
+        10,
+        12
+      ],
+      "text": "#BFEDE8",
+      "meta": "знак 8 px + время 10 mono; имя не повторяется",
+      "expandedMaxWidth": 648
+    },
+    "mine": {
+      "owner": "пользователь",
+      "width": 340,
+      "fill": "#1D4B3C",
+      "stroke": "#46D08C",
+      "text": "#DFFBEF",
+      "cuts": [
+        0,
+        12,
+        0,
+        12
+      ],
+      "padding": [
+        10,
+        14
+      ],
+      "edge": "нет — только контур-ломаная",
+      "inset": "12 px от правого края через обёртку",
+      "note": "единственный набор цветов реплики пользователя. Других не существует",
+      "expandedMaxWidth": 340
+    },
+    "proactive": "пометки «сама написала» нет. Инициативная реплика отличается только позицией в треде",
+    "dividers": "между репликами линий нет; линии только у даты и у журнала действий"
+  },
+  "loading": {
+    "where": [
+      "MENVz"
+    ],
+    "visual": "22 pt mark + ЗАГРУЗКА (mono 12, tracking 4) + static 150x2 separator + first-answer notice",
+    "notice": "Первый ответ может занять время",
+    "progress": "Do not infer percentage/bytes/time from elapsed time or process memory. No numerical progress source exists today. Only show measured progress if a supported source is added and approved later.",
+    "forbidden": [
+      "ProgressView",
+      "spinner",
+      "skeleton",
+      "invented percentage",
+      "invented byte totals"
+    ]
+  },
+  "actions": {
+    "row": {
+      "height": 26,
+      "gap": 8
+    },
+    "mark": {
+      "size": 7,
+      "stroke": "#2F8F88",
+      "done": "контур без заливки",
+      "running": "заливка точкой 2×2"
+    },
+    "fields": [
+      "tool",
+      "arg",
+      "state"
+    ],
+    "colors": {
+      "tool": "#8FBFB8",
+      "arg": "#6E9A94",
+      "state": "#8A8A90",
+      "running": "#4FD1C5",
+      "error": "#C9605A"
+    },
+    "leader": "#222227"
+  },
+  "composer": {
+    "shell": {
+      "fill": "#141418",
+      "border": "#202024"
+    },
+    "well": {
+      "fill": "#0B0B0E",
+      "border": "#26262C"
+    },
+    "controls": [
+      "attach 14",
+      "context 8",
+      "send 26×24"
+    ],
+    "send": {
+      "fill": "#4FD1C5",
+      "glyph": "#08100F"
+    },
+    "forbidden": [
+      "подсказки клавиш",
+      "контекст-пилюля с рамкой",
+      "лишние иконки"
+    ]
+  },
+  "motion": {
+    "hover": 120,
+    "menu": 160,
+    "thoughtAppear": 160,
+    "thoughtLife": "6–8 с",
+    "reduceMotion": {
+      "blink": false,
+      "fade": 80
+    }
+  },
+  "copy": {
+    "forbiddenInChat": [
+      "подсказки клавиш в композере и теле чата",
+      "теглайны",
+      "статусы присутствия",
+      "«сама написала»",
+      "РЕБЕККА в шапке чата",
+      "шеврон в шапке чата"
+    ],
+    "allowed": [
+      "шорткаты в меню, пунктах и шите компонентов (⌘,, ⌘Q, ⌘N) — там они функциональны"
+    ],
+    "keep": "ошибка = что случилось + что сделать; числа с единицами"
+  },
+  "voice": {
+    "control": {
+      "where": "composer, первым в тулбаре",
+      "size": [
+        22,
+        22
+      ],
+      "icon": "mic 12",
+      "behaviour": "press-and-hold; отпускание запускает расшифровку"
+    },
+    "overlay": {
+      "width": 392,
+      "height": "auto",
+      "measured": {
+        "recording": 59,
+        "transcribing": 44
+      },
+      "position": "над композером, x=14, y=536",
+      "fill": "#141418",
+      "stroke": "#2A2A2E",
+      "cuts": [
+        10,
+        0,
+        10,
+        0
+      ],
+      "hints": "No instruction subtitles; measured height comes from content, not legacy 64 pt."
+    },
+    "states": {
+      "recording": {
+        "label": "ЗАПИСЬ",
+        "color": "#E08573",
+        "extra": "точка 6 px, таймер 0:00, 28 полос 2 px"
+      },
+      "transcribing": {
+        "label": "РАСШИФРОВКА",
+        "color": "#4FD1C5",
+        "extra": "Static 14 pt mark; no dots and no invented progress bar."
+      }
+    },
+    "rule": "Cancel always visible; preserve hold/release, drag-up lock, draft-only transcription and Escape semantics."
+  },
+  "fonts": {
+    "required": [
+      {
+        "name": "Golos Text",
+        "use": "message, name, ui labels",
+        "weights": [
+          400,
+          500,
+          600,
+          700
+        ],
+        "cyrillic": true
+      },
+      {
+        "name": "JetBrains Mono",
+        "use": "technical, actions, log, meta",
+        "weights": [
+          400,
+          500
+        ],
+        "cyrillic": true
+      }
+    ],
+    "status": "Bundled for handoff in resources/fonts; application registration and FontCoverage integration are U10.02/U10.07.",
+    "fallback": {
+      "Golos Text": "SF Pro Text",
+      "JetBrains Mono": "SF Mono"
+    },
+    "rule": "App-local registration only; no runtime network download or system installation. Use same layout constants with SF Pro Text/SF Mono fallback; wrapping may differ and must be checked.",
+    "files": {
+      "Golos Text": "GolosText[wght].ttf",
+      "JetBrains Mono": "JetBrainsMono[wght].ttf"
+    },
+    "provenance": "design/fonts.json"
+  },
+  "emptyState": {
+    "content": "44 pt mark and teal underline; no heading, explanation or starter prompts",
+    "rule": "пустой чат ничего не объясняет словами"
+  },
+  "telemetry": {
+    "size": [
+      320,
+      448
+    ],
+    "variants": {
+      "normal": {
+        "case": "#2E2E33",
+        "accent": "#4FD1C5",
+        "threshold": "< 70%"
+      },
+      "hot": {
+        "case": "#E08573",
+        "accent": "#E08573",
+        "threshold": ">= 70%",
+        "note": "второй экземпляр Case: рамка, значения, шкалы и спарклайны становятся коралловыми"
+      }
+    },
+    "metrics": [
+      {
+        "id": "cpu",
+        "label": "CPU",
+        "unit": "%",
+        "meter": 20,
+        "sparkline": 12
+      },
+      {
+        "id": "ram",
+        "label": "RAM",
+        "format": "занято из всего, ГБ",
+        "meter": 20,
+        "sparkline": 12
+      },
+      {
+        "id": "gpu",
+        "label": "GPU",
+        "unit": "%",
+        "meter": 20,
+        "sparkline": 12
+      },
+      {
+        "id": "disk",
+        "label": "ДИСК",
+        "format": "занято из всего, ГБ · %",
+        "meter": 20,
+        "sparkline": 12
+      }
+    ],
+    "rows": [
+      "CPU модели",
+      "RAM модели",
+      "Тепловой статус",
+      "Сервис",
+      "Модель"
+    ],
+    "removed": [
+      "Section ПРОЦЕССОР",
+      "Section ВИДЕО",
+      "Section ПАМЯТЬ",
+      "Section OLLAMA",
+      "Row Температура",
+      "Status strip"
+    ],
+    "sparkline": {
+      "size": [
+        42,
+        14
+      ],
+      "bars": 12,
+      "width": 2,
+      "step": 3.4
+    }
+  },
+  "adaptation": {
+    "chat": {
+      "minimumPreferredSize": [
+        320,
+        480
+      ],
+      "rule": "Clamp to visibleFrame including negative display origins. Thread scrolls; composer stays reachable. Below preferred minimum, keep text >=10 and scroll content. Draft, attachment and voice state persist."
+    },
+    "expanded": {
+      "sidebarWidth": 268,
+      "compactSidebarWidth": 220,
+      "compactBelowWidth": 960,
+      "rule": "Collapse sidebar into history control if main content cannot remain usable; no new window or discarded draft."
+    },
+    "controlCenter": {
+      "rule": "Clamp to visibleFrame; navigation and footer remain reachable, body scrolls. No fixed minHeight that prevents clamping."
+    },
+    "diagnostics": "Unknown data is — / нет данных with explanation; no fake zeros. CPU/GPU scope labels must remain truthful.",
+    "accessibility": "Reduce Motion: static mark/cursor, no blink/glitch. Reduce Transparency: opaque token surfaces. Keyboard/VoiceOver expose roles, status, focus and explicit actions."
+  },
+  "components": {
+    "source": "v8 live windows + this file; archive boards are not production references",
+    "surface": {
+      "cuts": [
+        16,
+        0,
+        16,
+        0
+      ],
+      "border": 1
+    },
+    "hairline": {
+      "widthRule": "one physical pixel: 1/backingScaleFactor points; token color composited over actual surface"
+    },
+    "buttons": {
+      "minimumHitTarget": 28,
+      "states": [
+        "default",
+        "hover",
+        "focus",
+        "pressed",
+        "disabled"
+      ],
+      "focus": {
+        "color": "#EDEDED",
+        "width": 2
+      },
+      "destructive": "coral outline, preserve required confirmation"
+    },
+    "approval": {
+      "width": 360,
+      "height": "content",
+      "rule": "Exact command/target, explanation, origin and arguments readable in scrolling body. Explicit Allow/Cancel; never auto-allow on close."
+    },
+    "cards": {
+      "maxWidth": 340,
+      "rule": "Use existing task/reminder state and callbacks, no duplicate scheduler or authorization."
+    },
+    "toast": {
+      "rule": "Nonblocking status, never cover composer or replace actionable error with success."
+    }
+  }
+}

@@ -1439,3 +1439,28 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - 2026-11-15 intermittent-start fix: `AudioCaptureAdapter.start` retries engine setup up to 3 times after Bluetooth/route changes, always cleaning each failed engine; `MicHoldButton` no longer cancels a release during `.requestingPermission` — it lets startup finish and then finalizes. Manual 10-cycle check added to `docs/a1-manual.md`; no audio/route settings changed globally.
 
 - 2026-11-15 startup-route fix: `AVAudioEngineConfigurationChange` within 2 s of capture start is ignored (Bluetooth route settling); later notifications only interrupt when the engine is no longer running. Voice notices are no longer rendered in the chat panel; only the active capture status remains. Manual 10-cycle check pending.
+
+
+## U10.01 — Design freeze и handoff v8 (2026-12-06)
+
+- Согласованный источник: последние live-фреймы с исправлениями доступности;
+  telemetry 320×448, expanded 960×720 без statusStrip/foot, заголовки Mono 10.5,
+  сообщения/ввод 15 pt. Пять старых листов явно архивированы и не реализуются.
+- `python3 scripts/check-design-handoff.py`: PASS — ссылки токенов v8,
+  30 уникальных фреймов/60 PNG с SHA-256 и измеренными размерами, суммы строк,
+  хеши двух шрифтов/двух OFL, четыре различных состояния mark с проверкой
+  координат относительно неизменённого исходника 482×462.
+- Разовый CoreText-прогон `.build/u10.01/FontCoverage.swift`: PASS для Golos Text
+  и JetBrains Mono — кириллица/Ё/ё, латиница, цифры, №/—/° и URL-пунктуация без
+  fallback. В постоянный FontCoverage и renderer новые семьи ещё не подключены.
+- Проверка live-геометрии Pencil: в 25 актуальных фреймах нет текста меньше
+  10 pt, нет сообщённого clipping текста или оставленных placeholder-фреймов.
+  Визуально просмотрены chat/menu/telemetry/expanded/loading/transcription,
+  Модель, облачки и форматы. Отчёт — `design/layout-audit.json`.
+- PNG содержат тени/выход обводки; логический размер окна и размер PNG разделены
+  в `design/frames.json`. Старые четыре внешних PNG не используются; файлы
+  пользователя вне репозитория не удалялись. Обновлённый .pen сохранён локально.
+- Код приложения и Core не менялись. Реальная отрисовка SwiftUI 1x/2x,
+  VoiceOver, Reduce Motion/Transparency и multi-monitor clamping относятся
+  к U10.02–U10.08 и здесь NOT TESTED. Операции mark — точная спецификация,
+  нативный renderer четырёх состояний пока не реализован.

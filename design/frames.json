@@ -1,0 +1,848 @@
+{
+  "version": 8,
+  "frozenAt": "2026-12-06",
+  "exportBounds": "PNG canvas includes renderer shadows and stroke overflow; size is logical frame size; export pixels are measured independently",
+  "source": "Pencil document 90ac054b-ff42-49c9-8876-a4c23d99163a",
+  "frames": [
+    {
+      "id": "A6IvRb",
+      "view": "ChatPanelView / ChatTranscriptView",
+      "state": "stream",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/A6IvRb.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "971c7be35ec8e77cdc6f6278be38dea04dfd6955257eeda5c7b02f33cb680a72"
+        },
+        "2x": {
+          "path": "exports/2x/A6IvRb.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "c6aac929a39c186f345fdcd90284f11158f07bd8318da6acb8d894099366a629"
+        }
+      }
+    },
+    {
+      "id": "y7nhE7",
+      "view": "ChatEmptyState",
+      "state": "empty",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/y7nhE7.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "ef977b8954ffadf7795de6405641f900d29e701af741b78a8247731cb5f22c82"
+        },
+        "2x": {
+          "path": "exports/2x/y7nhE7.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "0766198c2c5570c881252903d956bdb0b9ce6b7a91bd1825fe07e1e1c51baf8d"
+        }
+      }
+    },
+    {
+      "id": "X9MVQ",
+      "view": "MicPermissionState",
+      "state": "permission",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/X9MVQ.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "eb9c386c9154a0a8cae24526ee328fa8a536436243b85dea6dec337c39a9a70c"
+        },
+        "2x": {
+          "path": "exports/2x/X9MVQ.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "a9ddd4f2fcda481222561aec716c98a533ec5432bcccfe19cbf4d09847e2fa30"
+        }
+      }
+    },
+    {
+      "id": "U4LRBZ",
+      "view": "MenuPanelView",
+      "state": "menu",
+      "kind": "live",
+      "size": [
+        320,
+        420
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/U4LRBZ.png",
+          "pixels": [
+            500,
+            600
+          ],
+          "sha256": "035318e58fe6b7ae32cbdc45c18539d608c8b996996def7b6f9175cfe0c443d7"
+        },
+        "2x": {
+          "path": "exports/2x/U4LRBZ.png",
+          "pixels": [
+            1000,
+            1200
+          ],
+          "sha256": "ca75550263a31221fad324afed937ae2cb0144e34dae1689e2dc77dbd0d8c9a0"
+        }
+      }
+    },
+    {
+      "id": "mI97e",
+      "view": "OfflineState",
+      "state": "offline",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/mI97e.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "b0ffa24ca1c0c45f3eb2f9d8c2aba7fbe2c7507574a22748f7dde3db327edfdf"
+        },
+        "2x": {
+          "path": "exports/2x/mI97e.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "aae1070d87668a10334993e973a1ac50f4a2a3dd8c87edf4f9428b5f3a76981c"
+        }
+      }
+    },
+    {
+      "id": "ZgcHW",
+      "view": "ChatTranscriptView",
+      "state": "long text",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/ZgcHW.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "00e001fb4e6578be86d5ccc2e489ddda4932dd969f72d19f1dc64192a85e6a5f"
+        },
+        "2x": {
+          "path": "exports/2x/ZgcHW.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "c9eba72cb60de527fb865e26f9b9f0af79ecd2b554f77b615dd00f5645e13d81"
+        }
+      }
+    },
+    {
+      "id": "MENVz",
+      "view": "LoadingState",
+      "state": "unmeasured loading",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/MENVz.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "ad16d7cd2a647c7edb17ed2995186ef7afdfdbf45df82944bd0b0cba83ead043"
+        },
+        "2x": {
+          "path": "exports/2x/MENVz.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "ad74c2da3ebe696993e8fd54c14d8831f7dbbc5d6880fb2f95bf8d39bc3924ad"
+        }
+      }
+    },
+    {
+      "id": "C2tsi2",
+      "view": "MotionPolicy",
+      "state": "reduce motion",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/C2tsi2.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "178904358e76376cad839019df161fe35b8dacb8c2272aa587cbc85af46cf6da"
+        },
+        "2x": {
+          "path": "exports/2x/C2tsi2.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "e3c4663f8d55ac3bc03b8744ca72b6985fb36463946b6d99844f361268cb973c"
+        }
+      }
+    },
+    {
+      "id": "SO8kw",
+      "view": "ModePopover",
+      "state": "thinking mode",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/SO8kw.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "370d7ef82104483a62f98f21ec56d335d45762467fe9606901983d30d09421cc"
+        },
+        "2x": {
+          "path": "exports/2x/SO8kw.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "099467910c1d9859297824207a77a54f694eb29b45cc8d42bfd9f0d7e8ca32a7"
+        }
+      }
+    },
+    {
+      "id": "FZLBG",
+      "view": "TelemetryWindowView",
+      "state": "normal",
+      "kind": "live",
+      "size": [
+        320,
+        448
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/FZLBG.png",
+          "pixels": [
+            500,
+            628
+          ],
+          "sha256": "1049c0fea0eb3f1d2892edb8ae9759f0a86424d9297d8cf69633ede66f0ac766"
+        },
+        "2x": {
+          "path": "exports/2x/FZLBG.png",
+          "pixels": [
+            1000,
+            1256
+          ],
+          "sha256": "32bf708a3a76b2b3ae1e2630b02ffe03982ed1b310bb0a299217c1a937a237d0"
+        }
+      }
+    },
+    {
+      "id": "McfsB",
+      "view": "TelemetryWindowView",
+      "state": "high load",
+      "kind": "live",
+      "size": [
+        320,
+        448
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/McfsB.png",
+          "pixels": [
+            500,
+            628
+          ],
+          "sha256": "d51f29d955c06662f9d57c0f8cdb4e1df9cd5102ee3aed9c0432b41ffe45e037"
+        },
+        "2x": {
+          "path": "exports/2x/McfsB.png",
+          "pixels": [
+            1000,
+            1256
+          ],
+          "sha256": "072f77f76dbb9ad094593be7502a5795f5d4be2602e64114593e31920ce86450"
+        }
+      }
+    },
+    {
+      "id": "IAjsf",
+      "view": "ExpandedChatView",
+      "state": "history + chat",
+      "kind": "live",
+      "size": [
+        960,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/IAjsf.png",
+          "pixels": [
+            1152,
+            912
+          ],
+          "sha256": "642ee762a6d6902cf16d4c36967814922a3d6209816f7e2c3dbea1c03acd49f9"
+        },
+        "2x": {
+          "path": "exports/2x/IAjsf.png",
+          "pixels": [
+            2304,
+            1824
+          ],
+          "sha256": "aacba11ea3f348cd094128e79f2c20ddeb3f022dedfcd1ab0be75ed5f0863373"
+        }
+      }
+    },
+    {
+      "id": "djlGn",
+      "view": "VoiceOverlay",
+      "state": "recording",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/djlGn.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "5ddecedd94be5ee07e7413460d1fc1254c6796294382ee5bed4d5403cd0a5cee"
+        },
+        "2x": {
+          "path": "exports/2x/djlGn.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "257e6da5c05ae276ccf0adf442c56aceac4e4214089fcdb8630c2862477a52a7"
+        }
+      }
+    },
+    {
+      "id": "yvWeZ",
+      "view": "VoiceOverlay",
+      "state": "transcribing",
+      "kind": "live",
+      "size": [
+        420,
+        720
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/yvWeZ.png",
+          "pixels": [
+            630,
+            930
+          ],
+          "sha256": "0a0142bb69814b69fb15039f242d4f93dc21c7094c895e31ab590c123148ee5b"
+        },
+        "2x": {
+          "path": "exports/2x/yvWeZ.png",
+          "pixels": [
+            1260,
+            1860
+          ],
+          "sha256": "4a471a9831a3b4bdaf1cf33574d1b5cdf12f697a781ddc3eb5110f428f91a405"
+        }
+      }
+    },
+    {
+      "id": "wRmfz",
+      "view": "ControlCenterView",
+      "state": "Персонаж",
+      "kind": "live",
+      "size": [
+        860,
+        620
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/wRmfz.png",
+          "pixels": [
+            1070,
+            830
+          ],
+          "sha256": "a45b89b9e81bf32096d8611e01eae4c616f207e110afb4890c555daab8c542fb"
+        },
+        "2x": {
+          "path": "exports/2x/wRmfz.png",
+          "pixels": [
+            2140,
+            1660
+          ],
+          "sha256": "db829d2b7dee6f67042a7f8a3a4dfd607a97027b26a5567ac2c9ca4071c7ba50"
+        }
+      }
+    },
+    {
+      "id": "fHwWA",
+      "view": "ControlCenterView",
+      "state": "Чаты",
+      "kind": "live",
+      "size": [
+        860,
+        620
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/fHwWA.png",
+          "pixels": [
+            1070,
+            830
+          ],
+          "sha256": "f73c9614213c7f1585ce49f2c0a8a7354503791b454ce07994d670e98c90a167"
+        },
+        "2x": {
+          "path": "exports/2x/fHwWA.png",
+          "pixels": [
+            2140,
+            1660
+          ],
+          "sha256": "d4f6da6afaed48d142ed9c4202c64f4684592595ebc2ec3520123f1fb774f8d6"
+        }
+      }
+    },
+    {
+      "id": "QMUOl",
+      "view": "ControlCenterView",
+      "state": "Память",
+      "kind": "live",
+      "size": [
+        860,
+        620
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/QMUOl.png",
+          "pixels": [
+            1070,
+            830
+          ],
+          "sha256": "542c4f6baafe5d89fd970f882cb37d016f05fac4b3fdc8466192693ec362b8d6"
+        },
+        "2x": {
+          "path": "exports/2x/QMUOl.png",
+          "pixels": [
+            2140,
+            1660
+          ],
+          "sha256": "c2b71d5dd617fda597387ccac3d0e33bb6b5b6d3872946376975d7150e998d4e"
+        }
+      }
+    },
+    {
+      "id": "gH6sl",
+      "view": "ControlCenterView",
+      "state": "Модель",
+      "kind": "live",
+      "size": [
+        860,
+        860
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/gH6sl.png",
+          "pixels": [
+            1070,
+            1070
+          ],
+          "sha256": "fbf69a3038e4b0cfa61f40ea1f496cab9d3180f45d717bc456b004a468751bc1"
+        },
+        "2x": {
+          "path": "exports/2x/gH6sl.png",
+          "pixels": [
+            2140,
+            2140
+          ],
+          "sha256": "9e4d455d6ef1bb56d54ffeb0e43e92def72966d2fe5db0c283dd916f21d5bab0"
+        }
+      }
+    },
+    {
+      "id": "YDJyS",
+      "view": "ControlCenterView",
+      "state": "Сайты",
+      "kind": "live",
+      "size": [
+        860,
+        620
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/YDJyS.png",
+          "pixels": [
+            1070,
+            830
+          ],
+          "sha256": "89c3988011fec748fa4fdcab0de18cd359cf3377f93803a828d7e23ba17797fd"
+        },
+        "2x": {
+          "path": "exports/2x/YDJyS.png",
+          "pixels": [
+            2140,
+            1660
+          ],
+          "sha256": "d2a0aabd368c2265d35b0fc3f85f05cb130dc88015a722c5de028ba096c73a0f"
+        }
+      }
+    },
+    {
+      "id": "Rzhq6",
+      "view": "ControlCenterView",
+      "state": "Тихий режим",
+      "kind": "live",
+      "size": [
+        860,
+        620
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/Rzhq6.png",
+          "pixels": [
+            1070,
+            830
+          ],
+          "sha256": "e06fa402f28611a90a4684bd1b9d0a76f2544e7d00479f7db288653efee83ea4"
+        },
+        "2x": {
+          "path": "exports/2x/Rzhq6.png",
+          "pixels": [
+            2140,
+            1660
+          ],
+          "sha256": "495d00866050d27c00c72719a17f32319c33c1c2bc0b38bbde63e78c29155844"
+        }
+      }
+    },
+    {
+      "id": "A7FdIp",
+      "view": "ControlCenterView",
+      "state": "Obsidian",
+      "kind": "live",
+      "size": [
+        860,
+        620
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/A7FdIp.png",
+          "pixels": [
+            1070,
+            830
+          ],
+          "sha256": "7cbc1f238885a0bb6b6106704f7e3b20014f257aedb56e1be6eaef18f6aea2ee"
+        },
+        "2x": {
+          "path": "exports/2x/A7FdIp.png",
+          "pixels": [
+            2140,
+            1660
+          ],
+          "sha256": "c71db3dbc6f9deebe1e5d47754164366bd4790ba84bd8e666ec87e9f19cc7312"
+        }
+      }
+    },
+    {
+      "id": "y2mIPn",
+      "view": "ControlCenterView",
+      "state": "Система",
+      "kind": "live",
+      "size": [
+        860,
+        620
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/y2mIPn.png",
+          "pixels": [
+            1070,
+            830
+          ],
+          "sha256": "110812efc94d35c3fd11ca75fda5b4a49f4799103c3611ed8a1c3dba80bd715b"
+        },
+        "2x": {
+          "path": "exports/2x/y2mIPn.png",
+          "pixels": [
+            2140,
+            1660
+          ],
+          "sha256": "27829c1241e308f195ee060c5047f8f6995a9061abc1f1d7022161bc3e53514f"
+        }
+      }
+    },
+    {
+      "id": "NbYvy",
+      "view": "ControlCenterView",
+      "state": "Журнал",
+      "kind": "live",
+      "size": [
+        860,
+        620
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/NbYvy.png",
+          "pixels": [
+            1070,
+            830
+          ],
+          "sha256": "3681acbf53b498cda163b1cc51f41efc22b010278d8f20eb1b62f1472c0174be"
+        },
+        "2x": {
+          "path": "exports/2x/NbYvy.png",
+          "pixels": [
+            2140,
+            1660
+          ],
+          "sha256": "212be887941237eba24777c165d63de9fc2621fb145f57ab2054c26590932873"
+        }
+      }
+    },
+    {
+      "id": "fhtDW",
+      "view": "ThoughtBubbleView",
+      "state": "bubble specimen",
+      "kind": "live",
+      "size": [
+        860,
+        430
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/fhtDW.png",
+          "pixels": [
+            861,
+            431
+          ],
+          "sha256": "9e641101f92d6b55c5d6e00f8f4a8f2c5b3878f0426522d333280e30e4a5c184"
+        },
+        "2x": {
+          "path": "exports/2x/fhtDW.png",
+          "pixels": [
+            1722,
+            862
+          ],
+          "sha256": "77e389e993bc50ad7d618152a08f9e6881c77c31bf896f3b384b93a7149a3ec1"
+        }
+      }
+    },
+    {
+      "id": "iaOkk",
+      "view": "ChatMessageView",
+      "state": "format/type specimens",
+      "kind": "live",
+      "size": [
+        900,
+        671
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/iaOkk.png",
+          "pixels": [
+            901,
+            672
+          ],
+          "sha256": "38e222ba7bf56df4bf487030a1112ed296797808fcd96ca639f9d1c2536274b2"
+        },
+        "2x": {
+          "path": "exports/2x/iaOkk.png",
+          "pixels": [
+            1802,
+            1344
+          ],
+          "sha256": "92291e0d1fd5040fada9c393947584f4a61f66d14949bf64ac35e32d54db6659"
+        }
+      }
+    },
+    {
+      "id": "JGs6k",
+      "view": "Archive only",
+      "state": "v4 components",
+      "kind": "archive",
+      "size": [
+        1520,
+        2228
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/JGs6k.png",
+          "pixels": [
+            1545,
+            2229
+          ],
+          "sha256": "4113a5708046c6b437aa0c3e38b0dea1258aa5d2df1c87ed0fc889f39901352d"
+        },
+        "2x": {
+          "path": "exports/2x/JGs6k.png",
+          "pixels": [
+            3090,
+            4458
+          ],
+          "sha256": "d9ff15cd6c383c532c2877e11b5d8fb680aa102346ee4b9cd1ad64cf18e2f356"
+        }
+      }
+    },
+    {
+      "id": "Q2cxL",
+      "view": "Archive only",
+      "state": "v4 redlines",
+      "kind": "archive",
+      "size": [
+        1440,
+        1586
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/Q2cxL.png",
+          "pixels": [
+            1441,
+            1587
+          ],
+          "sha256": "a918f599914e3f4b8426363a817b65f009132ec617ba0f745f8ecae49493c099"
+        },
+        "2x": {
+          "path": "exports/2x/Q2cxL.png",
+          "pixels": [
+            2882,
+            3174
+          ],
+          "sha256": "e1216ee09fa14a6a4a01c0de1b21fd6e708a0019bc8502e3a23a5b0e14307cff"
+        }
+      }
+    },
+    {
+      "id": "Rr8ra",
+      "view": "Archive only",
+      "state": "v4 microcopy",
+      "kind": "archive",
+      "size": [
+        1440,
+        886
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/Rr8ra.png",
+          "pixels": [
+            1441,
+            887
+          ],
+          "sha256": "fa3b8c6bd3fc8819b2bd011601fcfcf36146f2e571e79278cda356c893f33c64"
+        },
+        "2x": {
+          "path": "exports/2x/Rr8ra.png",
+          "pixels": [
+            2882,
+            1774
+          ],
+          "sha256": "56ed497ec0db6437d475f09b601df18a8e744cc8a3a8893e87bc9b17cfe88951"
+        }
+      }
+    },
+    {
+      "id": "uW6Dc",
+      "view": "Archive only",
+      "state": "v4 detail @2x",
+      "kind": "archive",
+      "size": [
+        880,
+        591
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/uW6Dc.png",
+          "pixels": [
+            881,
+            592
+          ],
+          "sha256": "e2e14d2583303bd097f2530c713082d7afccb85cf086bc44c499dfc45bec3c94"
+        },
+        "2x": {
+          "path": "exports/2x/uW6Dc.png",
+          "pixels": [
+            1762,
+            1184
+          ],
+          "sha256": "95d38670c4d712b359d22ee17ec49806f65c9b4bde603a68d8ff858c1c4f6acd"
+        }
+      }
+    },
+    {
+      "id": "nrbWV",
+      "view": "Archive only",
+      "state": "v4 style system",
+      "kind": "archive",
+      "size": [
+        1440,
+        892
+      ],
+      "exports": {
+        "1x": {
+          "path": "exports/1x/nrbWV.png",
+          "pixels": [
+            1441,
+            893
+          ],
+          "sha256": "4cffc19c00af3076b9232f985c4cfd0f75ea4c4d58580bc24e5c0c4467697b33"
+        },
+        "2x": {
+          "path": "exports/2x/nrbWV.png",
+          "pixels": [
+            2882,
+            1786
+          ],
+          "sha256": "56bf9424fadf911bb7001bec8efe3fa5be12cf6e0082e48dbdd1a78eb24b4c9c"
+        }
+      }
+    }
+  ]
+}

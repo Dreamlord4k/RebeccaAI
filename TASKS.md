@@ -1546,19 +1546,19 @@ L1 → F1 → I1; сначала закрыть существующие V1.1/R1
 ## U10 — Редизайн интерфейса и design handoff
 
 Спецификация: [`docs/ui-redesign.md`](docs/ui-redesign.md). Источник значений —
-`rebeccai.tokens.json` v7; `.pen` — визуальный источник. UI-only: Core, tools,
+`rebeccai.tokens.json` v8; `.pen` — визуальный источник. UI-only: Core, tools,
 Runner, память, напоминания и голосовой capture не меняются. Новые позы и
 спрайты не добавляются; используются текущие 6 поз.
 
-- [ ] **U10.01 — Design freeze и handoff.** Зафиксировать tokens v7, убрать
+- [x] **U10.01 — Design freeze и handoff.** Зафиксировать tokens v8, убрать
   контентные расхождения, собрать `design/` и reference-экспорты.
   **Готово:** `design/tokens/rebeccai.tokens.json`, `design/exports/` со всеми
-  UI-фреймами (старые 4 PNG удалены), `design/README.md` с mapping frame → view,
-  Golos Text/JetBrains Mono + OFL в `Resources/fonts` или явный fallback,
+  UI-фреймами (старые 4 внешних PNG не используются), `design/README.md` с mapping frame → view,
+  Golos Text/JetBrains Mono + OFL в `resources/fonts` или явный fallback,
   4 состояния `mark`, исправлены `IAjsf` («РЕБЕККА /» в meta) и
   `gemma4:e4b` в menu/expanded. Экспорты совпадают с live-фреймами.
-  **Ход:** design v7 готов; live chat/menu/telemetry/control center проверены.
-  Остаются IAjsf meta, model label, `design/`, шрифты и mark states.
+  **Ход:** согласован v8; экспорты 1x/2x, mapping, OFL и точная спецификация
+  mark подготовлены. Native UI реализуется начиная с U10.02.
 
 - [ ] **U10.02 — Токены и примитивы.** `DesignTokens.swift`,
   `InterfaceTheme`/`InterfaceTypography` из tokens, `PanelSurface`, `Hairline`,
@@ -1573,10 +1573,10 @@ Runner, память, напоминания и голосовой capture не 
   клампится по `visibleFrame`; нет автоотправки, потери черновика и регрессий
   `ChatViewModel`; VoiceOver читает роль/состояние, а не только декор.
 
-- [ ] **U10.04 — Menu, telemetry, expanded.** Menu 320×420, telemetry 320×543
+- [ ] **U10.04 — Menu, telemetry, expanded.** Menu 320×420, telemetry 320×448
   (normal/high load), expanded 960×720 с sidebar 268 / main 692.
   **Готово:** строки и размеры совпадают с tokens; модель в menu/expanded
-  совпадает с выбранной; история, поиск, новый чат и status strip работают;
+  совпадает с выбранной; история, поиск и новый чат работают; status strip только в menu, не в expanded;
   окна не перекрывают bubble/маскота, multi-monitor clamping проверен.
 
 - [ ] **U10.05 — Control center 860×620.** Nav 236, 9 страниц, формы и footer;
@@ -1593,7 +1593,7 @@ Runner, память, напоминания и голосовой capture не 
 
 - [ ] **U10.07 — Шрифты, mark и доступность.** Golos Text/JetBrains Mono,
   OFL, `FontCoverage`, 4 состояния `mark`, Reduce Motion/Transparency.
-  **Готово:** кириллица/Ё/№/—/° проверены; Golos italic решён; mark не использует
+  **Готово:** кириллица/Ё/№/—/° проверены; курсив заголовков не требуется (Mono 10.5); mark не использует
   spinner/точки/«…»; motion отключается; contrast ≥ 4.5:1; VoiceOver labels/values
   для чата, menu, telemetry и центра.
 

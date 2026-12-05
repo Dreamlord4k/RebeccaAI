@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "asset": "ui/mark.png",
+  "referenceAsset": "characters/rebecca/ui/mark.png",
+  "sha256": "fa8a0d501cd38f3c59e9a93e9060c2326e07b3f94e44b09505138c6d2e7e5a86",
+  "coordinateSpace": [
+    482,
+    462
+  ],
+  "coordinateOrigin": "top-left; rectangles are x,y,width,height in source pixels before aspect-fit",
+  "rendering": "Start from unchanged source every state. Apply operations in order; clip all overlays to source alpha. Preserve aspect ratio/alpha; nearest-neighbor sampling. Do not accumulate state edits.",
+  "states": {
+    "idle": {
+      "operations": []
+    },
+    "thinking": {
+      "operations": [
+        {
+          "operation": "clear",
+          "rect": [
+            200,
+            232,
+            44,
+            44
+          ]
+        },
+        {
+          "operation": "fill",
+          "rect": [
+            392,
+            198,
+            52,
+            48
+          ],
+          "color": "#17171A"
+        }
+      ]
+    },
+    "writing": {
+      "operations": [
+        {
+          "operation": "fill",
+          "rect": [
+            200,
+            198,
+            44,
+            34
+          ],
+          "color": "#7FC9B6"
+        }
+      ]
+    },
+    "busy": {
+      "operations": [
+        {
+          "operation": "clear",
+          "rect": [
+            392,
+            98,
+            90,
+            244
+          ]
+        },
+        {
+          "operation": "clear",
+          "rect": [
+            248,
+            98,
+            126,
+            50
+          ]
+        }
+      ]
+    }
+  },
+  "stateMapping": {
+    "idle": "no request",
+    "thinking": "request accepted, no streamed text yet",
+    "writing": "streamed text arriving",
+    "busy": "tool/approval/transcription waiting; keep explicit action and error labels elsewhere"
+  },
+  "motion": "States remain statically distinct with Reduce Motion; no blinking is required. Cursor blink disabled. No spinner, bouncing dots or ellipsis indicator.",
+  "accessibility": "Mark decorative if adjacent text communicates state; otherwise expose state label. Never use mark as the sole error/permission explanation."
+}

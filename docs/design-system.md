@@ -1,5 +1,8 @@
 # Design system — U7.2 typography
 
+> Historical: this document describes the U7.2 typography decision. The current
+> interface redesign is specified in [U10 — UI redesign](ui-redesign.md).
+
 ## Направление U8 (2026-11-08)
 
 Пользователь выбрал вариант A («Рабочая станция») и попросил более стильный,

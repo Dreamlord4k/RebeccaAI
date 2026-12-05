@@ -16,3 +16,12 @@ coverage, so it is not bundled or used as a fallback.
 Verification: `scripts/check-ui.sh` runs `tests/FontCoverage` with CoreText and
 checks the bundled files without system fallback. The U7.2 typography snapshots
 are written to `.build/u7.2/typography-a.png` and `.build/u7.2/typography-b.png`.
+
+## U10 handoff fonts (not selected by the legacy renderer yet)
+
+Golos Text (`GolosText[wght].ttf`) and JetBrains Mono (`JetBrainsMono[wght].ttf`)
+are bundled alongside their `OFL-GolosText.txt` / `OFL-JetBrainsMono.txt` licenses.
+Pinned upstream revision, source URLs and SHA-256 hashes: [design/fonts.json](../../design/fonts.json).
+The regular window title uses JetBrains Mono 10.5, so no synthetic Golos italic
+is required. Registration and permanent FontCoverage integration belong to
+U10.02/U10.07; this asset addition does not change the legacy typography.
