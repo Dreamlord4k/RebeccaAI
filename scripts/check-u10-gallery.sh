@@ -9,7 +9,7 @@ python3 - "$OUTPUT" <<'PY'
 import json, struct, sys
 from pathlib import Path
 root=Path(sys.argv[1]); records=json.loads((root/'manifest.json').read_text())
-expected={'A6IvRb','y7nhE7','X9MVQ','mI97e','ZgcHW','MENVz','C2tsi2','SO8kw','djlGn','yvWeZ','components','chat-compact','voice-locked'}
+expected={'A6IvRb','y7nhE7','X9MVQ','mI97e','ZgcHW','MENVz','C2tsi2','SO8kw','djlGn','yvWeZ','components','chat-compact','voice-locked','U4LRBZ','FZLBG','McfsB','telemetry-unknown','IAjsf','expanded-compact'}
 assert {r['frame'] for r in records} == expected
 assert len(records) == len(expected)*2
 for row in records:
@@ -17,7 +17,8 @@ for row in records:
     assert data[:8] == b'\x89PNG\r\n\x1a\n'
     width,height=struct.unpack('>II',data[16:24])
     scale=2 if row['file'].endswith('-2x.png') else 1
-    expected_size=(760,600) if row['frame']=='components' else (320,480) if row['frame']=='chat-compact' else (420,720)
+    sizes={'U4LRBZ':(320,420),'FZLBG':(320,448),'McfsB':(320,448),'telemetry-unknown':(320,448),'IAjsf':(960,720),'expanded-compact':(600,480)}
+    expected_size=sizes.get(row['frame']) or ((760,600) if row['frame']=='components' else (320,480) if row['frame']=='chat-compact' else (420,720))
     assert (width,height)==tuple(n*scale for n in expected_size), row
-print(f'PASS: {len(records)} native gallery PNGs, all chat states, compact and locked voice at 1x/2x')
+print(f'PASS: {len(records)} native gallery PNGs, chat/menu/telemetry/expanded, compact and voice at 1x/2x')
 PY

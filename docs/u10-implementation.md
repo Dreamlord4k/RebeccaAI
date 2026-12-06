@@ -54,9 +54,9 @@ Consumes: Task 1 tokens/primitives. Produces gated 420 chat and static state fix
 Files: Redesign menu/telemetry/history views; MascotMenuController and layout policy.
 Consumes existing services/model sampling/conversation callbacks, not a second polling loop.
 
-- [ ] Cover display clamping/obstacle placement and unknown/shared telemetry.
-- [ ] Implement 320 menu, 320×448 telemetry and 960 expanded with 268 sidebar.
-- [ ] Wire history filtering/new/delete and model/settings/memory navigation; preserve confirmations.
+- [x] Cover display clamping/obstacle placement and unknown/shared telemetry.
+- [x] Implement 320 menu, 320×448 telemetry and 960 expanded with 268 sidebar.
+- [x] Wire history filtering/new/delete and model/settings/memory navigation; preserve confirmations.
 - [ ] Render normal/high/unknown data, expanded and compact sidebar; check native window transitions.
 - [ ] Update validation and ship U10.04.
 

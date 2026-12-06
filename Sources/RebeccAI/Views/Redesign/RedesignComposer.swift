@@ -10,6 +10,7 @@ struct RedesignComposer: View {
     let dismiss: () -> Void
     @ObservedObject var presentation: ComposerPresentation
     var interactive = true
+    var expanded = false
     private var t: DesignTokens { .current }
     private var canSend: Bool { !chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !chat.attachments.isEmpty }
     var body: some View {
@@ -43,7 +44,7 @@ struct RedesignComposer: View {
                         .help(contextHelp)
                     Spacer(minLength: 0)
                     Button {
-                        if interactive { if chat.busy { chat.cancel() } else { chat.send() } }
+                        if interactive { presentation.modeOpen = false; if chat.busy { chat.cancel() } else { chat.send() } }
                     } label: {
                         Image(systemName: chat.busy ? "stop.fill" : "arrow.up")
                             .font(.system(size: 12, weight: .semibold)).frame(width: 26, height: 24)
@@ -56,7 +57,7 @@ struct RedesignComposer: View {
                 .background(t.color("composer.well.fill"))
                 .overlay(Rectangle().stroke(t.color("composer.well.border"), lineWidth: 1))
         }.padding(.horizontal, 14).padding(.vertical, 10)
-            .frame(minHeight: t.rowHeight("chat", "composer"))
+            .frame(minHeight: t.rowHeight(expanded ? "expanded" : "chat", expanded ? "main.composer" : "composer"))
             .background(t.color("composer.shell.fill"))
             .overlay(alignment: .top) { Hairline(color: t.color("composer.shell.border")) }
             .overlay(alignment: .topLeading) {
@@ -66,7 +67,7 @@ struct RedesignComposer: View {
                 }
             }
     }
-    private func send() { if interactive { chat.send() } }
+    private func send() { if interactive { presentation.modeOpen = false; chat.send() } }
     private var contextText: String {
         if let used = chat.estimatedContext, let limit = chat.estimatedContextLimit, limit > 0 {
             return "\(min(100, Int((Double(used) / Double(limit) * 100).rounded())))%"

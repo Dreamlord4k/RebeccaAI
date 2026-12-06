@@ -7,6 +7,8 @@ enum ChatDragPhase { case began, changed, ended }
 final class ChatWindowState: ObservableObject {
     @Published var detached = false
     @Published var expanded = false
+    var minimize: (() -> Void)?
+    var toggleMenu: (() -> Void)?
     var toggleAttachment: (() -> Void)?
     var toggleExpansion: (() -> Void)?
     var drag: ((ChatDragPhase, CGPoint) -> Void)?

@@ -6,6 +6,9 @@ import SwiftUI
 final class MascotMenuController: NSObject {
     private var panel: NSPanel?
     private var hud: NSPanel?
+    private var menu: NSPanel?
+    private lazy var menuMemory = MemoryManagementModel(tools:services)
+    var onOpenSection: ((ControlSection) -> Void)?
     private var metrics: MenuMetricsModel?
     private var localMouseMonitor: Any?
     private var globalMouseMonitor: Any?
@@ -26,7 +29,7 @@ final class MascotMenuController: NSObject {
     var onChatOpened: (() -> Void)?
     var isVisible: Bool { panel?.isVisible == true || hud?.isVisible == true }
     var isVoiceActive: Bool { voice.isActive }
-    var visibleFrames: [CGRect] { [panel, hud].compactMap { $0?.isVisible == true ? $0?.frame : nil } }
+    var visibleFrames: [CGRect] { [panel, hud, menu].compactMap { $0?.isVisible == true ? $0?.frame : nil } }
 
     init(mascot: NSPanel, services: ToolServices, chat: ChatViewModel,
          resources: ResourceSampler, openCenter: @escaping () -> Void) {
@@ -38,6 +41,8 @@ final class MascotMenuController: NSObject {
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSWindow.didMoveNotification, object: mascot)
         NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        chatWindowState.toggleMenu = { [weak self] in self?.toggleMenu() }
+        chatWindowState.minimize = { [weak self] in self?.panel?.miniaturize(nil) }
         chatWindowState.toggleAttachment = { [weak self] in self?.toggleAttachment() }
         chatWindowState.toggleExpansion = { [weak self] in self?.toggleExpansion() }
         chatWindowState.drag = { [weak self] phase, point in self?.handleDrag(phase, point: point) }
@@ -79,7 +84,7 @@ final class MascotMenuController: NSObject {
         window.contentView = hosting
         panel = window
         services.approvals.inlineEnabled = true
-        let hud = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 360),
+        let hud = NSPanel(contentRect: NSRect(x: 0, y: 0, width: Redesign.enabled ? 320 : 260, height: Redesign.enabled ? 448 : 360),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         hud.isOpaque = false
         hud.backgroundColor = .clear
@@ -87,8 +92,13 @@ final class MascotMenuController: NSObject {
         hud.level = .floating
         hud.hidesOnDeactivate = false
         hud.collectionBehavior = mascot.collectionBehavior
-        hud.contentView = NSHostingView(rootView: MascotHUDView(services: services, metrics: metrics,
-            openCenter: { [weak self] in self?.openCenter() }))
+        if Redesign.enabled {
+            hud.contentView = NSHostingView(rootView: RedesignTelemetry(services:services,metrics:metrics,
+                close:{ [weak self] in self?.toggleHUD() },openCenter:{ [weak self] in self?.openCenter() }))
+        } else {
+            hud.contentView = NSHostingView(rootView: MascotHUDView(services:services,metrics:metrics,
+                openCenter:{ [weak self] in self?.openCenter() }))
+        }
         self.hud = hud
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
             self?.updateHitTesting()
@@ -138,6 +148,7 @@ final class MascotMenuController: NSObject {
         panel = nil
         hud?.close()
         hud = nil
+        menu?.close(); menu = nil
         landing?.cancel(); landing = nil
         ghost?.close(); ghost = nil
         dragStart = nil; dragFrame = nil; nearSlot = false
@@ -156,9 +167,10 @@ final class MascotMenuController: NSObject {
     }
 
     private func placePanels(area: CGRect, animate: Bool = false) {
+        menu?.close(); menu=nil
         guard let panel, let hud else { return }
         let size = attachedSize
-        let frames = PanelPlacement.frames(mascot: mascot.frame, area: area, preferredLeft: preferredChatLeft, chatSize: size)
+        let frames = PanelPlacement.frames(mascot: mascot.frame, area: area, preferredLeft: preferredChatLeft, chatSize: size, hudSize: Redesign.enabled ? DesignTokens.current.size("windows.telemetry.size") : nil)
         preferredChatLeft = frames.chatLeft
         if !chatWindowState.detached { setFrame(panel, to: frames.chat, animate: animate) }
         hud.setFrame(frames.hud, display: true)
@@ -173,6 +185,26 @@ final class MascotMenuController: NSObject {
         if let screen = index.map({ screens[$0] }) ?? NSScreen.main {
             panel.setFrame(ChatAttachmentPolicy.clamped(panel.frame, to: screen.visibleFrame), display: true)
         }
+    }
+
+    private func toggleMenu() {
+        if let menu { menu.close(); self.menu=nil; onPanelsChanged?(); return }
+        guard let panel else { return }
+        let area=(panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
+        let size=DesignTokens.current.size("windows.menu.size")
+        let frame=SpeechBubblePlacement.frame(mascot:mascot.frame,area:area,avoiding:visibleFrames,size:size)
+        let window=MenuPanel(contentRect:frame,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        window.title="Меню чата"; window.isReleasedWhenClosed=false
+        window.isOpaque=false; window.backgroundColor = .clear; window.hasShadow=false
+        window.level = .floating; window.hidesOnDeactivate=false; window.collectionBehavior=mascot.collectionBehavior
+        window.onDismiss={ [weak self] in self?.toggleMenu() }
+        window.contentView=NSHostingView(rootView:RedesignMenuPanel(services:services,chat:chat,windows:chatWindowState,memory:menuMemory,
+            close:{ [weak self] in self?.toggleMenu() },openSection:{ [weak self] section in
+                guard let self else { return }
+                self.toggleMenu()
+                if let route=self.onOpenSection { route(section) } else { self.openCenter() }
+            }))
+        self.menu=window; window.makeKeyAndOrderFront(nil); onPanelsChanged?()
     }
 
     private func toggleHUD() {
@@ -270,7 +302,7 @@ final class MascotMenuController: NSObject {
         guard let screen = index.map({ screens[$0] }) ?? mascot.screen ?? NSScreen.main else { return nil }
         return PanelPlacement.frames(mascot: mascot.frame, area: screen.visibleFrame,
                                      preferredLeft: preferredChatLeft,
-                                     chatSize: attachedSize).chat
+                                     chatSize: attachedSize, hudSize: Redesign.enabled ? DesignTokens.current.size("windows.telemetry.size") : nil).chat
     }
 
     private func showGhost(at frame: CGRect) {

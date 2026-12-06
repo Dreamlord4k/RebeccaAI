@@ -3,10 +3,14 @@ import RebeccAICore
 import SwiftUI
 
 enum RedesignFixture: String, CaseIterable, Identifiable {
-    case components, stream, empty, permission, offline, longText, loading, reduceMotion, mode, recording, transcribing, compact, voiceLocked
+    case components, stream, empty, permission, offline, longText, loading, reduceMotion, mode, recording, transcribing, compact, voiceLocked, menu, telemetry, telemetryHot, telemetryUnknown, expanded, expandedCompact
     var id: String { rawValue }
     var size: CGSize {
         switch self {
+        case .menu: CGSize(width:320,height:420)
+        case .telemetry, .telemetryHot, .telemetryUnknown: CGSize(width:320,height:448)
+        case .expanded: CGSize(width:960,height:720)
+        case .expandedCompact: CGSize(width:600,height:480)
         case .components: CGSize(width: 760, height: 600)
         case .compact: CGSize(width: 320, height: 480)
         default: CGSize(width: 420, height: 720)
@@ -14,6 +18,12 @@ enum RedesignFixture: String, CaseIterable, Identifiable {
     }
     var frameID: String {
         switch self {
+        case .menu: "U4LRBZ"
+        case .telemetry: "FZLBG"
+        case .telemetryHot: "McfsB"
+        case .telemetryUnknown: "telemetry-unknown"
+        case .expanded: "IAjsf"
+        case .expandedCompact: "expanded-compact"
         case .components: "components"
         case .compact: "chat-compact"
         case .voiceLocked: "voice-locked"
@@ -38,6 +48,8 @@ final class RedesignGalleryModel: ObservableObject {
     let chat: ChatViewModel
     let voice = VoiceChatController(runtime: nil)
     let windowState = ChatWindowState()
+    let metrics = MenuMetricsModel(sampler:ResourceSampler())
+    lazy var memory = MemoryManagementModel(tools:services)
 
     init() {
         chat = ChatViewModel(services: services)
@@ -46,7 +58,9 @@ final class RedesignGalleryModel: ObservableObject {
         services.settings = settings
         let root = Bundle.main.resourceURL?.appendingPathComponent("characters")
             ?? DesignTokens.sourceRoot.appendingPathComponent("characters")
-        services.characterAssetsURL = CharacterPackLoader.select(root: root, preferredID: nil)?.root
+        let pack=CharacterPackLoader.select(root:root,preferredID:nil)
+        services.characterAssetsURL=pack?.root
+        services.characterDisplayName=pack?.manifest.displayName
         apply(.stream)
     }
     func apply(_ fixture: RedesignFixture) {
@@ -54,7 +68,22 @@ final class RedesignGalleryModel: ObservableObject {
         chat.lines = []; chat.input = ""; chat.message = ""; chat.streamedText = ""
         chat.busy = false; chat.canRetry = false; chat.activity = .idle
         chat.estimatedContext = 980; chat.estimatedContextLimit = 8192
-        services.status = ""; windowState.expanded = false
+        services.status = ""; windowState.expanded = fixture == .expanded || fixture == .expandedCompact
+        services.quietStatus = ""
+        metrics.cpu="10%"; metrics.cpuRatio=0.1; metrics.memory="20,0 из 32 ГБ"; metrics.memoryRatio=0.625
+        metrics.gpu="6%"; metrics.gpuRatio=0.06; metrics.disk="189 из 460 ГБ · 41%"; metrics.diskRatio=0.41
+        metrics.thermal="нормальное"; metrics.serviceText="онлайн"; metrics.modelText="выгружена"
+        metrics.modelCPU="нет данных"; metrics.modelMemory="нет данных"; metrics.history.reset()
+        for i in 0..<12 { metrics.history.append(HUDSample(time:Double(i),cpu:Double(i%4+1)/15,memory:0.625,disk:0.41,gpu:Double(i%5+1)/20)) }
+        if fixture == .telemetryHot { metrics.cpu="94%"; metrics.cpuRatio=0.94; metrics.thermal="высокое" }
+        if fixture == .telemetryUnknown {
+            metrics.cpu="—"; metrics.cpuRatio=nil; metrics.memory="—"; metrics.memoryRatio=nil
+            metrics.gpu="—"; metrics.gpuRatio=nil; metrics.disk="—"; metrics.diskRatio=nil; metrics.history.reset()
+            metrics.serviceText="недоступен"; metrics.modelText="нет данных"; metrics.thermal="—"
+        }
+        chat.conversations=["Утренний бриф","Разбор daily_note","Проверка shell-доступа"].map { title in
+            ConversationIndexEntry(session:ConversationSessionRecord(title:title))
+        }
         let date = Calendar.current.date(bySettingHour: 21, minute: 4, second: 0, of: Date())!
         if fixture == .empty || fixture == .components { return }
         if fixture == .loading {
@@ -90,6 +119,10 @@ struct RedesignFixtureView: View {
         Group {
             if model.fixture == .components {
                 ComponentGallery(packRoot: model.services.characterAssetsURL)
+            } else if model.fixture == .menu {
+                RedesignMenuPanel(services:model.services,chat:model.chat,windows:model.windowState,memory:model.memory,close:{},openSection:{_ in},interactive:false)
+            } else if [.telemetry,.telemetryHot,.telemetryUnknown].contains(model.fixture) {
+                RedesignTelemetry(services:model.services,metrics:model.metrics,close:{},openCenter:{},interactive:false)
             } else {
                 RedesignChatPanel(dismiss: {}, services: model.services, approvals: model.services.approvals,
                     chat: model.chat, windowState: model.windowState, voice: model.voice, interactive: false)

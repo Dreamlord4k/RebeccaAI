@@ -7,6 +7,10 @@ struct ControlView: View {
     @StateObject private var navigation = ControlNavigation()
     @ObservedObject private var accessibility = InterfaceAccessibility.shared
 
+    init(model:SettingsViewModel,tools:ToolServices,chat:ChatViewModel? = nil,navigation:ControlNavigation? = nil) {
+        self.model=model; self.tools=tools; self.chat=chat
+        _navigation=StateObject(wrappedValue:navigation ?? ControlNavigation())
+    }
     var body: some View {
         let theme = InterfaceTheme(palette: tools.characterPalette)
         let typography = InterfaceTypography.shared

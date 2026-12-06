@@ -17,6 +17,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private var poseReset: Task<Void, Never>?
     private var mascotMenu: MascotMenuController?
     private var statusItem: NSStatusItem?
+    private let controlNavigation = ControlNavigation()
     private let settings = SettingsViewModel(autoLoad: false)
     private let tools = ToolServices()
     private let hotkeys = GlobalHotkeyController()
@@ -44,7 +45,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     private let reminderSound = ReminderSoundPlayer()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let control = WindowFactory.control(model: settings, tools: tools, chat: chat)
+        let control = WindowFactory.control(model: settings, tools: tools, chat: chat,navigation:controlNavigation)
         control.delegate = self
         self.control = control
         let resources = ResourceSampler()
@@ -141,6 +142,10 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
         }
         bubbles.onOpenTranslation = { [weak self] in
             self?.mascotMenu?.show()
+        }
+        mascotMenu?.onOpenSection = { [weak self] section in
+            self?.controlNavigation.selection=section
+            self?.openControl()
         }
         bubbles.onOpenChat = { [weak self] in
             self?.mascotMenu?.show()
@@ -376,6 +381,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 tools.characterAssetsURL = pack.root
                 bubbles.setPalette(pack.manifest.palette)
                 tools.approvals.palette = pack.manifest.palette
+                tools.characterDisplayName = pack.manifest.displayName
                 tools.characterIdentity = pack.manifest.identity
                 tools.speechStyle = pack.manifest.speechStyle
                 tools.conversationGuidance = pack.manifest.conversationGuidance
@@ -387,6 +393,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 tools.characterAssetsURL = nil
                 bubbles.setPalette(nil)
                 tools.approvals.palette = nil
+                tools.characterDisplayName = nil
                 tools.characterIdentity = nil
                 tools.speechStyle = nil
                 tools.conversationGuidance = nil

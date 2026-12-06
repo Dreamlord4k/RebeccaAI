@@ -11,12 +11,22 @@ struct RedesignChatPanel: View {
     var openMenu: () -> Void = {}
     var interactive = true
     @StateObject private var presentation = ComposerPresentation()
+    @StateObject private var history = HistoryPresentation()
     private var t: DesignTokens { .current }
     private var theme: InterfaceTheme { InterfaceTheme(palette: nil) }
     private var empty: Bool { chat.lines.isEmpty && !chat.busy && !chat.intentChoice && chat.websiteChoice == nil && chat.applicationChoice == nil && chat.taskCard == nil && chat.announcement == nil }
     var body: some View {
+        GeometryReader { geometry in
         VStack(spacing: 0) {
-            header
+            if windowState.expanded {
+                expandedHeader
+            } else { header }
+            HStack(spacing:0) {
+                if windowState.expanded && geometry.size.width >= 640 {
+                    RedesignHistory(chat:chat,state:history,interactive:interactive)
+                        .frame(width:min(268,geometry.size.width-420))
+                }
+                VStack(spacing:0) {
             ZStack {
                 ChatTimeline(chat: chat, approvals: approvals, theme: theme,
                     openLink: { if interactive { services.startSelectedWebsite(address: $0.absoluteString, fromHistory: false) } },
@@ -42,8 +52,10 @@ struct RedesignChatPanel: View {
                     }.padding(10)
                 }.frame(maxHeight: 90).foregroundStyle(t.color("color.text.secondary"))
             }
-            RedesignComposer(chat: chat, voice: voice, theme: theme, dismiss: dismiss, presentation: presentation, interactive: interactive)
-            footer
+            RedesignComposer(chat: chat, voice: voice, theme: theme, dismiss: handleEscape, presentation: presentation, interactive: interactive, expanded: windowState.expanded)
+            if !windowState.expanded { footer }
+                }
+            }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
             .panelSurface()
             .overlay(alignment: .bottom) {
@@ -53,11 +65,24 @@ struct RedesignChatPanel: View {
             }
             .onAppear { voice.bind(text: $chat.input, chatID: { chat.sessionID }) }
             .onChange(of: chat.input) { _, value in voice.noteManualEdit(value) }
-            .onExitCommand {
-                if presentation.modeOpen { presentation.modeOpen = false }
-                else if !voice.handleEscape() { dismiss() }
-            }
+            .onExitCommand(perform:handleEscape)
             .onDisappear { voice.cancelIfActive() }
+        }
+    }
+    private func handleEscape() {
+        if presentation.modeOpen { presentation.modeOpen = false }
+        else if !voice.handleEscape() { dismiss() }
+    }
+    private var expandedHeader: some View {
+        HStack(spacing:10) {
+            Button(action:dismiss) { Image(systemName:"xmark").frame(width:24,height:24) }.accessibilityLabel("Закрыть чат")
+            Button { windowState.minimize?() } label: { Image(systemName:"minus").frame(width:24,height:24) }.accessibilityLabel("Свернуть окно")
+            Button(action:openMenu) { PixelMark(directory:services.characterAssetsURL,size:14) }.accessibilityLabel("Меню чата")
+            Color.clear.overlay(ChatDragHandle { phase,point in if interactive { windowState.drag?(phase,point) } })
+            Text(chat.requestModelName ?? services.settings?.model.name ?? "Модель не выбрана")
+                .font(InterfaceTypography.shared.mono(10)).lineLimit(1).truncationMode(.middle).frame(maxWidth:200)
+        }.buttonStyle(.plain).padding(.horizontal,10).frame(height:t.rowHeight("expanded","titleBar"))
+            .foregroundStyle(t.color("color.text.secondary")).background(t.color("color.surface.statusStrip"))
     }
     private var showsVoice: Bool {
         if case .error = voice.state { return true }

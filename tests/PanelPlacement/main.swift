@@ -37,3 +37,12 @@ precondition(!PanelPlacement.containsInteractivePoint(CGPoint(x: 2, y: 100), siz
 precondition(!PanelPlacement.containsInteractivePoint(CGPoint(x: 5, y: 225), size: cardSize, inset: 4))
 precondition(!PanelPlacement.containsInteractivePoint(CGPoint(x: 255, y: 5), size: cardSize, inset: 4))
 print("PASS: \(count) panel layouts")
+// U10: preserve full-sized chat and telemetry when both fit on the same side.
+let u10 = PanelPlacement.frames(mascot: edge, area: area, chatSize: CGSize(width: 420,height:720), hudSize: CGSize(width:320,height:448))
+precondition(u10.chat.size == CGSize(width:420,height:720) && u10.hud.size == CGSize(width:320,height:448))
+precondition(!u10.chat.intersects(u10.hud) && !u10.chat.intersects(edge) && !u10.hud.intersects(edge))
+for screen in areas {
+    let mascot = CGRect(x:screen.maxX-160,y:screen.minY,width:160,height:200)
+    let f = PanelPlacement.frames(mascot:mascot,area:screen,chatSize:CGSize(width:420,height:720),hudSize:CGSize(width:320,height:448))
+    precondition(screen.contains(f.chat) && screen.contains(f.hud) && !f.chat.intersects(f.hud))
+}

@@ -1499,3 +1499,24 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   also timed out on the app path; multiple registered bundles share its ID.
   Real keyboard/VoiceOver acceptance stays open for U10.07; U10.03 is not
   marked fully accepted until that check.
+
+
+## U10.04 — Menu, telemetry and expanded (2026-12-06)
+
+- Release build and native gallery: PASS for 38 PNGs/19 specimens, including
+  menu 320×420, telemetry 320×448 (normal/high/unknown), expanded 960×720 and
+  compact 600×480 without sidebar. Reviewed menu, telemetry and expanded at 1x.
+- Placement regression RED (missing hudSize) → GREEN: both full-sized windows
+  fit beside a corner mascot; negative-origin/short displays remain clamped,
+  chat and telemetry do not overlap. Legacy layout tests remain intact.
+- History uses existing open/new/delete operations, search filters local titles;
+  deletion retains its explicit confirmation. Memory toggle uses the existing
+  versioned MemoryManagementModel; clear context preserves saved history.
+- System metrics use the shared ResourceSampler; model process measurements
+  subscribe to the same updates. Ollama status is an event/manual check, explicitly
+  labelled in diagnostics, not a second polling loop. Unknown metrics stay unknown;
+  ambiguous runner attribution says Ollama sum. No invented zero or model name.
+- Main expanded chat has neither status strip nor footer. A single persistent
+  voice/input host survives layout changes. Escape in text input closes mode
+  selection before dismissing chat. Live keyboard/drag/VoiceOver acceptance
+  remains open for U10.07/U10.08; fixtures alone do not prove those interactions.

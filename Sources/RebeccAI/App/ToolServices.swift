@@ -18,6 +18,7 @@ final class ToolServices: ObservableObject {
     @Published var lastLoadedModels: [OllamaLoadedModel] = []
     @Published var characterPalette: CharacterPalette?
     @Published var characterAssetsURL: URL?
+    @Published var characterDisplayName: String?
     @Published var registryDiagnostics: [String] = []
     private let log: ToolLog
     private let runner: ToolRunner

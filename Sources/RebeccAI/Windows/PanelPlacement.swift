@@ -9,7 +9,9 @@ enum PanelPlacement {
     }
 
     static func frames(mascot: CGRect, area: CGRect, preferredLeft: Bool? = nil,
-                       chatSize: CGSize = CGSize(width: 340, height: 480)) -> (chat: CGRect, hud: CGRect, chatLeft: Bool) {
+                       chatSize: CGSize = CGSize(width: 340, height: 480),
+                       hudSize: CGSize? = nil) -> (chat: CGRect, hud: CGRect, chatLeft: Bool) {
+        if let hudSize { return redesigned(mascot: mascot, area: area, preferredLeft: preferredLeft, chatSize: chatSize, hudSize: hudSize) }
         let gap: CGFloat = 8
         let anchorSize = CGSize(width: min(mascot.width, area.width), height: min(mascot.height, area.height))
         let anchor = CGRect(x: min(max(mascot.minX, area.minX), area.maxX - anchorSize.width),
@@ -49,4 +51,37 @@ enum PanelPlacement {
         return (CGRect(x: x, y: area.minY + hudHeight + spacing, width: width, height: stackedChatHeight),
                 CGRect(x: hudX, y: area.minY, width: hudWidth, height: hudHeight), chatLeft)
     }
+    /// Keep both windows full size before considering a compact vertical stack.
+    private static func redesigned(mascot: CGRect, area: CGRect, preferredLeft: Bool?,
+                                   chatSize: CGSize, hudSize: CGSize) -> (chat: CGRect, hud: CGRect, chatLeft: Bool) {
+        let gap: CGFloat = 8
+        let anchor = CGRect(x: min(max(mascot.minX, area.minX), area.maxX-min(mascot.width, area.width)),
+                            y: min(max(mascot.minY, area.minY), area.maxY-min(mascot.height, area.height)),
+                            width: min(mascot.width,area.width), height: min(mascot.height,area.height))
+        let left = max(0,anchor.minX-area.minX-gap), right = max(0,area.maxX-anchor.maxX-gap)
+        let cw = min(chatSize.width,area.width), ch = min(chatSize.height,area.height)
+        let hw = min(hudSize.width,area.width), hh = min(hudSize.height,area.height)
+        let leftFits = left >= cw && (right >= hw || left >= cw+gap+hw)
+        let rightFits = right >= cw && (left >= hw || right >= cw+gap+hw)
+        let onLeft = preferredLeft == true && leftFits ? true : preferredLeft == false && rightFits ? false
+            : leftFits ? true : rightFits ? false : left >= right
+        func y(_ h: CGFloat) -> CGFloat { min(max(anchor.midY-h/2,area.minY),area.maxY-h) }
+        if onLeft ? leftFits : rightFits {
+            let cx = onLeft ? anchor.minX-gap-cw : anchor.maxX+gap
+            let hx: CGFloat
+            if onLeft { hx = right >= hw ? anchor.maxX+gap : cx-gap-hw }
+            else { hx = left >= hw ? anchor.minX-gap-hw : cx+cw+gap }
+            return (CGRect(x:cx,y:y(ch),width:cw,height:ch), CGRect(x:hx,y:y(hh),width:hw,height:hh),onLeft)
+        }
+        let available = max(left,right)
+        let w = min(cw, available >= 160 ? available : area.width)
+        let x = available >= 160 ? (onLeft ? anchor.minX-gap-w : anchor.maxX+gap) : area.minX
+        let spacing = min(gap,area.height/4)
+        let h = min(hh,max(0,(area.height-spacing)*0.46))
+        let chatH = min(ch,max(0,area.height-h-spacing))
+        let hudW = min(hw,w)
+        return (CGRect(x:x,y:area.minY+h+spacing,width:w,height:chatH),
+                CGRect(x:onLeft ? x+w-hudW : x,y:area.minY,width:hudW,height:h),onLeft)
+    }
+
 }

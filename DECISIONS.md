@@ -399,3 +399,5 @@
 | S218 | 2026-12-06: U10.02 — gated native UI reads v8 JSON from bundled resources; palette-independent theme, app-local Golos/Mono and pack-relative cached mark renderer. UI state uses ObservableObject/StateObject because the current CLT lacks SwiftUI State macros. |
 
 | S219 | 2026-12-06: U10.03 shares the existing chat/input/voice state; timestamp/tool labels are UI metadata, restored from saved turns. Native fixture PNGs are evidence of rendering, not evidence of VoiceOver or live microphone acceptance. |
+
+| S220 | 2026-12-06: U10.04 uses shared resource updates for model process sampling; service status is checked on opening/events or manually, with explicit freshness limits. Expanded keeps one chat/voice host and collapses history below 640 points; all existing storage and confirmation owners remain. |

@@ -11,7 +11,7 @@ struct ChatPanelHost: View {
     var body: some View {
         if Redesign.enabled {
             RedesignChatPanel(dismiss: dismiss, services: services, approvals: approvals,
-                              chat: chat, windowState: windowState, voice: voice)
+                              chat: chat, windowState: windowState, voice: voice, openMenu: { windowState.toggleMenu?() })
         } else {
             MascotMenuView(dismiss: dismiss, services: services, approvals: approvals,
                            chat: chat, windowState: windowState, voice: voice)
