@@ -133,7 +133,7 @@ FontCoverage — U10.02/U10.07. Fallback SF Pro Text / SF Mono использу�
 
 - `U10.01` — design freeze и handoff.
 - `U10.02` — `DesignTokens`, `InterfaceTheme`/`InterfaceTypography`, примитивы.
-- `U10.03` — чат 420: header, thread, composer, foot, состояния.
+- `U10.03` — чат 420: header, thread, composer и состояния; без foot.
 - `U10.04` — menu 320, telemetry 320×448, expanded 960.
 - `U10.05` — control center 860, 9 страниц, формы и footer.
 - `U10.06` — modal/approval, task/reminder, toasts, empty/error.

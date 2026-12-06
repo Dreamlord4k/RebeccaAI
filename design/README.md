@@ -138,6 +138,14 @@ never hardcode a character name. `tokens/mark-states.json` defines all four stat
 source-pixel operations, including alpha clipping and Reduce Motion rules. This is the allowed
 pixel-specification alternative to four pre-rendered images. No mascot pose/sprite was added.
 
+## Native implementation status
+
+The v8 renderer, bundled fonts, pack/neutral mark states and native gallery are
+implemented. `docs/u10-acceptance.md` records automated evidence and pending
+manual acceptance; it supersedes the original U10.01-only validation boundary
+below when describing current runtime readiness. The preview is still gated,
+and no native VoiceOver pass is claimed.
+
 ## Validation boundary
 
 U10.01 validates the handoff, exported dimensions, token references, typography source files
