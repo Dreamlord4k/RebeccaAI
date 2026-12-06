@@ -1480,3 +1480,22 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   contrast variant. Native app remains legacy by default until U10.08.
 - `--ui-gallery --redesign` selects component fixtures. Real chat/window wiring,
   native VoiceOver and final pixel comparison remain U10.03–U10.08.
+
+
+## U10.03 — Attached native chat (2026-12-06)
+
+- Release build and `sh scripts/check-u10-gallery.sh`: PASS, 26 native PNGs
+  for 13 fixtures at 1x/2x (420×720, compact 320×480, components 760×600).
+  Stream, empty, long text, offline/retry, permission, loading, thinking selector,
+  recording/locked/transcribing and static reduced-motion specimens are available.
+- Native NSHostingView rendering includes the actual AppKit text input; reviewed
+  stream, compact and mode placement. No model request or microphone capture
+  is performed by these fixtures. Recorded levels/times are explicitly fixture data.
+- Existing input/attachments/voice/controller callbacks remain the owners.
+  Added regression assertions for persisted message dates, tool names/dates and
+  960-point detached placement on negative-origin and compact screens.
+- Native in-process AX inspection returned only a root AXGroup, even in a
+  minimal visible SwiftUI probe. It does NOT prove VoiceOver acceptance. CUA
+  also timed out on the app path; multiple registered bundles share its ID.
+  Real keyboard/VoiceOver acceptance stays open for U10.07; U10.03 is not
+  marked fully accepted until that check.

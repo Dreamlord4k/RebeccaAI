@@ -34,3 +34,15 @@ precondition(crossing.minX == edgeCompact.minX + 80)
 let edgeExpanded = ChatAttachmentPolicy.expandedFrame(from: edgeCompact, area: area)
 precondition(area.contains(edgeExpanded) && edgeExpanded.size == ChatAttachmentPolicy.detachedSize)
 print("PASS: detach expands, snap compresses, screen recovery and expanded layout")
+
+let redesigned = ChatAttachmentPolicy.expandedFrame(
+    from: CGRect(x: -600, y: -400, width: 420, height: 720),
+    area: CGRect(x: -1200, y: -900, width: 1200, height: 800),
+    size: CGSize(width: 960, height: 720))
+precondition(redesigned.size == CGSize(width: 960, height: 720))
+precondition(CGRect(x: -1200, y: -900, width: 1200, height: 800).contains(redesigned))
+let smallRedesign = ChatAttachmentPolicy.expandedFrame(
+    from: redesigned, area: CGRect(x: 0, y: 0, width: 700, height: 450),
+    size: CGSize(width: 960, height: 720))
+precondition(smallRedesign.size == CGSize(width: 700, height: 450))
+print("PASS: redesigned sizes clamp to small and negative-origin displays")

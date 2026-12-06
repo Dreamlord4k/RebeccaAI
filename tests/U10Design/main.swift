@@ -21,6 +21,8 @@ struct DesignChecks {
         precondition(tokens.size("windows.chat.size") == CGSize(width: 420, height: 720))
         precondition(tokens.size("windows.telemetry.size") == CGSize(width: 320, height: 448))
         precondition(tokens.number("type.technical.minimum") == 10)
+        precondition(tokens.rowHeight("chat", "composer") == 88)
+        precondition(tokens.rowHeight("chat", "foot") == 18)
         do {
             _ = try DesignTokens(data: Data("{\"meta\":{\"version\":7}}".utf8))
             preconditionFailure("unsupported token version accepted")

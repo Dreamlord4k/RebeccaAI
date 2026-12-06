@@ -100,3 +100,5 @@ else
 fi
 
 sh "$ROOT/tests/U10Design/check.sh"
+
+sh "$ROOT/scripts/check-u10-gallery.sh"

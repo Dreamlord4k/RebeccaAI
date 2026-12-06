@@ -11,7 +11,8 @@ struct ChatAttachmentStrip: View {
         VStack(alignment: .leading, spacing: 5) {
             if chat.attachmentBusy {
                 HStack(spacing: 6) {
-                    ProgressView().controlSize(.small).tint(theme.primary)
+                    if Redesign.enabled { PixelMark(state: .busy, size: 14) }
+                    else { ProgressView().controlSize(.small).tint(theme.primary) }
                     Text("Обрабатываю вложение…").font(typography.body(13)).foregroundStyle(theme.secondaryText)
                     Button("Отмена") { chat.cancelAttachmentProcessing() }
                         .buttonStyle(.plain).font(typography.body(12))

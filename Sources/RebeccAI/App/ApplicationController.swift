@@ -373,6 +373,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             if let pack {
                 characterPack = pack
                 tools.characterPalette = pack.manifest.palette
+                tools.characterAssetsURL = pack.root
                 bubbles.setPalette(pack.manifest.palette)
                 tools.approvals.palette = pack.manifest.palette
                 tools.characterIdentity = pack.manifest.identity
@@ -383,6 +384,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
             } else if !CharacterPackLoader.keepCurrentOnFailure(currentID: characterPack?.manifest.id, preferredID: settings.characterId) {
                 characterPack = nil
                 tools.characterPalette = nil
+                tools.characterAssetsURL = nil
                 bubbles.setPalette(nil)
                 tools.approvals.palette = nil
                 tools.characterIdentity = nil

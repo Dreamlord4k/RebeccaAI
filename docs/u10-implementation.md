@@ -31,11 +31,11 @@ modify InterfaceTheme/Typography, Gallery, build resources and targeted UI check
 Produces: `DesignTokens.current`, `Redesign.enabled`, token color/font/layout helpers,
 PanelSurface/Hairline/BubbleShape/TokenButtonStyle/PixelMark and component fixtures.
 
-- [ ] Add failing native checks for token decoding/version, v8 palette independence,
+- [x] Add failing native checks for token decoding/version, v8 palette independence,
   font families, mark state distinction and component rendering at 1x/2x.
-- [ ] Implement resource-backed tokens, registration, primitives and gated component gallery.
-- [ ] Verify `sh tests/U10Design/check.sh`, font coverage and release build; review PNGs.
-- [ ] Update TASKS/validation and ship U10.02 with explicit files and full checks.
+- [x] Implement resource-backed tokens, registration, primitives and gated component gallery.
+- [x] Verify `sh tests/U10Design/check.sh`, font coverage and release build; review PNGs.
+- [x] Update TASKS/validation and ship U10.02 with explicit files and full checks.
 
 ## Task 2 — U10.03: attached chat
 
@@ -43,9 +43,9 @@ Files: new Redesign chat/header/composer/thread views; adapt ChatTimeline/Messag
 MascotMenuController and attachment layout without changing ChatViewModel behavior.
 Consumes: Task 1 tokens/primitives. Produces gated 420 chat and static state fixtures.
 
-- [ ] Cover compact placement and draft/attachment/approval state persistence using existing tests.
-- [ ] Implement header 52, thread flex, composer 88, foot 18 and all live states.
-- [ ] Preserve IME, clipboard, text selection, stop/retry, tool results and voice hold/lock.
+- [x] Cover compact placement and draft/attachment/approval state persistence using existing tests.
+- [x] Implement header 52, thread flex, composer 88, foot 18 and all live states.
+- [x] Preserve IME, clipboard, text selection, stop/retry, tool results and voice hold/lock.
 - [ ] Render empty/stream/long/error/offline/permission/voice; verify bounds and native AX.
 - [ ] Update validation and ship U10.03.
 

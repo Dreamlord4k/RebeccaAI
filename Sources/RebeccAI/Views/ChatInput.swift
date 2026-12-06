@@ -18,10 +18,10 @@ struct ChatInput: NSViewRepresentable {
         view.frame = NSRect(x: 0, y: 0, width: 200, height: ChatInputSizing.minimumHeight)
         view.autoresizingMask = [.width]
         view.delegate = context.coordinator
-        view.font = InterfaceTypography.shared.nsFont(InterfaceTypeScale.input)
+        view.font = InterfaceTypography.shared.nsFont(InterfaceTypeScale.input, weight: Redesign.enabled ? 600 : 400)
         view.isRichText = false
         view.drawsBackground = false
-        view.textColor = .white
+        view.textColor = Redesign.enabled ? NSColor(DesignTokens.current.color("color.text.primary")) : .white
         let accentColor = NSColor(accent)
         view.insertionPointColor = accentColor
         view.selectedTextAttributes = [
@@ -50,13 +50,14 @@ struct ChatInput: NSViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
         let width = max(1, proposal.width ?? 200)
-        let font = InterfaceTypography.shared.nsFont(InterfaceTypeScale.input)
+        let font = InterfaceTypography.shared.nsFont(InterfaceTypeScale.input, weight: Redesign.enabled ? 600 : 400)
         return CGSize(width: width, height: ChatInputSizing.height(text: text, width: width, font: font))
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let view = scroll.documentView as? InputTextView else { return }
+        view.isEditable = context.environment.isEnabled
         view.submit = submit
         view.escape = escape
         view.onFiles = onFiles

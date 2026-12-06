@@ -9,6 +9,8 @@ struct ChatTimeline: View {
     var revealFile: (URL) -> Void = { _ in }
     var status: String = ""
     var glitch: CGFloat = 0
+    var markRoot: URL?
+    var expanded = false
     @StateObject private var scroll = ChatScrollPolicy()
 
     var body: some View {
@@ -23,7 +25,7 @@ struct ChatTimeline: View {
 
     private func timeline(proxy: ScrollViewProxy, size: CGSize) -> some View {
         ScrollView {
-            timelineContent
+            timelineContent.frame(minHeight: Redesign.enabled && chat.lines.isEmpty ? size.height : nil, alignment: .center)
         }
         .coordinateSpace(name: "chat-scroll")
         .scrollIndicators(.visible)
@@ -70,7 +72,13 @@ struct ChatTimeline: View {
             if let announcement = chat.announcement {
                 announcementCard(announcement)
             }
-            ForEach(chat.lines) { line in lineView(line) }
+            ForEach(Array(chat.lines.enumerated()), id: \.element.id) { index, line in
+                if Redesign.enabled, let date = line.timestamp,
+                   index == 0 || chat.lines[index - 1].timestamp.map({ !Calendar.current.isDate($0, inSameDayAs: date) }) == true {
+                    RedesignDateDivider(date: date)
+                }
+                lineView(line)
+            }
             if let card = chat.taskCard {
                 taskCardView(card)
             }
@@ -81,7 +89,7 @@ struct ChatTimeline: View {
                 statusCard
             }
             if !chat.streamedText.isEmpty {
-                lineView(ChatLine(role: "Ответ", text: chat.streamedText), streaming: true)
+                lineView(ChatLine(role: "Ответ", text: chat.streamedText, timestamp: chat.lines.last(where: { $0.role == "Вы" })?.timestamp), streaming: true)
             }
             if let request = approvals.inlineRequest {
                 approvalCard(request)
@@ -161,7 +169,19 @@ struct ChatTimeline: View {
         }
     }
 
-    private var busyCard: some View {
+    @ViewBuilder private var busyCard: some View {
+        if Redesign.enabled {
+            VStack(spacing: 12) {
+                PixelMark(directory: markRoot, state: .thinking, size: 22)
+                if chat.message.localizedCaseInsensitiveContains("загру") {
+                    Text("ЗАГРУЗКА").font(InterfaceTypography.shared.mono(12)).tracking(4)
+                    Hairline().frame(width: 150)
+                    Text("Первый ответ может занять время").font(InterfaceTypography.shared.mono(10))
+                }
+            }.foregroundStyle(DesignTokens.current.color("color.text.secondary"))
+                .frame(maxWidth: .infinity, minHeight: chat.lines.isEmpty ? 420 : 64)
+                .accessibilityElement(children: .ignore).accessibilityLabel("Подготовка ответа")
+        } else {
         InterfaceCard(theme: theme, glitch: glitch) {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small).tint(theme.primary)
@@ -171,6 +191,7 @@ struct ChatTimeline: View {
             }
         }
         .accessibilityLabel(chat.activity == .generating ? "Ассистент печатает" : "Ассистент думает")
+    }
     }
 
     private var statusCard: some View {
@@ -250,7 +271,14 @@ struct ChatTimeline: View {
     }
 
     @ViewBuilder private func lineView(_ line: ChatLine, streaming: Bool = false) -> some View {
-        if line.role == "Действие" || line.role == "Инструмент" {
+        if Redesign.enabled {
+            if line.role == "Действие" || line.role == "Инструмент" {
+                RedesignToolRow(line: line, openLink: openLink, revealFile: revealFile)
+            } else {
+                RedesignMessageRow(line: line, theme: theme, directory: markRoot,
+                                   streaming: streaming, expanded: expanded, openLink: openLink)
+            }
+        } else if line.role == "Действие" || line.role == "Инструмент" {
             InterfaceCard(theme: theme, accent: actionTint(line.outcome), glitch: glitch) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(actionLabel(line.outcome)).font(InterfaceTypography.shared.body(12, weight: 500))

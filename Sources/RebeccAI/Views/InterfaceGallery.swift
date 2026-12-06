@@ -17,10 +17,7 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
         window.delegate = self
         phrasePanel.onOpen = { [weak self] text in self?.state.openedPhrase = text }
         if Redesign.enabled {
-            let root = Bundle.main.resourceURL?.appendingPathComponent("characters")
-                ?? DesignTokens.sourceRoot.appendingPathComponent("characters")
-            let pack = CharacterPackLoader.select(root: root, preferredID: nil)
-            window.contentView = NSHostingView(rootView: ComponentGallery(packRoot: pack?.root))
+            window.contentView = NSHostingView(rootView: RedesignGallery())
         } else {
         window.contentView = NSHostingView(rootView: InterfaceGallery(state: state, showBubble: { [weak self, weak window] in
             guard let self, let window else { return }

@@ -156,14 +156,14 @@ extension ChatViewModel {
                 guard !loaded.isEmpty else { continue }
                 let turnAttachments = turn.user.attachments.compactMap { bundle.attachments[$0.id] }
                 restoredLines.append(ChatLine(role: "Вы", text: turn.user.content,
-                                              attachments: turnAttachments))
+                                              attachments: turnAttachments, timestamp: turn.createdAt))
                 if turn.complete {
                     restoredTurns.append(loaded)
                     for message in loaded.dropFirst()
                     where message.role == "assistant"
                         && message.toolCalls?.isEmpty != false
                         && !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        restoredLines.append(ChatLine(role: "Ответ", text: message.content))
+                        restoredLines.append(ChatLine(role: "Ответ", text: message.content, timestamp: turn.createdAt))
                     }
                 }
             }

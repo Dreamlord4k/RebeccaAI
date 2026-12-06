@@ -40,6 +40,14 @@ final class DesignTokens {
         }
         return CGFloat(result.doubleValue)
     }
+    func rowHeight(_ window: String, _ row: String) -> CGFloat {
+        guard let rows = value("windows.\(window).rows") as? [[String: Any]],
+              let match = rows.first(where: { $0["name"] as? String == row }),
+              let height = match["h"] as? NSNumber else {
+            preconditionFailure("Invalid fixed row: \(window).\(row)")
+        }
+        return CGFloat(height.doubleValue)
+    }
     func string(_ path: String) -> String {
         guard let result = value(path) as? String else { preconditionFailure("Invalid string token: \(path)") }
         return result

@@ -151,6 +151,8 @@ enum ChatToolEvent: Sendable {
         precondition(restarted.lines[0].text == "Привет" && restarted.lines[0].role == "Вы")
         precondition(restarted.lines[1].text == "Ответ: Привет" && restarted.lines[1].role == "Ответ")
         precondition(restarted.history.turns.count == 1)
+        precondition(restarted.lines.allSatisfy { $0.timestamp == firstBundle.session.turns[0].createdAt },
+                     "restored message time must come from the saved turn, not the current clock")
         print("PASS: restart restores the newest conversation and its prompt turns")
 
         restarted.newChat()

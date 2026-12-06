@@ -7,7 +7,7 @@ struct MicHoldButton: View {
 
     var body: some View {
         micIcon
-            .contentShape(Circle())
+            .contentShape(Rectangle())
             .gesture(dragGesture)
             .onKeyPress(.space) {
                 Task { await toggle() }
@@ -36,13 +36,23 @@ struct MicHoldButton: View {
             }
     }
 
-    private var micIcon: some View {
+    @ViewBuilder private var micIcon: some View {
+        if Redesign.enabled {
+            Image(systemName: controller.isActive ? "mic.fill" : "mic")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(controller.isActive ? theme.danger : theme.primary)
+                .frame(width: 22, height: 22)
+                .background(DesignTokens.current.color("color.surface.raised"))
+                .overlay(Rectangle().stroke(theme.primary.opacity(0.5), lineWidth: 1))
+                .frame(width: 28, height: 28)
+        } else {
         Image(systemName: controller.isActive ? "mic.fill" : "mic")
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(controller.isActive ? theme.danger : theme.primary)
             .frame(width: 34, height: 34)
             .background(Circle().fill(backgroundColor))
             .overlay(Circle().stroke(borderColor, lineWidth: 1))
+            }
     }
 
     private var backgroundColor: Color {

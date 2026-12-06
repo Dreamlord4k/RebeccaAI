@@ -1,0 +1,98 @@
+import AppKit
+import SwiftUI
+
+struct RedesignChatPanel: View {
+    let dismiss: () -> Void
+    @ObservedObject var services: ToolServices
+    @ObservedObject var approvals: ApprovalCoordinator
+    @ObservedObject var chat: ChatViewModel
+    @ObservedObject var windowState: ChatWindowState
+    @ObservedObject var voice: VoiceChatController
+    var openMenu: () -> Void = {}
+    var interactive = true
+    @StateObject private var presentation = ComposerPresentation()
+    private var t: DesignTokens { .current }
+    private var theme: InterfaceTheme { InterfaceTheme(palette: nil) }
+    private var empty: Bool { chat.lines.isEmpty && !chat.busy && !chat.intentChoice && chat.websiteChoice == nil && chat.applicationChoice == nil && chat.taskCard == nil && chat.announcement == nil }
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ZStack {
+                ChatTimeline(chat: chat, approvals: approvals, theme: theme,
+                    openLink: { if interactive { services.startSelectedWebsite(address: $0.absoluteString, fromHistory: false) } },
+                    revealFile: { url in
+                        guard interactive, url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { return }
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    }, status: services.status, markRoot: services.characterAssetsURL, expanded: windowState.expanded)
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                if empty {
+                    VStack(spacing: 16) {
+                        PixelMark(directory: services.characterAssetsURL, size: 44)
+                        Rectangle().fill(theme.primary).frame(width: 36, height: 2)
+                    }.allowsHitTesting(false).accessibilityLabel("Пустой чат")
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(t.color("color.surface.thread"))
+            if !chat.message.isEmpty && !chat.busy {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(chat.message).font(InterfaceTypography.shared.body(12)).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if chat.canRetry { Button("Повторить запрос") { if interactive { chat.retry() } }.buttonStyle(TokenButtonStyle()) }
+                    }.padding(10)
+                }.frame(maxHeight: 90).foregroundStyle(t.color("color.text.secondary"))
+            }
+            RedesignComposer(chat: chat, voice: voice, theme: theme, dismiss: dismiss, presentation: presentation, interactive: interactive)
+            footer
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .panelSurface()
+            .overlay(alignment: .bottom) {
+                if showsVoice {
+                    RedesignVoiceOverlay(controller: voice).padding(.horizontal, 14).padding(.bottom, 124)
+                }
+            }
+            .onAppear { voice.bind(text: $chat.input, chatID: { chat.sessionID }) }
+            .onChange(of: chat.input) { _, value in voice.noteManualEdit(value) }
+            .onExitCommand {
+                if presentation.modeOpen { presentation.modeOpen = false }
+                else if !voice.handleEscape() { dismiss() }
+            }
+            .onDisappear { voice.cancelIfActive() }
+    }
+    private var showsVoice: Bool {
+        if case .error = voice.state { return true }
+        return voice.isActive
+    }
+    private var header: some View {
+        VStack(spacing: 7) {
+            HStack {
+                Button(action: openMenu) {
+                    PixelMark(directory: services.characterAssetsURL, size: 20).frame(width: 24, height: 24)
+                        .overlay(Rectangle().stroke(t.color("color.accent.teal-line"), lineWidth: 1))
+                }.buttonStyle(.plain).accessibilityLabel("Меню чата")
+                    .contextMenu {
+                        Button("Новый чат") { if interactive { chat.newChat() } }
+                        Button("Закрыть чат", action: dismiss)
+                    }
+                Color.clear.frame(maxWidth: .infinity).frame(height: 24)
+                    .overlay(ChatDragHandle { phase, point in if interactive { windowState.drag?(phase, point) } })
+                    .accessibilityLabel("Перетащить чат")
+            }.frame(height: 24)
+            HStack(spacing: 0) {
+                Rectangle().fill(theme.primary).frame(width: 150, height: 3)
+                Rectangle().fill(t.color("color.accent.teal-line")).frame(height: 1)
+            }.frame(height: 4).accessibilityHidden(true)
+        }.padding(.horizontal, 12).padding(.top, 9).padding(.bottom, 8)
+            .frame(height: t.rowHeight("chat", "header")).background(t.color("color.surface.chatHeader"))
+            .accessibilityAction(named: Text("Закрыть чат"), dismiss)
+    }
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Text(chat.requestModelName ?? services.settings?.model.name ?? "Модель не выбрана").lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 0)
+            Text("ЛОКАЛЬНО").tracking(1)
+        }.font(InterfaceTypography.shared.mono(10)).foregroundStyle(t.color("color.text.dim"))
+            .padding(.horizontal, 10).frame(height: t.rowHeight("chat", "foot"))
+            .background(t.color("color.surface.foot"))
+    }
+}

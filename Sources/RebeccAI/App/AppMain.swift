@@ -6,6 +6,12 @@ struct AppMain {
     static func main() {
         let application = NSApplication.shared
         ApplicationMenu.install()
+        if Redesign.enabled, let index = CommandLine.arguments.firstIndex(of: "--snapshot-dir"),
+           CommandLine.arguments.indices.contains(index + 1) {
+            do { try RedesignSnapshots.write(directory: URL(fileURLWithPath: CommandLine.arguments[index + 1])) }
+            catch { fputs("Snapshot failure: \(error)\n", stderr); exit(1) }
+            return
+        }
         guard let instanceLock = SingleInstanceLock(file: AppStoragePaths.file("instance.lock")) else {
             let current = ProcessInfo.processInfo.processIdentifier
             if let running = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "local.rebeccai.app")
