@@ -5,7 +5,6 @@ struct RedesignTelemetry: View {
     @ObservedObject var metrics: MenuMetricsModel
     let close: () -> Void
     let openCenter: () -> Void
-    var interactive = true
     private var t: DesignTokens { .current }
     private var hot: Bool { [metrics.cpuRatio,metrics.memoryRatio,metrics.gpuRatio,metrics.diskRatio].compactMap{$0}.contains{$0 >= 0.7} }
     private var accent: Color { t.color(hot ? "color.accent.coral" : "color.accent.teal") }
@@ -19,27 +18,12 @@ struct RedesignTelemetry: View {
                     metric("GPU",metrics.gpu,metrics.gpuRatio,\.gpu)
                         .help("Общая загрузка GPU Mac, не доля модели")
                     metric("ДИСК",metrics.disk,metrics.diskRatio,\.disk)
-                    detail(metrics.modelAttribution,metrics.modelCPU)
-                    detail(metrics.modelAttribution == "CPU модели" ? "RAM модели" : "RAM Ollama суммарно",metrics.modelMemory)
-                    detail("Тепловой статус",metrics.thermal)
-                    detail("Сервис",metrics.serviceText)
-                    detail("Модель",metrics.modelText)
                     if !services.quietStatus.isEmpty {
                         Text(services.quietStatus).font(InterfaceTypography.shared.body(11))
                             .foregroundStyle(t.color("color.accent.coral")).padding(8)
                             .frame(maxWidth:.infinity,alignment:.leading)
                             .background(t.color("color.accent.coral").opacity(0.06))
                     }
-                    DisclosureGroup("Диагностика") {
-                        detail("Ребекка · CPU",metrics.appCPU)
-                        detail("Ребекка · RAM",metrics.appMemory)
-                        detail("Давление памяти",metrics.memoryPressure)
-                        detail("Swap",metrics.swap)
-                        Text("Статус сервиса проверен при открытии или вручную; это не непрерывный мониторинг.").font(InterfaceTypography.shared.body(11))
-                        Button("Проверить сервис") { if interactive { Task { await metrics.refreshModel(services:services) } } }.buttonStyle(TokenButtonStyle())
-                        Text(metrics.modelDetail).font(InterfaceTypography.shared.body(11))
-                        Text("CPU, RAM, GPU и диск выше — весь Mac.").font(InterfaceTypography.shared.body(11))
-                    }.font(InterfaceTypography.shared.body(11)).tint(accent)
                 }.padding(10)
             }.frame(maxHeight:.infinity)
             VStack(spacing:0) {
@@ -49,8 +33,6 @@ struct RedesignTelemetry: View {
             }.frame(height:t.rowHeight("telemetry","foot"))
         }.foregroundStyle(t.color("color.text.secondary"))
             .panelSurface(fill:t.color("color.surface.thread"),border:hot ? accent : nil)
-            .task(id:services.settings?.model.name) { if interactive { await metrics.refreshModel(services:services) } }
-            .onChange(of:services.busy) { _, busy in if !busy && interactive { Task { if interactive { await metrics.refreshModel(services:services) } } } }
     }
     private func metric(_ label:String,_ text:String,_ ratio:Double?,_ key:KeyPath<HUDSample,Double?>) -> some View {
         VStack(spacing:3) {
@@ -68,14 +50,6 @@ struct RedesignTelemetry: View {
             }.accessibilityHidden(true)
         }.frame(minHeight:38).accessibilityElement(children:.combine)
             .accessibilityLabel("\(label) всего Mac: \(known(text))")
-    }
-    private func detail(_ name:String,_ value:String) -> some View {
-        HStack(alignment:.firstTextBaseline,spacing:8) {
-            Text(name).font(InterfaceTypography.shared.body(11))
-            Rectangle().fill(t.color("color.line.hair")).frame(height:1)
-            Text(known(value)).font(InterfaceTypography.shared.mono(10)).multilineTextAlignment(.trailing)
-                .fixedSize(horizontal:false,vertical:true)
-        }.foregroundStyle(t.color("color.text.secondary")).accessibilityElement(children:.combine)
     }
     private func known(_ text:String) -> String { text == "…" || text.isEmpty ? "нет данных" : text }
 }

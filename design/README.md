@@ -115,7 +115,10 @@ All windows clamp to their display's visibleFrame, including negative origins. S
 instead of shrinking fonts below 10. Chat history yields space before input/actions do. The
 preferred compact chat is 320x480; on smaller work areas use remaining space and scroll.
 Expanded history collapses when a 220 pt sidebar cannot coexist with readable main content.
-Diagnostics scroll inside the telemetry body; the footer stays reachable.
+Telemetry now shows only system CPU/RAM/GPU/disk; its footer stays reachable.
+The 2026-12-07 user amendment removes all auxiliary model/service/thermal and
+diagnostic rows. Original reference PNGs preserve the earlier handoff; amended
+tokens and native specimens govern this difference.
 
 No hardcoded frame values become actual data: do not copy sample dates, file paths, timers,
 Qwen model names, RAM figures or fictional network counters. No byte loading source exists

@@ -112,7 +112,6 @@ final class MascotMenuController: NSObject {
         updateHitTesting()
         hud.orderFront(nil)
         metrics.start(energySaving: services.settings?.energy.enabled ?? true)
-            if Redesign.enabled { Task { await metrics.refreshModel(services:services) } }
         window.makeKeyAndOrderFront(nil)
         onPanelsChanged?()
         onChatOpened?()
@@ -216,7 +215,6 @@ final class MascotMenuController: NSObject {
         else {
             hud.orderFront(nil)
             metrics.start(energySaving: services.settings?.energy.enabled ?? true)
-            if Redesign.enabled { Task { await metrics.refreshModel(services:services) } }
         }
         onPanelsChanged?()
     }

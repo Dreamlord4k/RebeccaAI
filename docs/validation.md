@@ -1607,3 +1607,21 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - User initially reported microphone failure, then explicitly rechecked and
   reported it working. No capture/session/recognition behavior was changed
   in response to that report. VoiceOver acceptance still pending.
+
+
+### U10 center close and telemetry feedback — 2026-12-07
+
+- Reproduced the close failure with the same AppKit borderless/closable style:
+  `performClose` left the window visible, never called the delegate and had no
+  standard close button. The new ControlCenterWindow handles that custom action
+  explicitly, preserving the existing delegate's hide-on-close policy.
+- `sh tests/U10ControlClose/check.sh`: PASS (hide, delegate veto/hide, reopen with
+  identical content). Registered in check-ui.sh. Release app build: PASS.
+- Removed all screenshot rows: Ollama CPU/RAM, thermal, service/model status and
+  the complete diagnostics disclosure. Removed its model status/process queries
+  from MenuMetricsModel and panel opening; the shared system sampler remains.
+- Handoff validation: PASS. Native gallery: PASS, 80 PNGs at 1x/2x; reviewed normal
+  telemetry with only four system metrics and the center button. First sandboxed
+  gallery launch aborted; the same native run outside sandbox passed.
+- U10 final acceptance/default switch/legacy retirement remain pending. The native
+  button-click result is not claimed from the AppKit regression alone.

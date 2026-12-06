@@ -9,6 +9,14 @@ request (2026-12-06); chat now uses 52 + 580 + 88 rows, same 420×720. User
 retested microphone and reported it working; no audio backend fix was needed.
 The amended native gallery/design checks and release build passed.
 
+Native feedback amendment (2026-12-07): telemetry retains only system CPU,
+RAM, GPU and disk; all model/Ollama/thermal/service rows and the entire diagnostics
+disclosure are removed, along with their UI-only status/process queries. Borderless
+center `performClose` now honors its delegate and hides the window. An AppKit
+regression check covers hiding, delegate veto and reopening with the same content;
+release build and 80 native PNGs passed. Actual button-click confirmation remains
+pending; this is not final U10 acceptance.
+
 ## Evidence
 
 - Release build and complete UI suite passed. Last full Core/agent phase ship:

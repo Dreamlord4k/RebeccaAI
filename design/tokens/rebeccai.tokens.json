@@ -41,6 +41,11 @@
         "date": "2026-12-06",
         "source": "User native acceptance",
         "change": "Remove attached-chat model/local footer; keep 420x720, increase thread to 580."
+      },
+      {
+        "date": "2026-12-07",
+        "source": "User native acceptance feedback",
+        "change": "Telemetry retains system CPU, RAM, GPU and disk only. Remove model/Ollama CPU and RAM, thermal and service/model status, and the complete diagnostics disclosure. Keep 320x448 geometry; frozen reference PNGs are historical."
       }
     ]
   },

@@ -409,3 +409,5 @@
 | S223 | 2026-12-06: U10.07 uses a brighter existing token when dim text misses 4.5:1 on its actual surface, and neutral static mark states when a pack lacks UI art. Review fixes make History explicit, anchor dictation to composer geometry and force aggregate process attribution for cached model inventory; no new polling loop. Manual AX acceptance remains pending after CUA transport failure. |
 
 | S224 | 2026-12-06: user native acceptance removed the attached chat model/local footer; its 18 points go to the thread (52+580+88=720). Original reference PNGs remain historical; amended v8 tokens govern this difference. User rechecked microphone and reported it working; no capture/backend change made for that report. |
+
+| S225 | 2026-12-07: по просьбе пользователя телеметрия оставляет только системные CPU/RAM/GPU/диск; строки Ollama/модели/сервиса/теплового статуса и диагностика удалены вместе с их UI-опросом. Borderless центр явно обрабатывает performClose, сохраняя политику делегата и состояние для повторного открытия. |

@@ -129,14 +129,14 @@ final class RedesignGalleryModel: ObservableObject {
         services.quietStatus = ""
         metrics.cpu="10%"; metrics.cpuRatio=0.1; metrics.memory="20,0 из 32 ГБ"; metrics.memoryRatio=0.625
         metrics.gpu="6%"; metrics.gpuRatio=0.06; metrics.disk="189 из 460 ГБ · 41%"; metrics.diskRatio=0.41
-        metrics.thermal="нормальное"; metrics.serviceText="онлайн"; metrics.modelText="выгружена"
-        metrics.modelCPU="нет данных"; metrics.modelMemory="нет данных"; metrics.history.reset()
+        metrics.thermal="нормальное"
+        metrics.history.reset()
         for i in 0..<12 { metrics.history.append(HUDSample(time:Double(i),cpu:Double(i%4+1)/15,memory:0.625,disk:0.41,gpu:Double(i%5+1)/20)) }
         if fixture == .telemetryHot { metrics.cpu="94%"; metrics.cpuRatio=0.94; metrics.thermal="высокое" }
         if fixture == .telemetryUnknown {
             metrics.cpu="—"; metrics.cpuRatio=nil; metrics.memory="—"; metrics.memoryRatio=nil
             metrics.gpu="—"; metrics.gpuRatio=nil; metrics.disk="—"; metrics.diskRatio=nil; metrics.history.reset()
-            metrics.serviceText="недоступен"; metrics.modelText="нет данных"; metrics.thermal="—"
+            metrics.thermal="—"
         }
         chat.conversations=["Утренний бриф","Разбор daily_note","Проверка shell-доступа"].map { title in
             ConversationIndexEntry(session:ConversationSessionRecord(title:title))

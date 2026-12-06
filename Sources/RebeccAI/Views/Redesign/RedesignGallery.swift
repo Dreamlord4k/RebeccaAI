@@ -19,7 +19,7 @@ struct RedesignFixtureView: View {
             } else if model.fixture == .menu {
                 RedesignMenuPanel(services:model.services,chat:model.chat,windows:model.windowState,memory:model.memory,close:{},openSection:{_ in},interactive:false)
             } else if [.telemetry,.telemetryHot,.telemetryUnknown].contains(model.fixture) {
-                RedesignTelemetry(services:model.services,metrics:model.metrics,close:{},openCenter:{},interactive:false)
+                RedesignTelemetry(services:model.services,metrics:model.metrics,close:{},openCenter:{})
             } else {
                 RedesignChatPanel(dismiss: {}, services: model.services, approvals: model.services.approvals,
                     chat: model.chat, windowState: model.windowState, voice: model.voice, interactive: false,voicePreview:voicePreview)
