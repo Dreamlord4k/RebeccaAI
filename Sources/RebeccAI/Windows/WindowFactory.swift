@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 enum WindowFactory {
     static func control(model: SettingsViewModel, tools: ToolServices, chat: ChatViewModel, navigation:ControlNavigation? = nil) -> NSWindow {
+        let navigation=navigation ?? ControlNavigation()
+        if Redesign.enabled { return RedesignControlWindow.make(model:model,tools:tools,chat:chat,navigation:navigation) }
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 660, height: 480),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],

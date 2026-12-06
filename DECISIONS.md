@@ -401,3 +401,5 @@
 | S219 | 2026-12-06: U10.03 shares the existing chat/input/voice state; timestamp/tool labels are UI metadata, restored from saved turns. Native fixture PNGs are evidence of rendering, not evidence of VoiceOver or live microphone acceptance. |
 
 | S220 | 2026-12-06: U10.04 uses shared resource updates for model process sampling; service status is checked on opening/events or manually, with explicit freshness limits. Expanded keeps one chat/voice host and collapses history below 640 points; all existing storage and confirmation owners remain. |
+
+| S221 | 2026-12-06: U10.05 reuses every existing settings binding and validation inside scrolling token chrome; memory/history remain immediate, with disabled settings Save/Cancel. The same key-capable native window resizes for Model and clamps on screen changes. |

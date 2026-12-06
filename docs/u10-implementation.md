@@ -65,8 +65,8 @@ Consumes existing services/model sampling/conversation callbacks, not a second p
 Files: Redesign control chrome/forms, ControlView/Navigation and WindowFactory.
 Consumes unchanged SettingsViewModel, memory model, conversation view callbacks.
 
-- [ ] Verify all nine pages retain bindings and validation; cover small-height footer reachability.
-- [ ] Implement 236 navigation, title 34, footer 54; model page 860×860 and scrolling fallback.
+- [x] Verify all nine pages retain bindings and validation; cover small-height footer reachability.
+- [x] Implement 236 navigation, title 34, footer 54; model page 860×860 and scrolling fallback.
 - [ ] Exercise save/reset/read-only/conflict states and inspect all page fixtures/AX labels.
 - [ ] Update validation and ship U10.05.
 

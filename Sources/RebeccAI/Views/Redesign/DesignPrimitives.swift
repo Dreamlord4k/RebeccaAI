@@ -56,8 +56,9 @@ struct Hairline: View {
 struct TokenButtonStyle: ButtonStyle {
     var primary = false
     var danger = false
+    var neutral = false
     func makeBody(configuration: Configuration) -> some View {
-        TokenButtonLabel(label: configuration.label, pressed: configuration.isPressed, primary: primary, danger: danger)
+        TokenButtonLabel(label: configuration.label, pressed: configuration.isPressed, primary: primary, danger: danger, neutral: neutral)
     }
 }
 
@@ -72,6 +73,7 @@ private struct TokenButtonLabel<Label: View>: View {
     let pressed: Bool
     let primary: Bool
     let danger: Bool
+    let neutral: Bool
     @StateObject private var hover = TokenHoverState()
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
@@ -79,7 +81,7 @@ private struct TokenButtonLabel<Label: View>: View {
         !enabled ? .disabled : pressed ? .pressed : focused ? .focus : hover.value ? .hover : .normal
     }
     var body: some View {
-        TokenButtonFace(state: state, primary: primary, danger: danger) { label }
+        TokenButtonFace(state: state, primary: primary, danger: danger, neutral: neutral) { label }
             .onHover { hover.value = $0 }
     }
 }
@@ -88,8 +90,9 @@ struct TokenButtonFace<Label: View>: View {
     let state: TokenButtonVisualState
     var primary = false
     var danger = false
+    var neutral = false
     @ViewBuilder let label: Label
-    private var accent: Color { DesignTokens.current.color(danger ? "color.accent.coral" : "color.accent.teal") }
+    private var accent: Color { DesignTokens.current.color(neutral ? "color.text.secondary" : danger ? "color.accent.coral" : "color.accent.teal") }
     var body: some View {
         label.font(InterfaceTypography.shared.mono(10, weight: 500))
             .padding(.horizontal, 10).frame(minHeight: 28)

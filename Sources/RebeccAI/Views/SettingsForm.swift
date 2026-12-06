@@ -11,8 +11,36 @@ struct SettingsForm: View {
     var body: some View {
         let typography = InterfaceTypography.shared
         let theme = InterfaceTheme(palette: tools.characterPalette)
-        Form {
-            if selection == .character { Section(header: Text("Персонаж").font(typography.header(16)).foregroundStyle(theme.primary)) {
+        Group {
+            if Redesign.enabled {
+                ScrollView { VStack(alignment:.leading,spacing:8) { fields }.padding(.horizontal,24).padding(.bottom,16) }
+                    .toggleStyle(SettingsToggleStyle())
+            } else {
+                Form { fields }.formStyle(.grouped).scrollContentBackground(.hidden)
+            }
+        }
+        .font(typography.body(14))
+        .foregroundStyle(theme.text)
+        .buttonStyle(SettingsButtonStyle(color: theme.text))
+        .tint(theme.primary)
+        .textFieldStyle(.plain)
+        .disabled(selection != .journal && (model.busy || model.readOnly))
+        .alert("Удалить старые чаты?", isPresented: $model.retentionConfirmation) {
+            Button("Удалить", role: .destructive) {
+                Task { await model.confirmRetentionCleanup() }
+            }
+            Button("Отмена", role: .cancel) { model.retentionPreview = nil }
+        } message: {
+            let preview = model.retentionPreview
+            Text("Будет удалено \(preview?.count ?? 0) чатов (\(SettingsViewModel.byteText(preview?.bytes ?? 0))). Это необратимо, корзины нет. Текущий открытый чат не удаляется.")
+        }
+    }
+
+    @ViewBuilder private var fields:some View {
+        let typography=InterfaceTypography.shared
+        let theme=InterfaceTheme(palette:tools.characterPalette)
+
+            if selection == .character { SettingsSection(title:"Персонаж") {
                 HStack {
                     Text("Живость")
                     Slider(value: Binding(
@@ -36,19 +64,19 @@ struct SettingsForm: View {
                         .scrollContentBackground(.hidden).interfaceField(theme)
                     error("userNames", "Допускается до 20 обращений длиной до 80 символов.")
                 }
-                TextField("ID пака персонажа (необязательно)", text: $model.characterID)
+                SettingsTextField("ID пака персонажа (необязательно)", text: $model.characterID)
                     .interfaceField(theme)
             }
             }
-            if selection == .sites { Section(header: Text("Сайты").font(typography.header(16)).foregroundStyle(theme.primary)) {
+            if selection == .sites { SettingsSection(title:"Сайты") {
                 Toggle("Искать адреса в истории браузеров", isOn: $model.browserHistoryEnabled)
                 Text("Поиск по запросу в локальной истории Chrome, Firefox и Safari. Выбор адреса остаётся за вами; доступ к некоторым файлам может требовать разрешения macOS.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 Text("Адреса сайтов")
                 ForEach($model.aliasEntries) { $entry in
                     HStack {
-                        TextField("Название", text: $entry.name).interfaceField(theme)
-                        TextField("https://адрес", text: $entry.url).interfaceField(theme)
+                        SettingsTextField("Название", text: $entry.name).interfaceField(theme)
+                        SettingsTextField("https://адрес", text: $entry.url).interfaceField(theme)
                         Button { model.removeAlias(entry.id) } label: { Image(systemName: "minus.circle") }
                             .buttonStyle(.plain).accessibilityLabel("Удалить адрес")
                     }
@@ -57,7 +85,7 @@ struct SettingsForm: View {
                 error("siteAliases", "Проверьте названия, повторы и адреса HTTP(S).")
             }
             }
-            if selection == .model { Section(header: Text("Локальная модель").font(typography.header(16)).foregroundStyle(theme.primary)) {
+            if selection == .model { SettingsSection(title:"Локальная модель") {
                 Toggle("Манера персонажа в разговоре", isOn: $model.conversationPersonaEnabled)
                 HStack {
                     Button("Gemma 4 E4B") {
@@ -75,32 +103,35 @@ struct SettingsForm: View {
                 }
                 Text("Пресеты задают имя, top_p/top_k и режим мышления; остальные настройки сохраняются.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
-                TextField("Имя модели", text: $model.draft.model.name).interfaceField(theme)
+                SettingsTextField("Имя модели", text: $model.draft.model.name).interfaceField(theme)
                 error("model.name", "Укажите имя модели длиной до 100 символов.")
-                TextField("Температура разговора (0–2)", text: $model.chatTemperature).interfaceField(theme)
+                SettingsTextField("Температура разговора (0–2)", text: $model.chatTemperature).interfaceField(theme)
                 error("model.chatTemperature", "Введите число от 0 до 2.")
-                TextField("Температура действий (0–2)", text: $model.actionTemperature).interfaceField(theme)
+                SettingsTextField("Температура действий (0–2)", text: $model.actionTemperature).interfaceField(theme)
                 error("model.actionTemperature", "Введите число от 0 до 2.")
+                if Redesign.enabled { SettingsThinkingPicker(selection:$model.thinkingMode) }
+                else {
                 Picker("Мышление", selection: $model.thinkingMode) {
                     ForEach([ThinkingMode.auto, .never, .always], id: \.self) { mode in Text(mode.title).tag(mode) }
                 }.pickerStyle(.segmented)
+                }
                 Text("Авто: thinking только для сложных задач; простые действия и метрики остаются быстрыми. Режим одного сообщения в чате важнее глобального.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
-                TextField("Контекст (2048–32768 токенов)", text: $model.contextTokens).interfaceField(theme)
+                SettingsTextField("Контекст (2048–32768 токенов)", text: $model.contextTokens).interfaceField(theme)
                 error("model.contextTokens", "Введите целое число от 2048 до 32768.")
-                TextField("Выгружать после простоя, секунд (30–3600)", text: $model.idleSeconds).interfaceField(theme)
+                SettingsTextField("Выгружать после простоя, секунд (30–3600)", text: $model.idleSeconds).interfaceField(theme)
                 error("model.idleSeconds", "Введите целое число от 30 до 3600.")
-                TextField("Ожидание ответа Ollama, секунд (1–3600)", text: $model.requestTimeoutSeconds).interfaceField(theme)
+                SettingsTextField("Ожидание ответа Ollama, секунд (1–3600)", text: $model.requestTimeoutSeconds).interfaceField(theme)
                 error("model.requestTimeoutSeconds", "Введите целое число от 1 до 3600.")
-                TextField("Ожидание инструмента, секунд (1–3600)", text: $model.toolTimeoutSeconds).interfaceField(theme)
+                SettingsTextField("Ожидание инструмента, секунд (1–3600)", text: $model.toolTimeoutSeconds).interfaceField(theme)
                 error("model.toolTimeoutSeconds", "Введите целое число от 1 до 3600.")
-                TextField("Лимит чата, токенов (1–32768)", text: $model.numPredictChat).interfaceField(theme)
+                SettingsTextField("Лимит чата, токенов (1–32768)", text: $model.numPredictChat).interfaceField(theme)
                 error("model.numPredictChat", "Введите целое число от 1 до 32768; по умолчанию 512.")
-                TextField("Лимит действий, токенов (1–32768)", text: $model.numPredictAction).interfaceField(theme)
+                SettingsTextField("Лимит действий, токенов (1–32768)", text: $model.numPredictAction).interfaceField(theme)
                 error("model.numPredictAction", "Введите целое число от 1 до 32768; по умолчанию 2048.")
                 HStack {
-                    TextField("top_p (0–1, пусто = не задавать)", text: $model.topP).interfaceField(theme)
-                    TextField("top_k (1–200, пусто = не задавать)", text: $model.topK).interfaceField(theme)
+                    SettingsTextField("top_p (0–1, пусто = не задавать)", text: $model.topP).interfaceField(theme)
+                    SettingsTextField("top_k (1–200, пусто = не задавать)", text: $model.topK).interfaceField(theme)
                 }
                 error("model.topP", "Введите число от 0 до 1 или оставьте пустым.")
                 error("model.topK", "Введите целое от 1 до 200 или оставьте пустым.")
@@ -128,7 +159,7 @@ struct SettingsForm: View {
                 }
             }
             }
-            if selection == .quiet { Section(header: Text("Тихий режим").font(typography.header(16)).foregroundStyle(theme.primary)) {
+            if selection == .quiet { SettingsSection(title:"Тихий режим") {
                 Toggle("Включить тихий режим", isOn: $model.draft.quiet.enabled)
                 Toggle("Не отвлекать в полноэкранных приложениях", isOn: $model.draft.quiet.fullscreen)
                 Text(model.fullscreenAccess
@@ -146,23 +177,23 @@ struct SettingsForm: View {
                 error("quiet.bundleIds", "Допускается до 100 идентификаторов длиной до 200 символов.")
             }
             }
-            if selection == .obsidian { Section(header: Text("Obsidian").font(typography.header(16)).foregroundStyle(theme.primary)) {
-                TextField("Абсолютный путь к хранилищу", text: $model.draft.obsidian.vaultPath).interfaceField(theme)
+            if selection == .obsidian { SettingsSection(title:"Obsidian") {
+                SettingsTextField("Абсолютный путь к хранилищу", text: $model.draft.obsidian.vaultPath).interfaceField(theme)
                 error("obsidian.vaultPath", "Укажите существующую абсолютную папку или оставьте поле пустым.")
                 HStack {
                     Button("Выбрать папку…") { chooseVaultFolder() }
                     Text("Путь и имя проверяются вместе.")
                         .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 }
-                TextField("Имя хранилища", text: $model.draft.obsidian.vaultName).interfaceField(theme)
+                SettingsTextField("Имя хранилища", text: $model.draft.obsidian.vaultName).interfaceField(theme)
                 error("obsidian.vaultName", "Укажите имя хранилища вместе с путём (до 200 символов).")
-                TextField("Папка daily относительно хранилища", text: $model.draft.obsidian.dailyFolder).interfaceField(theme)
+                SettingsTextField("Папка daily относительно хранилища", text: $model.draft.obsidian.dailyFolder).interfaceField(theme)
                 error("obsidian.dailyFolder", "Укажите относительную папку без . и .. или оставьте поле пустым.")
             }
             }
-            if selection == .system { Section(header: Text("Система").font(typography.header(16)).foregroundStyle(theme.primary)) {
+            if selection == .system { SettingsSection(title:"Система") {
                 Toggle("Перевод выделения по горячей клавише", isOn: $model.draft.hotkeys.enabled)
-                TextField("Комбинация, например ⌥⌘T", text: $model.draft.hotkeys.clipboard)
+                SettingsTextField("Комбинация, например ⌥⌘T", text: $model.draft.hotkeys.clipboard)
                     .interfaceField(theme).disabled(!model.draft.hotkeys.enabled)
                 Text(model.hotkeyStatus)
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
@@ -217,7 +248,7 @@ struct SettingsForm: View {
                 }
             }
             }
-            if selection == .journal { Section(header: Text("Журнал функций").font(typography.header(16)).foregroundStyle(theme.primary)) {
+            if selection == .journal { SettingsSection(title:"Журнал функций") {
                 if !tools.logError.isEmpty {
                     Text(tools.logError).foregroundStyle(theme.errorText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -245,24 +276,7 @@ struct SettingsForm: View {
                 }
                 Button("Обновить журнал") { Task { await tools.refresh() } }
             } }
-        }
-        .font(typography.body(14))
-        .foregroundStyle(theme.text)
-        .buttonStyle(InterfaceButtonStyle(color: theme.text))
-        .tint(theme.primary)
-        .textFieldStyle(.plain)
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .disabled(selection != .journal && (model.busy || model.readOnly))
-        .alert("Удалить старые чаты?", isPresented: $model.retentionConfirmation) {
-            Button("Удалить", role: .destructive) {
-                Task { await model.confirmRetentionCleanup() }
-            }
-            Button("Отмена", role: .cancel) { model.retentionPreview = nil }
-        } message: {
-            let preview = model.retentionPreview
-            Text("Будет удалено \(preview?.count ?? 0) чатов (\(SettingsViewModel.byteText(preview?.bytes ?? 0))). Это необратимо, корзины нет. Текущий открытый чат не удаляется.")
-        }
+
     }
 
     private func statusText(_ status: HUDOllamaStatus) -> String {

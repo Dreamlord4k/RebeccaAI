@@ -35,5 +35,8 @@ enum ControlSection: String, CaseIterable, Identifiable {
 
 @MainActor
 final class ControlNavigation: ObservableObject {
-    @Published var selection: ControlSection = .character
+    @Published var selection: ControlSection = .character {
+        didSet { if oldValue != selection { onSelectionChange?(selection) } }
+    }
+    var onSelectionChange: ((ControlSection)->Void)?
 }

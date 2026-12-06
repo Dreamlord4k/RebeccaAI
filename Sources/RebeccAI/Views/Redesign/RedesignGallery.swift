@@ -3,9 +3,27 @@ import RebeccAICore
 import SwiftUI
 
 enum RedesignFixture: String, CaseIterable, Identifiable {
-    case components, stream, empty, permission, offline, longText, loading, reduceMotion, mode, recording, transcribing, compact, voiceLocked, menu, telemetry, telemetryHot, telemetryUnknown, expanded, expandedCompact
+    case components, stream, empty, permission, offline, longText, loading, reduceMotion, mode, recording, transcribing, compact, voiceLocked, menu, telemetry, telemetryHot, telemetryUnknown, expanded, expandedCompact, centerCharacter, centerChats, centerMemory, centerModel, centerSites, centerQuiet, centerObsidian, centerSystem, centerJournal, centerCompact, centerError
     var id: String { rawValue }
+    var controlSection:ControlSection? {
+        switch self {
+        case .centerCharacter,.centerCompact,.centerError: .character
+        case .centerChats: .chats
+        case .centerMemory: .memory
+        case .centerModel: .model
+        case .centerSites: .sites
+        case .centerQuiet: .quiet
+        case .centerObsidian: .obsidian
+        case .centerSystem: .system
+        case .centerJournal: .journal
+        default: nil
+        }
+    }
     var size: CGSize {
+        if controlSection != nil { return self == .centerCompact ? CGSize(width:640,height:480) : CGSize(width:860,height:self == .centerModel ? 860 : 620) }
+        return fixtureSize
+    }
+    private var fixtureSize:CGSize {
         switch self {
         case .menu: CGSize(width:320,height:420)
         case .telemetry, .telemetryHot, .telemetryUnknown: CGSize(width:320,height:448)
@@ -18,6 +36,17 @@ enum RedesignFixture: String, CaseIterable, Identifiable {
     }
     var frameID: String {
         switch self {
+        case .centerCharacter: "wRmfz"
+        case .centerChats: "fHwWA"
+        case .centerMemory: "QMUOl"
+        case .centerModel: "gH6sl"
+        case .centerSites: "YDJyS"
+        case .centerQuiet: "Rzhq6"
+        case .centerObsidian: "A7FdIp"
+        case .centerSystem: "y2mIPn"
+        case .centerJournal: "NbYvy"
+        case .centerCompact: "center-compact"
+        case .centerError: "center-error"
         case .menu: "U4LRBZ"
         case .telemetry: "FZLBG"
         case .telemetryHot: "McfsB"
@@ -47,6 +76,8 @@ final class RedesignGalleryModel: ObservableObject {
     let services = ToolServices(logFile: AppStoragePaths.file("fixture-log.json"))
     let chat: ChatViewModel
     let voice = VoiceChatController(runtime: nil)
+    let settings = SettingsViewModel(autoLoad:false)
+    let navigation=ControlNavigation()
     let windowState = ChatWindowState()
     let metrics = MenuMetricsModel(sampler:ResourceSampler())
     lazy var memory = MemoryManagementModel(tools:services)
@@ -56,6 +87,12 @@ final class RedesignGalleryModel: ObservableObject {
         var settings = Settings()
         settings.model.name = "qwen3.5:9b-q4_K_M"
         services.settings = settings
+        self.settings.busy=false; self.settings.readOnly=false
+        self.settings.addressMigrationPending=false
+        self.settings.draft=settings
+        self.settings.characterID=""
+        self.settings.aliasEntries=[AliasEntry(name:"ulearn",url:"https://ulearn.me")]
+        self.settings.topK="20"
         let root = Bundle.main.resourceURL?.appendingPathComponent("characters")
             ?? DesignTokens.sourceRoot.appendingPathComponent("characters")
         let pack=CharacterPackLoader.select(root:root,preferredID:nil)
@@ -65,6 +102,9 @@ final class RedesignGalleryModel: ObservableObject {
     }
     func apply(_ fixture: RedesignFixture) {
         self.fixture = fixture
+        if let section=fixture.controlSection { navigation.selection=section }
+        settings.message = fixture == .centerError ? "Не удалось сохранить настройки. Проверьте значения полей и повторите." : ""
+        settings.errors = fixture == .centerError ? ["model.name"] : []
         chat.lines = []; chat.input = ""; chat.message = ""; chat.streamedText = ""
         chat.busy = false; chat.canRetry = false; chat.activity = .idle
         chat.estimatedContext = 980; chat.estimatedContextLimit = 8192
@@ -119,6 +159,9 @@ struct RedesignFixtureView: View {
         Group {
             if model.fixture == .components {
                 ComponentGallery(packRoot: model.services.characterAssetsURL)
+            } else if model.fixture.controlSection != nil {
+                RedesignControlView(model:model.settings,tools:model.services,chat:model.chat,navigation:model.navigation,close:{},minimize:{},interactive:false)
+                    .allowsHitTesting(false)
             } else if model.fixture == .menu {
                 RedesignMenuPanel(services:model.services,chat:model.chat,windows:model.windowState,memory:model.memory,close:{},openSection:{_ in},interactive:false)
             } else if [.telemetry,.telemetryHot,.telemetryUnknown].contains(model.fixture) {

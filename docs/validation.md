@@ -1520,3 +1520,22 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   voice/input host survives layout changes. Escape in text input closes mode
   selection before dismissing chat. Live keyboard/drag/VoiceOver acceptance
   remains open for U10.07/U10.08; fixtures alone do not prove those interactions.
+
+
+## U10.05 — Control center (2026-12-06)
+
+- Release build: PASS after correcting a missing ViewBuilder on the extracted
+  legacy renderer. Native gallery: PASS, 60 PNGs/30 specimens at 1x/2x; all nine
+  center pages, model 860×860, normal 860×620, compact 640×480 and save error.
+- Inspected Character, Model and compact center. Footer 54 stays reachable;
+  long model content scrolls above it. Navigation 236 at preferred width;
+  compact mode narrows navigation rather than shrinking text.
+- ControlWindowLayout RED (missing policy) → GREEN for preferred normal/model
+  dimensions, negative-origin and 640×480 work areas. Screen changes also clamp
+  the live center; model navigation resizes the same NSWindow.
+- Existing SettingsViewModel bindings/save/reset/read-only/migrations, journal
+  and retention confirmations are reused. Fields retain visible labels outside
+  native Form. Memory/chat pages explicitly state immediate application; settings
+  save/cancel are disabled there. No scheduler/tool/model behavior changed.
+- This is render/layout evidence. Actual keyboard traversal, VoiceOver and live
+  window transitions remain pending final native acceptance in U10.07/U10.08.
