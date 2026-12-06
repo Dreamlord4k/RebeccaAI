@@ -17,6 +17,10 @@ regression check covers hiding, delegate veto and reopening with the same conten
 release build and 80 native PNGs passed. Actual button-click confirmation remains
 pending; this is not final U10 acceptance.
 
+Subsequent layout feedback (2026-12-07): telemetry is reduced from 320×448 to
+320×320, with unchanged metric spacing and fixed footer. Native high-load fixture
+includes the reported AX warning to cover wrapping at the smaller height.
+
 ## Evidence
 
 - Release build and complete UI suite passed. Last full Core/agent phase ship:
@@ -40,7 +44,7 @@ pending; this is not final U10 acceptance.
 
 ## Native coverage
 
-| Reference | State | Logical size | Native exports |
+| Reference | State | Current native size | Native exports |
 |---|---|---|---|
 | `A6IvRb` | stream | 420×720 | 1x / 2x |
 | `y7nhE7` | empty | 420×720 | 1x / 2x |
@@ -51,8 +55,8 @@ pending; this is not final U10 acceptance.
 | `MENVz` | unmeasured loading | 420×720 | 1x / 2x |
 | `C2tsi2` | reduce motion | 420×720 | 1x / 2x |
 | `SO8kw` | thinking mode | 420×720 | 1x / 2x |
-| `FZLBG` | normal | 320×448 | 1x / 2x |
-| `McfsB` | high load | 320×448 | 1x / 2x |
+| `FZLBG` | normal | 320×320 | 1x / 2x |
+| `McfsB` | high load | 320×320 | 1x / 2x |
 | `IAjsf` | history + chat | 960×720 | 1x / 2x |
 | `djlGn` | recording | 420×720 | 1x / 2x |
 | `yvWeZ` | transcribing | 420×720 | 1x / 2x |

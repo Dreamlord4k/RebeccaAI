@@ -52,7 +52,7 @@ for frame_id, size in {"A6IvRb": [420, 720], "IAjsf": [960, 720],
                        "U4LRBZ": [320, 420], "FZLBG": [320, 448],
                        "McfsB": [320, 448], "gH6sl": [860, 860]}.items():
     require(by_id[frame_id]["size"] == size, f"logical size {frame_id}")
-require(tokens["windows"]["telemetry"]["size"] == [320, 448], "telemetry token")
+require(tokens["windows"]["telemetry"]["size"] == [320, 320], "telemetry token")
 for name in ("chat", "menu", "telemetry"):
     window = tokens["windows"][name]
     require(sum(row["h"] for row in window["rows"]) == window["size"][1], f"row sum {name}")

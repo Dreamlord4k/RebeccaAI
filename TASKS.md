@@ -1573,7 +1573,7 @@ Runner, память, напоминания и голосовой capture не 
   клампится по `visibleFrame`; нет автоотправки, потери черновика и регрессий
   `ChatViewModel`; VoiceOver читает роль/состояние, а не только декор.
 
-- [ ] **U10.04 — Menu, telemetry, expanded.** Menu 320×420, telemetry 320×448
+- [ ] **U10.04 — Menu, telemetry, expanded.** Menu 320×420, telemetry 320×320
   (normal/high load; только CPU/RAM/GPU/диск по уточнению 2026-12-07), expanded 960×720 с sidebar 268 / main 692.
   **Готово:** строки и размеры совпадают с tokens; модель в menu/expanded
   совпадает с выбранной; история, поиск и новый чат работают; status strip только в menu, не в expanded;

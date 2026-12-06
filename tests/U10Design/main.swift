@@ -24,7 +24,7 @@ struct DesignChecks {
         let generic=Set(PixelMarkState.allCases.compactMap { PixelMarkRenderer.fallback(state:$0).tiffRepresentation })
         precondition(generic.count == 4,"pack-neutral states must remain distinct without motion")
         precondition(tokens.size("windows.chat.size") == CGSize(width: 420, height: 720))
-        precondition(tokens.size("windows.telemetry.size") == CGSize(width: 320, height: 448))
+        precondition(tokens.size("windows.telemetry.size") == CGSize(width: 320, height: 320))
         precondition(tokens.number("type.technical.minimum") == 10)
         precondition(tokens.rowHeight("chat", "composer") == 88)
         precondition(tokens.rowHeight("chat", "thread") == 580)

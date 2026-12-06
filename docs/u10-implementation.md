@@ -11,7 +11,7 @@ ToolRunner, authorization, storage, sampling and microphone services remain the 
 - No Core/tool/schema/memory/reminder/capture behavior changes or new dependencies.
 - New UI gated by `--ui-redesign` and `--ui-gallery --redesign` until acceptance.
 - Tokens govern values; optional `ui/mark.png` is resolved from the selected character pack.
-- Chat 420×720, expanded 960×720, menu 320×420, telemetry 320×448, center 860×620/860.
+- Chat 420×720, expanded 960×720, menu 320×420, telemetry 320×320, center 860×620/860.
 - Minimum text 10, body/input 15; honest unknown metrics and loading; no spinner/presence copy.
 - Clamp to visibleFrame, preserve drafts/attachments/voice; use existing callbacks for actions.
 - Keep unrelated GeneratedToolRegistry-2 artifacts untouched. Ship explicit paths only.
@@ -55,7 +55,7 @@ Files: Redesign menu/telemetry/history views; MascotMenuController and layout po
 Consumes existing services/model sampling/conversation callbacks, not a second polling loop.
 
 - [x] Cover display clamping/obstacle placement and unknown/shared telemetry.
-- [x] Implement 320 menu, 320×448 telemetry and 960 expanded with 268 sidebar.
+- [x] Implement 320 menu, 320×320 telemetry and 960 expanded with 268 sidebar.
 - [x] Wire history filtering/new/delete and model/settings/memory navigation; preserve confirmations.
 - [ ] Render normal/high/unknown data, expanded and compact sidebar; check native window transitions.
 - [ ] Update validation and ship U10.04.

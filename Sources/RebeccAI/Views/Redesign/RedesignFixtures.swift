@@ -31,7 +31,7 @@ enum RedesignFixture: String, CaseIterable, Identifiable {
         case .approvalLong: CGSize(width:360,height:400)
         case .reminder: CGSize(width:320,height:240)
         case .menu: CGSize(width:320,height:420)
-        case .telemetry, .telemetryHot, .telemetryUnknown: CGSize(width:320,height:448)
+        case .telemetry, .telemetryHot, .telemetryUnknown: DesignTokens.current.size("windows.telemetry.size")
         case .expanded: CGSize(width:960,height:720)
         case .expandedCompact: CGSize(width:600,height:480)
         case .genericMarks: CGSize(width:760,height:600)
@@ -132,7 +132,10 @@ final class RedesignGalleryModel: ObservableObject {
         metrics.thermal="нормальное"
         metrics.history.reset()
         for i in 0..<12 { metrics.history.append(HUDSample(time:Double(i),cpu:Double(i%4+1)/15,memory:0.625,disk:0.41,gpu:Double(i%5+1)/20)) }
-        if fixture == .telemetryHot { metrics.cpu="94%"; metrics.cpuRatio=0.94; metrics.thermal="высокое" }
+        if fixture == .telemetryHot {
+            metrics.cpu="94%"; metrics.cpuRatio=0.94; metrics.thermal="высокое"
+            services.quietStatus="Проверка fullscreen недоступна: нет доступа AX"
+        }
         if fixture == .telemetryUnknown {
             metrics.cpu="—"; metrics.cpuRatio=nil; metrics.memory="—"; metrics.memoryRatio=nil
             metrics.gpu="—"; metrics.gpuRatio=nil; metrics.disk="—"; metrics.diskRatio=nil; metrics.history.reset()

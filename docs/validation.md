@@ -1625,3 +1625,17 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   gallery launch aborted; the same native run outside sandbox passed.
 - U10 final acceptance/default switch/legacy retirement remain pending. The native
   button-click result is not claimed from the AppKit regression alone.
+
+
+### U10 compact telemetry — 2026-12-07
+
+- User reported excessive empty space after removing diagnostics. Reduced native
+  preferred telemetry size from 320×448 to 320×320 (34+238+48); retained metric
+  typography/spacing and pinned footer. Initial panel and placement use tokens.
+- Release build, design/handoff checks, 12 placement layouts and native gallery:
+  PASS. Native 1x/2x specimens cover normal/high/unavailable data; the high-load
+  fixture includes the reported AX warning. Reviewed normal and warning states:
+  all four metrics, complete warning and footer fit at the smaller height.
+- Updated current native dimensions in docs and tests. Frozen reference PNGs
+  remain 320×448 historical exports; the gallery explicitly recognizes the
+  user-approved telemetry size amendment. No Core/capture/tool changes.

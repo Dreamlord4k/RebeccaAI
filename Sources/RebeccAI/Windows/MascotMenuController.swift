@@ -85,7 +85,8 @@ final class MascotMenuController: NSObject {
         window.contentView = hosting
         panel = window
         services.approvals.inlineEnabled = true
-        let hud = NSPanel(contentRect: NSRect(x: 0, y: 0, width: Redesign.enabled ? 320 : 260, height: Redesign.enabled ? 448 : 360),
+        let hudSize = Redesign.enabled ? DesignTokens.current.size("windows.telemetry.size") : CGSize(width:260,height:360)
+        let hud = NSPanel(contentRect: NSRect(origin:.zero,size:hudSize),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         hud.isOpaque = false
         hud.backgroundColor = .clear

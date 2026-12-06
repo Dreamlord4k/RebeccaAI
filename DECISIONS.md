@@ -411,3 +411,5 @@
 | S224 | 2026-12-06: user native acceptance removed the attached chat model/local footer; its 18 points go to the thread (52+580+88=720). Original reference PNGs remain historical; amended v8 tokens govern this difference. User rechecked microphone and reported it working; no capture/backend change made for that report. |
 
 | S225 | 2026-12-07: по просьбе пользователя телеметрия оставляет только системные CPU/RAM/GPU/диск; строки Ollama/модели/сервиса/теплового статуса и диагностика удалены вместе с их UI-опросом. Borderless центр явно обрабатывает performClose, сохраняя политику делегата и состояние для повторного открытия. |
+
+| S226 | 2026-12-07: по просьбе пользователя телеметрия уменьшена с 320×448 до 320×320 (34+238+48): сохраняются отступы четырёх показателей, сообщение тихого режима и закреплённая кнопка. Runtime и фикстуры берут размер из tokens; исходные reference PNG остаются историческими. |

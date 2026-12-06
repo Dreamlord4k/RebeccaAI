@@ -47,7 +47,7 @@ U10 меняет только UI-слой. Core, tool contracts, authorization, 
 | chat | 420×720 | header 52, thread 580, composer 88; без foot |
 | expanded | 960×720 | titleBar 34, columns 686 (sidebar 268 / main 692), main thread 600, main composer 86; без statusStrip и foot |
 | menu | 320×420 | titleBar 32, statusStrip 24, body 364 |
-| telemetry | 320×448 | titleBar 34, body 366, foot 48; без statusStrip |
+| telemetry | 320×320 | titleBar 34, body 238, foot 48; без statusStrip |
 | modal | 360×auto | bar 28, body auto |
 | control center | 860×620 | titleBar 34, nav 236×312, body fill, foot 54 |
 | control center / Модель | 860×860 | та же сетка, body выше |
@@ -136,7 +136,7 @@ FontCoverage — U10.02/U10.07. Fallback SF Pro Text / SF Mono использу�
 - `U10.01` — design freeze и handoff.
 - `U10.02` — `DesignTokens`, `InterfaceTheme`/`InterfaceTypography`, примитивы.
 - `U10.03` — чат 420: header, thread, composer и состояния; без foot.
-- `U10.04` — menu 320, telemetry 320×448, expanded 960.
+- `U10.04` — menu 320, telemetry 320×320, expanded 960.
 - `U10.05` — control center 860, 9 страниц, формы и footer.
 - `U10.06` — modal/approval, task/reminder, toasts, empty/error.
 - `U10.07` — шрифты, mark-состояния, VoiceOver, Reduce Motion/Transparency.
