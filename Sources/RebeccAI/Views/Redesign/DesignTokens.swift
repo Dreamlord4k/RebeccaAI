@@ -1,0 +1,74 @@
+import AppKit
+import SwiftUI
+
+enum Redesign {
+    static var enabled: Bool { isEnabled(arguments: CommandLine.arguments) }
+    static func isEnabled(arguments: [String]) -> Bool {
+        arguments.contains("--ui-redesign") || (arguments.contains("--ui-gallery") && arguments.contains("--redesign"))
+    }
+}
+
+enum DesignTokenError: Error { case unsupportedVersion, invalidValue(String) }
+
+/// The packaged JSON is the only numeric/color source for the redesigned UI.
+@MainActor
+final class DesignTokens {
+    static let current: DesignTokens = {
+        do { return try DesignTokens(data: Data(contentsOf: resource("rebeccai.tokens.json"))) }
+        catch { preconditionFailure("Frozen UI resources are missing or invalid: \(error)") }
+    }()
+    private let root: [String: Any]
+
+    init(data: Data) throws {
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw DesignTokenError.invalidValue("root")
+        }
+        guard (json["meta"] as? [String: Any])?["version"] as? Int == 8 else {
+            throw DesignTokenError.unsupportedVersion
+        }
+        root = json
+    }
+
+    func value(_ path: String) -> Any? {
+        path.split(separator: ".").reduce(root as Any?) { current, key in
+            (current as? [String: Any])?[String(key)]
+        }
+    }
+    func number(_ path: String) -> CGFloat {
+        guard let result = value(path) as? NSNumber, result.doubleValue.isFinite else {
+            preconditionFailure("Invalid numeric design token: \(path)")
+        }
+        return CGFloat(result.doubleValue)
+    }
+    func string(_ path: String) -> String {
+        guard let result = value(path) as? String else { preconditionFailure("Invalid string token: \(path)") }
+        return result
+    }
+    func size(_ path: String) -> CGSize {
+        guard let values = value(path) as? [NSNumber], values.count == 2 else {
+            preconditionFailure("Invalid size token: \(path)")
+        }
+        return CGSize(width: values[0].doubleValue, height: values[1].doubleValue)
+    }
+    func color(_ path: String) -> Color { Self.color(hex: string(path)) }
+    static func color(hex: String) -> Color {
+        let digits = hex.dropFirst()
+        guard hex.first == "#", [6, 8].contains(digits.count), let raw = UInt64(digits, radix: 16) else {
+            preconditionFailure("Invalid token color: \(hex)")
+        }
+        let rgb = digits.count == 8 ? raw >> 8 : raw
+        let alpha = digits.count == 8 ? Double(raw & 255) / 255 : 1
+        return Color(.sRGB, red: Double((rgb >> 16) & 255) / 255,
+                     green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255, opacity: alpha)
+    }
+    static func resource(_ file: String) -> URL {
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("design/\(file)"),
+           FileManager.default.fileExists(atPath: bundled.path) { return bundled }
+        return sourceRoot.appendingPathComponent("design/tokens/\(file)")
+    }
+    static var sourceRoot: URL {
+        var result = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { result.deleteLastPathComponent() }
+        return result
+    }
+}

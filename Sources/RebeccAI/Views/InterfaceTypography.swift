@@ -26,8 +26,8 @@ enum InterfaceTypographyVariant: String, CaseIterable, Identifiable {
 }
 
 enum InterfaceTypeScale {
-    static let chat: CGFloat = 16
-    static let input: CGFloat = 16
+    static var chat: CGFloat { Redesign.enabled ? 15 : 16 }
+    static var input: CGFloat { Redesign.enabled ? 15 : 16 }
     static let heading: CGFloat = 18
     static let subheading: CGFloat = 16
     static let service: CGFloat = 13
@@ -44,6 +44,8 @@ final class InterfaceTypography {
     private(set) var loadErrors: [String] = []
     private var bodyDescriptor: CTFontDescriptor?
     private var displayDescriptor: CTFontDescriptor?
+    private var golosDescriptor: CTFontDescriptor?
+    private var monoDescriptor: CTFontDescriptor?
     private var headerDescriptors: [InterfaceTypographyVariant: CTFontDescriptor] = [:]
 
     var isReady: Bool {
@@ -60,6 +62,8 @@ final class InterfaceTypography {
             "Russo One": "RussoOne-Regular.ttf",
             "Rubik Mono One": "RubikMonoOne-Regular.ttf",
             "Cyberpunk": "Cyberpunk_RUS_BY_LYAJKA.ttf",
+            "Golos Text": "GolosText[wght].ttf",
+            "JetBrains Mono": "JetBrainsMono[wght].ttf",
         ]
         var descriptors: [String: CTFontDescriptor] = [:]
         for (family, file) in files {
@@ -79,6 +83,8 @@ final class InterfaceTypography {
         }
         bodyDescriptor = descriptors["Rubik"].map { Self.weighted($0, weight: 400) }
         displayDescriptor = descriptors["Cyberpunk"]
+        golosDescriptor = descriptors["Golos Text"]
+        monoDescriptor = descriptors["JetBrains Mono"]
         for variant in InterfaceTypographyVariant.allCases {
             headerDescriptors[variant] = descriptors[variant.headerFamily]
         }
@@ -89,11 +95,13 @@ final class InterfaceTypography {
     }
 
     func header(_ size: CGFloat) -> Font {
-        header(size, variant: Self.selectedVariant)
+        if Redesign.enabled { return mono(max(10, size), weight: 500) }
+        return header(size, variant: Self.selectedVariant)
     }
 
     /// Reserved for fixed short labels whose glyph coverage is verified.
     func display(_ size: CGFloat) -> Font {
+        if Redesign.enabled { return mono(max(10, size), weight: 500) }
         guard let descriptor = displayDescriptor else { return header(size) }
         return Font(CTFontCreateWithFontDescriptor(descriptor, size, nil))
     }
@@ -106,12 +114,21 @@ final class InterfaceTypography {
     }
 
     func body(_ size: CGFloat, weight: CGFloat = 400) -> Font {
-        guard let descriptor = bodyDescriptor else { return .system(size: size) }
+        guard let descriptor = Redesign.enabled ? golosDescriptor : bodyDescriptor else { return .system(size: size) }
         return Font(CTFontCreateWithFontDescriptor(Self.weighted(descriptor, weight: weight), size, nil))
     }
 
     func nsFont(_ size: CGFloat, weight: CGFloat = 400) -> NSFont {
-        guard let descriptor = bodyDescriptor else { return .systemFont(ofSize: size) }
+        guard let descriptor = Redesign.enabled ? golosDescriptor : bodyDescriptor else { return .systemFont(ofSize: size) }
+        return CTFontCreateWithFontDescriptor(Self.weighted(descriptor, weight: weight), size, nil) as NSFont
+    }
+
+    func mono(_ size: CGFloat, weight: CGFloat = 400) -> Font {
+        Font(monoNSFont(size, weight: weight))
+    }
+
+    func monoNSFont(_ size: CGFloat, weight: CGFloat = 400) -> NSFont {
+        guard let descriptor = monoDescriptor else { return .monospacedSystemFont(ofSize: size, weight: .regular) }
         return CTFontCreateWithFontDescriptor(Self.weighted(descriptor, weight: weight), size, nil) as NSFont
     }
 

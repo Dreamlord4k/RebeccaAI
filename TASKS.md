@@ -1560,7 +1560,7 @@ Runner, память, напоминания и голосовой capture не 
   **Ход:** согласован v8; экспорты 1x/2x, mapping, OFL и точная спецификация
   mark подготовлены. Native UI реализуется начиная с U10.02.
 
-- [ ] **U10.02 — Токены и примитивы.** `DesignTokens.swift`,
+- [x] **U10.02 — Токены и примитивы.** `DesignTokens.swift`,
   `InterfaceTheme`/`InterfaceTypography` из tokens, `PanelSurface`, `Hairline`,
   `PixelMark`, `BubbleShape`, кнопки, composer shell, `--ui-gallery --redesign`.
   **Готово:** старый UI собирается; токены не берут цвета из `characterPalette`;

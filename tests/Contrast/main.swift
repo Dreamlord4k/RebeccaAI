@@ -35,7 +35,7 @@ private func fail(_ message: String) -> Never {
 
 @main
 struct ContrastChecks {
-    static func main() {
+    @MainActor static func main() {
         let theme = InterfaceTheme(palette: nil)
         let checks: [(String, Double)] = [
             ("text / background", contrast(theme.text, theme.background)),

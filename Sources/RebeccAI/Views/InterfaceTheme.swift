@@ -1,20 +1,21 @@
 import RebeccAICore
 import SwiftUI
 
+@MainActor
 struct InterfaceTheme {
     let primary: Color
     let secondary: Color
     let danger: Color
     let background: Color
-    var telemetry: Color { secondary }
-    let text = Color.white
-    let secondaryText = Color.white.opacity(0.78)
-    let fieldBackground = Color(red: 0.055, green: 0.07, blue: 0.11)
-    let fieldBorder = Color.white.opacity(0.30)
-    let fieldPlaceholder = Color.white.opacity(0.62)
-    var errorText: Color { secondary }
+    var telemetry: Color { Redesign.enabled ? primary : secondary }
+    let text: Color
+    let secondaryText: Color
+    let fieldBackground: Color
+    let fieldBorder: Color
+    let fieldPlaceholder: Color
+    var errorText: Color { Redesign.enabled ? danger : secondary }
     var warningText: Color { secondary }
-    let disabledText = Color.white.opacity(0.46)
+    let disabledText: Color
     var selection: Color { primary.opacity(0.38) }
 
     func stressAccent(_ level: Int?) -> Color {
@@ -22,6 +23,19 @@ struct InterfaceTheme {
     }
 
     init(palette: CharacterPalette?) {
+        if Redesign.enabled {
+            let t = DesignTokens.current
+            primary = t.color("color.accent.teal"); secondary = t.color("color.accent.coral")
+            danger = t.color("color.semantic.error"); background = t.color("color.surface.case")
+            text = t.color("color.text.primary"); secondaryText = t.color("color.text.secondary")
+            fieldBackground = t.color("color.surface.well"); fieldBorder = t.color("color.line.mid")
+            fieldPlaceholder = t.color("color.text.dim"); disabledText = t.color("color.text.dim")
+            return
+        }
+        text = .white; secondaryText = .white.opacity(0.78)
+        fieldBackground = Color(red: 0.055, green: 0.07, blue: 0.11)
+        fieldBorder = .white.opacity(0.30); fieldPlaceholder = .white.opacity(0.62)
+        disabledText = .white.opacity(0.46)
         primary = Self.color(palette?.primary, fallback: 0x8fe8f2)
         secondary = Self.color(palette?.secondary, fallback: 0xff7866)
         danger = secondary

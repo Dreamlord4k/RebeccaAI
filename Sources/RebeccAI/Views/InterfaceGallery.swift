@@ -16,6 +16,12 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
         window.title = "UI Gallery"
         window.delegate = self
         phrasePanel.onOpen = { [weak self] text in self?.state.openedPhrase = text }
+        if Redesign.enabled {
+            let root = Bundle.main.resourceURL?.appendingPathComponent("characters")
+                ?? DesignTokens.sourceRoot.appendingPathComponent("characters")
+            let pack = CharacterPackLoader.select(root: root, preferredID: nil)
+            window.contentView = NSHostingView(rootView: ComponentGallery(packRoot: pack?.root))
+        } else {
         window.contentView = NSHostingView(rootView: InterfaceGallery(state: state, showBubble: { [weak self, weak window] in
             guard let self, let window else { return }
             self.phrasePanel.show(GalleryState.example, beside: self.anchor ?? window, palette: nil)
@@ -25,6 +31,7 @@ final class InterfaceGalleryController: NSObject, NSApplicationDelegate, NSWindo
             if let anchor = self.anchor { self.phrasePanel.show(GalleryState.example, beside: anchor, palette: nil) }
         }, showAttachedChat: { [weak self] in self?.showAttachedChat(approval: false) },
            showApprovalChat: { [weak self] in self?.showAttachedChat(approval: true) }))
+        }
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

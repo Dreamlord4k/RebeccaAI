@@ -1464,3 +1464,19 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   VoiceOver, Reduce Motion/Transparency и multi-monitor clamping относятся
   к U10.02–U10.08 и здесь NOT TESTED. Операции mark — точная спецификация,
   нативный renderer четырёх состояний пока не реализован.
+
+
+## U10.02 — Native tokens and primitives (2026-12-06)
+
+- `sh tests/U10Design/check.sh`: PASS for v8 decoding/version rejection, both dev
+  flags, pack-independent palette, Golos/Mono families, four distinct rendered
+  mark states, missing pack fallback, bubble contour geometry, component PNGs
+  at 760×600/1520×1200 and missing-font point/canvas dimensions.
+- Initial checks failed because DesignTokens did not exist; a subsequent visual
+  inspection exposed a path contour crossing text. Its geometry check failed
+  before correction and passed afterwards. Component PNG reviewed at 1x.
+- `sh scripts/build-app.sh`: release build passed; v8 resources are packaged.
+  The full phase ship also runs existing UI/Core checks and the redesigned
+  contrast variant. Native app remains legacy by default until U10.08.
+- `--ui-gallery --redesign` selects component fixtures. Real chat/window wiring,
+  native VoiceOver and final pixel comparison remain U10.03–U10.08.

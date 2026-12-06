@@ -5,6 +5,8 @@ private let fonts: [(family: String, file: String)] = [
     ("Russo One", "RussoOne-Regular.ttf"),
     ("Rubik", "Rubik[wght].ttf"),
     ("Rubik Mono One", "RubikMonoOne-Regular.ttf"),
+    ("Golos Text", "GolosText[wght].ttf"),
+    ("JetBrains Mono", "JetBrainsMono[wght].ttf"),
 ]
 
 private let sample = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
@@ -50,7 +52,7 @@ for item in fonts {
     }
     print("PASS: \(item.family) covers Russian, punctuation and URL characters without fallback")
 }
-print("PASS: 3 bundled fonts verified with CoreText")
+print("PASS: 5 bundled fonts verified with CoreText")
 
 let displayURL = directory.appendingPathComponent("Cyberpunk_RUS_BY_LYAJKA.ttf")
 guard let displayList = CTFontManagerCreateFontDescriptorsFromURL(displayURL as CFURL) as? [CTFontDescriptor],

@@ -395,3 +395,5 @@
 
 | S216 | 2026-12-06: U10.01 — пользователь выбрал последние live-макеты с исправлениями доступности; tokens v8 заменяют v7: telemetry 320×448, expanded без statusStrip/foot, заголовки JetBrains Mono 10.5 upright, текст ≥10. Пять листов V4 — архив, не источник реализации. |
 | S217 | 2026-12-06: handoff включает 30 фреймов в 1x/2x, mapping, точную pixel-спецификацию mark и app-local Golos Text/JetBrains Mono с OFL. Числа загрузки не выдумываются; нативная регистрация шрифтов и UI-подключение остаются U10.02/U10.07. |
+
+| S218 | 2026-12-06: U10.02 — gated native UI reads v8 JSON from bundled resources; palette-independent theme, app-local Golos/Mono and pack-relative cached mark renderer. UI state uses ObservableObject/StateObject because the current CLT lacks SwiftUI State macros. |
