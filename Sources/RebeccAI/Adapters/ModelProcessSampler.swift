@@ -27,7 +27,8 @@ struct ModelProcessReading: Equatable, Sendable {
 }
 
 /// Read-only libproc sampler. It only attributes a process when the Ollama
-/// server has one loaded model and one Ollama runner; otherwise it shows
+/// server has one loaded model and one Ollama runner with current inventory;
+/// cached inventory never establishes identity. Otherwise it shows
 /// an explicitly labelled sum of Ollama runners instead of guessing.
 final class ModelProcessSampler: @unchecked Sendable {
     private struct Identity: Equatable {
@@ -43,7 +44,11 @@ final class ModelProcessSampler: @unchecked Sendable {
     private let lock = NSLock()
     private var previous: [pid_t: Previous] = [:]
 
-    func sample(models: [OllamaLoadedModel], selectedName: String?) -> ModelProcessSample {
+    static func canAttribute(runnerCount:Int,modelCount:Int,selectedFound:Bool,inventoryCurrent:Bool)->Bool {
+        inventoryCurrent && runnerCount == 1 && modelCount == 1 && selectedFound
+    }
+
+    func sample(models:[OllamaLoadedModel],selectedName:String?,inventoryCurrent:Bool=false)->ModelProcessSample {
         lock.lock()
         defer { lock.unlock() }
         let now = ProcessInfo.processInfo.systemUptime
@@ -100,7 +105,7 @@ final class ModelProcessSampler: @unchecked Sendable {
         previous = previous.filter { seen.contains($0.key) }
         let memory = Self.summedMemory(readings)
         let selected = selectedName.flatMap { name in OllamaClient.selected(models, name: name) }
-        let singleModel = runners.count == 1 && models.count == 1 && selected != nil
+        let singleModel = Self.canAttribute(runnerCount:runners.count,modelCount:models.count,selectedFound:selected != nil,inventoryCurrent:inventoryCurrent)
         let label = singleModel ? "CPU модели" : "Ollama суммарно"
         let deltaWall = previousWall.map { now - $0 } ?? 0
         let cpu = cpuKnown ? ModelProcessMath.cpuPercent(deltaCPU: cpuDelta, deltaWall: deltaWall,

@@ -4,6 +4,9 @@ import RebeccAICore
 @main
 struct ModelProcessChecks {
     static func main() {
+        precondition(!ModelProcessSampler.canAttribute(runnerCount:1,modelCount:1,selectedFound:true,inventoryCurrent:false),"a cached single model cannot identify a fresh runner")
+        precondition(ModelProcessSampler.canAttribute(runnerCount:1,modelCount:1,selectedFound:true,inventoryCurrent:true))
+        precondition(!ModelProcessSampler.canAttribute(runnerCount:2,modelCount:1,selectedFound:true,inventoryCurrent:true))
         let first = ModelProcessReading(cpuNanoseconds: 1, residentBytes: 4, footprintBytes: 5)
         let second = ModelProcessReading(cpuNanoseconds: 2, residentBytes: 6, footprintBytes: 7)
         let complete = ModelProcessSampler.summedMemory([first, second])

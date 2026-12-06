@@ -10,32 +10,38 @@ final class MenuMetricsModel: ObservableObject {
     @Published var modelDetail = "Процесс выбранной модели не определён"
     @Published var serviceText = "не проверен"
     @Published var modelText = "не проверена"
-    private let modelSampler = ModelProcessSampler()
+    private var modelSampler = ModelProcessSampler()
     private weak var modelServices: ToolServices?
     private var modelRefresh = false
+    private var serverAvailable=false
 
     func refreshModel(services: ToolServices) async {
         guard !modelRefresh else { return }
         modelRefresh = true; defer { modelRefresh = false }
         modelServices = services
         let status = await services.modelStatus()
+        serverAvailable = status == .loaded || status == .unloaded
         switch status {
-        case .loaded: serviceText = "онлайн"; modelText = "загружена"
-        case .unloaded: serviceText = "онлайн"; modelText = "выгружена"
+        case .loaded: serviceText = "онлайн (проверено)"; modelText = "загружена (проверено)"
+        case .unloaded: serviceText = "онлайн (проверено)"; modelText = "выгружена (проверено)"
         case .offline: serviceText = "недоступен"; modelText = "нет данных"
         case .unknown, .checking: serviceText = "нет данных"; modelText = "нет данных"
         }
         applyModel()
     }
     private func applyModel() {
-        guard let services = modelServices, serviceText == "онлайн" else {
+        guard let services = modelServices, serverAvailable else {
             modelCPU = "нет данных"; modelMemory = "нет данных"; modelAttribution = "CPU модели"
             modelDetail = "Процесс выбранной модели не определён"; return
         }
-        let sample = modelSampler.sample(models:services.lastLoadedModels,selectedName:services.settings?.model.name)
+        guard !services.lastLoadedModels.isEmpty else {
+            modelCPU="нет данных"; modelMemory="нет данных"; modelAttribution="CPU модели"
+            modelDetail="При последней проверке Ollama не держала модели в памяти."; return
+        }
+        let sample = modelSampler.sample(models:services.lastLoadedModels,selectedName:services.settings?.model.name,inventoryCurrent:false)
         modelCPU = sample.cpuStatus == .fresh ? sample.cpuPercent.map { String(format:"%.1f%%",$0) } ?? "нет данных" : "нет данных"
         modelMemory = sample.memoryStatus == .fresh ? sample.footprintBytes.map { ByteCountFormatter.string(fromByteCount:Int64(clamping:$0),countStyle:.memory) } ?? "нет данных" : "нет данных"
-        modelAttribution = sample.label == "Ollama суммарно" ? sample.label : "CPU модели"
+        modelAttribution = sample.label == "Ollama суммарно" ? "CPU Ollama суммарно" : "CPU модели"
         modelDetail = sample.detail
     }
     @Published var appCPU = "…"
@@ -73,7 +79,7 @@ final class MenuMetricsModel: ObservableObject {
     }
 
     func stop() {
-        modelServices = nil
+        modelSampler = ModelProcessSampler()
         subscription?.cancel()
         subscription = nil
         sampler.setHUDVisible(false)

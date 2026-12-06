@@ -22,7 +22,7 @@ struct ChatScrollObserver: NSViewRepresentable {
         }
     }
 
-    final class Coordinator {
+    @MainActor final class Coordinator {
         var onChange: (Bool) -> Void
         weak var scrollView: NSScrollView?
         private var observer: NSObjectProtocol?
@@ -39,7 +39,7 @@ struct ChatScrollObserver: NSViewRepresentable {
                 forName: NSView.boundsDidChangeNotification,
                 object: scroll.contentView,
                 queue: .main
-            ) { [weak self] _ in self?.report() }
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.report() } }
             report()
         }
 
@@ -49,7 +49,7 @@ struct ChatScrollObserver: NSViewRepresentable {
             onChange(distance <= 28)
         }
 
-        deinit {
+        isolated deinit {
             if let observer { NotificationCenter.default.removeObserver(observer) }
         }
     }

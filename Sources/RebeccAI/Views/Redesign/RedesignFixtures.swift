@@ -3,7 +3,7 @@ import RebeccAICore
 import SwiftUI
 
 enum RedesignFixture: String, CaseIterable, Identifiable {
-    case components, stream, empty, permission, offline, longText, loading, reduceMotion, mode, recording, transcribing, compact, voiceLocked, menu, telemetry, telemetryHot, telemetryUnknown, expanded, expandedCompact, centerCharacter, centerChats, centerMemory, centerModel, centerSites, centerQuiet, centerObsidian, centerSystem, centerJournal, centerCompact, centerError, thought, formats, approval, approvalLong, cards, reminder
+    case components, stream, empty, permission, offline, longText, loading, reduceMotion, mode, recording, transcribing, compact, voiceLocked, menu, telemetry, telemetryHot, telemetryUnknown, expanded, expandedCompact, centerCharacter, centerChats, centerMemory, centerModel, centerSites, centerQuiet, centerObsidian, centerSystem, centerJournal, centerCompact, centerError, thought, formats, approval, approvalLong, cards, reminder, voiceReduced, genericMarks, transparency, voiceLong
     var id: String { rawValue }
     var controlSection:ControlSection? {
         switch self {
@@ -34,6 +34,7 @@ enum RedesignFixture: String, CaseIterable, Identifiable {
         case .telemetry, .telemetryHot, .telemetryUnknown: CGSize(width:320,height:448)
         case .expanded: CGSize(width:960,height:720)
         case .expandedCompact: CGSize(width:600,height:480)
+        case .genericMarks: CGSize(width:760,height:600)
         case .components: CGSize(width: 760, height: 600)
         case .compact: CGSize(width: 320, height: 480)
         default: CGSize(width: 420, height: 720)
@@ -64,6 +65,10 @@ enum RedesignFixture: String, CaseIterable, Identifiable {
         case .telemetryUnknown: "telemetry-unknown"
         case .expanded: "IAjsf"
         case .expandedCompact: "expanded-compact"
+        case .voiceLong: "voice-long-draft"
+        case .voiceReduced: "voice-reduced-motion"
+        case .genericMarks: "generic-marks"
+        case .transparency: "reduced-transparency"
         case .components: "components"
         case .compact: "chat-compact"
         case .voiceLocked: "voice-locked"
@@ -116,7 +121,7 @@ final class RedesignGalleryModel: ObservableObject {
         if let section=fixture.controlSection { navigation.selection=section }
         settings.message = fixture == .centerError ? "Не удалось сохранить настройки. Проверьте значения полей и повторите." : ""
         settings.errors = fixture == .centerError ? ["model.name"] : []
-        chat.taskCard=nil; chat.announcement=nil
+        chat.taskCard=nil; chat.announcement=nil; chat.attachmentError=nil
         chat.lines = []; chat.input = ""; chat.message = ""; chat.streamedText = ""
         chat.busy = false; chat.canRetry = false; chat.activity = .idle
         chat.estimatedContext = 980; chat.estimatedContextLimit = 8192
@@ -148,6 +153,10 @@ final class RedesignGalleryModel: ObservableObject {
             ChatLine(role: "Действие", text: "Файл прочитан: daily_note.md.", outcome: .success, timestamp: date, toolName: "read_text")
         ]
         chat.input = "Добавь в бриф пункт про ревью PR."
+        if fixture == .voiceLong {
+            chat.input=String(repeating:"Длинный черновик остаётся доступен при диктовке.\n",count:8)
+            chat.attachmentError="Пример ошибки вложения. Черновик сохранён."
+        }
         if fixture == .cards {
             let date=TaskDate.format(Date(),timeZone:.current)
             chat.taskCard=TaskCardState(date:date,tasks:[TaskItem(id:"fixture",title:"Подготовить бриф",date:date,isCompleted:false,order:1,source:.local)],source:.local,message:"Пример карточки; реальные задачи не изменяются.")

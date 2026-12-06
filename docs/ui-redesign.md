@@ -1,6 +1,6 @@
 # U10 — Редизайн интерфейса и design handoff
 
-Status: handoff v8 frozen; native implementation starts at U10.02.
+Status: native v8 implemented behind `--ui-redesign`; final native acceptance and legacy retirement pending.
 Date: 2026-11-21, updated 2026-12-06.
 
 ## Источники

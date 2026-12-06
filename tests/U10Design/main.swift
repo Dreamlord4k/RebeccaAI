@@ -18,6 +18,11 @@ struct DesignChecks {
             return
         }
         let tokens = DesignTokens.current
+        let readable=NSColor(tokens.legibleDim(over:tokens.color("color.surface.raised"))).usingColorSpace(.sRGB)!
+        let secondary=NSColor(tokens.color("color.text.secondary")).usingColorSpace(.sRGB)!
+        precondition(abs(readable.redComponent-secondary.redComponent)<0.001)
+        let generic=Set(PixelMarkState.allCases.compactMap { PixelMarkRenderer.fallback(state:$0).tiffRepresentation })
+        precondition(generic.count == 4,"pack-neutral states must remain distinct without motion")
         precondition(tokens.size("windows.chat.size") == CGSize(width: 420, height: 720))
         precondition(tokens.size("windows.telemetry.size") == CGSize(width: 320, height: 448))
         precondition(tokens.number("type.technical.minimum") == 10)

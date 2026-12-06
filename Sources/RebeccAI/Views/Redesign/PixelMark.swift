@@ -6,6 +6,24 @@ enum PixelMarkState: String, CaseIterable { case idle, thinking, writing, busy }
 @MainActor
 enum PixelMarkRenderer {
     private static var cache: [String: NSImage] = [:]
+    static func fallback(state:PixelMarkState)->NSImage {
+        let key="generic:\(state.rawValue)"
+        if let image=cache[key] { return image }
+        let color=NSColor(DesignTokens.current.color("color.accent.teal"))
+        let image=NSImage(size:CGSize(width:24,height:24),flipped:false) { _ in
+            color.setFill()
+            let blocks:[CGRect]
+            switch state {
+            case .idle: blocks=[CGRect(x:3,y:3,width:6,height:6),CGRect(x:15,y:3,width:6,height:6),CGRect(x:9,y:9,width:6,height:6),CGRect(x:3,y:15,width:6,height:6),CGRect(x:15,y:15,width:6,height:6)]
+            case .thinking: blocks=[CGRect(x:3,y:3,width:18,height:3),CGRect(x:3,y:18,width:18,height:3),CGRect(x:3,y:6,width:3,height:12),CGRect(x:18,y:6,width:3,height:12)]
+            case .writing: blocks=[CGRect(x:3,y:3,width:12,height:3),CGRect(x:3,y:9,width:18,height:3),CGRect(x:3,y:15,width:18,height:3),CGRect(x:18,y:3,width:3,height:3)]
+            case .busy: blocks=[CGRect(x:3,y:3,width:6,height:18),CGRect(x:15,y:3,width:6,height:18)]
+            }
+            for block in blocks { NSBezierPath(rect:block).fill() }
+            return true
+        }
+        cache[key]=image;return image
+    }
     static func image(directory: URL, state: PixelMarkState) -> NSImage? {
         let url = directory.appendingPathComponent("ui/mark.png")
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
@@ -59,8 +77,7 @@ struct PixelMark: View {
                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
             } else {
                 // A pack-neutral glyph remains usable when a pack has no optional UI mark.
-                Image(systemName: "square.stack.3d.up").resizable().scaledToFit()
-                    .foregroundStyle(DesignTokens.current.color("color.accent.teal"))
+                Image(nsImage:PixelMarkRenderer.fallback(state:state)).resizable().interpolation(.none).scaledToFit()
             }
         }.frame(width: size, height: size).accessibilityHidden(true)
     }

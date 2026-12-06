@@ -10,6 +10,7 @@ struct MemoryManagementEntry: Identifiable {
 }
 
 @MainActor final class MemoryManagementModel: ObservableObject {
+    @Published private(set) var hasLoaded=false
     @Published var entries: [MemoryManagementEntry] = []
     @Published var editing: UUID?
     @Published var draft = ""
@@ -58,7 +59,7 @@ struct MemoryManagementEntry: Identifiable {
                 if case let .string(topic)? = fields["topic"] { scope = .topic(topic) } else { scope = .global }
                 return MemoryManagementEntry(id: id, text: text, kind: kind, revision: revision, scope: scope)
             }
-            self.entries = records; self.enabled = enabled; self.revision = revision; error = ""
-        } catch { self.error = "Не удалось открыть память: \(error.localizedDescription)" }
+            self.hasLoaded=true; self.entries = records; self.enabled = enabled; self.revision = revision; error = ""
+        } catch { self.hasLoaded=false; self.error = "Не удалось открыть память: \(error.localizedDescription)" }
     }
 }

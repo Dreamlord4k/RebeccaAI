@@ -37,7 +37,9 @@ actor SilentAudit: ToolAudit {
         defer { try? FileManager.default.removeItem(at: root) }
         let tools = ToolServices(file: root.appendingPathComponent("memory.json"))
         let model = MemoryManagementModel(tools: tools)
+        precondition(!model.hasLoaded,"unknown memory must not look loaded")
         await model.load()
+        precondition(model.hasLoaded)
         precondition(model.entries.isEmpty && model.error.isEmpty && model.enabled)
         _ = try await tools.service.remember(text: "чай", kind: .preference, scope: .global)
         await model.load()
@@ -67,6 +69,7 @@ actor SilentAudit: ToolAudit {
         try damaged.write(to: corruptFile)
         let corruptModel = MemoryManagementModel(tools: ToolServices(file: corruptFile))
         await corruptModel.load()
+        precondition(!corruptModel.hasLoaded)
         precondition(corruptModel.error.contains("Не удалось открыть память"),
                      "management must show corrupt memory")
         let afterCorruption = try Data(contentsOf: corruptFile)

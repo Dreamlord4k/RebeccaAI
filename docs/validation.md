@@ -1563,3 +1563,34 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   unchanged. Error copy now accurately says it closes automatically.
 - Timers, microphone and LLM are not exercised by static specimens. Native AX
   and final keyboard acceptance remain U10.07/U10.08.
+
+
+## U10.07 — Fonts, accessibility and integration review (2026-12-06)
+
+- Release and `sh scripts/check-ui.sh`: PASS, including five-family CoreText
+  coverage (Cyrillic/Ё/№/—/°), missing-font dimensions, four pack states, four
+  distinct neutral fallback states, settings/memory/chat regressions, local
+  whisper fixture and 78 native PNGs. Contrast now checks actual case/strip/
+  thread/foot/sidebar/raised surfaces: minimum 4.52:1; previously failing dim
+  roles on strip/raised now use existing lighter tokens (6.78/6.39:1).
+- Buttons/rows use semantic labels/selected values, focus outlines and 28-point
+  hit areas. Header context actions and named attachment actions reuse original
+  callbacks. Voice errors have a warning state; reduced-motion recording uses
+  the real level as text. New surfaces are opaque by default.
+- Independent read-only review found three Important issues, all corrected and
+  rechecked in source: idempotent History plus narrow-screen center fallback;
+  voice overlay anchored above the actual composer within main chat column;
+  unverified inventory cannot attribute fresh process data to a selected model.
+  No Critical issues found.
+- After fixes: release PASS; attribution check RED→GREEN; attachment/history
+  policy checks PASS; native gallery PASS, 80 PNGs/40 specimens. Reviewed long
+  voice draft plus attachment-error height and normal recording; input remains
+  uncovered. Modal/approval callbacks and Core policy remain unchanged.
+- Native GUI automation FAILED infrastructure: CUA returned expired
+  node_repl continuation after a long wait, including with a unique gallery
+  bundle ID. In-process SwiftUI AX inspection exposed only the root. Neither
+  proves VoiceOver success. User quit the old instance; new preview was launched
+  for manual acceptance. VoiceOver/keyboard/physical-display answers pending.
+- Actual OS Reduce Motion/Transparency switches were not changed. The reduced
+  voice branch and opaque native surfaces are checked, not a claimed OS toggle
+  test. These manual limits remain explicit in U10 acceptance.

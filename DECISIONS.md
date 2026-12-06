@@ -405,3 +405,5 @@
 | S221 | 2026-12-06: U10.05 reuses every existing settings binding and validation inside scrolling token chrome; memory/history remain immediate, with disabled settings Save/Cancel. The same key-capable native window resizes for Model and clamps on screen changes. |
 
 | S222 | 2026-12-06: U10.06 binds inline confirmation callbacks to the displayed request ID; stale callbacks/windows cannot resolve a later request. Modal height measures bounded native content, with scrolling details and pinned actions; bubble UI keeps the existing queue/actions/timers. |
+
+| S223 | 2026-12-06: U10.07 uses a brighter existing token when dim text misses 4.5:1 on its actual surface, and neutral static mark states when a pack lacks UI art. Review fixes make History explicit, anchor dictation to composer geometry and force aggregate process attribution for cached model inventory; no new polling loop. Manual AX acceptance remains pending after CUA transport failure. |

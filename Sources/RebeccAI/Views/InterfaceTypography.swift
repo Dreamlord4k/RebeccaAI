@@ -49,7 +49,8 @@ final class InterfaceTypography {
     private var headerDescriptors: [InterfaceTypographyVariant: CTFontDescriptor] = [:]
 
     var isReady: Bool {
-        bodyDescriptor != nil && InterfaceTypographyVariant.allCases.allSatisfy { headerDescriptors[$0] != nil }
+        if Redesign.enabled { return golosDescriptor != nil && monoDescriptor != nil }
+        return bodyDescriptor != nil && InterfaceTypographyVariant.allCases.allSatisfy { headerDescriptors[$0] != nil }
     }
 
     private init() {

@@ -33,12 +33,12 @@ struct RedesignComposer: View {
                 HStack(spacing: 8) {
                     MicHoldButton(controller: voice, theme: theme)
                     Button { if interactive { chat.chooseAttachments() } } label: {
-                        Image(systemName: "paperclip").font(.system(size: 14)).frame(width: 20, height: 24)
+                        Image(systemName: "paperclip").font(.system(size: 14)).frame(width:28,height:28).modifier(TokenFocusOutline())
                     }.buttonStyle(.plain).accessibilityLabel("Приложить файл")
                     Button { presentation.modeOpen.toggle() } label: {
                         Text(contextText).font(InterfaceTypography.shared.mono(10))
                             .foregroundStyle(t.color("color.text.dim"))
-                    }.buttonStyle(.plain).fixedSize().disabled(chat.busy)
+                    }.buttonStyle(.plain).fixedSize().disabled(chat.busy || voice.isActive)
                         .accessibilityLabel("Контекст и режим ответа")
                         .accessibilityValue(chat.automaticThinkingHint)
                         .help(contextHelp)
@@ -49,7 +49,7 @@ struct RedesignComposer: View {
                         Image(systemName: chat.busy ? "stop.fill" : "arrow.up")
                             .font(.system(size: 12, weight: .semibold)).frame(width: 26, height: 24)
                             .background(canSend || chat.busy ? t.color("composer.send.fill") : t.color("color.surface.raised"))
-                            .foregroundStyle(t.color("composer.send.glyph"))
+                            .foregroundStyle(t.color("composer.send.glyph")).padding(2).contentShape(Rectangle()).modifier(TokenFocusOutline())
                     }.buttonStyle(.plain).disabled(!chat.busy && !canSend)
                         .accessibilityLabel(chat.busy ? "Остановить ответ" : "Отправить сообщение")
                 }.frame(height: 24).foregroundStyle(t.color("color.accent.teal"))
@@ -59,6 +59,7 @@ struct RedesignComposer: View {
         }.padding(.horizontal, 14).padding(.vertical, 10)
             .frame(minHeight: t.rowHeight(expanded ? "expanded" : "chat", expanded ? "main.composer" : "composer"))
             .background(t.color("composer.shell.fill"))
+            .onChange(of:voice.isActive) { _, active in if active { presentation.modeOpen=false } }
             .overlay(alignment: .top) { Hairline(color: t.color("composer.shell.border")) }
             .overlay(alignment: .topLeading) {
                 if presentation.modeOpen {
@@ -85,7 +86,7 @@ struct ThinkingModePopover: View {
     let close: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("РЕЖИМ").font(InterfaceTypography.shared.mono(10)).foregroundStyle(DesignTokens.current.color("color.text.dim"))
+            Text("РЕЖИМ").font(InterfaceTypography.shared.mono(10)).foregroundStyle(DesignTokens.current.legibleDim(over:DesignTokens.current.color("color.surface.raised")))
             ForEach(ChatThinkingChoice.allCases) { choice in
                 Button {
                     if !chat.busy { chat.messageThinkingChoice = choice; close() }
@@ -94,7 +95,7 @@ struct ThinkingModePopover: View {
                         Text(choice.title)
                         Spacer(minLength: 0)
                         if choice == chat.messageThinkingChoice { Image(systemName: "checkmark") }
-                    }.font(InterfaceTypography.shared.mono(10)).frame(height: 24).contentShape(Rectangle())
+                    }.font(InterfaceTypography.shared.mono(10)).frame(height: 28).contentShape(Rectangle()).modifier(TokenFocusOutline())
                 }.buttonStyle(.plain)
                     .foregroundStyle(DesignTokens.current.color(choice == chat.messageThinkingChoice ? "color.accent.teal" : "color.text.secondary"))
                     .accessibilityValue(choice == chat.messageThinkingChoice ? "Выбрано" : "")

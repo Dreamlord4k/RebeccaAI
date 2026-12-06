@@ -1,0 +1,80 @@
+# U10 — Native acceptance record
+
+Date: 2026-12-06. Frozen authority: design/tokens/rebeccai.tokens.json v8.
+Status: implementation and automated checks ready; native user acceptance pending.
+Legacy remains the default until acceptance. No claim of completed VoiceOver testing.
+
+## Evidence
+
+- Release build and complete UI suite passed. Last full Core/agent phase ship:
+  U10.05 (767 Core checks, 37 deterministic cases, no failures).
+- 40 native specimens at 1x/2x (80 PNGs) cover all 25 live reference IDs;
+  the five archived V4 boards are excluded. Render via
+  `sh scripts/check-u10-gallery.sh` after `sh scripts/build-app.sh`.
+- Native PNGs and manifest: `.build/u10/native-current/`. These are generated
+  evidence, not committed production assets. Reference exports include shadows;
+  comparisons use logical frame dimensions from design/frames.json.
+- Fonts: bundled Golos Text and JetBrains Mono; OFL/provenance unchanged.
+  CoreText covers Cyrillic/Ё/№/—/°. Missing font/pack fallbacks keep dimensions;
+  all four pack and neutral mark states remain distinct without animation.
+- Actual-surface text contrast >=4.5:1. Dim roles brighten using existing
+  tokens on status/raised surfaces; no change to the frozen palette.
+- Independent source review found no Critical defects and three Important
+  integration defects. All fixed and rechecked: explicit History navigation,
+  voice overlay above growing composer, no selected-model attribution from
+  cached inventory. Targeted history/attribution checks and long-draft native
+  specimen passed. Review did not perform GUI or physical hardware testing.
+
+## Native coverage
+
+| Reference | State | Logical size | Native exports |
+|---|---|---|---|
+| `A6IvRb` | stream | 420×720 | 1x / 2x |
+| `y7nhE7` | empty | 420×720 | 1x / 2x |
+| `X9MVQ` | permission | 420×720 | 1x / 2x |
+| `U4LRBZ` | menu | 320×420 | 1x / 2x |
+| `mI97e` | offline | 420×720 | 1x / 2x |
+| `ZgcHW` | long text | 420×720 | 1x / 2x |
+| `MENVz` | unmeasured loading | 420×720 | 1x / 2x |
+| `C2tsi2` | reduce motion | 420×720 | 1x / 2x |
+| `SO8kw` | thinking mode | 420×720 | 1x / 2x |
+| `FZLBG` | normal | 320×448 | 1x / 2x |
+| `McfsB` | high load | 320×448 | 1x / 2x |
+| `IAjsf` | history + chat | 960×720 | 1x / 2x |
+| `djlGn` | recording | 420×720 | 1x / 2x |
+| `yvWeZ` | transcribing | 420×720 | 1x / 2x |
+| `wRmfz` | Персонаж | 860×620 | 1x / 2x |
+| `fHwWA` | Чаты | 860×620 | 1x / 2x |
+| `QMUOl` | Память | 860×620 | 1x / 2x |
+| `gH6sl` | Модель | 860×860 | 1x / 2x |
+| `YDJyS` | Сайты | 860×620 | 1x / 2x |
+| `Rzhq6` | Тихий режим | 860×620 | 1x / 2x |
+| `A7FdIp` | Obsidian | 860×620 | 1x / 2x |
+| `y2mIPn` | Система | 860×620 | 1x / 2x |
+| `NbYvy` | Журнал | 860×620 | 1x / 2x |
+| `fhtDW` | bubble specimen | 860×430 | 1x / 2x |
+| `iaOkk` | format/type specimens | 900×671 | 1x / 2x |
+
+Additional specimens: compact chat/expanded/center; locked and reduced-motion
+voice; long voice draft with attachment error; generic marks; unavailable
+telemetry; save error; short/long approvals; task/reminder cards; primitives.
+These are labelled fixture data and never execute model tools or capture audio.
+The normal app uses the existing real service owners and selected settings.
+
+## Limits and pending acceptance
+
+- CUA GUI inspection failed with expired node_repl continuation after a long
+  wait, including a separate bundle ID. In-process SwiftUI AX inspection only
+  exposed the root; it is not evidence that VoiceOver reads the UI correctly.
+- User quit the previous instance; preview was launched with `--ui-redesign`.
+  Keyboard/draft/drag/center and actual VoiceOver answers are pending.
+- Physical monitor/Retina switching, real IME and real microphone gestures
+  have not been retested in the new UI. Layout policy covers negative origins
+  and compact work areas; existing voice/draft/whisper checks pass.
+- Actual macOS Reduce Motion/Transparency switches were not changed. The
+  reduced voice branch is a fixture; native surfaces are opaque by default.
+- Pixel equality is not claimed: AppKit font rasterization and shadow canvases
+  differ from Pencil exports. Frozen token colors/sizes and runtime semantics
+  take precedence over illustration data and archived boards.
+- Final full check/release/ship and legacy retirement remain U10.08. Old runtime
+  paths are preserved until the user accepts the native preview.

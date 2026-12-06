@@ -39,7 +39,7 @@ struct SettingsToggleStyle: ToggleStyle {
                     Rectangle().fill(DesignTokens.current.color(configuration.isOn ? "color.accent.teal" : "color.line.strong"))
                     Rectangle().fill(DesignTokens.current.color(configuration.isOn ? "color.surface.thread" : "color.text.muted")).frame(width:14,height:14).padding(2)
                 }.frame(width:34,height:18).accessibilityHidden(true)
-            }.frame(minHeight:32).contentShape(Rectangle())
+            }.frame(minHeight:32).contentShape(Rectangle()).modifier(TokenFocusOutline())
         }.buttonStyle(.plain).accessibilityValue(configuration.isOn ? "Включено" : "Выключено")
     }
 }

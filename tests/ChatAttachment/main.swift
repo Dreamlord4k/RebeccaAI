@@ -46,3 +46,8 @@ let smallRedesign = ChatAttachmentPolicy.expandedFrame(
     size: CGSize(width: 960, height: 720))
 precondition(smallRedesign.size == CGSize(width: 700, height: 450))
 print("PASS: redesigned sizes clamp to small and negative-origin displays")
+
+precondition(HistoryPresentationPolicy.destination(availableWidth:639) == .center)
+precondition(HistoryPresentationPolicy.destination(availableWidth:640) == .expanded)
+precondition(HistoryPresentationPolicy.destination(availableWidth:1440) == .expanded)
+print("PASS: history opens center on narrow displays and expanded chat otherwise")

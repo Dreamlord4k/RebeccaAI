@@ -33,8 +33,8 @@ struct RedesignHistory: View {
                             VStack(alignment:.leading,spacing:4) {
                                 Text(entry.title).font(InterfaceTypography.shared.body(12,weight:600)).lineLimit(2)
                                 Text("\(entry.updatedAt.formatted(date:.abbreviated,time:.shortened)) / \(entry.messageCount) сообщ.")
-                                    .font(InterfaceTypography.shared.mono(10)).foregroundStyle(t.color("color.text.dim"))
-                            }.frame(maxWidth:.infinity,alignment:.leading).padding(8).contentShape(Rectangle())
+                                    .font(InterfaceTypography.shared.mono(10)).foregroundStyle(t.color("color.text.secondary"))
+                            }.frame(maxWidth:.infinity,alignment:.leading).padding(8).contentShape(Rectangle()).modifier(TokenFocusOutline())
                                 .background(entry.id == chat.sessionID ? t.color("color.accent.teal").opacity(0.08) : .clear)
                                 .overlay(Rectangle().stroke(entry.id == chat.sessionID ? t.color("color.accent.teal-line") : .clear,lineWidth:1))
                         }.buttonStyle(.plain).disabled(chat.busy)

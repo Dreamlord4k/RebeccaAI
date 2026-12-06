@@ -41,6 +41,7 @@ final class MascotMenuController: NSObject {
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(reposition), name: NSWindow.didMoveNotification, object: mascot)
         NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        chatWindowState.showHistory = { [weak self] in self?.showHistory() }
         chatWindowState.toggleMenu = { [weak self] in self?.toggleMenu() }
         chatWindowState.minimize = { [weak self] in self?.panel?.miniaturize(nil) }
         chatWindowState.toggleAttachment = { [weak self] in self?.toggleAttachment() }
@@ -111,6 +112,7 @@ final class MascotMenuController: NSObject {
         updateHitTesting()
         hud.orderFront(nil)
         metrics.start(energySaving: services.settings?.energy.enabled ?? true)
+            if Redesign.enabled { Task { await metrics.refreshModel(services:services) } }
         window.makeKeyAndOrderFront(nil)
         onPanelsChanged?()
         onChatOpened?()
@@ -192,7 +194,8 @@ final class MascotMenuController: NSObject {
         guard let panel else { return }
         let area=(panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
         let size=DesignTokens.current.size("windows.menu.size")
-        let frame=SpeechBubblePlacement.frame(mascot:mascot.frame,area:area,avoiding:visibleFrames,size:size)
+        let anchor=CGRect(x:panel.frame.minX,y:panel.frame.maxY-34,width:28,height:28)
+        let frame=SpeechBubblePlacement.frame(mascot:anchor,area:area,avoiding:visibleFrames+[mascot.frame],size:size)
         let window=MenuPanel(contentRect:frame,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         window.title="Меню чата"; window.isReleasedWhenClosed=false
         window.isOpaque=false; window.backgroundColor = .clear; window.hasShadow=false
@@ -213,6 +216,7 @@ final class MascotMenuController: NSObject {
         else {
             hud.orderFront(nil)
             metrics.start(energySaving: services.settings?.energy.enabled ?? true)
+            if Redesign.enabled { Task { await metrics.refreshModel(services:services) } }
         }
         onPanelsChanged?()
     }
@@ -228,6 +232,17 @@ final class MascotMenuController: NSObject {
         chatWindowState.expanded = true
         let area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
         setFrame(panel, to: ChatAttachmentPolicy.expandedFrame(from: panel.frame, area: area, size: detachedSize), animate: true)
+    }
+
+    private func showHistory() {
+        guard let panel else { return }
+        let area=(panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
+        if HistoryPresentationPolicy.destination(availableWidth:area.width) == .center {
+            if let route=onOpenSection { route(.chats) } else { openCenter() }
+            return
+        }
+        detachAndExpand()
+        panel.makeKeyAndOrderFront(nil)
     }
 
     private func toggleExpansion() {

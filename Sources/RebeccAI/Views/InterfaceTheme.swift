@@ -96,13 +96,19 @@ struct InterfaceButtonStyle: ButtonStyle {
     var enabled = true
     @Environment(\.isEnabled) private var isEnabled
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if Redesign.enabled {
+            let t=DesignTokens.current
+            let colored=color == t.color("color.accent.teal") || color == t.color("color.accent.coral")
+            TokenButtonStyle(danger:color == t.color("color.accent.coral"),neutral:!colored).makeBody(configuration:configuration)
+                .environment(\.isEnabled,enabled && isEnabled)
+        } else { configuration.label
             .font(InterfaceTypography.shared.body(13, weight: 500))
             .padding(.horizontal, 9).padding(.vertical, 6)
             .foregroundStyle(color)
             .background(color.opacity(configuration.isPressed ? 0.25 : 0.10), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(color.opacity(0.55), lineWidth: 1))
             .opacity(enabled && isEnabled ? 1 : 0.55)
+        }
     }
 }

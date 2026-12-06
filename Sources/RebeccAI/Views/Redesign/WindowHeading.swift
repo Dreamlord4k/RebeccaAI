@@ -13,7 +13,7 @@ struct WindowHeading: View {
                 .tracking(2.6).lineLimit(1)
             Spacer(minLength: 0)
             if let close {
-                Button(action: close) { Image(systemName: "xmark").font(.system(size: 10)).frame(width: 24,height:24) }
+                Button(action: close) { Image(systemName: "xmark").font(.system(size: 10)).frame(width:28,height:28).modifier(TokenFocusOutline()) }
                     .buttonStyle(.plain).accessibilityLabel("Закрыть \(title)")
             }
         }.foregroundStyle(DesignTokens.current.color("color.text.primary"))

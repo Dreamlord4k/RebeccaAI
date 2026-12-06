@@ -18,16 +18,16 @@ struct RedesignMenuPanel: View {
         VStack(spacing: 0) {
             WindowHeading(title: services.characterDisplayName ?? "Ассистент", height: t.rowHeight("menu","titleBar"), markRoot: services.characterAssetsURL, close: close)
             HStack {
-                Text(memory.error.isEmpty ? "ПАМЯТЬ  \(memory.entries.count) записей" : "ПАМЯТЬ  нет данных")
+                Text(memory.busy ? "ПАМЯТЬ  проверяется" : memory.hasLoaded && memory.error.isEmpty ? "ПАМЯТЬ  \(memory.entries.count) записей" : "ПАМЯТЬ  нет данных")
                 Spacer()
-            }.font(InterfaceTypography.shared.mono(10)).foregroundStyle(t.color("color.text.dim"))
+            }.font(InterfaceTypography.shared.mono(10)).foregroundStyle(t.legibleDim(over:t.color("color.surface.statusStrip")))
                 .padding(.horizontal,10).frame(height:t.rowHeight("menu","statusStrip"))
                 .background(t.color("color.surface.foot"))
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     section("ДЕЙСТВИЯ")
                     row("Новый", icon: "plus") { chat.newChat(); close() }.disabled(chat.busy)
-                    row("История", icon: "clock.arrow.circlepath") { windows.toggleExpansion?(); close() }
+                    row("История", icon: "clock.arrow.circlepath") { windows.showHistory?(); close() }
                     row("Очистить", icon: "eraser", detail: chat.lines.isEmpty ? "пусто" : nil) { confirmation.clear = true }
                         .disabled(chat.lines.isEmpty || chat.busy)
                     section("НАСТРОЙКИ").padding(.top,8)
@@ -37,7 +37,7 @@ struct RedesignMenuPanel: View {
                         Toggle("Память", isOn: Binding(get:{ memory.enabled }, set: { value in
                             if interactive { Task { await memory.perform(.setEnabled(value,revision:memory.revision)) } }
                         })).labelsHidden().tint(t.color("color.accent.teal")).toggleStyle(.switch).controlSize(.mini)
-                            .disabled(memory.busy || !memory.error.isEmpty).accessibilityLabel("Локальная память")
+                            .disabled(memory.busy || !memory.hasLoaded || !memory.error.isEmpty).accessibilityLabel("Локальная память")
                     }.padding(.horizontal,8).frame(minHeight:32)
                     row("Модель", icon:"cpu",detail:services.settings?.model.name ?? "не выбрана") { openSection(.model) }
                     row("Настройки",icon:"gearshape") { openSection(.character) }
@@ -71,7 +71,7 @@ struct RedesignMenuPanel: View {
                 Text(title)
                 Spacer(minLength:4)
                 if let detail { Text(detail).font(InterfaceTypography.shared.mono(10)).lineLimit(1).truncationMode(.middle).foregroundStyle(t.color("color.text.dim")) }
-            }.padding(.horizontal,8).frame(minHeight:32).contentShape(Rectangle())
+            }.padding(.horizontal,8).frame(minHeight:32).contentShape(Rectangle()).modifier(TokenFocusOutline())
         }.buttonStyle(.plain)
     }
 }

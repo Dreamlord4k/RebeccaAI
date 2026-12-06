@@ -6,7 +6,9 @@ struct RedesignFixtureView: View {
     @ObservedObject var model: RedesignGalleryModel
     var body: some View {
         Group {
-            if model.fixture == .components {
+            if model.fixture == .genericMarks {
+                ComponentGallery(packRoot:nil)
+            } else if model.fixture == .components {
                 ComponentGallery(packRoot: model.services.characterAssetsURL)
             } else if [.thought,.formats,.approval,.approvalLong,.reminder].contains(model.fixture) {
                 RedesignSupplementalFixture(fixture:model.fixture,markRoot:model.services.characterAssetsURL)
@@ -20,23 +22,28 @@ struct RedesignFixtureView: View {
                 RedesignTelemetry(services:model.services,metrics:model.metrics,close:{},openCenter:{},interactive:false)
             } else {
                 RedesignChatPanel(dismiss: {}, services: model.services, approvals: model.services.approvals,
-                    chat: model.chat, windowState: model.windowState, voice: model.voice, interactive: false)
+                    chat: model.chat, windowState: model.windowState, voice: model.voice, interactive: false,voicePreview:voicePreview)
                     .overlay(alignment: .bottom) {
-                        if model.fixture == .recording || model.fixture == .voiceLocked {
-                            VoiceOverlayContent(title: "ЗАПИСЬ", elapsed: "0:02", level: 0.6, locked: model.fixture == .voiceLocked, stop: model.fixture == .voiceLocked ? {} : nil, cancel: {})
-                                .padding(.horizontal, 14).padding(.bottom, 124)
-                        } else if model.fixture == .mode {
+                        if model.fixture == .mode {
                             HStack { ThinkingModePopover(chat: model.chat, close: {}); Spacer() }
                                 .padding(.leading, 14).padding(.bottom, 114)
-                        } else if model.fixture == .transcribing {
-                            VoiceOverlayContent(title: "РАСШИФРОВКА", cancel: {})
-                                .padding(.horizontal, 14).padding(.bottom, 124)
                         }
                     }
                     .allowsHitTesting(false)
             }
         }.frame(width: model.fixture.size.width, height: model.fixture.size.height)
     }
+    private var voicePreview:AnyView? {
+        if [.recording,.voiceLocked,.voiceReduced,.voiceLong].contains(model.fixture) {
+            return AnyView(VoiceOverlayContent(title:"ЗАПИСЬ",elapsed:"0:02",level:0.6,
+                locked:model.fixture == .voiceLocked || model.fixture == .voiceLong,
+                reduceMotion:model.fixture == .voiceReduced ? true : nil,
+                stop:model.fixture == .voiceLocked || model.fixture == .voiceLong ? {} : nil,cancel:{}))
+        }
+        if model.fixture == .transcribing { return AnyView(VoiceOverlayContent(title:"РАСШИФРОВКА",cancel:{})) }
+        return nil
+    }
+
 }
 
 struct RedesignGallery: View {

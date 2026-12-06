@@ -84,9 +84,9 @@ Consumes original ApprovalCoordinator/task/reminder services; returns original c
 
 Files: InterfaceAccessibility/Typography, Redesign semantic labels/focus, FontCoverage.
 
-- [ ] Verify Cyrillic/Ё/№/—/° and weights without fallback, contrast over real surfaces.
-- [ ] Implement meaningful VoiceOver labels/values and keyboard focus/actions.
-- [ ] Verify all four mark states are static under Reduce Motion and opaque surfaces under Reduce Transparency.
+- [x] Verify Cyrillic/Ё/№/—/° and weights without fallback, contrast over real surfaces.
+- [x] Implement meaningful VoiceOver labels/values and keyboard focus/actions.
+- [x] Verify all four mark states are static under Reduce Motion and opaque surfaces under Reduce Transparency.
 - [ ] Native AX/keyboard inspection; request only indispensable manual evidence with working app ready.
 - [ ] Update validation and commit U10.07; final full-phase ship is U10.08.
 
@@ -96,7 +96,7 @@ Files: native gallery snapshot harness/report and obsolete UI paths only after a
 
 - [ ] Export all live native state fixtures at 1x/2x and compare to design references with bounds aligned.
 - [ ] Fix measured visual differences; verify compact windows, long content, state/approval/voice invariants.
-- [ ] Complete fresh review of UI integration and resolve important findings.
+- [x] Complete fresh review of UI integration and resolve important findings.
 - [ ] Remove old presentation paths and dev-only gating after visual acceptance; retain real services.
 - [ ] Full check/release app and final UI verification; document any actual manual limitations.
 - [ ] Ship final phase, audit each U10 requirement and mark the goal complete only with evidence.

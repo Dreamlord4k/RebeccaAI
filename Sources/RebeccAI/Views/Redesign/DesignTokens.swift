@@ -59,6 +59,22 @@ final class DesignTokens {
         return CGSize(width: values[0].doubleValue, height: values[1].doubleValue)
     }
     func color(_ path: String) -> Color { Self.color(hex: string(path)) }
+    /// Reuse the frozen dim tone only where it clears normal-text contrast.
+    func legibleDim(over background:Color)->Color {
+        let dim=color("color.text.dim"), secondary=color("color.text.secondary")
+        return Self.ratio(dim,background) >= 4.5 ? dim : Self.ratio(secondary,background) >= 4.5 ? secondary : color("color.text.primary")
+    }
+    private static func ratio(_ foreground:Color,_ background:Color)->Double {
+        guard let fg=NSColor(foreground).usingColorSpace(.sRGB),let bg=NSColor(background).usingColorSpace(.sRGB) else { return 0 }
+        func l(_ r:CGFloat,_ g:CGFloat,_ b:CGFloat)->Double {
+            func c(_ v:CGFloat)->Double { v <= 0.04045 ? Double(v)/12.92 : pow((Double(v)+0.055)/1.055,2.4) }
+            return 0.2126*c(r)+0.7152*c(g)+0.0722*c(b)
+        }
+        let a=fg.alphaComponent
+        let front=l(fg.redComponent*a+bg.redComponent*(1-a),fg.greenComponent*a+bg.greenComponent*(1-a),fg.blueComponent*a+bg.blueComponent*(1-a))
+        let back=l(bg.redComponent,bg.greenComponent,bg.blueComponent)
+        return (max(front,back)+0.05)/(min(front,back)+0.05)
+    }
     static func color(hex: String) -> Color {
         let digits = hex.dropFirst()
         guard hex.first == "#", [6, 8].contains(digits.count), let raw = UInt64(digits, radix: 16) else {

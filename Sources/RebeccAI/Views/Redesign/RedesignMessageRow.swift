@@ -65,12 +65,12 @@ struct RedesignToolRow: View {
                 HStack(spacing: 8) {
                     Rectangle().stroke(t.color("actions.mark.stroke"), lineWidth: 1).frame(width: 7, height: 7)
                         .overlay { if line.outcome == nil { Rectangle().fill(t.color("color.accent.teal")).frame(width: 2, height: 2) } }
-                    Text(line.toolName?.uppercased() ?? "ДЕЙСТВИЕ").foregroundStyle(t.color("actions.colors.tool"))
+                    Text(line.toolName ?? "ДЕЙСТВИЕ").foregroundStyle(t.color("actions.colors.tool"))
                     Text(line.outcome == nil ? "" : line.text).lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(t.color("actions.colors.arg"))
                     Spacer(minLength: 0)
                     Text(state).foregroundStyle(t.color(line.outcome == .failed ? "actions.colors.error" : "actions.colors.state"))
-                }.font(InterfaceTypography.shared.mono(10)).frame(minHeight: 26).contentShape(Rectangle())
+                }.font(InterfaceTypography.shared.mono(10)).frame(minHeight:28).contentShape(Rectangle()).modifier(TokenFocusOutline())
             }.buttonStyle(.plain).help(line.text)
                 .accessibilityLabel("\(line.toolName ?? "Действие"): \(state)")
                 .accessibilityHint("Показать подробности результата")

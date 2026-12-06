@@ -25,7 +25,7 @@ struct ChatTimeline: View {
 
     private func timeline(proxy: ScrollViewProxy, size: CGSize) -> some View {
         ScrollView {
-            timelineContent(availableHeight:size.height).frame(minHeight: Redesign.enabled && chat.lines.isEmpty ? size.height : nil, alignment: .center)
+            timelineContent(availableHeight:size.height).frame(minHeight: Redesign.enabled && (expanded || chat.lines.isEmpty) ? size.height : nil, alignment:expanded ? .bottom : .center)
         }
         .coordinateSpace(name: "chat-scroll")
         .scrollIndicators(.visible)

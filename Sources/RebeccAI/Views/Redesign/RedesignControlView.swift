@@ -37,7 +37,7 @@ struct RedesignControlView: View {
                     }.background(t.color("color.surface.thread"))
                 }
             }.panelSurface()
-        }.tint(t.color("color.accent.teal")).foregroundStyle(t.color("color.text.primary"))
+        }.font(InterfaceTypography.shared.body(12)).toggleStyle(SettingsToggleStyle()).tint(t.color("color.accent.teal")).foregroundStyle(t.color("color.text.primary"))
     }
     private var header:some View {
         HStack(spacing:8) {
@@ -68,7 +68,7 @@ struct RedesignControlView: View {
     private var footer:some View {
         HStack(spacing:8) {
             if directPage {
-                Text("Изменения применяются сразу").font(InterfaceTypography.shared.body(11)).foregroundStyle(t.color("color.text.dim"))
+                Text("Изменения применяются сразу").font(InterfaceTypography.shared.body(11)).foregroundStyle(t.legibleDim(over:t.color("color.surface.statusStrip")))
             } else if model.readOnly {
                 Button("Загрузить заново") { if interactive { Task { await model.load() } } }.buttonStyle(TokenButtonStyle()).disabled(model.busy)
             }
@@ -87,7 +87,7 @@ struct RedesignControlView: View {
             HStack(spacing:10) { Image(systemName:section.icon).frame(width:14); Text(section.title); Spacer(minLength:0) }
                 .font(InterfaceTypography.shared.body(12,weight:selected ? 500 : 400))
                 .foregroundStyle(t.color(selected ? "color.text.primary" : "color.text.secondary"))
-                .padding(.horizontal,10).frame(height:32).contentShape(Rectangle())
+                .padding(.horizontal,10).frame(height:32).contentShape(Rectangle()).modifier(TokenFocusOutline())
                 .background(selected ? t.color("color.surface.raised") : .clear)
                 .overlay(alignment:.leading) { if selected { Rectangle().fill(t.color("color.accent.coral")).frame(width:2).padding(.vertical,4) } }
         }.buttonStyle(.plain).accessibilityLabel(section.title).accessibilityValue(selected ? "Выбрано" : "")

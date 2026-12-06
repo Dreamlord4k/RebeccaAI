@@ -8,6 +8,7 @@ final class ChatWindowState: ObservableObject {
     @Published var detached = false
     @Published var expanded = false
     var minimize: (() -> Void)?
+    var showHistory:(()->Void)?
     var toggleMenu: (() -> Void)?
     var toggleAttachment: (() -> Void)?
     var toggleExpansion: (() -> Void)?

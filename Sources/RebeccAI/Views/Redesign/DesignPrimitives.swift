@@ -111,3 +111,11 @@ struct ComposerShell<Content: View>: View {
             .overlay(Rectangle().stroke(DesignTokens.current.color("composer.well.border"), lineWidth: 1))
     }
 }
+
+struct TokenFocusOutline:ViewModifier {
+    @Environment(\.isFocused) private var focused
+    func body(content:Content)->some View {
+        content.overlay(Rectangle().stroke(focused ? DesignTokens.current.color("color.text.primary") : .clear,lineWidth:2)
+            .allowsHitTesting(false).accessibilityHidden(true))
+    }
+}
