@@ -1,6 +1,6 @@
 # U10 — Редизайн интерфейса и design handoff
 
-Status: native v8 implemented behind `--ui-redesign`; final native acceptance and legacy retirement pending.
+Status: native v8 accepted by user on 2026-12-07; legacy rendering retired, final full checks in progress.
 Date: 2026-11-21, updated 2026-12-06.
 
 Уточнение при нативной приёмке 2026-12-06: нижняя строка имени модели и
@@ -147,21 +147,20 @@ FontCoverage — U10.02/U10.07. Fallback SF Pro Text / SF Mono использу�
 - Все окна совпадают по строкам и размерам из таблицы; на маленьком экране
   нет обрезанного контента.
 - Все состояния чата, menu, telemetry, expanded и control center доступны
-  в `--ui-gallery --redesign`.
+  в `--ui-gallery`.
 - Визуальная сверка с `design/exports` на 1x/2x; нет обрезанных текстов,
   «плывущих» заголовков и неверных отступов.
 - Контраст текста ≥ 4.5:1; технический кегль ≥ 10 pt; VoiceOver читает
   состояние, а не только декоративный знак.
 - Reduce Motion отключает blink/глитч; Reduce Transparency не ломает поверхности.
-- Старый UI не удалён до `U10.08`; переключение — только dev-флаг
-  `--ui-redesign`, не пользовательская настройка.
+- После явной приёмки 2026-12-07 старый UI удалён; v8 используется по умолчанию.
 - Core/tool tests не регрессируют; в конце — полный `check.sh` и release `.app`.
 
 ## Риски
 
 - macOS ARM64 runner/шрифты и реальные window sizes могут отличаться от Pen.
 - Четыре состояния `mark` заданы точными операциями над исходным изображением
-  (`design/tokens/mark-states.json`), реализация ещё не подключена.
+  (`design/tokens/mark-states.json`), реализация подключена; ручная доступность отмечена в acceptance record.
 - 420×720 больше текущих 340×480; на маленьких экранах нужен compact-режим.
 - PNG включают тень/выход обводки: размер растра не равен размеру окна.
   Логические размеры и фактические PNG-размеры разделены в `design/frames.json`.

@@ -21,8 +21,8 @@ struct ChatMessageView: View {
                     .buttonStyle(.plain).font(InterfaceTypography.shared.body(12)).foregroundStyle(theme.primary)
             }
             if streaming || display.showSource || source.utf8.count > 100_000 {
-                Text(streaming && Redesign.enabled ? source + "▍" : source).font(InterfaceTypography.shared.body(InterfaceTypeScale.chat, weight: Redesign.enabled ? 600 : 400))
-                    .foregroundStyle(Redesign.enabled ? DesignTokens.current.color("messages.voice.text") : theme.text).textSelection(.enabled)
+                Text(streaming ? source + "▍" : source).font(InterfaceTypography.shared.body(InterfaceTypeScale.chat, weight: 600))
+                    .foregroundStyle(DesignTokens.current.color("messages.voice.text")).textSelection(.enabled)
             } else {
                 ForEach(Array(ChatMarkup.blocks(source).enumerated()), id: \.offset) { _, block in
                     switch block {
@@ -43,20 +43,6 @@ struct ChatMessageView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tint(theme.primary)
-        .overlay(alignment: .topTrailing) {
-            if !streaming && !Redesign.enabled {
-                Button { copy(ChatCopy.message(source)) } label: {
-                    Image(systemName: "doc.on.doc")
-                        .font(InterfaceTypography.shared.body(12))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(theme.secondaryText)
-                .padding(4)
-                .help("Копировать сообщение как Markdown")
-                .accessibilityLabel("Копировать сообщение")
-                .accessibilityIdentifier("copy-message")
-            }
-        }
         .environment(\.openURL, OpenURLAction { url in
             guard (try? DesktopLinkAction.validatedURL(url.absoluteString)) != nil else { return .discarded }
             openLink(url)
@@ -85,8 +71,8 @@ struct ChatMessageView: View {
                 text.accessibilityElement(children: .ignore).accessibilityLabel(source)
             }
             else { text }
-        }.font(InterfaceTypography.shared.body(InterfaceTypeScale.chat, weight: Redesign.enabled ? 600 : 400))
-            .foregroundStyle(Redesign.enabled ? DesignTokens.current.color("messages.voice.text") : theme.text).textSelection(.enabled)
+        }.font(InterfaceTypography.shared.body(InterfaceTypeScale.chat, weight: 600))
+            .foregroundStyle(DesignTokens.current.color("messages.voice.text")).textSelection(.enabled)
             .accessibilityActions {
                 ForEach(Array(links(in: source).enumerated()), id: \.offset) { _, url in
                     Button("Открыть ссылку \(url.absoluteString)") { openLink(url) }
@@ -133,7 +119,7 @@ struct ChatMessageView: View {
             }
             ScrollView(.horizontal) {
                 highlightedCode(code, language: language)
-                    .font(Redesign.enabled ? InterfaceTypography.shared.mono(12) : .system(size: 13, design: .monospaced)).textSelection(.enabled)
+                    .font(InterfaceTypography.shared.mono(12)).textSelection(.enabled)
                     .fixedSize(horizontal: true, vertical: false)
             }
         }.padding(10).background(theme.fieldBackground, in: RoundedRectangle(cornerRadius: 7))

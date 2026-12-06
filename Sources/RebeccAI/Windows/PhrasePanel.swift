@@ -91,7 +91,7 @@ final class PhrasePanel: NSObject {
     func show(content: SpeechBubbleContent, beside mascot: NSPanel, palette: CharacterPalette?,
               onAction: ((SpeechBubbleAction) -> Void)? = nil) {
         var content=content
-        if Redesign.enabled { content.size=RedesignBubbleLayout.size(for:content) }
+        content.size=RedesignBubbleLayout.size(for:content)
         fullPhrase = content.text
         if panel != nil, translationMode, content.isTranslation {
             update(content)

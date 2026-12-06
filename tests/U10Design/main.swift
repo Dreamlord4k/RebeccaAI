@@ -33,9 +33,6 @@ struct DesignChecks {
             _ = try DesignTokens(data: Data("{\"meta\":{\"version\":7}}".utf8))
             preconditionFailure("unsupported token version accepted")
         } catch DesignTokenError.unsupportedVersion {}
-        precondition(Redesign.isEnabled(arguments: ["app", "--ui-redesign"]))
-        precondition(Redesign.isEnabled(arguments: ["app", "--ui-gallery", "--redesign"]))
-        precondition(!Redesign.isEnabled(arguments: ["app"]))
         let alternate = try JSONDecoder().decode(CharacterPalette.self, from: Data(##"{"primary":"#FF0000","secondary":"#FFFFFF","danger":"#FFFFFF","background":"#FFFFFF"}"##.utf8))
         let normal = NSColor(InterfaceTheme(palette: nil).primary).usingColorSpace(.sRGB)!
         let other = NSColor(InterfaceTheme(palette: alternate).primary).usingColorSpace(.sRGB)!
@@ -71,6 +68,6 @@ struct DesignChecks {
             precondition(bitmap.pixelsWide == Int(760 * scale) && bitmap.pixelsHigh == Int(600 * scale))
             try png.write(to: output.appendingPathComponent("components-\(Int(scale))x.png"))
         }
-        print("PASS: U10 tokens/version/flags, palette independence, fonts, 4 distinct marks, missing pack and 1x/2x components")
+        print("PASS: U10 tokens/version/default UI, palette independence, fonts, 4 distinct marks, missing pack and 1x/2x components")
     }
 }

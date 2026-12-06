@@ -14,7 +14,6 @@ struct MemoryManagementView: View {
         let theme = InterfaceTheme(palette: tools.characterPalette)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if !Redesign.enabled { Text("Память").font(InterfaceTypography.shared.header(16)).foregroundStyle(theme.primary) }
                 Toggle("Использовать в ответах", isOn: Binding(get: { model.enabled }, set: { value in
                     Task { await model.perform(.setEnabled(value, revision: model.revision)) }
                 })).disabled(model.busy || !model.hasLoaded)

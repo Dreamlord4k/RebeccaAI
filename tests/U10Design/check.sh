@@ -16,6 +16,6 @@ xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" \
   "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" \
   "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift" \
   "$OBJECTS"/*.o -o "$ROOT/.build/u10/design-checks"
-REBECCAI_FONT_DIR="$ROOT/resources/fonts" "$ROOT/.build/u10/design-checks" --ui-redesign
+REBECCAI_FONT_DIR="$ROOT/resources/fonts" "$ROOT/.build/u10/design-checks"
 
-REBECCAI_FONT_DIR="$ROOT/.build/u10/missing-fonts" "$ROOT/.build/u10/design-checks" --ui-redesign --font-fallback
+REBECCAI_FONT_DIR="$ROOT/.build/u10/missing-fonts" "$ROOT/.build/u10/design-checks" --font-fallback

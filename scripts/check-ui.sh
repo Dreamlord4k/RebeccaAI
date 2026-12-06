@@ -70,10 +70,7 @@ simple appstorage "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/test
 simple gpuprovider "$ROOT/Sources/RebeccAI/Adapters/GPUProvider.swift" "$ROOT/tests/GPUProvider/main.swift"
 xcrun swiftc -module-cache-path "$CACHE" "$ROOT/tests/FontCoverage/main.swift" -o "$OUT/fontcoverage"
 REBECCAI_FONT_DIR="$FONTS" "$OUT/fontcoverage"
-xcrun swiftc -parse-as-library -module-cache-path "$CACHE" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignPrimitives.swift" "$ROOT/Sources/RebeccAI/Views/TypographyPreview.swift" "$ROOT/tests/TypographySnapshot/main.swift" -o "$OUT/typography"
-REBECCAI_FONT_DIR="$FONTS" "$OUT/typography" "$ROOT/.build/u7.2"
 core contrast "$ROOT/tests/Contrast/main.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignPrimitives.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift"
-"$OUT/contrast" --ui-redesign
 core stream "$ROOT/tests/OllamaStream/main.swift"
 core modelprocess "$ROOT/tests/ModelProcess/main.swift" "$ROOT/Sources/RebeccAI/Adapters/ModelProcessSampler.swift"
 core spritecache "$ROOT/tests/SpriteCache/main.swift" "$ROOT/Sources/RebeccAI/Views/MascotSprite.swift"

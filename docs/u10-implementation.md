@@ -9,7 +9,7 @@ ToolRunner, authorization, storage, sampling and microphone services remain the 
 ## Global constraints
 
 - No Core/tool/schema/memory/reminder/capture behavior changes or new dependencies.
-- New UI gated by `--ui-redesign` and `--ui-gallery --redesign` until acceptance.
+- User accepted native v8 on 2026-12-07; it is now the sole UI. Gallery uses `--ui-gallery`.
 - Tokens govern values; optional `ui/mark.png` is resolved from the selected character pack.
 - Chat 420×720, expanded 960×720, menu 320×420, telemetry 320×320, center 860×620/860.
 - Minimum text 10, body/input 15; honest unknown metrics and loading; no spinner/presence copy.
@@ -41,7 +41,7 @@ PanelSurface/Hairline/BubbleShape/TokenButtonStyle/PixelMark and component fixtu
 
 Files: new Redesign chat/header/composer/thread views; adapt ChatTimeline/Message/Input,
 MascotMenuController and attachment layout without changing ChatViewModel behavior.
-Consumes: Task 1 tokens/primitives. Produces gated 420 chat and static state fixtures.
+Consumes: Task 1 tokens/primitives. Produces 420 chat and static state fixtures.
 
 - [x] Cover compact placement and draft/attachment/approval state persistence using existing tests.
 - [x] Implement header 52, thread flex, composer 88; без foot and all live states.
@@ -68,7 +68,7 @@ Consumes unchanged SettingsViewModel, memory model, conversation view callbacks.
 - [x] Verify all nine pages retain bindings and validation; cover small-height footer reachability.
 - [x] Implement 236 navigation, title 34, footer 54; model page 860×860 and scrolling fallback.
 - [ ] Exercise save/reset/read-only/conflict states and inspect all page fixtures/AX labels.
-- [ ] Update validation and ship U10.05.
+- [x] Update validation and ship U10.05.
 
 ## Task 5 — U10.06: approvals/cards/toasts
 
@@ -88,7 +88,7 @@ Files: InterfaceAccessibility/Typography, Redesign semantic labels/focus, FontCo
 - [x] Implement meaningful VoiceOver labels/values and keyboard focus/actions.
 - [x] Verify all four mark states are static under Reduce Motion and opaque surfaces under Reduce Transparency.
 - [ ] Native AX/keyboard inspection; request only indispensable manual evidence with working app ready.
-- [ ] Update validation and commit U10.07; final full-phase ship is U10.08.
+- [x] Update validation and commit U10.07; final full-phase ship is U10.08.
 
 ## Task 7 — U10.08: visual acceptance and cleanup
 
@@ -97,6 +97,6 @@ Files: native gallery snapshot harness/report and obsolete UI paths only after a
 - [ ] Export all live native state fixtures at 1x/2x and compare to design references with bounds aligned.
 - [ ] Fix measured visual differences; verify compact windows, long content, state/approval/voice invariants.
 - [x] Complete fresh review of UI integration and resolve important findings.
-- [ ] Remove old presentation paths and dev-only gating after visual acceptance; retain real services.
+- [x] Remove old presentation paths and dev-only gating after visual acceptance; retain real services.
 - [ ] Full check/release app and final UI verification; document any actual manual limitations.
 - [ ] Ship final phase, audit each U10 requirement and mark the goal complete only with evidence.

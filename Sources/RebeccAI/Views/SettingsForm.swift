@@ -12,12 +12,8 @@ struct SettingsForm: View {
         let typography = InterfaceTypography.shared
         let theme = InterfaceTheme(palette: tools.characterPalette)
         Group {
-            if Redesign.enabled {
-                ScrollView { VStack(alignment:.leading,spacing:8) { fields }.padding(.horizontal,24).padding(.bottom,16) }
+            ScrollView { VStack(alignment:.leading,spacing:8) { fields }.padding(.horizontal,24).padding(.bottom,16) }
                     .toggleStyle(SettingsToggleStyle())
-            } else {
-                Form { fields }.formStyle(.grouped).scrollContentBackground(.hidden)
-            }
         }
         .font(typography.body(14))
         .foregroundStyle(theme.text)
@@ -109,12 +105,7 @@ struct SettingsForm: View {
                 error("model.chatTemperature", "Введите число от 0 до 2.")
                 SettingsTextField("Температура действий (0–2)", text: $model.actionTemperature).interfaceField(theme)
                 error("model.actionTemperature", "Введите число от 0 до 2.")
-                if Redesign.enabled { SettingsThinkingPicker(selection:$model.thinkingMode) }
-                else {
-                Picker("Мышление", selection: $model.thinkingMode) {
-                    ForEach([ThinkingMode.auto, .never, .always], id: \.self) { mode in Text(mode.title).tag(mode) }
-                }.pickerStyle(.segmented)
-                }
+                SettingsThinkingPicker(selection:$model.thinkingMode)
                 Text("Авто: thinking только для сложных задач; простые действия и метрики остаются быстрыми. Режим одного сообщения в чате важнее глобального.")
                     .font(typography.body(13)).foregroundStyle(theme.secondaryText)
                 SettingsTextField("Контекст (2048–32768 токенов)", text: $model.contextTokens).interfaceField(theme)

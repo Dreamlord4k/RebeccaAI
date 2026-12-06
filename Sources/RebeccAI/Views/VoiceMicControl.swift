@@ -37,30 +37,13 @@ struct MicHoldButton: View {
     }
 
     @ViewBuilder private var micIcon: some View {
-        if Redesign.enabled {
-            Image(systemName: controller.isActive ? "mic.fill" : "mic")
+        Image(systemName: controller.isActive ? "mic.fill" : "mic")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(controller.isActive ? theme.danger : theme.primary)
                 .frame(width: 22, height: 22)
                 .background(DesignTokens.current.color("color.surface.raised"))
                 .overlay(Rectangle().stroke(theme.primary.opacity(0.5), lineWidth: 1))
                 .frame(width: 28, height: 28)
-        } else {
-        Image(systemName: controller.isActive ? "mic.fill" : "mic")
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(controller.isActive ? theme.danger : theme.primary)
-            .frame(width: 34, height: 34)
-            .background(Circle().fill(backgroundColor))
-            .overlay(Circle().stroke(borderColor, lineWidth: 1))
-            }
-    }
-
-    private var backgroundColor: Color {
-        controller.isActive ? theme.danger.opacity(0.18) : theme.primary.opacity(0.1)
-    }
-
-    private var borderColor: Color {
-        controller.isActive ? theme.danger : theme.primary.opacity(0.4)
     }
 
     private var isDisabled: Bool {
@@ -115,47 +98,5 @@ struct MicHoldButton: View {
         } else {
             await controller.start()
         }
-    }
-}
-
-struct VoiceCaptureStatusView: View {
-    @ObservedObject var controller: VoiceChatController
-    let theme: InterfaceTheme
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Circle().fill(isError ? theme.secondaryText : theme.danger)
-                .frame(width: 8, height: 8)
-            Text(controller.statusText)
-                .font(InterfaceTypography.shared.body(12))
-                .foregroundStyle(theme.text)
-            if controller.isActive {
-                Text(controller.elapsedText)
-                    .font(InterfaceTypography.shared.body(12))
-                    .foregroundStyle(theme.secondaryText)
-                ProgressView(value: Double(controller.level))
-                    .progressViewStyle(.linear)
-                    .frame(maxWidth: 90)
-            }
-            Spacer()
-            if controller.isCapturing {
-                Button("Стоп") { Task { await controller.stop() } }
-                    .buttonStyle(.plain)
-                    .font(InterfaceTypography.shared.body(12))
-                    .accessibilityLabel("Остановить диктовку")
-            }
-            if controller.isActive {
-                Button("Отмена") { Task { await controller.cancel() } }
-                    .buttonStyle(.plain)
-                    .font(InterfaceTypography.shared.body(12))
-                    .accessibilityLabel("Отменить диктовку")
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private var isError: Bool {
-        if case .error = controller.state { return true }
-        return false
     }
 }

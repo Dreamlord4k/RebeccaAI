@@ -1,13 +1,6 @@
 import AppKit
 import SwiftUI
 
-enum Redesign {
-    static var enabled: Bool { isEnabled(arguments: CommandLine.arguments) }
-    static func isEnabled(arguments: [String]) -> Bool {
-        arguments.contains("--ui-redesign") || (arguments.contains("--ui-gallery") && arguments.contains("--redesign"))
-    }
-}
-
 enum DesignTokenError: Error { case unsupportedVersion, invalidValue(String) }
 
 /// The packaged JSON is the only numeric/color source for the redesigned UI.

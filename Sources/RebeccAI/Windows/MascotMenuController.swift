@@ -50,10 +50,10 @@ final class MascotMenuController: NSObject {
     }
 
     private var attachedSize: CGSize {
-        Redesign.enabled ? DesignTokens.current.size("windows.chat.size") : ChatAttachmentPolicy.attachedSize
+        DesignTokens.current.size("windows.chat.size")
     }
     private var detachedSize: CGSize {
-        Redesign.enabled ? DesignTokens.current.size("windows.expanded.size") : ChatAttachmentPolicy.detachedSize
+        DesignTokens.current.size("windows.expanded.size")
     }
 
     func toggle() {
@@ -85,7 +85,7 @@ final class MascotMenuController: NSObject {
         window.contentView = hosting
         panel = window
         services.approvals.inlineEnabled = true
-        let hudSize = Redesign.enabled ? DesignTokens.current.size("windows.telemetry.size") : CGSize(width:260,height:360)
+        let hudSize = DesignTokens.current.size("windows.telemetry.size")
         let hud = NSPanel(contentRect: NSRect(origin:.zero,size:hudSize),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         hud.isOpaque = false
@@ -94,13 +94,8 @@ final class MascotMenuController: NSObject {
         hud.level = .floating
         hud.hidesOnDeactivate = false
         hud.collectionBehavior = mascot.collectionBehavior
-        if Redesign.enabled {
-            hud.contentView = NSHostingView(rootView: RedesignTelemetry(services:services,metrics:metrics,
-                close:{ [weak self] in self?.toggleHUD() },openCenter:{ [weak self] in self?.openCenter() }))
-        } else {
-            hud.contentView = NSHostingView(rootView: MascotHUDView(services:services,metrics:metrics,
-                openCenter:{ [weak self] in self?.openCenter() }))
-        }
+        hud.contentView=NSHostingView(rootView:RedesignTelemetry(services:services,metrics:metrics,
+            close:{ [weak self] in self?.toggleHUD() },openCenter:{ [weak self] in self?.openCenter() }))
         self.hud = hud
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
             self?.updateHitTesting()
@@ -172,7 +167,7 @@ final class MascotMenuController: NSObject {
         menu?.close(); menu=nil
         guard let panel, let hud else { return }
         let size = attachedSize
-        let frames = PanelPlacement.frames(mascot: mascot.frame, area: area, preferredLeft: preferredChatLeft, chatSize: size, hudSize: Redesign.enabled ? DesignTokens.current.size("windows.telemetry.size") : nil)
+        let frames = PanelPlacement.frames(mascot: mascot.frame, area: area, preferredLeft: preferredChatLeft, chatSize: size, hudSize: DesignTokens.current.size("windows.telemetry.size"))
         preferredChatLeft = frames.chatLeft
         if !chatWindowState.detached { setFrame(panel, to: frames.chat, animate: animate) }
         hud.setFrame(frames.hud, display: true)
@@ -316,7 +311,7 @@ final class MascotMenuController: NSObject {
         guard let screen = index.map({ screens[$0] }) ?? mascot.screen ?? NSScreen.main else { return nil }
         return PanelPlacement.frames(mascot: mascot.frame, area: screen.visibleFrame,
                                      preferredLeft: preferredChatLeft,
-                                     chatSize: attachedSize, hudSize: Redesign.enabled ? DesignTokens.current.size("windows.telemetry.size") : nil).chat
+                                     chatSize: attachedSize, hudSize: DesignTokens.current.size("windows.telemetry.size")).chat
     }
 
     private func showGhost(at frame: CGRect) {

@@ -4,7 +4,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 OUTPUT="$ROOT/.build/u10/native-current"
 REBECCAI_GALLERY_DIR="$ROOT/.build/u10/gallery-state" \
-  "$ROOT/.build/RebeccAI.app/Contents/MacOS/RebeccAI" --ui-gallery --redesign --snapshot-dir "$OUTPUT"
+  "$ROOT/.build/RebeccAI.app/Contents/MacOS/RebeccAI" --ui-gallery --snapshot-dir "$OUTPUT"
 python3 - "$OUTPUT" <<'PY'
 import json, struct, sys
 from pathlib import Path

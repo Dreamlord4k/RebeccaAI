@@ -1,8 +1,9 @@
 # U10 — Native acceptance record
 
 Date: 2026-12-06. Frozen authority: design/tokens/rebeccai.tokens.json v8.
-Status: implementation and automated checks ready; native user acceptance pending.
-Legacy remains the default until acceptance. No claim of completed VoiceOver testing.
+Status: native design accepted by user on 2026-12-07. Legacy presentation retired;
+v8 is the ordinary launch path. Final full checks in progress.
+No claim of completed VoiceOver testing.
 
 Native feedback amendment: removed attached model/local footer on the user's
 request (2026-12-06); chat now uses 52 + 580 + 88 rows, same 420×720. User
@@ -15,7 +16,7 @@ disclosure are removed, along with their UI-only status/process queries. Borderl
 center `performClose` now honors its delegate and hides the window. An AppKit
 regression check covers hiding, delegate veto and reopening with the same content;
 release build and 80 native PNGs passed. Actual button-click confirmation remains
-pending; this is not final U10 acceptance.
+not separately reported; subsequent explicit design acceptance authorizes retirement.
 
 Subsequent layout feedback (2026-12-07): telemetry is reduced from 320×448 to
 320×320, with unchanged metric spacing and fixed footer. Native high-load fixture
@@ -84,7 +85,8 @@ The normal app uses the existing real service owners and selected settings.
   wait, including a separate bundle ID. In-process SwiftUI AX inspection only
   exposed the root; it is not evidence that VoiceOver reads the UI correctly.
 - User quit the previous instance; preview was launched with `--ui-redesign`.
-  Keyboard/draft/drag/center and actual VoiceOver answers are pending.
+  User subsequently accepted the design and authorized retirement. Actual
+  VoiceOver/IME/physical-display testing is not inferred from that acceptance.
 - Physical monitor/Retina switching, real IME and real microphone gestures
   have not been retested in the new UI. Layout policy covers negative origins
   and compact work areas; existing voice/draft/whisper checks pass.
@@ -93,5 +95,5 @@ The normal app uses the existing real service owners and selected settings.
 - Pixel equality is not claimed: AppKit font rasterization and shadow canvases
   differ from Pencil exports. Frozen token colors/sizes and runtime semantics
   take precedence over illustration data and archived boards.
-- Final full check/release/ship and legacy retirement remain U10.08. Old runtime
-  paths are preserved until the user accepts the native preview.
+- Legacy paths and dev gates are removed following explicit design acceptance.
+  Final full check/release/ship is in progress; results are recorded below.

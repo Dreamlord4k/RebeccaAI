@@ -25,7 +25,7 @@ struct ChatTimeline: View {
 
     private func timeline(proxy: ScrollViewProxy, size: CGSize) -> some View {
         ScrollView {
-            timelineContent(availableHeight:size.height).frame(minHeight: Redesign.enabled && (expanded || chat.lines.isEmpty) ? size.height : nil, alignment:expanded ? .bottom : .center)
+            timelineContent(availableHeight:size.height).frame(minHeight: (expanded || chat.lines.isEmpty) ? size.height : nil, alignment:expanded ? .bottom : .center)
         }
         .coordinateSpace(name: "chat-scroll")
         .scrollIndicators(.visible)
@@ -73,7 +73,7 @@ struct ChatTimeline: View {
                 announcementCard(announcement)
             }
             ForEach(Array(chat.lines.enumerated()), id: \.element.id) { index, line in
-                if Redesign.enabled, let date = line.timestamp,
+                if let date = line.timestamp,
                    index == 0 || chat.lines[index - 1].timestamp.map({ !Calendar.current.isDate($0, inSameDayAs: date) }) == true {
                     RedesignDateDivider(date: date)
                 }
@@ -170,8 +170,7 @@ struct ChatTimeline: View {
     }
 
     @ViewBuilder private var busyCard: some View {
-        if Redesign.enabled {
-            VStack(spacing: 12) {
+        VStack(spacing: 12) {
                 PixelMark(directory: markRoot, state: .thinking, size: 22)
                 if chat.message.localizedCaseInsensitiveContains("загру") {
                     Text("ЗАГРУЗКА").font(InterfaceTypography.shared.mono(12)).tracking(4)
@@ -181,17 +180,6 @@ struct ChatTimeline: View {
             }.foregroundStyle(DesignTokens.current.color("color.text.secondary"))
                 .frame(maxWidth: .infinity, minHeight: chat.lines.isEmpty ? 420 : 64)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Подготовка ответа")
-        } else {
-        InterfaceCard(theme: theme, glitch: glitch) {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small).tint(theme.primary)
-                Text(chat.activity == .generating ? "Печатает…" : "Думает…")
-                    .font(InterfaceTypography.shared.body(13)).foregroundStyle(theme.secondaryText)
-                Spacer(minLength: 0)
-            }
-        }
-        .accessibilityLabel(chat.activity == .generating ? "Ассистент печатает" : "Ассистент думает")
-    }
     }
 
     private var statusCard: some View {
@@ -205,12 +193,7 @@ struct ChatTimeline: View {
     @ViewBuilder private func approvalCard(_ request:ApprovalRequest,height:CGFloat)->some View {
         let view=ApprovalView(request:request,allow:{ approvals.allowInline(id:request.id) },
                               cancel:{ approvals.cancelInline(id:request.id) },compact:true,theme:theme)
-        if Redesign.enabled {
-            view.frame(maxWidth:360).frame(height:min(400,max(220,height-32)))
-        } else {
-            view.frame(height:300).background(theme.background,in:CutCornerShape())
-                .overlay(InterfaceBorder(color:theme.danger,secondary:theme.secondary,glitch:glitch))
-        }
+        view.frame(maxWidth:360).frame(height:min(400,max(220,height-32)))
     }
 
     private var bottomMarker: some View {
@@ -274,81 +257,11 @@ struct ChatTimeline: View {
     }
 
     @ViewBuilder private func lineView(_ line: ChatLine, streaming: Bool = false) -> some View {
-        if Redesign.enabled {
-            if line.role == "Действие" || line.role == "Инструмент" {
+        if line.role == "Действие" || line.role == "Инструмент" {
                 RedesignToolRow(line: line, openLink: openLink, revealFile: revealFile)
             } else {
                 RedesignMessageRow(line: line, theme: theme, directory: markRoot,
                                    streaming: streaming, expanded: expanded, openLink: openLink)
             }
-        } else if line.role == "Действие" || line.role == "Инструмент" {
-            InterfaceCard(theme: theme, accent: actionTint(line.outcome), glitch: glitch) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(actionLabel(line.outcome)).font(InterfaceTypography.shared.body(12, weight: 500))
-                        .foregroundStyle(actionTint(line.outcome))
-                    Text(line.text).font(InterfaceTypography.shared.body(13))
-                        .foregroundStyle(theme.secondaryText).textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if !line.links.isEmpty {
-                        HStack(spacing: 8) {
-                            ForEach(line.links) { link in
-                                Button {
-                                    let url = link.kind == .file
-                                        ? URL(fileURLWithPath: link.address)
-                                        : URL(string: link.address)
-                                    guard let url else { return }
-                                    if link.kind == .file { revealFile(url) } else { openLink(url) }
-                                } label: {
-                                    Label(link.title, systemImage: link.kind == .url ? "link" : "doc")
-                                        .font(InterfaceTypography.shared.body(12))
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(theme.primary)
-                                .accessibilityLabel(link.kind == .url
-                                                    ? "Открыть ссылку \(link.title)"
-                                                    : "Показать файл \(link.title) в Finder")
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            HStack {
-                if line.role == "Вы" { Spacer(minLength: 24) }
-                Group {
-                    if line.role == "Вы" {
-                        VStack(alignment: .leading, spacing: 5) {
-                            if !line.text.isEmpty {
-                                Text(line.text).font(InterfaceTypography.shared.body(InterfaceTypeScale.chat)).textSelection(.enabled)
-                            }
-                            ChatAttachmentBadges(attachments: line.attachments, theme: theme)
-                        }
-                    } else {
-                        ChatMessageView(source: line.text, theme: theme, openLink: openLink, streaming: streaming)
-                    }
-                }.padding(9)
-                    .background((line.role == "Вы" ? theme.secondary : theme.primary).opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
-                if line.role != "Вы" { Spacer(minLength: 24) }
-            }
-        }
-    }
-
-    private func actionTint(_ outcome: PresentationResult.Outcome?) -> Color {
-        switch outcome {
-        case .failed, .declined: return theme.danger
-        case .partial, .needsClarification: return theme.secondary
-        default: return theme.primary
-        }
-    }
-
-    private func actionLabel(_ outcome: PresentationResult.Outcome?) -> String {
-        switch outcome {
-        case .success: return "ДЕЙСТВИЕ"
-        case .partial: return "ЧАСТИЧНО"
-        case .failed: return "ОШИБКА"
-        case .declined: return "ОТМЕНЕНО"
-        case .needsClarification: return "УТОЧНЕНИЕ"
-        case nil: return "ДЕЙСТВИЕ"
-        }
     }
 }

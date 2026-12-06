@@ -70,15 +70,13 @@ struct ContrastChecks {
             guard ratio >= 4.5 else { fail("\(name) = \(String(format: "%.2f", ratio)):1") }
             print("PASS: \(name) = \(String(format: "%.2f", ratio)):1")
         }
-        if Redesign.enabled {
-            let t=DesignTokens.current
+        let t=DesignTokens.current
             for name in ["case","statusStrip","thread","foot","sidebar","raised"] {
                 let bg=t.color("color.surface."+name)
                 let ratio=contrast(t.legibleDim(over:bg),bg)
                 guard ratio >= 4.5 else { fail("dim role on \(name) = \(ratio)") }
                 print("PASS: dim role on \(name) = \(String(format:"%.2f",ratio)):1")
             }
-        }
         guard rgb(theme.fieldBackground).a == 1 else { fail("field background is not opaque") }
         print("PASS: typography contrast and opaque field backgrounds")
     }

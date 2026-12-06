@@ -5,8 +5,7 @@ struct SettingsSection<Content:View>: View {
     let title:String
     @ViewBuilder let content:Content
     var body:some View {
-        if Redesign.enabled { content }
-        else { Section(header:Text(title).font(InterfaceTypography.shared.header(16)).foregroundStyle(InterfaceTheme(palette:nil).primary)) { content } }
+        content
     }
 }
 
@@ -16,8 +15,7 @@ struct SettingsTextField: View {
     @Binding var text:String
     init(_ title:String,text:Binding<String>) { self.title=title; _text=text }
     var body:some View {
-        if Redesign.enabled {
-            HStack(alignment:.firstTextBaseline,spacing:12) {
+        HStack(alignment:.firstTextBaseline,spacing:12) {
                 Text(title).font(InterfaceTypography.shared.body(12)).fixedSize(horizontal:false,vertical:true)
                     .foregroundStyle(DesignTokens.current.color("color.text.primary"))
                 Spacer(minLength:0)
@@ -25,7 +23,6 @@ struct SettingsTextField: View {
                     .font(InterfaceTypography.shared.mono(11)).multilineTextAlignment(.trailing)
                     .frame(minWidth:50,maxWidth:220).accessibilityLabel(title)
             }.frame(minHeight:32)
-        } else { TextField(title,text:$text) }
     }
 }
 
@@ -47,8 +44,7 @@ struct SettingsToggleStyle: ToggleStyle {
 struct SettingsButtonStyle:ButtonStyle {
     let color:Color
     @ViewBuilder func makeBody(configuration:Configuration)->some View {
-        if Redesign.enabled { TokenButtonStyle(neutral:true).makeBody(configuration:configuration) }
-        else { InterfaceButtonStyle(color:color).makeBody(configuration:configuration) }
+        TokenButtonStyle(neutral:true).makeBody(configuration:configuration)
     }
 }
 

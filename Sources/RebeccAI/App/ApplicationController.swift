@@ -295,7 +295,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
     }
 
     func windowDidChangeScreen(_ notification:Notification) {
-        guard Redesign.enabled,let window=notification.object as? NSWindow,window === control,
+        guard let window=notification.object as? NSWindow,window === control,
               let area=window.screen?.visibleFrame else { return }
         window.setFrame(ControlWindowLayout.frame(current:window.frame,area:area,preferred:window.frame.size),display:true)
     }

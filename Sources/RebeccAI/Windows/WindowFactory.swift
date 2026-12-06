@@ -6,30 +6,7 @@ import SwiftUI
 enum WindowFactory {
     static func control(model: SettingsViewModel, tools: ToolServices, chat: ChatViewModel, navigation:ControlNavigation? = nil) -> NSWindow {
         let navigation=navigation ?? ControlNavigation()
-        if Redesign.enabled { return RedesignControlWindow.make(model:model,tools:tools,chat:chat,navigation:navigation) }
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 660, height: 480),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "RebeccAI — центр управления"
-        window.isReleasedWhenClosed = false
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.center()
-
-        let effect = NSVisualEffectView(frame: window.contentView?.bounds ?? .zero)
-        effect.material = .hudWindow
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.autoresizingMask = [.width, .height]
-        let hosting = NSHostingView(rootView: ControlView(model: model, tools: tools, chat: chat,navigation:navigation))
-        hosting.frame = effect.bounds
-        hosting.autoresizingMask = [.width, .height]
-        effect.addSubview(hosting)
-        window.contentView = effect
-        return window
+        return RedesignControlWindow.make(model:model,tools:tools,chat:chat,navigation:navigation)
     }
 
     static func mascot(origin: NSPoint? = nil) -> NSPanel {

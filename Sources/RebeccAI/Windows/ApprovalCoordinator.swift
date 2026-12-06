@@ -22,10 +22,10 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate, Obser
                     return
                 }
                 let area=NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:1280,height:800)
-                let size=NSSize(width:min(Redesign.enabled ? 360 : 520,area.width),height:min(Redesign.enabled ? ApprovalView.preferredHeight(for:request) : 400,area.height))
+                let size=NSSize(width:min(360,area.width),height:min(ApprovalView.preferredHeight(for:request),area.height))
                 let window = ApprovalPanel(contentRect:NSRect(origin:area.origin,size:size),
-                    styleMask:Redesign.enabled ? [.borderless,.closable] : [.titled,.closable],backing:.buffered,defer:false)
-                if Redesign.enabled { window.isOpaque=false; window.backgroundColor = .clear }
+                    styleMask:[.borderless,.closable],backing:.buffered,defer:false)
+                window.isOpaque=false; window.backgroundColor = .clear
                 window.title = "Подтверждение действия"
                 window.isReleasedWhenClosed = false
                 window.level = .floating

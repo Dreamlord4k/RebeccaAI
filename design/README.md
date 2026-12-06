@@ -41,7 +41,7 @@ their footer. Other handoff values remain frozen.
 View names describe intended components, not classes that already exist. Existing entry points:
 `MascotMenuController`/`MascotMenuView`, `ChatTimeline`, `ChatMessageView`, `ChatInput`,
 `MascotHUDView`, `WindowFactory`, `ControlView`/`SettingsForm`, `ApprovalView`, `PhrasePanel`.
-Keep their services, state and callbacks; isolate new presentation behind `--ui-redesign`.
+Keep their services, state and callbacks. Native v8 is now the sole presentation after user acceptance on 2026-12-07.
 Gallery shorthand `--ui-gallery --redesign` must select the same path in U10.02.
 
 | Frame | Intended view | State | Reference |
@@ -133,7 +133,7 @@ changes to capture/lock behavior, scheduler, polling or request history.
 The two variable TTFs and their OFL texts are in `resources/fonts` (case matches build script).
 They are app-local assets: no system installation and no runtime network downloads.
 U10.02/U10.07 implement registration and extend the current FontCoverage gate. Until then,
-legacy Rubik UI remains unchanged. Fallback SF Pro Text/SF Mono uses the same layout tokens;
+legacy Rubik renderer and A/B previews are retired; historical font assets remain. Fallback SF Pro Text/SF Mono uses the same layout tokens;
 line wrapping may differ and must be inspected. Italic is not required for window titles.
 
 Mark source is the existing art imported without editing into `characters/rebecca/ui/mark.png`.
@@ -146,9 +146,9 @@ pixel-specification alternative to four pre-rendered images. No mascot pose/spri
 
 The v8 renderer, bundled fonts, pack/neutral mark states and native gallery are
 implemented. `docs/u10-acceptance.md` records automated evidence and pending
-manual acceptance; it supersedes the original U10.01-only validation boundary
-below when describing current runtime readiness. The preview is still gated,
-and no native VoiceOver pass is claimed.
+manual limitations; it supersedes the original U10.01-only validation boundary
+below when describing current runtime readiness. User accepted the design on
+2026-12-07; v8 is the sole runtime UI. No native VoiceOver pass is claimed.
 
 ## Validation boundary
 
