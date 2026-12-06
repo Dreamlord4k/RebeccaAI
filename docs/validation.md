@@ -1539,3 +1539,27 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   save/cancel are disabled there. No scheduler/tool/model behavior changed.
 - This is render/layout evidence. Actual keyboard traversal, VoiceOver and live
   window transitions remain pending final native acceptance in U10.07/U10.08.
+
+
+## U10.06 — Approval, cards and thought bubble (2026-12-06)
+
+- Release `.app`: PASS. `sh scripts/check-u10-approval.sh`: PASS for origin,
+  allow once, decline, task cancellation and stale callback rejection. The new
+  expected-ID callback check failed before the UI coordinator API was added.
+  An expired card cannot allow/cancel a newer confirmation; stale window close
+  does not resolve a different panel. ToolRunner policy is unchanged.
+- `sh scripts/check-u10-gallery.sh`: PASS, 72 native PNGs/36 fixtures. All 25
+  active design reference IDs are represented, plus compact/error/voice/safety
+  specimens. Reviewed measured modal 360×394, long-command modal 360×400,
+  reminder actions and thought specimens. No commands were executed.
+- Modal width 360, bounded content measurement determines natural height; long
+  details scroll above pinned explicit actions. Exact command, explanation,
+  origin and JSON arguments remain selectable. Inline presentation uses the
+  same coordinator, adaptive width/height and ID-bound callbacks.
+- Task/status cards keep existing services/callbacks. Status stays in the thread
+  and errors above the composer. The thought bubble uses the selected pack's
+  optional mark and 232-point automatic sizing; translation/reminder previews
+  keep wider readable content. Queue, hover timeout, actions and capture are
+  unchanged. Error copy now accurately says it closes automatically.
+- Timers, microphone and LLM are not exercised by static specimens. Native AX
+  and final keyboard acceptance remain U10.07/U10.08.

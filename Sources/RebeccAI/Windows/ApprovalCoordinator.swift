@@ -21,8 +21,11 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate, Obser
                     inlineRequest = request
                     return
                 }
-                let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 400),
-                                     styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                let area=NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:1280,height:800)
+                let size=NSSize(width:min(Redesign.enabled ? 360 : 520,area.width),height:min(Redesign.enabled ? ApprovalView.preferredHeight(for:request) : 400,area.height))
+                let window = ApprovalPanel(contentRect:NSRect(origin:area.origin,size:size),
+                    styleMask:Redesign.enabled ? [.borderless,.closable] : [.titled,.closable],backing:.buffered,defer:false)
+                if Redesign.enabled { window.isOpaque=false; window.backgroundColor = .clear }
                 window.title = "Подтверждение действия"
                 window.isReleasedWhenClosed = false
                 window.level = .floating
@@ -45,14 +48,22 @@ final class ApprovalCoordinator: NSObject, ToolApprover, NSWindowDelegate, Obser
     }
 
     func allowInline() {
-        if let request = inlineRequest { resolve(id: request.id, result: .success(true)) }
+        if let request=inlineRequest { allowInline(id:request.id) }
     }
-
+    func allowInline(id:UUID) {
+        guard inlineRequest?.id == id else { return }
+        resolve(id:id,result:.success(true))
+    }
     func cancelInline() {
-        if let request = inlineRequest { resolve(id: request.id, result: .success(false)) }
+        if let request=inlineRequest { cancelInline(id:request.id) }
+    }
+    func cancelInline(id:UUID) {
+        guard inlineRequest?.id == id else { return }
+        resolve(id:id,result:.success(false))
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === panel else { return true }
         if let pending { resolve(id: pending.0, result: .success(false)) }
         return false
     }
@@ -71,3 +82,5 @@ private enum ApprovalError: Error, LocalizedError {
     case busy
     var errorDescription: String? { "Дождитесь завершения текущего подтверждения." }
 }
+
+private final class ApprovalPanel:NSPanel { override var canBecomeKey:Bool { true } }

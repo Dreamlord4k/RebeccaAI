@@ -1585,7 +1585,7 @@ Runner, память, напоминания и голосовой capture не 
   формы сохраняют прежние значения и миграции; контент не обрезается; клавиатура,
   VoiceOver и Reduce Transparency проверены.
 
-- [ ] **U10.06 — Modal, approval, cards, toasts.** Approval modal, task/reminder
+- [x] **U10.06 — Modal, approval, cards, toasts.** Approval modal, task/reminder
   cards, toasts, empty/error states по component sheet.
   **Готово:** approval показывает точную команду/цель и не скрывает safety;
   task/reminder карточки используют существующие сервисы; toasts не перекрывают

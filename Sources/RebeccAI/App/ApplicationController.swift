@@ -385,7 +385,7 @@ final class ApplicationController: NSObject, NSApplicationDelegate, NSWindowDele
                 characterPack = pack
                 tools.characterPalette = pack.manifest.palette
                 tools.characterAssetsURL = pack.root
-                bubbles.setPalette(pack.manifest.palette)
+                bubbles.setPalette(pack.manifest.palette,markRoot:pack.root)
                 tools.approvals.palette = pack.manifest.palette
                 tools.characterDisplayName = pack.manifest.displayName
                 tools.characterIdentity = pack.manifest.identity

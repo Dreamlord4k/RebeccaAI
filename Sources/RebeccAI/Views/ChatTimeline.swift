@@ -25,7 +25,7 @@ struct ChatTimeline: View {
 
     private func timeline(proxy: ScrollViewProxy, size: CGSize) -> some View {
         ScrollView {
-            timelineContent.frame(minHeight: Redesign.enabled && chat.lines.isEmpty ? size.height : nil, alignment: .center)
+            timelineContent(availableHeight:size.height).frame(minHeight: Redesign.enabled && chat.lines.isEmpty ? size.height : nil, alignment: .center)
         }
         .coordinateSpace(name: "chat-scroll")
         .scrollIndicators(.visible)
@@ -67,7 +67,7 @@ struct ChatTimeline: View {
         proxy.scrollTo("bottom", anchor: .bottom)
     }
 
-    @ViewBuilder private var timelineContent: some View {
+    @ViewBuilder private func timelineContent(availableHeight:CGFloat)->some View {
         LazyVStack(alignment: .leading, spacing: 8) {
             if let announcement = chat.announcement {
                 announcementCard(announcement)
@@ -92,7 +92,7 @@ struct ChatTimeline: View {
                 lineView(ChatLine(role: "Ответ", text: chat.streamedText, timestamp: chat.lines.last(where: { $0.role == "Вы" })?.timestamp), streaming: true)
             }
             if let request = approvals.inlineRequest {
-                approvalCard(request)
+                approvalCard(request,height:availableHeight)
             }
             choiceCards
             bottomMarker
@@ -202,12 +202,15 @@ struct ChatTimeline: View {
         }
     }
 
-    private func approvalCard(_ request: ApprovalRequest) -> some View {
-        ApprovalView(request: request, allow: { approvals.allowInline() },
-                     cancel: { approvals.cancelInline() }, compact: true, theme: theme)
-            .frame(height: 300)
-            .background(theme.background, in: CutCornerShape())
-            .overlay(InterfaceBorder(color: theme.danger, secondary: theme.secondary, glitch: glitch))
+    @ViewBuilder private func approvalCard(_ request:ApprovalRequest,height:CGFloat)->some View {
+        let view=ApprovalView(request:request,allow:{ approvals.allowInline(id:request.id) },
+                              cancel:{ approvals.cancelInline(id:request.id) },compact:true,theme:theme)
+        if Redesign.enabled {
+            view.frame(maxWidth:360).frame(height:min(400,max(220,height-32)))
+        } else {
+            view.frame(height:300).background(theme.background,in:CutCornerShape())
+                .overlay(InterfaceBorder(color:theme.danger,secondary:theme.secondary,glitch:glitch))
+        }
     }
 
     private var bottomMarker: some View {

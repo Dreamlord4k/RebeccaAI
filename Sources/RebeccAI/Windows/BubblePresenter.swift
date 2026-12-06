@@ -54,7 +54,8 @@ final class BubblePresenter {
         }
     }
 
-    func setPalette(_ palette: CharacterPalette?) {
+    func setPalette(_ palette: CharacterPalette?,markRoot:URL? = nil) {
+        panel.markRoot=markRoot
         self.palette = palette
     }
 

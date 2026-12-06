@@ -75,10 +75,10 @@ Consumes unchanged SettingsViewModel, memory model, conversation view callbacks.
 Files: Redesign approval/cards/status and existing presentation entry points.
 Consumes original ApprovalCoordinator/task/reminder services; returns original callbacks.
 
-- [ ] Preserve inline/modal origin/exact command, allow once, decline/close cancellation tests.
-- [ ] Apply v8 modal/card tokens, scrolling long arguments and reachable explicit actions.
-- [ ] Render errors, task/reminder and transient status without covering composer.
-- [ ] Update validation and ship U10.06.
+- [x] Preserve inline/modal origin/exact command, allow once, decline/close cancellation tests.
+- [x] Apply v8 modal/card tokens, scrolling long arguments and reachable explicit actions.
+- [x] Render errors, task/reminder and transient status without covering composer.
+- [x] Update validation and commit U10.06; final full-phase ship is U10.08.
 
 ## Task 6 — U10.07: accessibility and font/mark acceptance
 
@@ -88,7 +88,7 @@ Files: InterfaceAccessibility/Typography, Redesign semantic labels/focus, FontCo
 - [ ] Implement meaningful VoiceOver labels/values and keyboard focus/actions.
 - [ ] Verify all four mark states are static under Reduce Motion and opaque surfaces under Reduce Transparency.
 - [ ] Native AX/keyboard inspection; request only indispensable manual evidence with working app ready.
-- [ ] Update validation and ship U10.07.
+- [ ] Update validation and commit U10.07; final full-phase ship is U10.08.
 
 ## Task 7 — U10.08: visual acceptance and cleanup
 

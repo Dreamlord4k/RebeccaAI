@@ -69,9 +69,9 @@ simple appstorage "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/test
 simple gpuprovider "$ROOT/Sources/RebeccAI/Adapters/GPUProvider.swift" "$ROOT/tests/GPUProvider/main.swift"
 xcrun swiftc -module-cache-path "$CACHE" "$ROOT/tests/FontCoverage/main.swift" -o "$OUT/fontcoverage"
 REBECCAI_FONT_DIR="$FONTS" "$OUT/fontcoverage"
-xcrun swiftc -parse-as-library -module-cache-path "$CACHE" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/TypographyPreview.swift" "$ROOT/tests/TypographySnapshot/main.swift" -o "$OUT/typography"
+xcrun swiftc -parse-as-library -module-cache-path "$CACHE" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignPrimitives.swift" "$ROOT/Sources/RebeccAI/Views/TypographyPreview.swift" "$ROOT/tests/TypographySnapshot/main.swift" -o "$OUT/typography"
 REBECCAI_FONT_DIR="$FONTS" "$OUT/typography" "$ROOT/.build/u7.2"
-core contrast "$ROOT/tests/Contrast/main.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift"
+core contrast "$ROOT/tests/Contrast/main.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignPrimitives.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift"
 "$OUT/contrast" --ui-redesign
 core stream "$ROOT/tests/OllamaStream/main.swift"
 core modelprocess "$ROOT/tests/ModelProcess/main.swift" "$ROOT/Sources/RebeccAI/Adapters/ModelProcessSampler.swift"
@@ -84,11 +84,11 @@ test -s "$ROOT/.build/RebeccAI.app/Contents/Resources/sounds/reminder.wav" || {
 }
 echo "PASS: reminder sound bundled"
 core reported "$ROOT/tests/ReportedRunner/main.swift" "$ROOT/Sources/RebeccAI/App/ReportedToolRunner.swift" "$ROOT/Sources/RebeccAI/App/ToolPresentation.swift" "$ROOT/Sources/RebeccAI/Views/ToolResultText.swift"
-core textediting "$ROOT/tests/TextEditing/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatInput.swift" "$ROOT/Sources/RebeccAI/Views/ChatInputSizing.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/App/ApplicationMenu.swift"
+core textediting "$ROOT/tests/TextEditing/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatInput.swift" "$ROOT/Sources/RebeccAI/Views/ChatInputSizing.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignPrimitives.swift" "$ROOT/Sources/RebeccAI/App/ApplicationMenu.swift"
 core settingsviewmodel "$ROOT/tests/SettingsViewModel/main.swift" "$ROOT/Sources/RebeccAI/Views/SettingsViewModel.swift" "$ROOT/Sources/RebeccAI/App/AppStoragePaths.swift" "$ROOT/Sources/RebeccAI/Adapters/FullscreenAccess.swift"
 core viewmodel "$ROOT/tests/ChatViewModel/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel+Conversations.swift" "$ROOT/Sources/RebeccAI/Views/ToolResultText.swift" "$ROOT/Sources/RebeccAI/App/ToolPresentation.swift"
 core c2viewmodel "$ROOT/tests/C2ChatViewModel/main.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel+Conversations.swift" "$ROOT/Sources/RebeccAI/Views/ToolResultText.swift" "$ROOT/Sources/RebeccAI/App/ToolPresentation.swift"
-core approval "$ROOT/tests/InlineApproval/main.swift" "$ROOT/Sources/RebeccAI/Windows/ApprovalCoordinator.swift" "$ROOT/Sources/RebeccAI/Views/ApprovalView.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift"
+core approval "$ROOT/tests/InlineApproval/main.swift" "$ROOT/Sources/RebeccAI/Windows/ApprovalCoordinator.swift" "$ROOT/Sources/RebeccAI/Views/ApprovalView.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTheme.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceTypography.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignTokens.swift" "$ROOT/Sources/RebeccAI/Views/Redesign/DesignPrimitives.swift" "$ROOT/Sources/RebeccAI/Views/InterfaceAccessibility.swift"
 xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" "$ROOT/tests/AgentEvaluation/CancelChoiceProbe.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel.swift" "$ROOT/Sources/RebeccAI/Views/ChatViewModel+Conversations.swift" "$ROOT/Sources/RebeccAI/Views/ToolResultText.swift" "$ROOT/Sources/RebeccAI/App/ToolPresentation.swift" "$OBJECTS"/*.o -o "$OUT/selection"
 "$OUT/selection" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["cancelled"] and d["statusRecorded"] and not d["dispatches"] and d["saves"] == 0; print("PASS: cancellation and selected-result history")'
 

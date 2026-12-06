@@ -79,11 +79,15 @@ struct InterfaceCard<Content: View>: View {
         self.theme = theme; self.accent = accent; self.glitch = glitch; self.content = content()
     }
 
-    var body: some View {
-        content.padding(12)
+    @ViewBuilder var body: some View {
+        if Redesign.enabled {
+            content.padding(12).frame(maxWidth:340,alignment:.leading)
+                .panelSurface(fill:DesignTokens.current.color("color.surface.raised"))
+        } else { content.padding(12)
             .background(theme.background.opacity(accessibility.reduceTransparency ? 1 : 0.96),
                         in: CutCornerShape())
             .overlay(InterfaceBorder(color: accent ?? theme.primary, secondary: theme.secondary, glitch: glitch))
+        }
     }
 }
 

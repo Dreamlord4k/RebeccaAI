@@ -403,3 +403,5 @@
 | S220 | 2026-12-06: U10.04 uses shared resource updates for model process sampling; service status is checked on opening/events or manually, with explicit freshness limits. Expanded keeps one chat/voice host and collapses history below 640 points; all existing storage and confirmation owners remain. |
 
 | S221 | 2026-12-06: U10.05 reuses every existing settings binding and validation inside scrolling token chrome; memory/history remain immediate, with disabled settings Save/Cancel. The same key-capable native window resizes for Model and clamps on screen changes. |
+
+| S222 | 2026-12-06: U10.06 binds inline confirmation callbacks to the displayed request ID; stale callbacks/windows cannot resolve a later request. Modal height measures bounded native content, with scrolling details and pinned actions; bubble UI keeps the existing queue/actions/timers. |

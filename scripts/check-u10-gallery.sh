@@ -9,7 +9,7 @@ python3 - "$OUTPUT" <<'PY'
 import json, struct, sys
 from pathlib import Path
 root=Path(sys.argv[1]); records=json.loads((root/'manifest.json').read_text())
-expected={'A6IvRb','y7nhE7','X9MVQ','mI97e','ZgcHW','MENVz','C2tsi2','SO8kw','djlGn','yvWeZ','components','chat-compact','voice-locked','U4LRBZ','FZLBG','McfsB','telemetry-unknown','IAjsf','expanded-compact','wRmfz','fHwWA','QMUOl','gH6sl','YDJyS','Rzhq6','A7FdIp','y2mIPn','NbYvy','center-compact','center-error'}
+expected={'A6IvRb','y7nhE7','X9MVQ','mI97e','ZgcHW','MENVz','C2tsi2','SO8kw','djlGn','yvWeZ','components','chat-compact','voice-locked','U4LRBZ','FZLBG','McfsB','telemetry-unknown','IAjsf','expanded-compact','wRmfz','fHwWA','QMUOl','gH6sl','YDJyS','Rzhq6','A7FdIp','y2mIPn','NbYvy','center-compact','center-error','fhtDW','iaOkk','approval','approval-long','task-card','reminder-card'}
 assert {r['frame'] for r in records} == expected
 assert len(records) == len(expected)*2
 for row in records:
@@ -20,6 +20,10 @@ for row in records:
     sizes={'U4LRBZ':(320,420),'FZLBG':(320,448),'McfsB':(320,448),'telemetry-unknown':(320,448),'IAjsf':(960,720),'expanded-compact':(600,480)}
     if row['frame'] in {'wRmfz','fHwWA','QMUOl','gH6sl','YDJyS','Rzhq6','A7FdIp','y2mIPn','NbYvy','center-error'}: sizes[row['frame']]=(860,860 if row['frame']=='gH6sl' else 620)
     sizes['center-compact']=(640,480)
+    sizes.update({'fhtDW':(860,430),'iaOkk':(900,671),'approval':(360,520),'approval-long':(360,400),'reminder-card':(320,240)})
+    if row['frame']=='approval':
+        assert 260 <= height/scale <= 620
+        sizes['approval']=(360,height/scale)
     expected_size=sizes.get(row['frame']) or ((760,600) if row['frame']=='components' else (320,480) if row['frame']=='chat-compact' else (420,720))
     assert (width,height)==tuple(n*scale for n in expected_size), row
 print(f'PASS: {len(records)} native gallery PNGs, chat/menu/telemetry/expanded, compact and voice at 1x/2x')

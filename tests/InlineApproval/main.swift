@@ -35,10 +35,21 @@ import RebeccAICore
 
         let cancelled = Task { try await coordinator.approve(request()) }
         try await waitForRequest(coordinator)
+        let staleID=coordinator.inlineRequest!.id
         cancelled.cancel()
         do { _ = try await cancelled.value; preconditionFailure("cancelled approval accepted") }
         catch is CancellationError {}
         precondition(coordinator.inlineRequest == nil)
+        let newer=Task { try await coordinator.approve(request()) }
+        try await waitForRequest(coordinator)
+        coordinator.allowInline(id:staleID)
+        coordinator.cancelInline(id:staleID)
+        precondition(coordinator.inlineRequest != nil,"stale UI callback resolved another request")
+        let currentID=coordinator.inlineRequest!.id
+        coordinator.cancelInline(id:currentID)
+        let newerAllowed=try await newer.value
+        precondition(!newerAllowed)
+        print("PASS: stale approval callbacks cannot resolve a newer request")
         print("PASS: inline approval origin, allow once, decline and cancellation")
     }
 }
