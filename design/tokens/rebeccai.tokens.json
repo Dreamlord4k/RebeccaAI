@@ -35,6 +35,13 @@
       "Rr8ra",
       "uW6Dc",
       "nrbWV"
+    ],
+    "amendments": [
+      {
+        "date": "2026-12-06",
+        "source": "User native acceptance",
+        "change": "Remove attached-chat model/local footer; keep 420x720, increase thread to 580."
+      }
     ]
   },
   "windows": {
@@ -52,15 +59,11 @@
         },
         {
           "name": "thread",
-          "h": 562
+          "h": 580
         },
         {
           "name": "composer",
           "h": 88
-        },
-        {
-          "name": "foot",
-          "h": 18
         }
       ],
       "header": {
@@ -71,7 +74,10 @@
           "thin": "#2F8F88 1 px flex",
           "coral": "удалён"
         }
-      }
+      },
+      "removed": [
+        "foot"
+      ]
     },
     "expanded": {
       "size": [

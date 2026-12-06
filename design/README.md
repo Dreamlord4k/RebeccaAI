@@ -3,6 +3,11 @@
 Approved direction: latest live Pencil screens with accessibility corrections (2026-12-06).
 This package is a design reference, not a working application or proof of native UI acceptance.
 
+Native acceptance amendment (2026-12-06): the user removed the chat footer
+(model name / local label). Logical size remains 420×720; rows are 52 + 580 + 88.
+Reference PNGs are preserved historical exports; the token amendment supersedes
+their footer. Other handoff values remain frozen.
+
 ## Authority and provenance
 
 - `tokens/rebeccai.tokens.json` v8 is the sole implementation value source.
@@ -20,7 +25,7 @@ This package is a design reference, not a working application or proof of native
 
 | Topic | Frozen value |
 |---|---|
-| Chat | 420x720 = header 52 + thread 562 + composer 88 + foot 18 |
+| Chat | 420x720 = header 52 + thread 580 + composer 88; no foot |
 | Expanded | 960x720 = title 34 + columns 686; sidebar 268/main 692; thread 600/composer 86; no status strip or foot |
 | Menu | 320x420 = title 32 + memory data strip 24 + body 364 |
 | Telemetry | 320x448 = title 34 + body 366 + foot 48; no status strip |

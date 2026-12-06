@@ -58,7 +58,6 @@ struct RedesignChatPanel: View {
                     voiceContent.padding(.horizontal,14)
                         .alignmentGuide(.top) { $0[.bottom]+12 }
                 }
-            if !windowState.expanded { footer }
                 }
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -124,14 +123,5 @@ struct RedesignChatPanel: View {
             Button(windowState.expanded ? "Сжать окно" : "Развернуть окно") { if interactive { windowState.toggleExpansion?() } }
         }
         Button("Закрыть чат",action:dismiss)
-    }
-    private var footer: some View {
-        HStack(spacing: 8) {
-            Text(chat.requestModelName ?? services.settings?.model.name ?? "Модель не выбрана").lineLimit(1).truncationMode(.middle)
-            Spacer(minLength: 0)
-            Text("ЛОКАЛЬНО").tracking(1)
-        }.font(InterfaceTypography.shared.mono(10)).foregroundStyle(t.color("color.text.dim"))
-            .padding(.horizontal, 10).frame(height: t.rowHeight("chat", "foot"))
-            .background(t.color("color.surface.foot"))
     }
 }

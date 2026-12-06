@@ -26,7 +26,7 @@ struct RedesignFixtureView: View {
                     .overlay(alignment: .bottom) {
                         if model.fixture == .mode {
                             HStack { ThinkingModePopover(chat: model.chat, close: {}); Spacer() }
-                                .padding(.leading, 14).padding(.bottom, 114)
+                                .padding(.leading, 14).padding(.bottom, 96)
                         }
                     }
                     .allowsHitTesting(false)

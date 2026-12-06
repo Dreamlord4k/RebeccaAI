@@ -1567,7 +1567,7 @@ Runner, память, напоминания и голосовой capture не 
   fallback шрифтов не меняет размеры; contrast/минимумы и `FontCoverage` проходят;
   component gallery показывает все состояния примитивов.
 
-- [ ] **U10.03 — Чат 420×720.** Header 52, thread 562, composer 88, foot 18;
+- [ ] **U10.03 — Чат 420×720.** Header 52, thread 580, composer 88; без foot;
   bubbles, tool rows, empty/loading/offline/permission/voice, long text.
   **Готово:** все состояния из mapping доступны на static fixtures; окно
   клампится по `visibleFrame`; нет автоотправки, потери черновика и регрессий

@@ -1594,3 +1594,16 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - Actual OS Reduce Motion/Transparency switches were not changed. The reduced
   voice branch and opaque native surfaces are checked, not a claimed OS toggle
   test. These manual limits remain explicit in U10 acceptance.
+
+
+### U10 native feedback — 2026-12-07
+
+- User requested removal of model name / «ЛОКАЛЬНО» footer. Removed the 18-point
+  row; the thread receives the space, preferred size stays 420×720. Amended
+  v8 tokens and current plan/docs; historical Pencil exports remain unchanged.
+- Release, design/row/font/mark checks and 80 native 1x/2x PNGs: PASS.
+  Reviewed the updated chat; no bottom label remains. The exact preview was
+  normally terminated through AppKit and the updated bundle opened via macOS.
+- User initially reported microphone failure, then explicitly rechecked and
+  reported it working. No capture/session/recognition behavior was changed
+  in response to that report. VoiceOver acceptance still pending.

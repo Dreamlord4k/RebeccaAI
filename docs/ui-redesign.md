@@ -3,6 +3,11 @@
 Status: native v8 implemented behind `--ui-redesign`; final native acceptance and legacy retirement pending.
 Date: 2026-11-21, updated 2026-12-06.
 
+Уточнение при нативной приёмке 2026-12-06: нижняя строка имени модели и
+«ЛОКАЛЬНО» удалена по просьбе пользователя. Chat остаётся 420×720, thread —
+580, composer — 88; footer отсутствует. Исходные PNG сохраняют историю handoff,
+эта поправка в tokens v8 имеет приоритет над их нижней строкой.
+
 ## Источники
 
 - `~/.pencil/documents/90ac054b-ff42-49c9-8876-a4c23d99163a/untitled.pen`
@@ -39,7 +44,7 @@ U10 меняет только UI-слой. Core, tool contracts, authorization, 
 
 | Окно | Размер | Строки |
 |---|---|---|
-| chat | 420×720 | header 52, thread 562, composer 88, foot 18 |
+| chat | 420×720 | header 52, thread 580, composer 88; без foot |
 | expanded | 960×720 | titleBar 34, columns 686 (sidebar 268 / main 692), main thread 600, main composer 86; без statusStrip и foot |
 | menu | 320×420 | titleBar 32, statusStrip 24, body 364 |
 | telemetry | 320×448 | titleBar 34, body 366, foot 48; без statusStrip |

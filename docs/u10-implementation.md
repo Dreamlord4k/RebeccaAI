@@ -44,7 +44,7 @@ MascotMenuController and attachment layout without changing ChatViewModel behavi
 Consumes: Task 1 tokens/primitives. Produces gated 420 chat and static state fixtures.
 
 - [x] Cover compact placement and draft/attachment/approval state persistence using existing tests.
-- [x] Implement header 52, thread flex, composer 88, foot 18 and all live states.
+- [x] Implement header 52, thread flex, composer 88; без foot and all live states.
 - [x] Preserve IME, clipboard, text selection, stop/retry, tool results and voice hold/lock.
 - [ ] Render empty/stream/long/error/offline/permission/voice; verify bounds and native AX.
 - [ ] Update validation and ship U10.03.

@@ -4,6 +4,11 @@ Date: 2026-12-06. Frozen authority: design/tokens/rebeccai.tokens.json v8.
 Status: implementation and automated checks ready; native user acceptance pending.
 Legacy remains the default until acceptance. No claim of completed VoiceOver testing.
 
+Native feedback amendment: removed attached model/local footer on the user's
+request (2026-12-06); chat now uses 52 + 580 + 88 rows, same 420×720. User
+retested microphone and reported it working; no audio backend fix was needed.
+The amended native gallery/design checks and release build passed.
+
 ## Evidence
 
 - Release build and complete UI suite passed. Last full Core/agent phase ship:
