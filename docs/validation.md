@@ -1686,3 +1686,9 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - A clean runner generated and verified all 20 voice clips before Whisper. The server startup smoke passed; `whisper-startup.log` is preserved with the Quality artifact. Local smoke and adapter also passed with loopback access.
 - Earlier hosted runs exposed two overly tight timing checks, an unprepared audio corpus, and an insufficient cold-start window. An intermediate retry was cancelled before any step because GitHub did not allocate a hosted runner; its rerun executed and exposed the Whisper startup limit.
 - Manual microphone capture, VoiceOver and physical display changes were not checked by CI; U10 acceptance records those limits separately.
+
+## CI1.04 — hosted Project CI (2026-12-08)
+
+- [GitHub run 47935391643](https://github.com/Dreamlord4k/RebeccaAI/actions/runs/47935391643) on `82bf392` PASS. The clean runner compiled the production ToolRunner scenario, created a note in a temporary vault, rejected a second write to the same file, and built the native U10 gallery.
+- Downloaded `rebecca-ci-note`: `vault/CI-Note.md` contains the run SHA; `tool-log.json` has one successful `write_text` call from the model source; `result.json` reports success. Downloaded `rebecca-u10-gallery`: manifest has 80 records and there are 80 PNGs.
+- The workflow uses no Ollama or personal vault content. Its output demonstrates file creation and native rendering; it does not exercise external applications or real user data.

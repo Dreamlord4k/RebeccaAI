@@ -1629,7 +1629,7 @@ Runner, память, напоминания и голосовой capture не 
   нужные CI helper scripts. **Готово:** push/PR на hosted arm64 Mac реально
   запускает поведенческие и U10 проверки, обязательные ошибки не скрываются;
   лог показывает этапы, условия окружения, итог и имена падений.
-- [ ] **CI1.04 — Project CI.** Временный vault, production ToolRunner,
+- [x] **CI1.04 — Project CI.** Временный vault, production ToolRunner,
   `.github/workflows/02-project.yml`. **Готово:** workflow по ручному запуску
   создаёт проверяемую заметку и свежие 80 PNG/manifest; оба артефакта доступны
   из успешного run, заготовленные output-файлы не используются.
