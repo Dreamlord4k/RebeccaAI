@@ -1670,3 +1670,12 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   MathWorker test startup/wait budgets increased, production limits unchanged.
 - Focused verification: `python3 tests/agent_runner_safety.py` PASS; direct Core
   767/767 PASS; deterministic agent check reruns Core 767/767 and 37/37 PASS.
+
+## CI1.02 — tool row privacy (2026-12-07)
+
+- `ChatViewModel` regression: compile failed before the new public action label;
+  after removal of `toolName`, targeted view-model checks PASS.
+- Release `.app` build PASS; `check-u10-gallery.sh` generated 80/80 PNGs.
+  Native chat specimen `A6IvRb-1x.png` was inspected: the row says
+  «ДЕЙСТВИЕ», not `read_text`. Only the short file name in the user-facing
+  outcome remains; exact tool arguments stay in the audit log.

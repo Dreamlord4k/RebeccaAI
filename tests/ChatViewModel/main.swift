@@ -354,8 +354,8 @@ actor AttachmentGate {
         chat.send()
         try await waitUntil { !chat.busy }
         precondition(!chat.canRetry && chat.lines.contains { $0.role == "Действие" && $0.text == "Ошибка после записи" && $0.outcome == .failed })
-        precondition(chat.lines.contains { $0.role == "Действие" && $0.toolName == "write_text" && $0.timestamp != nil },
-                     "tool row must retain its observed name and start time")
+        precondition(chat.lines.contains { $0.role == "Действие" && $0.displayRole == "ДЕЙСТВИЕ" && $0.timestamp != nil },
+                     "tool row must use a public label and retain its start time")
         precondition(services.invocations == 2, "write was retried")
 
         services.mode = .cancellable

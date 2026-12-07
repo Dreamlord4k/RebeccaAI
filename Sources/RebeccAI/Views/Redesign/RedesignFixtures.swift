@@ -153,7 +153,7 @@ final class RedesignGalleryModel: ObservableObject {
             ChatLine(role: "Ответ", text: "Пока тебя не было, я посмотрела daily_note: два пункта просрочены, один перенесён на завтра. Ничего не меняла.", timestamp: date),
             ChatLine(role: "Вы", text: "Собери утренний бриф по daily_note за вчера.", timestamp: date),
             ChatLine(role: "Ответ", text: "Прочитала заметки: три задачи, один дедлайн — 18:00. Третью перенесла, вчера ты её отложил.", timestamp: date),
-            ChatLine(role: "Действие", text: "Файл прочитан: daily_note.md.", outcome: .success, timestamp: date, toolName: "read_text")
+            ChatLine(role: "Действие", text: "Файл прочитан: daily_note.md.", outcome: .success, timestamp: date)
         ]
         chat.input = "Добавь в бриф пункт про ревью PR."
         if fixture == .voiceLong {

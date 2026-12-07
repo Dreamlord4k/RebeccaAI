@@ -48,14 +48,14 @@ struct ChatLine: Identifiable {
     let links: [PresentationResult.Link]
     let outcome: PresentationResult.Outcome?
     let timestamp: Date?
-    let toolName: String?
+    var displayRole: String { role == "Действие" ? "ДЕЙСТВИЕ" : role }
 
     init(id: UUID = UUID(), role: String, text: String, attachments: [ChatAttachment] = [],
          links: [PresentationResult.Link] = [], outcome: PresentationResult.Outcome? = nil,
-         timestamp: Date? = Date(), toolName: String? = nil) {
+         timestamp: Date? = Date()) {
         self.id = id; self.role = role; self.text = text; self.attachments = attachments
         self.links = links; self.outcome = outcome
-        self.timestamp = timestamp; self.toolName = toolName
+        self.timestamp = timestamp
     }
 }
 
@@ -632,16 +632,16 @@ final class ChatViewModel: ObservableObject {
     }
     private func recordToolEvent(_ event: ChatToolEvent) {
         switch event {
-        case let .started(id, name):
+        case let .started(id, _):
             requestHasTools = true
             activity = .waiting
-            lines.append(ChatLine(id: id, role: "Действие", text: "Выполняю действие…", toolName: name))
+            lines.append(ChatLine(id: id, role: "Действие", text: "Выполняю действие…"))
         case let .finished(id, presentation):
             activity = .generating
             let previous = lines.first { $0.id == id }
             let line = ChatLine(id: id, role: "Действие", text: presentation.summary,
                                 links: presentation.links, outcome: presentation.outcome,
-                                timestamp: previous?.timestamp, toolName: previous?.toolName)
+                                timestamp: previous?.timestamp)
             if let index = lines.firstIndex(where: { $0.id == id }) { lines[index] = line }
             else { lines.append(line) }
         }
