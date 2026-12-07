@@ -1,0 +1,65 @@
+name: 02 - Project CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-artifacts:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Check out current source
+        uses: actions/checkout@v4
+
+      - name: Check Apple Silicon toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          xcrun swift --version
+
+      - name: Verify the production tool scenario
+        run: sh tests/CIProjectNote/check.sh
+
+      - name: Create a fresh note through ToolRunner
+        run: |
+          sh scripts/run-project-note.sh "$PWD/.build/project-output" "$GITHUB_SHA"
+          test -s .build/project-output/vault/CI-Note.md
+          test -s .build/project-output/tool-log.json
+          test -s .build/project-output/result.json
+          printf 'Note created by production ToolRunner on %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build native UI and generate gallery
+        run: |
+          sh scripts/build-app.sh > .build/project-build.log 2>&1
+          sh scripts/check-u10-gallery.sh > .build/project-gallery.log 2>&1
+          tail -n 2 .build/project-gallery.log
+          printf 'Native U10 gallery: 80 PNGs and manifest\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish CI note and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: rebecca-ci-note
+          path: .build/project-output/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish native U10 gallery
+        uses: actions/upload-artifact@v4
+        with:
+          name: rebecca-u10-gallery
+          path: .build/u10/native-current/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Preserve project diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-diagnostics
+          path: |
+            .build/project-build.log
+            .build/project-gallery.log
+          if-no-files-found: ignore
+          retention-days: 14
