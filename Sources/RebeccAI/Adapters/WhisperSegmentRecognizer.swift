@@ -6,6 +6,7 @@ import RebeccAICore
 /// whisper-server process loaded and sends a WAV segment per recognition call.
 /// This is the OS/process boundary; Core never imports whisper or AVFoundation.
 public actor WhisperServerSegmentRecognizer: SegmentRecognizer {
+    private static let startupTimeout: TimeInterval = 90
     private let serverURL: URL
     private let modelURL: URL
     nonisolated(unsafe) private var port: Int
@@ -195,7 +196,7 @@ public actor WhisperServerSegmentRecognizer: SegmentRecognizer {
     }
 
     private func waitUntilReady(_ process: Process) async -> Bool {
-        let deadline = Date().addingTimeInterval(20)
+        let deadline = Date().addingTimeInterval(Self.startupTimeout)
         while Date() < deadline {
             if !process.isRunning { return false }
             if await ready() { return true }
