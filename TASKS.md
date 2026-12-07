@@ -1625,7 +1625,7 @@ Runner, память, напоминания и голосовой capture не 
   `ChatViewModel`/fixture и UI regression. **Готово:** в чате виден понятный
   статус действия без `read_text` и иных имён tools; журнал сохраняет точные
   детали; регрессия проверяет production mapping, нативная галерея — rendered row.
-- [ ] **CI1.03 — Quality CI.** `.github/workflows/01-quality.yml` и только
+- [x] **CI1.03 — Quality CI.** `.github/workflows/01-quality.yml` и только
   нужные CI helper scripts. **Готово:** push/PR на hosted arm64 Mac реально
   запускает поведенческие и U10 проверки, обязательные ошибки не скрываются;
   лог показывает этапы, условия окружения, итог и имена падений.

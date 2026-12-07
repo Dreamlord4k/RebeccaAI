@@ -1679,3 +1679,10 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
   Native chat specimen `A6IvRb-1x.png` was inspected: the row says
   «ДЕЙСТВИЕ», not `read_text`. Only the short file name in the user-facing
   outcome remains; exact tool arguments stay in the audit log.
+
+## CI1.03 — hosted Quality CI (2026-12-08)
+
+- [GitHub run 47928084007](https://github.com/Dreamlord4k/RebeccaAI/actions/runs/47928084007) on `bcddf42` PASS: 767 Core checks, deterministic agent 37/37, Whisper adapter, release app, U10 tokens and 80 native gallery PNGs; downloaded `quality-log` contains no FAIL/SKIP.
+- A clean runner generated and verified all 20 voice clips before Whisper. The server startup smoke passed; `whisper-startup.log` is preserved with the Quality artifact. Local smoke and adapter also passed with loopback access.
+- Earlier hosted runs exposed two overly tight timing checks, an unprepared audio corpus, and an insufficient cold-start window. An intermediate retry was cancelled before any step because GitHub did not allocate a hosted runner; its rerun executed and exposed the Whisper startup limit.
+- Manual microphone capture, VoiceOver and physical display changes were not checked by CI; U10 acceptance records those limits separately.
