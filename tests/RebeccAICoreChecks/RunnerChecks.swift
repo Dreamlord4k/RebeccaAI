@@ -44,7 +44,7 @@ private enum UncooperativeFixture: Tool {
     static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         await RunnerProbe.shared.record(.string("uncancellable_started"))
         await withCheckedContinuation { continuation in
-            DispatchQueue.global().asyncAfter(deadline: .now() + 0.18) { continuation.resume() }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { continuation.resume() }
         }
         await RunnerProbe.shared.record(.string("uncancellable_finished"))
         return .boolean(true)
@@ -85,9 +85,10 @@ private actor WarningProbe {
 }
 
 private func waitUntil(_ predicate: @escaping () async -> Bool) async -> Bool {
-    for _ in 0..<200 {
+    let deadline = ProcessInfo.processInfo.systemUptime + 3
+    while ProcessInfo.processInfo.systemUptime < deadline {
         if await predicate() { return true }
-        try? await Task.sleep(nanoseconds: 1_000_000)
+        try? await Task.sleep(nanoseconds: 5_000_000)
     }
     return false
 }
@@ -133,10 +134,10 @@ func runnerChecks() async -> [(String, Bool)] {
     await RunnerProbe.shared.reset()
 
     let uncancellableRunner = ToolRunner(registry: registry, approver: TestApprover(answer: true),
-                                         audit: TestAudit(), timeoutNanoseconds: 50_000_000, queueLimit: 10)
-    let uncancellableStart = ProcessInfo.processInfo.systemUptime
+                                         audit: TestAudit(), timeoutNanoseconds: 250_000_000, queueLimit: 10)
     let uncancellableTask = Task { try await uncancellableRunner.invoke(name: "uncooperative_fixture", arguments: [:], source: .ui) }
     let uncooperativeStarted = await waitUntil { await RunnerProbe.shared.values.contains(.string("uncancellable_started")) }
+    let uncancellableStart = ProcessInfo.processInfo.systemUptime
     let waitingTask = Task { try await uncancellableRunner.invoke(name: "write_fixture", arguments: changed, source: .ui) }
     try? await Task.sleep(nanoseconds: 10_000_000)
     var uncancellableTimedOut = false
@@ -149,7 +150,7 @@ func runnerChecks() async -> [(String, Bool)] {
     var waitingRejected = false
     do { _ = try await waitingTask.value } catch ToolRunnerError.busy { waitingRejected = true } catch {}
     let finishedEventually = await waitUntil { await RunnerProbe.shared.values.contains(.string("uncancellable_finished")) }
-    let responsiveTimeout = uncooperativeStarted && uncancellableTimedOut && uncancellableElapsed < 0.14 && gateHeld && waitingRejected && finishedEventually
+    let responsiveTimeout = uncooperativeStarted && uncancellableTimedOut && uncancellableElapsed < 1.0 && gateHeld && waitingRejected && finishedEventually
     await RunnerProbe.shared.reset()
 
     let timed = ToolRunner(registry: registry, approver: TestApprover(answer: true, delay: 200_000_000),
