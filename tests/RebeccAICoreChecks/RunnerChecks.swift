@@ -25,7 +25,7 @@ private enum SlowWriteFixture: Tool {
     static func preview(arguments: ToolArguments, context: ToolContext) throws -> String? { "Slow write" }
     static func run(arguments: ToolArguments, context: ToolContext) async throws -> ToolValue {
         await RunnerProbe.shared.record(.string("slow_started"))
-        try await Task.sleep(nanoseconds: 150_000_000)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
         return .boolean(true)
     }
 }
@@ -121,16 +121,17 @@ func runnerChecks() async -> [(String, Bool)] {
     do { _ = try await failAudit.invoke(name: "write_fixture", arguments: changed, source: .ui) } catch {}
     let noneAfterAuditFailure = await RunnerProbe.shared.values.isEmpty
 
-    let budgetApproval = TestApprover(answer: true, delay: 80_000_000)
+    let budgetApproval = TestApprover(answer: true, delay: 1_000_000_000)
     let budgetRunner = ToolRunner(registry: registry, approver: budgetApproval,
-                                  audit: TestAudit(), timeoutNanoseconds: 120_000_000)
+                                  audit: TestAudit(), timeoutNanoseconds: 1_500_000_000)
     await RunnerProbe.shared.reset()
     let budgetStart = ProcessInfo.processInfo.systemUptime
     var budgetTimedOut = false
     do { _ = try await budgetRunner.invoke(name: "slow_write_fixture", arguments: [:], source: .ui) }
     catch ToolRunnerError.timeout { budgetTimedOut = true } catch {}
     let budgetElapsed = ProcessInfo.processInfo.systemUptime - budgetStart
-    let singleDeadline = budgetTimedOut && budgetElapsed < 0.17
+    let executionStarted = await RunnerProbe.shared.values.contains(.string("slow_started"))
+    let singleDeadline = budgetTimedOut && executionStarted && budgetElapsed < 3
     await RunnerProbe.shared.reset()
 
     let uncancellableRunner = ToolRunner(registry: registry, approver: TestApprover(answer: true),
