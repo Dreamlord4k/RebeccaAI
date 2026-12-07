@@ -43,7 +43,7 @@ jobs:
           name: rebecca-ci-note
           path: .build/project-output/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
 
       - name: Publish native U10 gallery
         uses: actions/upload-artifact@v4
@@ -51,7 +51,7 @@ jobs:
           name: rebecca-u10-gallery
           path: .build/u10/native-current/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
 
       - name: Preserve project diagnostics on failure
         if: failure()
@@ -62,4 +62,4 @@ jobs:
             .build/project-build.log
             .build/project-gallery.log
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 90

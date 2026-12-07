@@ -72,4 +72,4 @@ jobs:
             .build/quality.log
             .build/whisper-startup.log
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 90

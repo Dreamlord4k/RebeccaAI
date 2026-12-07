@@ -1692,3 +1692,9 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - [GitHub run 47935391643](https://github.com/Dreamlord4k/RebeccaAI/actions/runs/47935391643) on `82bf392` PASS. The clean runner compiled the production ToolRunner scenario, created a note in a temporary vault, rejected a second write to the same file, and built the native U10 gallery.
 - Downloaded `rebecca-ci-note`: `vault/CI-Note.md` contains the run SHA; `tool-log.json` has one successful `write_text` call from the model source; `result.json` reports success. Downloaded `rebecca-u10-gallery`: manifest has 80 records and there are 80 PNGs.
 - The workflow uses no Ollama or personal vault content. Its output demonstrates file creation and native rendering; it does not exercise external applications or real user data.
+
+## CI1.05 — submission documentation (2026-12-08)
+
+- README now identifies U10 as the new assignment work and explains both workflows and clean-Mac prerequisites. `AI_MODELS.md` distinguishes app runtime models from development assistance; unknown design-model identity is labeled unknown. `SUBMISSION.md` links successful runs and the two downloaded Project artifacts.
+- Local checks: Markdown references resolve inside the repository, no TODO remains in the three submission documents, both workflow YAML files parse, and `git diff --check` passes.
+- Private repository access for the teacher is pending their GitHub username. Historical runs in the document precede the final documentation commit; CI1.06 must verify two successful runs on one final head.
