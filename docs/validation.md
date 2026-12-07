@@ -1639,3 +1639,22 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - Updated current native dimensions in docs and tests. Frozen reference PNGs
   remain 320×448 historical exports; the gallery explicitly recognizes the
   user-approved telemetry size amendment. No Core/capture/tool changes.
+
+
+### U10.08 — Accepted default and retirement (2026-12-07)
+
+- User accepted native design and authorized removal. Legacy primary chat, HUD,
+  center/gallery, approval/bubble and voice-status renderers plus A/B typography
+  previews removed. All dev gates removed; v8 is the sole ordinary launch path.
+  Core/tools/capture owners have no diff in this retirement.
+- Focused independent source review against 3ca8887: no Critical/Important issues.
+- Final `scripts/ship.sh`: PASS, `48de618` pushed to origin/main. 767 Core checks,
+  37 agent cases (0 partial/not-tested/fail), voice capture 48 / recognition 21 /
+  draft 24 checks, local whisper, complete UI checks and release app pass.
+- Default native gallery (without redesign flags): 80 PNGs / 40 specimens at 1x/2x
+  cover all 25 live reference IDs and amended chat/telemetry geometry. Font/pack
+  fallback, contrast, control close/reopen, history/placement and approval checks
+  pass. Handoff hashes/row sums/font licenses/mark specification pass.
+- Manual VoiceOver remains deferred outside this user acceptance, not claimed PASS.
+  Physical monitor/Retina switching, IME and actual OS accessibility setting toggles
+  were not performed; these limits remain in docs/u10-acceptance.md.

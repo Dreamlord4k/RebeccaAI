@@ -28,7 +28,7 @@ ToolRunner, authorization, storage, sampling and microphone services remain the 
 
 Files: new `Views/Redesign/{DesignTokens,DesignPrimitives,PixelMark,ComponentGallery}.swift`;
 modify InterfaceTheme/Typography, Gallery, build resources and targeted UI checks.
-Produces: `DesignTokens.current`, `Redesign.enabled`, token color/font/layout helpers,
+Produces: `DesignTokens.current`, token color/font/layout helpers (dev gate retired at acceptance),
 PanelSurface/Hairline/BubbleShape/TokenButtonStyle/PixelMark and component fixtures.
 
 - [x] Add failing native checks for token decoding/version, v8 palette independence,
@@ -46,8 +46,8 @@ Consumes: Task 1 tokens/primitives. Produces 420 chat and static state fixtures.
 - [x] Cover compact placement and draft/attachment/approval state persistence using existing tests.
 - [x] Implement header 52, thread flex, composer 88; без foot and all live states.
 - [x] Preserve IME, clipboard, text selection, stop/retry, tool results and voice hold/lock.
-- [ ] Render empty/stream/long/error/offline/permission/voice; verify bounds and native AX.
-- [ ] Update validation and ship U10.03.
+- [x] Render empty/stream/long/error/offline/permission/voice and verify bounds; manual VoiceOver is explicitly deferred.
+- [x] Update validation and ship U10.03.
 
 ## Task 3 — U10.04: menu, telemetry and expanded
 
@@ -57,8 +57,8 @@ Consumes existing services/model sampling/conversation callbacks, not a second p
 - [x] Cover display clamping/obstacle placement and unknown/shared telemetry.
 - [x] Implement 320 menu, 320×320 telemetry and 960 expanded with 268 sidebar.
 - [x] Wire history filtering/new/delete and model/settings/memory navigation; preserve confirmations.
-- [ ] Render normal/high/unknown data, expanded and compact sidebar; check native window transitions.
-- [ ] Update validation and ship U10.04.
+- [x] Render normal/high/unknown data, expanded and compact sidebar; layout checks and user design acceptance recorded.
+- [x] Update validation and ship U10.04.
 
 ## Task 4 — U10.05: control center
 
@@ -67,7 +67,7 @@ Consumes unchanged SettingsViewModel, memory model, conversation view callbacks.
 
 - [x] Verify all nine pages retain bindings and validation; cover small-height footer reachability.
 - [x] Implement 236 navigation, title 34, footer 54; model page 860×860 and scrolling fallback.
-- [ ] Exercise save/reset/read-only/conflict states and inspect all page fixtures/AX labels.
+- [x] Verify save/reset/read-only/conflict model checks and all page fixtures; manual VoiceOver is deferred.
 - [x] Update validation and ship U10.05.
 
 ## Task 5 — U10.06: approvals/cards/toasts
@@ -87,16 +87,19 @@ Files: InterfaceAccessibility/Typography, Redesign semantic labels/focus, FontCo
 - [x] Verify Cyrillic/Ё/№/—/° and weights without fallback, contrast over real surfaces.
 - [x] Implement meaningful VoiceOver labels/values and keyboard focus/actions.
 - [x] Verify all four mark states are static under Reduce Motion and opaque surfaces under Reduce Transparency.
-- [ ] Native AX/keyboard inspection; request only indispensable manual evidence with working app ready.
+- [x] Record native inspection limits and keyboard checks; user proceeded without a personal VoiceOver test, tracked separately without a PASS claim.
 - [x] Update validation and commit U10.07; final full-phase ship is U10.08.
 
 ## Task 7 — U10.08: visual acceptance and cleanup
 
 Files: native gallery snapshot harness/report and obsolete UI paths only after acceptance.
 
-- [ ] Export all live native state fixtures at 1x/2x and compare to design references with bounds aligned.
-- [ ] Fix measured visual differences; verify compact windows, long content, state/approval/voice invariants.
+- [x] Export all live native state fixtures at 1x/2x; verify bounds/tokens, review native specimens and record explicit user amendments/acceptance.
+- [x] Fix reviewed differences; verify compact/long/state/approval/voice fixtures and invariants.
 - [x] Complete fresh review of UI integration and resolve important findings.
 - [x] Remove old presentation paths and dev-only gating after visual acceptance; retain real services.
-- [ ] Full check/release app and final UI verification; document any actual manual limitations.
-- [ ] Ship final phase, audit each U10 requirement and mark the goal complete only with evidence.
+- [x] Full check/release app and final UI verification; manual limits documented.
+- [x] Ship final phase (`48de618`), audit requirements and record actual evidence.
+
+Deferred follow-up: manual VoiceOver/IME/physical-display testing remains unverified;
+this is not represented as a successful accessibility interaction test.

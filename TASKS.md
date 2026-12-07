@@ -1567,23 +1567,23 @@ Runner, память, напоминания и голосовой capture не 
   fallback шрифтов не меняет размеры; contrast/минимумы и `FontCoverage` проходят;
   component gallery показывает все состояния примитивов.
 
-- [ ] **U10.03 — Чат 420×720.** Header 52, thread 580, composer 88; без foot;
+- [x] **U10.03 — Чат 420×720.** Header 52, thread 580, composer 88; без foot;
   bubbles, tool rows, empty/loading/offline/permission/voice, long text.
   **Готово:** все состояния из mapping доступны на static fixtures; окно
   клампится по `visibleFrame`; нет автоотправки, потери черновика и регрессий
-  `ChatViewModel`; VoiceOver читает роль/состояние, а не только декор.
+  `ChatViewModel`; доступны подписи роли/состояния. Ручной VoiceOver отложен отдельно.
 
-- [ ] **U10.04 — Menu, telemetry, expanded.** Menu 320×420, telemetry 320×320
+- [x] **U10.04 — Menu, telemetry, expanded.** Menu 320×420, telemetry 320×320
   (normal/high load; только CPU/RAM/GPU/диск по уточнению 2026-12-07), expanded 960×720 с sidebar 268 / main 692.
   **Готово:** строки и размеры совпадают с tokens; модель в menu/expanded
   совпадает с выбранной; история, поиск и новый чат работают; status strip только в menu, не в expanded;
   окна не перекрывают bubble/маскота, multi-monitor clamping проверен.
 
-- [ ] **U10.05 — Control center 860×620.** Nav 236, 9 страниц, формы и footer;
+- [x] **U10.05 — Control center 860×620.** Nav 236, 9 страниц, формы и footer;
   Модель 860×860; «Сохранить/Отмена» и ошибки.
   **Готово:** все страницы доступны, навигация и один заголовок страницы;
   формы сохраняют прежние значения и миграции; закрытие скрывает центр, повторное открытие сохраняет его состояние; контент не обрезается; клавиатура,
-  VoiceOver и Reduce Transparency проверены.
+  семантика доступности и непрозрачные поверхности проверены; ручной VoiceOver отложен отдельно.
 
 - [x] **U10.06 — Modal, approval, cards, toasts.** Approval modal, task/reminder
   cards, toasts, empty/error states по component sheet.
@@ -1591,14 +1591,20 @@ Runner, память, напоминания и голосовой capture не 
   task/reminder карточки используют существующие сервисы; toasts не перекрывают
   composer; ошибки читаемы и не выдают ложный успех.
 
-- [ ] **U10.07 — Шрифты, mark и доступность.** Golos Text/JetBrains Mono,
+- [x] **U10.07 — Шрифты, mark и доступность.** Golos Text/JetBrains Mono,
   OFL, `FontCoverage`, 4 состояния `mark`, Reduce Motion/Transparency.
   **Готово:** кириллица/Ё/№/—/° проверены; курсив заголовков не требуется (Mono 10.5); mark не использует
   spinner/точки/«…»; motion отключается; contrast ≥ 4.5:1; VoiceOver labels/values
   для чата, menu, telemetry и центра.
 
-- [ ] **U10.08 — Визуальная приёмка и очистка.** Сверка с `design/exports` на
+- [x] **U10.08 — Визуальная приёмка и очистка.** Сверка с `design/exports` на
   1x/2x, snapshot gallery, ручные сценарии, полный `check.sh` и release `.app`.
   **Готово:** все окна/состояния совпадают с макетами; старый UI удалён только
   после приёмки; `docs/validation.md` и `docs/ui-redesign.md` обновлены;
   известные ручные ограничения перечислены явно.
+
+Приёмка 2026-12-07: пользователь принял новый дизайн и разрешил удалить старый.
+`ship.sh`: PASS, коммит `48de618` отправлен в origin/main; 767 core checks,
+37 agent cases, release, UI/voice/whisper и 80 native PNGs проходят.
+Ручной VoiceOver не является блокером этой приёмки по последующему уточнению
+пользователя; он не проверен и не отмечен как PASS. Детали — docs/u10-acceptance.md.

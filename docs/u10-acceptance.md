@@ -2,7 +2,7 @@
 
 Date: 2026-12-06. Frozen authority: design/tokens/rebeccai.tokens.json v8.
 Status: native design accepted by user on 2026-12-07. Legacy presentation retired;
-v8 is the ordinary launch path. Final full checks in progress.
+v8 is the ordinary launch path. Final full checks and ship passed (`48de618`).
 No claim of completed VoiceOver testing.
 
 Native feedback amendment: removed attached model/local footer on the user's
@@ -79,7 +79,7 @@ telemetry; save error; short/long approvals; task/reminder cards; primitives.
 These are labelled fixture data and never execute model tools or capture audio.
 The normal app uses the existing real service owners and selected settings.
 
-## Limits and pending acceptance
+## Known manual limits
 
 - CUA GUI inspection failed with expired node_repl continuation after a long
   wait, including a separate bundle ID. In-process SwiftUI AX inspection only
@@ -96,4 +96,27 @@ The normal app uses the existing real service owners and selected settings.
   differ from Pencil exports. Frozen token colors/sizes and runtime semantics
   take precedence over illustration data and archived boards.
 - Legacy paths and dev gates are removed following explicit design acceptance.
-  Final full check/release/ship is in progress; results are recorded below.
+  Final full check/release/ship passed; results are recorded below.
+
+
+## Final acceptance and ship — 2026-12-07
+
+User explicitly accepted the new design and authorized old UI deletion. After
+asking what VoiceOver is, the user directed us to continue; a personal VoiceOver
+test is outside this acceptance. It is deferred, not passed or silently inferred.
+No further manual permission gate blocks the accepted UI rollout.
+
+- `sh scripts/ship.sh --message "refactor(ui): make accepted U10 interface the default" -- <explicit phase paths>`:
+  PASS; commit `48de618` pushed to origin/main. The explicit list excluded unrelated
+  GeneratedToolRegistry-2 artifacts and config-camera.seb.
+- 767 Core checks and 37 deterministic agent cases: PASS, no failed/partial/untested
+  agent cases. Capture 48, recognition 21, draft 24 checks: PASS; local whisper
+  adapter passes. Complete UI suite and release `.app`: PASS.
+- Native gallery runs without redesign flags: 40 specimens / 80 PNGs at 1x/2x,
+  all 25 live reference IDs covered; current user-amended rows and sizes pass.
+  Handoff hash/token/font/mark check: PASS. Physical Retina/IME behavior remains
+  a manual limitation, not a pixel-equality claim.
+- Focused read-only retirement review: no Critical/Important findings. Removed
+  legacy chat/HUD/control/gallery/approval/bubble branches, old voice status view,
+  A/B typography probe and all dev gates. Core/tools/capture owners are unchanged.
+- Actual remaining platform limits are listed above; no VoiceOver success claim.

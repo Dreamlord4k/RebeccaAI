@@ -1,6 +1,6 @@
 # U10 — Редизайн интерфейса и design handoff
 
-Status: native v8 accepted by user on 2026-12-07; legacy rendering retired, final full checks in progress.
+Status: native v8 accepted by user on 2026-12-07; legacy rendering retired; full check/release/ship passed (`48de618`).
 Date: 2026-11-21, updated 2026-12-06.
 
 Уточнение при нативной приёмке 2026-12-06: нижняя строка имени модели и
@@ -150,8 +150,8 @@ FontCoverage — U10.02/U10.07. Fallback SF Pro Text / SF Mono использу�
   в `--ui-gallery`.
 - Визуальная сверка с `design/exports` на 1x/2x; нет обрезанных текстов,
   «плывущих» заголовков и неверных отступов.
-- Контраст текста ≥ 4.5:1; технический кегль ≥ 10 pt; VoiceOver читает
-  состояние, а не только декоративный знак.
+- Контраст текста ≥ 4.5:1; технический кегль ≥ 10 pt; семантические подписи
+  состояния реализованы. Ручной VoiceOver отложен за пределы этой приёмки.
 - Reduce Motion отключает blink/глитч; Reduce Transparency не ломает поверхности.
 - После явной приёмки 2026-12-07 старый UI удалён; v8 используется по умолчанию.
 - Core/tool tests не регрессируют; в конце — полный `check.sh` и release `.app`.
