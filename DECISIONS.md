@@ -417,3 +417,4 @@
 | S227 | 2026-12-07: пользователь явно принял новый дизайн и разрешил удалить старый. U10 v8 — единственный UI при обычном запуске; legacy chat/HUD/control/gallery/approval/bubble и A/B typography retired. Core/tools/capture owners сохраняются; фактические ручные ограничения отдельно в acceptance record. |
 
 | S228 | 2026-12-07: после пояснения VoiceOver пользователь попросил продолжить; ручная проверка доступности отложена за пределы принятого UI, без заявления PASS. Финальный ship `48de618`: 767 core, 37 agent cases, release/UI/voice/whisper и 80 PNGs PASS. |
+| S229 | 2026-12-07: CI1 использует два отдельных GitHub Actions workflow на arm64 macOS: Quality проверяет изменения, Project создаёт заметку через production Runner и нативную галерею U10. Репозиторий остаётся private; доступ преподавателю потребует его GitHub username. |
