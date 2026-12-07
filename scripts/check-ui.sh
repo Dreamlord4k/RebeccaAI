@@ -94,6 +94,7 @@ xcrun swiftc -parse-as-library -module-cache-path "$CACHE" -I "$PRODUCTS" "$ROOT
 if [ -x /opt/homebrew/bin/whisper-server ] &&    [ -f "$ROOT/.build/whisper-models/bond005-q8_0.bin" ]; then
   sh "$ROOT/tests/A1VoiceWhisper/run.sh"
   echo "PASS: A1 whisper adapter"
+  sh "$ROOT/tests/CIWhisperBundle/check.sh"
 else
   echo "SKIP: A1 whisper adapter (local runtime/model not installed)"
 fi
