@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify agent runner refuses unsafe temporary/report locations."""
 import importlib.util
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -44,4 +45,20 @@ with tempfile.TemporaryDirectory(prefix='agent-safety-', dir=ROOT / '.build') as
             raise
     if original.read_text() != 'unchanged':
         raise AssertionError('target was modified')
-print('PASS: agent runner rejects unsafe build and report paths')
+    report = root / 'core-results.json'
+    failed_core = root / 'failed-core.sh'
+    failed_core.write_text('#!/bin/sh\nprintf "{\\\"sample\\\": true}" > "$1"\necho "FAIL: sample" >&2\nexit 7\n')
+    completed = subprocess.run(['/bin/sh', str(failed_core), str(report)],
+                               capture_output=True, text=True, check=False)
+    try:
+        runner.require_core_check_success(completed, report)
+        raise AssertionError('failed Core accepted because JSON exists')
+    except RuntimeError as error:
+        assert 'FAIL: sample' in str(error)
+    report.unlink()
+    try:
+        runner.require_core_check_success(subprocess.CompletedProcess([], 0, '', ''), report)
+        raise AssertionError('missing Core report accepted')
+    except RuntimeError as error:
+        assert 'report' in str(error).lower()
+print('PASS: agent runner rejects unsafe paths and failed Core checks with a report')

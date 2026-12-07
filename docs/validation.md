@@ -1658,3 +1658,15 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - Manual VoiceOver remains deferred outside this user acceptance, not claimed PASS.
   Physical monitor/Retina switching, IME and actual OS accessibility setting toggles
   were not performed; these limits remain in docs/u10-acceptance.md.
+
+## CI1.01 — truthful checks (2026-12-07)
+
+- Baseline audit: first Core run 767/767, nested Core run in agent checker printed
+  three MathWorker FAIL (cancel/restart/crash) but JSON existed and the agent
+  checker still returned success. A direct repeat passed 767/767: intermittent
+  timing under load, not a confirmed production math failure.
+- The agent checker now rejects every nonzero Core exit even with JSON present;
+  a red-to-green regression exercises a failing child that writes its report.
+  MathWorker test startup/wait budgets increased, production limits unchanged.
+- Focused verification: `python3 tests/agent_runner_safety.py` PASS; direct Core
+  767/767 PASS; deterministic agent check reruns Core 767/767 and 37/37 PASS.

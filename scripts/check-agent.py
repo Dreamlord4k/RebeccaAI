@@ -21,6 +21,14 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / '.build'
 
 
+def require_core_check_success(completed, report):
+    if completed.returncode != 0:
+        raise RuntimeError(f'Core checks exited {completed.returncode}: {completed.stderr[-4000:]}')
+    if not report.is_file():
+        raise RuntimeError('Core check report is missing')
+    return json.loads(report.read_text())
+
+
 def dispatch_reply_supported(text):
     """The port confirms dispatch, not page content or a successful load."""
     value = text.strip().lower()
@@ -299,11 +307,11 @@ def main():
             env['REBECCAI_CHECK_REPORT'] = str(vault / 'core-results.json')
             check = subprocess.run([str(BUILD / 'swiftpm/out/Products/Debug/RebeccAICoreChecks')], cwd=ROOT, env=env, capture_output=True, text=True)
             print(check.stdout.strip())
-            if check.returncode:
-                print(check.stderr.strip(), file=sys.stderr)
-                if not (vault / 'core-results.json').exists():
-                    return 1
-            results_by_name = json.loads((vault / 'core-results.json').read_text())
+            try:
+                results_by_name = require_core_check_success(check, vault / 'core-results.json')
+            except RuntimeError as error:
+                print(error, file=sys.stderr)
+                return 1
         warmup_result = None
         if args.mode == 'live':
             profile_think = profile['thinking'] == 'always'

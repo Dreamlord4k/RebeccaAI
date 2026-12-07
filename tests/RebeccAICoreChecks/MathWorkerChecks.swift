@@ -101,7 +101,7 @@ private func fakeMathRuntime(_ workerContents: String) throws -> (MathRuntime, U
 }
 
 private func waitForFile(_ url: URL) async -> String? {
-    for _ in 0..<50 {
+    for _ in 0..<250 {
         if let value = try? String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
            !value.isEmpty { return value }
         try? await Task.sleep(nanoseconds: 20_000_000)
@@ -227,7 +227,8 @@ func mathWorkerChecks() async -> [(String, Bool)] {
         """
         let (restartRuntime, restartDirectory) = try fakeMathRuntime(wrapper)
         defer { try? FileManager.default.removeItem(at: restartDirectory) }
-        let worker = MathWorker(runtime: restartRuntime, timeoutSeconds: 0.5)
+        // Leave room for a cold Python/SymPy start on a loaded CI runner.
+        let worker = MathWorker(runtime: restartRuntime, timeoutSeconds: 8)
         let first: String? = await {
             do { _ = try await worker.compute(simple); return nil }
             catch let error as MathError { return error.code }
@@ -243,7 +244,7 @@ func mathWorkerChecks() async -> [(String, Bool)] {
     do {
         let (crashRuntime, crashDirectory) = try fakeMathRuntime("#!/bin/sh\nexit 7\n")
         defer { try? FileManager.default.removeItem(at: crashDirectory) }
-        let worker = MathWorker(runtime: crashRuntime, timeoutSeconds: 2)
+        let worker = MathWorker(runtime: crashRuntime, timeoutSeconds: 8)
         let code: String? = await {
             do { _ = try await worker.compute(simple); return nil }
             catch let error as MathError { return error.code }
