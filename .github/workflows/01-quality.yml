@@ -37,6 +37,11 @@ jobs:
           sh scripts/fetch-whisper-runtime.sh
           df -h .
 
+      - name: Generate and verify voice fixtures
+        run: |
+          python3 scripts/voice-corpus.py
+          python3 scripts/voice-corpus.py --verify
+
       - name: Check Core behavior, agent fixtures, native UI and release app
         run: |
           mkdir -p .build
