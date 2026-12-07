@@ -1,0 +1,65 @@
+name: 01 - Quality CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - name: Check out current source
+        uses: actions/checkout@v4
+
+      - name: Check Apple Silicon toolchain and disk
+        run: |
+          test "$(uname -m)" = arm64
+          xcrun swift --version
+          xcodebuild -version
+          df -h .
+
+      - name: Install pinned local runtimes
+        run: |
+          sh scripts/fetch-math-runtime.sh
+          brew install whisper-cpp
+          sh scripts/fetch-whisper-runtime.sh
+          df -h .
+
+      - name: Check Core behavior, agent fixtures, native UI and release app
+        run: |
+          mkdir -p .build
+          if sh scripts/check.sh > .build/quality.log 2>&1; then
+            if grep -q '^SKIP:' .build/quality.log; then
+              grep '^SKIP:' .build/quality.log
+              echo 'An expected CI check was skipped.' >&2
+              exit 1
+            fi
+            grep -E '^(PASS: ([0-9]+ core checks|37;|A1 whisper adapter|U10 |80 native)|Build complete!)' .build/quality.log | tail -n 20
+            printf 'Quality checks passed on %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          else
+            grep -E '^(FAIL|error:|SKIP:)' .build/quality.log | tail -n 30 || true
+            tail -n 40 .build/quality.log
+            printf 'Quality checks failed on %s; see quality-log artifact.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Preserve diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-log
+          path: .build/quality.log
+          if-no-files-found: ignore
+          retention-days: 14
