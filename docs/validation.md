@@ -1698,3 +1698,9 @@ Reviewed working tree based on `6194c24`, including existing local changes; this
 - README now identifies U10 as the new assignment work and explains both workflows and clean-Mac prerequisites. `AI_MODELS.md` distinguishes app runtime models from development assistance; unknown design-model identity is labeled unknown. `SUBMISSION.md` links successful runs and the two downloaded Project artifacts.
 - Local checks: Markdown references resolve inside the repository, no TODO remains in the three submission documents, both workflow YAML files parse, and `git diff --check` passes.
 - Private repository access for the teacher is pending their GitHub username. Historical runs in the document precede the final documentation commit; CI1.06 must verify two successful runs on one final head.
+
+## CI1.06 — same-head acceptance (2026-12-08)
+
+- [Quality 47937836287](https://github.com/Dreamlord4k/RebeccaAI/actions/runs/47937836287) and [Project 47937881611](https://github.com/Dreamlord4k/RebeccaAI/actions/runs/47937881611) both succeeded on `831ba9a`. The initial jobs for this commit failed before any step when GitHub could not acquire hosted runners; rerunning the same SHA succeeded.
+- Downloaded Quality artifact: 767 Core checks, 37/37 deterministic agent, Whisper adapter, 80 native gallery PNGs, no `FAIL:` or `SKIP:`. Downloaded Project artifacts: note contains the exact SHA; audit has one successful model-source `write_text`; manifest contains 80 records and all 80 PNGs have valid signatures.
+- `SUBMISSION.md` links the successful runs and exact artifacts. The repository remains private; teacher access awaits a GitHub username. After the final docs-only ship commit, repeat both workflows on that final SHA to confirm the published head.
